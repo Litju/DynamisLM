@@ -92,6 +92,11 @@ FORBIDDEN_SOURCE_PATHS = (
     "scripts/a1_shortcut.py",
     "experiments/a1/call-manifest-v1.json",
     "experiments/a1/cases-v1.json",
+    "scripts/a1_v2.py",
+    "scripts/a1_v2_score.py",
+    "scripts/a1_v2_session.py",
+    "experiments/a1/call-manifest-v2.json",
+    "experiments/a1/analysis-plan-v2.json",
 )
 # Keys that would leak evaluation material into the transported payload.
 FORBIDDEN_KEYS = a1_work_order.FORBIDDEN_KEYS
@@ -294,14 +299,20 @@ def _git(*args: str) -> str:
     ).stdout.strip()
 
 
-def build(directory: Path) -> tuple[Path, dict[str, Any]]:
-    """Assemble the upload: minimal source, verified work order, verified adapter bundle."""
+def build(
+    directory: Path, order_builder: Any = None, runs: Path | None = None
+) -> tuple[Path, dict[str, Any]]:
+    """Assemble the upload: minimal source, verified work order, verified adapter bundle.
+
+    ``order_builder`` and ``runs`` select the v2 work order and its own chain directory; v2 is a
+    single session, so no smoke receipt from another design is ever carried into it.
+    """
     if _git("status", "--porcelain", "--untracked-files=no"):
         raise PayloadError("A1 payload requires the exact clean committed source")
     head = _git("rev-parse", "HEAD")
     inventory = source_inventory()
     directory.mkdir(parents=True, exist_ok=True)
-    order = work_order(head)
+    order = (order_builder or work_order)(head)
     source = directory / "source.tar"
     source.unlink(missing_ok=True)
     subprocess.run(
@@ -329,11 +340,11 @@ def build(directory: Path) -> tuple[Path, dict[str, Any]]:
     from scripts import alpha_adapter_bundle
 
     alpha_adapter_bundle.verified_payload(bundle)
-    prior = sorted((ROOT / "experiments/a1/.runs").glob("*.jsonl"))
+    prior = sorted((runs or ROOT / "experiments/a1/.runs").glob("*.jsonl"))
     # A continuation session must not re-run the four authorized smoke generations, so the smoke
     # receipt travels with the payload once the first session has produced it.
     smoke_receipt = ROOT / "experiments/a1/.campaign/smoke-receipt.json"
-    smoke = smoke_receipt if smoke_receipt.is_file() else None
+    smoke = smoke_receipt if smoke_receipt.is_file() and order_builder is None else None
     payload = directory / "a1-payload.tar"
     payload.unlink(missing_ok=True)
     with tarfile.open(payload, "x") as archive:
@@ -355,7 +366,7 @@ def build(directory: Path) -> tuple[Path, dict[str, Any]]:
         "payload_bytes": payload.stat().st_size,
         "planned_generations": order["planned_generations"],
         "planned_conditions": order["planned_conditions"],
-        "principal_generations": order["principal_generations"],
+        "principal_generations": order.get("principal_generations", 384),
         "smoke_conditions": len(order["smoke"]["conditions"]),
         "smoke_receipt_included": smoke is not None,
         "prior_evidence_arms": len(prior),
