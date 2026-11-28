@@ -274,7 +274,7 @@ def _arm(name: str, values: dict[str, list[int]], status: str = "COMPLETE") -> d
     keys = list(values)
     rows = []
     for index in range(len(values[keys[0]])):
-        row = {"case_id": f"c{index}", "cluster": f"k{index // 2}"}
+        row: dict[str, Any] = {"case_id": f"c{index}", "cluster": f"k{index // 2}"}
         row.update({key: values[key][index] for key in keys})
         rows.append(row)
     return {"arm": name, "status": status, "rows": rows}

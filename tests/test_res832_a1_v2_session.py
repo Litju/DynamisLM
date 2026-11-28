@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from scripts import a02_v3_contract as v3
 from scripts import a02_v3_supervision as supervision
-from scripts import a1_v2
+from scripts import a1_colab, a1_v2
 from scripts import a1_v2_session as session
 
 
@@ -81,8 +81,8 @@ def fake_session(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
             },
         ),
     )
-    monkeypatch.setattr(session.a1_colab, "check_worker", lambda: {"status": "fake"})
-    monkeypatch.setattr(session.a1_v2, "load_manifest", lambda: {"total_planned_generations": 1780})
+    monkeypatch.setattr(a1_colab, "check_worker", lambda: {"status": "fake"})
+    monkeypatch.setattr(a1_v2, "load_manifest", lambda: {"total_planned_generations": 1780})
 
     class _Termination:
         absent = True
