@@ -233,33 +233,58 @@ def test_cuda_execution_requires_the_pinned_interpreter(
         a1_backend.A1Backend("cuda", tmp_path)
 
 
-def test_payload_work_order_reconstructs_every_frozen_call() -> None:
-    order = a1_payload.work_order(None)
-    assert order["planned_conditions"] == 20
-    assert order["planned_generations"] == 1332
-    assert order["principal_generations"] == 384
-    assert [entry["role"] for entry in order["conditions"]][:8] == ["PRINCIPAL_FACTORIAL"] * 8
-    for condition in order["conditions"]:
+@pytest.fixture(scope="module")
+def work_order() -> dict[str, Any]:
+    """The transported work order, built in whichever environment the tests run in.
+
+    A machine with the private RES-774 evidence root gets the full 1,332-generation order. Hosted
+    CI has no such root, so it gets the explicitly requested CI-verifiable subset and the tests
+    assert the subset's totals instead. Production payloads always require the full order.
+    """
+    if a1_payload.retrospective_available():
+        return a1_payload.work_order(None)
+    return a1_payload.work_order(None, require_retrospective=False)
+
+
+def test_payload_requires_the_retrospective_cohort() -> None:
+    """A production payload must refuse to silently shrink the frozen workload."""
+    if a1_payload.retrospective_available():
+        pytest.skip("the private cohort is present, so the refusal cannot be exercised")
+    with pytest.raises(a1_payload.PayloadError, match="retrospective"):
+        a1_payload.work_order(None)
+
+
+def test_payload_work_order_reconstructs_every_frozen_call(work_order: dict[str, Any]) -> None:
+    assert work_order["planned_conditions"] == (20 if work_order["retrospective_included"] else 18)
+    assert work_order["planned_generations"] == (
+        1332 if work_order["retrospective_included"] else 1140
+    )
+    assert work_order["principal_generations"] == 384
+    assert [entry["role"] for entry in work_order["conditions"]][:8] == ["PRINCIPAL_FACTORIAL"] * 8
+    for condition in work_order["conditions"]:
         for item in condition["items"]:
             assert rep.request_sha256(item["request"]) == item["request_sha256"]
             assert v3.sha256(v3.canonical(item["messages"]).encode()) == item["prompt_sha256"]
 
 
-def test_payload_carries_the_d6_retrospective_requests() -> None:
-    order = a1_payload.work_order(None)
-    names = {condition["arm"] for condition in order["conditions"]}
-    assert {"D6-M0-N", "D6-M0-C1"} <= names
+def test_payload_carries_the_d6_retrospective_requests(work_order: dict[str, Any]) -> None:
+    names = {condition["arm"] for condition in work_order["conditions"]}
     retrospective = [
         condition
-        for condition in order["conditions"]
+        for condition in work_order["conditions"]
         if condition["role"] == "RETROSPECTIVE_NOT_FINAL_EVIDENCE"
     ]
+    if not work_order["retrospective_included"]:
+        assert {"D6-M0-N", "D6-M0-C1"} & names == set()
+        assert retrospective == []
+        return
+    assert {"D6-M0-N", "D6-M0-C1"} <= names
     assert sum(len(condition["items"]) for condition in retrospective) == 192
 
 
 @needs_evidence
-def test_d6_transport_matches_the_sealed_request_digests() -> None:
-    order = a1_payload.work_order(None)
+def test_d6_transport_matches_the_sealed_request_digests(work_order: dict[str, Any]) -> None:
+    order = work_order
     sealed = a1_manifest.load_manifest()
     sealed_items = {
         item["case_id"]: item
@@ -278,8 +303,8 @@ def test_d6_transport_matches_the_sealed_request_digests() -> None:
         assert item["prompt_sha256"] == sealed_items[case_id]["prompt_sha256"]
 
 
-def test_payload_exposes_no_gold_or_adjudication_metadata() -> None:
-    order = a1_payload.work_order(None)
+def test_payload_exposes_no_gold_or_adjudication_metadata(work_order: dict[str, Any]) -> None:
+    order = work_order
     text = v3.canonical(order)
     for key in a1_payload.FORBIDDEN_KEYS:
         assert f'"{key}"' not in text
@@ -328,9 +353,9 @@ def test_transported_items_drive_the_runner_without_local_cases(
     assert receipt["complete"] is True
 
 
-def test_local_case_ids_are_rejected_by_the_transport_boundary() -> None:
+def test_local_case_ids_are_rejected_by_the_transport_boundary(work_order: dict[str, Any]) -> None:
     """The authored cohort must not be reconstructable from the transported work order."""
-    order = a1_payload.work_order(None)
+    order = work_order
     text = v3.canonical(order)
     for case in a1_cases.load_manifest()["cases"]:
         # Frozen case ids do appear in the principal arms, but the authored fields never do.
@@ -389,8 +414,8 @@ def test_payload_forbidden_key_screen_catches_a_leak() -> None:
         a1_work_order.screen({"judgment": {"control": "EXECUTE"}}, "probe")
 
 
-def test_smoke_input_is_development_only_and_outside_the_cohort() -> None:
-    order = a1_payload.work_order(None)
+def test_smoke_input_is_development_only_and_outside_the_cohort(work_order: dict[str, Any]) -> None:
+    order = work_order
     smoke = order["smoke"]
     assert smoke["purpose"] == "DEVELOPMENT_ONLY_EXECUTION_CHECK"
     assert len(smoke["conditions"]) == 4
@@ -404,8 +429,8 @@ def test_smoke_input_is_development_only_and_outside_the_cohort() -> None:
     assert smoke["request_sha256"] == rep.request_sha256(smoke["request"])
 
 
-def test_work_order_verification_rejects_a_tampered_request() -> None:
-    order = a1_payload.work_order(None)
+def test_work_order_verification_rejects_a_tampered_request(work_order: dict[str, Any]) -> None:
+    order = work_order
     a1_payload.verify_work_order(order)
     tampered = json.loads(json.dumps(order))
     tampered["conditions"][0]["items"][0]["request"]["question"] = "tampered"
@@ -413,8 +438,8 @@ def test_work_order_verification_rejects_a_tampered_request() -> None:
         a1_payload.verify_work_order(tampered)
 
 
-def test_work_order_verification_rejects_a_dropped_condition() -> None:
-    order = a1_payload.work_order(None)
+def test_work_order_verification_rejects_a_dropped_condition(work_order: dict[str, Any]) -> None:
+    order = work_order
     tampered = json.loads(json.dumps(order))
     tampered["conditions"] = tampered["conditions"][:-1]
     with pytest.raises(a1_payload.PayloadError):
@@ -493,12 +518,20 @@ def test_runner_stops_before_exhausting_the_session_budget(tmp_path: Path) -> No
 
 
 def test_campaign_allocates_the_full_frozen_count() -> None:
-    """The controller must plan all 1,332 generations, including the D6 retrospective calls."""
-    receipt = {
-        "planned_generations": a1_payload.work_order(None)["planned_generations"],
-    }
-    assert receipt["planned_generations"] == 1332 == 1140 + 192
-    assert a1_manifest.load_manifest()["total_planned_generations"] == 1332
+    """The controller must plan all 1,332 generations, including the D6 retrospective calls.
+
+    This is a property of the seal, not of the machine: the payload builder requires the full
+    order, so the campaign accounting can never settle for the CI-verifiable 1,140 subset.
+    """
+    sealed = a1_manifest.load_manifest()
+    assert sealed["total_planned_generations"] == 1332 == 1140 + 192
+    assert sealed["planned_generations"] == 1140
+    assert sealed["retrospective_planned_generations"] == 192
+    if a1_payload.retrospective_available():
+        assert a1_payload.work_order(None)["planned_generations"] == 1332
+    else:
+        with pytest.raises(a1_payload.PayloadError, match="retrospective"):
+            a1_payload.work_order(None)
 
 
 def test_worker_refuses_a_missing_run_budget(

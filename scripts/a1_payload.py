@@ -122,6 +122,12 @@ def _cases_by_id() -> dict[str, dict[str, Any]]:
     return cases
 
 
+def retrospective_available() -> bool:
+    from scripts import a1_retrospective
+
+    return a1_retrospective.available()
+
+
 def _messages(
     item: dict[str, Any], condition: dict[str, Any]
 ) -> tuple[dict[str, Any], str, list[dict[str, str]]]:
@@ -199,20 +205,43 @@ def smoke_work() -> dict[str, Any]:
     }
 
 
-def work_order(commit: str | None = None) -> dict[str, Any]:
-    """The complete frozen work order, verified against the seal before it is returned."""
+def work_order(commit: str | None = None, *, require_retrospective: bool = True) -> dict[str, Any]:
+    """The frozen work order, verified against the seal before it is returned.
+
+    D6 can only be reconstructed where the private RES-774 evidence root exists. A production
+    payload must carry it: the campaign accounts for all 1,332 generations, so a payload without
+    the 192 retrospective calls is refused rather than silently shrunk. A machine without the
+    evidence (hosted CI) can build the CI-verifiable subset explicitly, and the returned record
+    states that the retrospective arm is absent.
+    """
     sealed = a1_manifest.load_manifest()
+    retrospective = sealed["retrospective"]
+    # The seal records the D6 digest and the state of the machine that built it. The runtime
+    # authority is whether the private cohort is readable *now*.
+    present = retrospective_available()
+    if require_retrospective and not present:
+        raise PayloadError(
+            "the sealed work order requires the private RES-774 retrospective cohort; "
+            "build with require_retrospective=False only for CI-verifiable inspection"
+        )
     cases = _cases_by_id()
-    conditions = [*sealed["conditions"], *sealed["retrospective"]["conditions"]]
+    if present:
+        conditions = [*sealed["conditions"], *retrospective["conditions"]]
+        included = True
+    else:
+        # The seal always records the D6 conditions; without the private cohort their requests
+        # cannot be reconstructed, so the CI-verifiable subset excludes them explicitly.
+        conditions = list(sealed["conditions"])
+        included = False
     work = [condition_work(condition, cases) for condition in conditions]
     work.sort(key=lambda entry: ROLE_ORDER.index(entry["role"]))
     for entry in work:
         _forbidden(entry, entry["arm"])
     planned = sum(len(entry["items"]) for entry in work)
-    total = sealed["total_planned_generations"]
-    if planned != total or planned != 1332:
-        raise PayloadError(f"work order generation count differs: {planned}")
-    if len(work) != 20:
+    expected = sealed["total_planned_generations"] if included else sealed["planned_generations"]
+    if planned != expected:
+        raise PayloadError(f"work order generation count differs: {planned} != {expected}")
+    if len(work) != (20 if included else 18):
         raise PayloadError(f"work order condition count differs: {len(work)}")
     principal = sum(len(entry["items"]) for entry in work if entry["role"] == "PRINCIPAL_FACTORIAL")
     if principal != 384:
@@ -225,6 +254,8 @@ def work_order(commit: str | None = None) -> dict[str, Any]:
         "planned_conditions": len(work),
         "planned_generations": planned,
         "principal_generations": principal,
+        "retrospective_included": included,
+        "retrospective_digest": retrospective.get("digest"),
         "conditions": work,
         "smoke": smoke_work(),
         "priority": list(ROLE_ORDER),
@@ -237,6 +268,7 @@ def verify_work_order(value: dict[str, Any]) -> dict[str, Any]:
 
 
 def source_inventory() -> dict[str, Any]:
+    """Assert the upload source set cannot reach the authored cohort, gold or the seal."""
     """Assert the upload source set cannot reach the authored cohort, gold or the seal."""
     overlap = sorted(set(SOURCE_PATHS) & set(FORBIDDEN_SOURCE_PATHS))
     if overlap:
