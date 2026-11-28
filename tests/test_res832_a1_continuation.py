@@ -313,13 +313,15 @@ def test_payload_exposes_no_gold_or_adjudication_metadata(work_order: dict[str, 
     assert a1_cases.CASES_PATH.name not in text
 
 
-def test_runner_reuses_one_case_across_representations(tmp_path: Path) -> None:
+def test_runner_reuses_one_case_across_representations(
+    tmp_path: Path, work_order: dict[str, Any]
+) -> None:
     """The same case id appears in R-hist and R-op with different requests.
 
     A work order keyed only by case id silently served the wrong request and failed the digest
     gate. Each transported item must carry its own request and messages.
     """
-    order = a1_payload.work_order(None)
+    order = work_order
     by_arm = {condition["arm"]: condition for condition in order["conditions"]}
     hist = by_arm["P-M1-R-hist-C1"]["items"][0]
     op = by_arm["P-M1-R-op-C1"]["items"][0]
@@ -331,10 +333,10 @@ def test_runner_reuses_one_case_across_representations(tmp_path: Path) -> None:
 
 
 def test_transported_items_drive_the_runner_without_local_cases(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, work_order: dict[str, Any]
 ) -> None:
     """A transported item must be executable with the local cohort made unreachable."""
-    order = a1_payload.work_order(None)
+    order = work_order
     condition = next(c for c in order["conditions"] if c["arm"] == "P-M1-R-op-C1")
     condition = {**condition, "items": condition["items"][:2]}
     restore = a1_rehearsal.use_stub_prompts()
