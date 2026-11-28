@@ -76,8 +76,13 @@ model arms have not executed. Two campaigns made ten T4 allocations and produced
 1,332 planned generations; the continuation exceeded its four-session allowance by
 two. Only the CPU baselines executed. H1, H2 and H5 are NOT_EVALUABLE. The audit also
 found that the sealed prompts omit the observation identifiers the model must copy,
-so the v1 seal must be amended and re-reviewed before any inference. The A1 gate is
-**not met**; A2 and A3 must not treat A1 as a source of results.
+so the v1 seal is not valid for inference. A prospective v2 amendment is now frozen
+(1,780 planned generations; visible identifiers, a separated H1, identifiable H2 probes
+with M0 and counterfactual controls, and separate H5 structural and semantic effects).
+Its execution path is verified by four development-only CPU smoke generations with the
+real weights and adapter, and D6 matches RES-774 at tokenizer level. No v2 evaluation
+generation exists. The A1 gate is **not met**; A2 and A3 must not treat A1 as a source
+of results. A v2 GPU run needs review of the amendment and a fresh owner authorization.
 
 Each GPU campaign needs one measured envelope and one owner approval. It then
 runs autonomously within that envelope. A failed primary training campaign is

@@ -4,9 +4,10 @@
 
 **Draft — not for external submission.** Status: A0 historical results are reported from
 executed experiments. For A1, only the CPU baselines executed; none of the 1,332 planned model
-generations ran, and an independent audit found a pre-inference prompt defect that must be
-amended before they can (Section 5.0). Sections that describe A2–A5 are labelled as not yet
-executed. No claim in this draft has been reviewed for publication.
+generations ran. An independent audit found a pre-inference prompt defect; a prospective v2
+amendment that corrects it is now frozen (1,780 planned generations, none run; Section 5.0).
+Only four development-only CPU smoke generations exist for v2, and they are not results.
+Sections that describe A2–A5 are labelled as not yet executed. No claim in this draft has been reviewed for publication.
 
 ---
 
@@ -243,13 +244,32 @@ model the `observation-N` identifiers that the system instruction requires it to
 training and the deployed request path always showed, and that the C1 grammar and the scorer
 enumerate: `render_messages` serialises the raw request rather than the model-visible request.
 None of the 1,332 sealed prompts contains an observation identifier. Running the v1 seal would
-confound every observation-binding measure, including H1, H5, D6 and D7. The v1 design is
-preserved as the original. A versioned amendment that re-seals the prompts through the
-model-visible request must be frozen and reviewed before any model call. This is a design
-defect, not evidence about the model.
+confound every observation-binding measure, including H1, H5, D6 and D7. This is a design
+defect, not evidence about the model. The v1 design, seal and execution records are preserved
+unchanged.
 
-No model-arm claim is made in this section. The design is frozen but, as sealed, is not valid
-for execution (above); the execution did not occur. An infrastructure failure is not evidence for
+**The v2 amendment.** A versioned amendment (`experiments/a1/call-manifest-v2.json`, sha256
+`c775acad…6822`; scoring and decision rules in `experiments/a1/analysis-plan-v2.json`, sha256
+`d4dfc89b…32e1`) was frozen before any v2 model call. Every target request is rendered through the
+canonical V3 renderer, and each of the 1,588 CI-verifiable prompts is checked to show exactly the
+identifiers the C1 grammar and the scorer accept; the 192 D6 prompts are bound by digest. The
+48-case cohort is reused unchanged. The amendment also corrects three identifiability defects
+(Section 5.1). It plans 1,780 generations: the principal factorial (384), D1–D5 (336), a separate
+assisted history arm D8 (48), D6 (192) and the amended D7 probes (820). It still requires review
+and a fresh owner authorization before any GPU execution.
+
+**Measured v2 execution evidence (development only, not results).** Four smoke generations on the
+sealed v2 smoke prompt ran on a local CPU with the real base weights, the real step-510 PEFT
+adapter and both decoders (one disclosed deviation: the CPU build of the pinned torch release).
+All four ended at end-of-sequence after 54–61 tokens, parsed as valid V3 actions, and cited the
+visible identifiers `observation-1` and `observation-2`; the adapter was restored after every arm.
+For D6, all 96 reconstructed prompts reproduce, at tokenizer level, the rendered-prompt digest
+recorded by every RES-774 receipt. Every v2 prompt is within the 4,096-token bound (maximum 2,719).
+These checks establish that the execution path works and that D6 matches the historical prompt;
+they carry no information about H1, H2 or H5.
+
+No model-arm claim is made in this section. The v1 design is not valid for execution, the v2
+design has not been executed, and no evaluation generation exists. An infrastructure failure is not evidence for
 or against H1, H2 or H5. Any further attempt requires a new owner authorization that names a
 fresh session allowance; this work performs no further allocation and none is authorized by this
 document.
@@ -266,10 +286,15 @@ Three corrections were recorded prospectively, before any A1 output existed.
 **Representation equivalence.** We separate three things that were previously conflated:
 
 - **R-op** — the actual operational request, `BoundRequest.model_request()`, verbatim.
-- **R-hist** — the information-equivalent historical rendering. It reproduces the A0.2 field
-  structure and free-text register, and adds per-observation human protocol and device labels so
-  that it carries the same scientific information as R-op. The historical generator emitted only
-  a processing-method label; those added labels are the equivalence repair, not assistance.
+- **R-hist-eq** (v2) — the A0.2 field register carrying only R-op information: the question as
+  both objective and question, human labels that are one-to-one with the registry identifiers,
+  positional roles and case-constant strings. A mechanical inverse recovers R-op exactly on all
+  48 cases. The v1 R-hist was *not* information-equivalent: it also carried the authored stated
+  measurement and a precomputed comparability judgment. The stated measurement differs from the
+  row-derived field on 24 cases; on 12 it singles out one of several measured quantities or
+  names one absent from the rows, and on the other 12 the difference is wording only. That enriched content is kept as the separate assisted arm **E-hist** (D8), which can
+  never decide H1. H1 additionally requires the same sign under the corrected system prompt, so
+  the system prompt's reference to an `objective` field cannot by itself produce the effect.
 - **E-op** — an enriched rendering that adds a fixed, gold-blind objective sentence. This is a
   *separate intervention*, disclosed as semantic assistance, and it never appears in the
   principal comparison.
@@ -281,10 +306,22 @@ preservation must therefore be inferred from question text, and the arm that pop
 is a separate diagnostic.
 
 **Shortcut learning requires positive evidence.** Poor generalisation is consistent with
-shortcut learning and does not establish it. A1 therefore adds restricted-input baselines
-(question-only, observations-only, metadata-only), single-component ablations, and controlled
-counterfactuals in which the answer-bearing information changes while a candidate shortcut is
-held fixed. The shortcut hypothesis is resolved only by those probes.
+shortcut learning and does not establish it. The v1 probes could not provide that evidence: the
+question-only and objective-only probes contained no observations, yet were scored on exact
+actions that require citing them, so H2 could never be supported. v2 (D7, 140 A0.2 held-out rows
+in 14 families) therefore uses matched full-input controls on both models; scores the
+observations-only and question-only probes only on the fields their input can identify (the
+analysis class, and claims for question-only); and adds an intent-swap counterfactual on both
+models, in which the intent text comes from another family with a different gold class over the
+same number of observations. H2 is supported only if M1 is insensitive to the swapped intent
+(sensitivity upper bound below 0.20) *and* observation structure alone predicts the class above
+the 0.643 majority rate. It is not identifiable unless M1's full-input class accuracy exceeds that
+rate. Restricted-input CPU baselines remain context, not evidence.
+
+**Decoder effects are estimated separately.** H5 (C1 fixes structure but not semantics) now
+estimates the structural effect and a structure-independent semantic effect on their own, claims
+no structural benefit without a structural gain, and never reads a floor, ceiling or
+zero-width bootstrap interval as practical equivalence.
 
 **Equivalence is not the absence of a significant difference.** An interval containing zero does
 not establish equivalence. Contrasts are classified as improvement, degradation, practical
@@ -463,8 +500,10 @@ The repository pins the base revision, the adapter weight digest, the tokenizer 
 inference package set, the decoding constants and every prompt digest. Case manifests and call
 manifests are canonical JSON bound to their own SHA-256. Generation is hash-chained per arm and
 resumable; a resumed run never regenerates a committed condition and drops only an unterminated
-tail. Scoring is a pure function of committed outputs and frozen gold. For A1 no outputs exist
-yet. A0.3 outputs and gold are digest-bound outside Git (Limitation 5), so A0.3 tables cannot be
+tail. Scoring is a pure function of committed outputs and frozen gold; the A1 v2 scorer also
+re-verifies every chain, the frozen model identity, termination and the prompt and request
+digests, and decides only on complete arms with exact frozen case coverage. For A1 no evaluation
+outputs exist yet. A0.3 outputs and gold are digest-bound outside Git (Limitation 5), so A0.3 tables cannot be
 regenerated from this repository alone.
 
 Artifacts that must remain outside Git — base weights, adapter weights, real held-out rows and
