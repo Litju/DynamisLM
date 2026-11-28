@@ -16,8 +16,13 @@ session and verifies exact-target absence on every path, including exceptions.
 Failure policy
 --------------
 A deterministic worker, setup, generation or evidence-harvesting failure aborts the campaign: no
-further session is allocated on the same defect. A normal time-slice interruption that committed
-verified progress is not a failure; it is resumed by the next session from the harvested chains.
+further session is allocated on the same defect. So does an unconfirmed allocation, a
+qualification or upload failure, and a live-envelope breach: any session that ends with an error
+stops the loop. Every allocation request is first appended and fsynced to the durable allocation
+ledger, which bounds the remaining allowance across crashes and relaunches.
+
+A normal time-slice interruption that committed verified progress is not a failure; it is resumed
+by the next session from the harvested chains.
 The distinction is made from the worker's own phase record and from the committed line count, not
 from a wall-clock guess.
 
@@ -125,7 +130,28 @@ ATTEMPT_3 = AttemptRecord(
         "aborts further allocation."
     ),
 )
-CONTINUATION_ATTEMPTS = (ATTEMPT_2, ATTEMPT_3)
+# An interactive T4 created outside the controller to measure the allocation bound. It is a real
+# allocation against the same four-session envelope (the local allocation ledger records it), so
+# omitting it undercounted the consumed allowance by one.
+ATTEMPT_DIAGNOSTIC = AttemptRecord(
+    name="diagnostic-alloc-probe",
+    modeled_cu=0.0,
+    wall_clock_seconds=3.0,
+    sessions=1,
+    generations=0,
+    outcome="INTERACTIVE_DIAGNOSTIC_ALLOCATION",
+    note=(
+        "Interactive T4 created outside the controller to measure the allocation bound, then "
+        "stopped. Recorded as 0.0 CU in the allocation ledger; the controller's own cost rule "
+        "would charge 0.2014 CU. It counts against the session envelope."
+    ),
+)
+CONTINUATION_ATTEMPTS = (ATTEMPT_2, ATTEMPT_DIAGNOSTIC, ATTEMPT_3)
+# Durable allocation ledger. One fsynced line is appended *before* every provider allocation
+# request, so an allocation counts against the envelope even when the controller crashes, is
+# interrupted, or is relaunched with a different --directory/--record. The path is fixed, and an
+# exclusive lock on it prevents concurrent launches.
+LEDGER = WORK / "allocation-ledger.jsonl"
 # A session must fit inside the independent watchdog and inside one exec invocation. 5,200 s per
 # session across 4 sessions is 20,800 s, inside the authorized 21,300 s (5 h 55 min) cap.
 SESSION_SECONDS = 5200
@@ -164,6 +190,20 @@ def digest(path: Path) -> str:
 def model_cost(elapsed: float, rate: float = MAX_RATE_CU_PER_HOUR) -> float:
     """Conservative modelled spend: elapsed time at the authorized ceiling rate plus a reserve."""
     return math.ceil((elapsed * rate / 3600 + RESERVE_CU) * 10000) / 10000
+
+
+def ledger_attempts(path: Path) -> int:
+    """Allocation requests already recorded in the durable ledger (a torn tail still counts)."""
+    if not path.is_file():
+        return 0
+    return sum(1 for line in path.read_text().splitlines() if line.strip())
+
+
+def record_allocation_intent(handle: Any, entry: dict[str, Any]) -> None:
+    """Append and fsync one allocation intent before the provider request is issued."""
+    handle.write(json.dumps(entry, sort_keys=True) + "\n")
+    handle.flush()
+    os.fsync(handle.fileno())
 
 
 def exact_live(snapshot: dict[str, Any], name: str, endpoint: str) -> bool:
@@ -434,6 +474,7 @@ def _run_session(
     observations: list[dict[str, Any]],
     *,
     smoke_done: bool,
+    reserve: Any,
 ) -> dict[str, Any]:
     payload, receipt = build_payload(directory)
     if receipt["planned_generations"] != 1332:
@@ -482,6 +523,8 @@ def _run_session(
     try:
         if not client.watchdog_alive(watchdog):
             raise ControllerError("independent watchdog is unavailable")
+        # The allocation counts against the envelope before the request is issued.
+        reserve(session_index)
         session["attempted"] = True
         try:
             allocated = client.new(NAME)
@@ -601,15 +644,30 @@ def _run_session(
             after=after,
             elapsed_seconds=round(elapsed, 1),
         )
-        if verified and after.get("active_assignment_count") == 0:
+        if session["attempted"]:
+            # An attempted allocation is charged whether or not teardown was verified; an
+            # unverified session is the case that most needs a conservative charge.
             session["modeled_cu"] = model_cost(elapsed)
         if not verified:
             session["defect"] = "TEARDOWN_UNVERIFIED"
     return session
 
 
-def campaign(directory: Path, record_name: str) -> dict[str, Any]:
-    """Run the frozen campaign in as few T4 sessions as the envelope allows."""
+def campaign(directory: Path, record_name: str, ledger_path: Path | None = None) -> dict[str, Any]:
+    """Run the frozen campaign under an exclusive lock on the durable allocation ledger."""
+    import fcntl
+
+    ledger = ledger_path if ledger_path is not None else LEDGER
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    with ledger.open("a") as handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ControllerError("another A1 controller holds the allocation ledger") from exc
+        return _campaign(directory, record_name, ledger, handle)
+
+
+def _campaign(directory: Path, record_name: str, ledger: Path, handle: Any) -> dict[str, Any]:
     directory.mkdir(parents=True, exist_ok=True)
     control_path = directory / record_name
     client = A1Colab()
@@ -651,7 +709,25 @@ def campaign(directory: Path, record_name: str) -> dict[str, Any]:
     # The loop bound must be the *remaining* allowance, never the original maximum: the earlier
     # version restarted the count at one each launch and so could spend four more sessions on top
     # of sessions already spent.
+    # New allocations are counted from the durable ledger, which survives crashes, relaunches and
+    # a different --directory, not from an in-memory loop counter.
+    ledgered = ledger_attempts(ledger)
+    prior_sessions += ledgered
     session_allowance = MAX_SESSIONS - prior_sessions
+
+    def reserve(session_index: int) -> None:
+        record_allocation_intent(
+            handle,
+            {
+                "schema": "DYNAMISLM_A1_ALLOCATION_INTENT_V1",
+                "name": NAME,
+                "session_index": session_index,
+                "record": record_name,
+                "directory": str(directory),
+                "requested_at": time.time(),
+            },
+        )
+
     total_seconds = 0.0
     cumulative_cu = 0.0
     completed = committed_lines()
@@ -676,6 +752,7 @@ def campaign(directory: Path, record_name: str) -> dict[str, Any]:
                 monitor_errors,
                 observations,
                 smoke_done=smoke_complete,
+                reserve=reserve,
             )
             control["sessions"].append(session)
             total_seconds += session.get("elapsed_seconds", 0.0)
@@ -684,9 +761,16 @@ def campaign(directory: Path, record_name: str) -> dict[str, Any]:
             campaign_status = session.get("campaign_status") or {}
             if (campaign_status.get("smoke") or {}).get("present"):
                 smoke_complete = bool((campaign_status.get("smoke") or {}).get("complete"))
-            if session.get("defect"):
-                control["stop_reason"] = session["defect"]
-                control["stop_detail"] = session.get("error")
+            # Only a session that committed verified progress and ended without error may be
+            # followed by another allocation. An allocation, qualification, upload, harvest or
+            # live-envelope failure is not a time-slice interruption and must not be retried.
+            if session.get("defect") or session.get("error") or session.get("monitor_breach"):
+                control["stop_reason"] = (
+                    session.get("defect")
+                    or ("LIVE_ENVELOPE_BREACH" if session.get("monitor_breach") else None)
+                    or "SESSION_FAILED"
+                )
+                control["stop_detail"] = session.get("error") or session.get("monitor_breach")
                 break
             if completed >= planned:
                 control["stop_reason"] = "COMPLETE"
@@ -721,6 +805,8 @@ def campaign(directory: Path, record_name: str) -> dict[str, Any]:
         control["session_allowance"] = {
             "authorized": MAX_SESSIONS,
             "consumed_before_launch": prior_sessions,
+            "ledgered_before_launch": ledgered,
+            "ledger": str(ledger),
             "remaining_at_launch": max(0, session_allowance),
         }
         control["continuation"] = {
@@ -777,7 +863,9 @@ def main() -> int:
         print(json.dumps(_remote_status(A1Colab()), indent=2, sort_keys=True))
         return 0
     control = campaign(args.directory, args.record)
-    return 0 if control.get("target_absent") else 1
+    # Success means the frozen order completed and every session is verified absent. An exhausted
+    # envelope, a defect or a partial run is not success, even when teardown was clean.
+    return 0 if control.get("stop_reason") == "COMPLETE" and control.get("target_absent") else 1
 
 
 if __name__ == "__main__":

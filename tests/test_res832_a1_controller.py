@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from scripts import a02_v3_supervision as supervision
 from scripts import a1_colab
 
 
@@ -228,3 +229,182 @@ def test_historical_attempt_1_is_untouched() -> None:
         "sessions": 4,
         "generations": 0,
     }
+
+
+# --- Durable allocation accounting (RES-832 audit) -------------------------------------------
+#
+# These tests drive the real ``campaign()`` and ``_run_session()`` with a fake provider. They
+# falsify the properties the continuation breach violated: an allocation counts before the
+# request, a failed session never triggers another allocation, the allowance survives relaunch
+# and crash, concurrent launches are refused, and only a completed order exits 0.
+
+
+class _FakeProvider:
+    def __init__(self, ledger: Path, *, allocate: bool = False) -> None:
+        self.ledger = ledger
+        self.allocate = allocate
+        self.requests = 0
+        self.ledger_lines_at_request: list[int] = []
+        self.target_endpoint = ""
+        self.teardown_receipt: dict[str, Any] = {}
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"active_assignment_count": 0, "usage_rate_cu_per_hour": 0, "balance": 100.0}
+
+    def verify_absent(self, name: str, *, allocation_attempted: bool = True) -> bool:
+        return True
+
+    def start_watchdog(self, name: str, receipt: Path) -> object:
+        return object()
+
+    def watchdog_alive(self, watchdog: Any) -> bool:
+        return True
+
+    def finish_watchdog(self, watchdog: Any, verified: bool) -> None:
+        return None
+
+    def new(self, name: str) -> bool:
+        self.requests += 1
+        self.ledger_lines_at_request.append(a1_colab.ledger_attempts(self.ledger))
+        return self.allocate
+
+    def stop(self, name: str) -> bool:
+        return True
+
+
+@pytest.fixture
+def fake_controller(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
+    ledger = tmp_path / "ledger.jsonl"
+    provider = _FakeProvider(ledger)
+    monkeypatch.setattr(a1_colab, "A1Colab", lambda: provider)
+    monkeypatch.setattr(a1_colab, "check_worker", lambda: {"status": "fake"})
+    monkeypatch.setattr(a1_colab, "committed_lines", lambda: 0)
+    monkeypatch.setattr(
+        a1_colab,
+        "build_payload",
+        lambda directory: (tmp_path / "payload.tar", {"planned_generations": 1332}),
+    )
+
+    class _Termination:
+        absent = True
+        attempts: tuple[Any, ...] = ()
+
+    monkeypatch.setattr(
+        supervision, "terminate_until_absent", lambda *args, **kwargs: _Termination()
+    )
+    # A fresh, explicit four-session envelope with no history, so the loop is reachable.
+    monkeypatch.setattr(a1_colab, "CONTINUATION_ATTEMPTS", ())
+    monkeypatch.setattr(a1_colab, "MAX_SESSIONS", 4)
+    return provider, ledger, tmp_path
+
+
+def test_unconfirmed_allocation_is_ledgered_before_the_request_and_never_retried(
+    fake_controller: Any,
+) -> None:
+    provider, ledger, tmp_path = fake_controller
+    control = a1_colab.campaign(tmp_path / "campaign", "control.json", ledger)
+    assert provider.requests == 1, "a failed allocation must not trigger another allocation"
+    assert provider.ledger_lines_at_request == [1], "the intent must be durable before the request"
+    assert control["stop_reason"] == "SESSION_FAILED"
+    assert control["sessions"][0]["modeled_cu"] > 0
+    assert a1_colab.ledger_attempts(ledger) == 1
+
+
+def test_relaunch_counts_ledgered_allocations_against_the_envelope(fake_controller: Any) -> None:
+    provider, ledger, tmp_path = fake_controller
+    for _ in range(6):
+        a1_colab.campaign(tmp_path / "campaign", "control.json", ledger)
+    # A different directory and record name cannot reset the envelope either.
+    control = a1_colab.campaign(tmp_path / "elsewhere", "other.json", ledger)
+    assert provider.requests == 4
+    assert a1_colab.ledger_attempts(ledger) == 4
+    assert control["stop_reason"] == "SESSION_ENVELOPE_EXHAUSTED"
+    assert control["session_allowance"]["remaining_at_launch"] == 0
+
+
+def test_an_interrupted_session_still_counts(
+    fake_controller: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider, ledger, tmp_path = fake_controller
+
+    def interrupted(name: str) -> bool:
+        provider.requests += 1
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(provider, "new", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        a1_colab.campaign(tmp_path / "campaign", "control.json", ledger)
+    assert a1_colab.ledger_attempts(ledger) == 1
+    monkeypatch.setattr(provider, "new", _FakeProvider.new.__get__(provider))
+    control = a1_colab.campaign(tmp_path / "campaign", "control.json", ledger)
+    assert control["session_allowance"]["consumed_before_launch"] == 1
+
+
+def test_a_live_envelope_breach_stops_the_loop(
+    fake_controller: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider, ledger, tmp_path = fake_controller
+    calls: list[int] = []
+
+    def breached(*args: Any, reserve: Any, **kwargs: Any) -> dict[str, Any]:
+        reserve(args[2])
+        calls.append(args[2])
+        return {"monitor_breach": ["live envelope breach"], "elapsed_seconds": 1.0}
+
+    monkeypatch.setattr(a1_colab, "_run_session", breached)
+    control = a1_colab.campaign(tmp_path / "campaign", "control.json", ledger)
+    assert calls == [1]
+    assert control["stop_reason"] == "LIVE_ENVELOPE_BREACH"
+
+
+def test_verified_progress_resumes_within_the_remaining_allowance(
+    fake_controller: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider, ledger, tmp_path = fake_controller
+    calls: list[int] = []
+
+    def partial(*args: Any, reserve: Any, **kwargs: Any) -> dict[str, Any]:
+        reserve(args[2])
+        calls.append(args[2])
+        return {"elapsed_seconds": 1.0, "modeled_cu": 0.25}
+
+    monkeypatch.setattr(a1_colab, "_run_session", partial)
+    control = a1_colab.campaign(tmp_path / "campaign", "control.json", ledger)
+    assert calls == [1, 2, 3, 4]
+    assert control["stop_reason"] == "SESSION_LIMIT"
+    assert a1_colab.ledger_attempts(ledger) == 4
+
+
+def test_a_concurrent_launch_is_refused(fake_controller: Any) -> None:
+    import fcntl
+
+    provider, ledger, tmp_path = fake_controller
+    with ledger.open("a") as held:
+        fcntl.flock(held.fileno(), fcntl.LOCK_EX)
+        with pytest.raises(a1_colab.ControllerError, match="allocation ledger"):
+            a1_colab.campaign(tmp_path / "campaign", "control.json", ledger)
+    assert provider.requests == 0
+
+
+def test_recorded_history_including_the_diagnostic_exhausts_the_envelope() -> None:
+    consumed = sum(row.sessions for row in a1_colab.CONTINUATION_ATTEMPTS)
+    assert consumed == 6, "attempt 2, the interactive diagnostic and attempt 3's four sessions"
+    assert a1_colab.ATTEMPT_DIAGNOSTIC in a1_colab.CONTINUATION_ATTEMPTS
+
+
+def test_only_a_completed_order_exits_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["a1_colab.py", "launch"])
+    for stop_reason, expected in (
+        ("SESSION_ENVELOPE_EXHAUSTED", 1),
+        ("SESSION_FAILED", 1),
+        ("COMPLETE", 0),
+    ):
+        monkeypatch.setattr(
+            a1_colab,
+            "campaign",
+            lambda directory, record, stop_reason=stop_reason: {
+                "stop_reason": stop_reason,
+                "target_absent": True,
+            },
+        )
+        assert a1_colab.main() == expected
