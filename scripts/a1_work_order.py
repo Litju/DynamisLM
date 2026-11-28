@@ -18,6 +18,8 @@ from typing import Any
 from scripts import a02_v3_contract as v3
 
 WORK_ORDER_SCHEMA = "DYNAMISLM_A1_INFERENCE_WORK_ORDER_V1"
+# v2 (RES-832 amendment) carries the same transport contract with visible ids and opaque items.
+WORK_ORDER_SCHEMA_V2 = "DYNAMISLM_A1_INFERENCE_WORK_ORDER_V2"
 SMOKE_SCHEMA = "DYNAMISLM_A1_SMOKE_INPUT_V1"
 # Keys that would leak evaluation material into the transported payload.
 FORBIDDEN_KEYS = frozenset(
@@ -63,7 +65,7 @@ def screen(value: Any, path: str) -> None:
 
 def verify(value: dict[str, Any]) -> dict[str, Any]:
     """Recompute every transported digest. Fails closed on any drift or exposure."""
-    if value.get("schema") != WORK_ORDER_SCHEMA:
+    if value.get("schema") not in (WORK_ORDER_SCHEMA, WORK_ORDER_SCHEMA_V2):
         raise PayloadError("A1 work order schema differs")
     screen(value, "work_order")
     conditions = value.get("conditions")

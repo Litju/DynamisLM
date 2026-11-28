@@ -1,0 +1,337 @@
+"""RES-832 A1 v2 amendment: falsification tests for the design, the seal and final scoring."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from scripts import a02_v3_contract as v3
+from scripts import a1_cases, a1_chain, a1_v2, a1_v2_score, a1_work_order
+from scripts import a1_representation as rep
+from scripts.a03_token_decoder import Grammar
+
+ROOT = Path(__file__).resolve().parents[1]
+# Recorded by the actual v2 CPU smoke (RES-832-v2-cpu-smoke); the seal must reproduce it.
+SMOKE_PROMPT_SHA256 = "586fca55e4d78f140f346f36cd84ac12dbb4cf23350a4d9ac57ed8cda93302c5"
+
+
+@pytest.fixture(scope="module")
+def sealed() -> dict[str, Any]:
+    return a1_v2.load_manifest()
+
+
+@pytest.fixture(scope="module")
+def cases() -> list[dict[str, Any]]:
+    return list(a1_cases.load_manifest()["cases"])
+
+
+# --------------------------------------------------------------------------- preservation
+
+
+def test_v1_seal_and_records_are_preserved() -> None:
+    from scripts import a1_manifest
+
+    assert hashlib.sha256(a1_manifest.SEAL_PATH.read_bytes()).hexdigest() == a1_v2.V1_SEAL_SHA256
+    a1_manifest.load_manifest()  # v1 still re-derives byte-for-byte from its own renderers
+
+
+def test_v1_defect_is_real_and_v2_corrects_it(cases: list[dict[str, Any]]) -> None:
+    request = rep.operational_request(cases[0])
+    v1 = rep.render_messages(request, "S-hist", "0")[-1]["content"]
+    v2 = a1_v2.render_messages(request, "S-hist", "0")[-1]["content"]
+    assert '"id"' not in v1
+    assert '"id":"observation-1"' in v2
+    assert v2 == v3.user_message(request)
+
+
+# --------------------------------------------------------------------------- the seal
+
+
+def test_seal_counts_and_factorial(sealed: dict[str, Any]) -> None:
+    assert sealed["planned_conditions"] == 22
+    assert sealed["planned_generations"] == 1588
+    assert sealed["total_planned_generations"] == 1780
+    principal = [c for c in sealed["conditions"] if c["role"] == "PRINCIPAL_FACTORIAL"]
+    cells = {(c["model"], c["representation"], c["decoder"]) for c in principal}
+    assert cells == {
+        (m, r, d) for m in ("M0", "M1") for r in ("R-hist-eq", "R-op") for d in ("N", "C1")
+    }
+    assert all(len(c["items"]) == 48 and c["system"] == "S-hist" for c in principal)
+    assert sealed["supersedes"]["sha256"] == a1_v2.V1_SEAL_SHA256
+
+
+def test_every_target_request_shows_exactly_the_accepted_ids(sealed: dict[str, Any]) -> None:
+    checked = 0
+    for condition in sealed["conditions"]:
+        for item in condition["items"]:
+            case = a1_v2.case_for(condition, item["case_id"])
+            request = a1_v2.request_for(condition["representation"], case)
+            messages = a1_v2.render_messages(request, condition["system"], condition["fewshot"])
+            shown = a1_v2.visible_ids(request, messages)
+            assert shown == Grammar(request).ids == v3.observation_ids(request)
+            assert len(shown) == item["visible_ids"]
+            assert a1_v2.prompt_sha256(messages) == item["prompt_sha256"]
+            checked += 1
+    assert checked == 1588
+
+
+def test_visible_id_check_refuses_a_mismatch(cases: list[dict[str, Any]]) -> None:
+    request = rep.operational_request(cases[0])
+    with pytest.raises(a1_v2.DesignError):
+        a1_v2.visible_ids(request, rep.render_messages(request, "S-hist", "0"))
+    shown = copy.deepcopy(a1_v2.render_messages(request, "S-hist", "0"))
+    body = v3.json_object(shown[-1]["content"])
+    body[v3.REQUEST_KEY]["observations"][0]["id"] = "observation-9"
+    shown[-1]["content"] = v3.canonical(body)
+    with pytest.raises(a1_v2.DesignError):
+        a1_v2.visible_ids(request, shown)
+
+
+def test_smoke_prompt_is_the_one_actually_executed() -> None:
+    assert a1_v2.smoke_work()["prompt_sha256"] == SMOKE_PROMPT_SHA256
+
+
+# --------------------------------------------------------------------------- H1
+
+
+def test_hist_eq_is_invertible_and_carries_no_authored_hint(cases: list[dict[str, Any]]) -> None:
+    proof = a1_v2.information_equivalence()
+    assert proof["invertible"] == 48
+    for case in cases:
+        hist = a1_v2.equivalent_historical_request(case)
+        assert "comparability_evidence" not in hist
+        assert "stated_measurement" not in json.dumps(hist)
+        assert hist["objective"] == hist["question"] == case["question"]
+    # The authored stated measurement is the enriched content that must stay out of R-hist-eq.
+    differs = [
+        case
+        for case in cases
+        if rep.historical_request(case)["measurement"]
+        != a1_v2.equivalent_historical_request(case)["measurement"]
+    ]
+    assert len(differs) == proof["e_hist_measurement_differs"] > 0
+
+
+def test_recovery_detects_a_non_equivalent_label(cases: list[dict[str, Any]]) -> None:
+    hist = a1_v2.equivalent_historical_request(cases[0])
+    hist["observations"][0]["device"] = "unregistered device"
+    with pytest.raises(KeyError):
+        a1_v2.recover_operational(hist)
+    hist = a1_v2.equivalent_historical_request(cases[0])
+    hist["objective"] = "Report the stated measurement."
+    with pytest.raises(a1_v2.DesignError):
+        a1_v2.recover_operational(hist)
+
+
+def test_enriched_history_is_a_separate_assisted_arm(sealed: dict[str, Any]) -> None:
+    arms = {c["arm"]: c for c in sealed["conditions"]}
+    assert arms["D8-enriched-history"]["representation"] == "E-hist"
+    assert arms["D8-enriched-history"]["role"] == "DIAGNOSTIC_ASSISTED"
+    assert "E-hist" not in json.dumps(a1_v2_score.HYPOTHESES["H1"]["primary"])
+
+
+# --------------------------------------------------------------------------- H2
+
+
+def test_probes_are_identifiable_and_matched() -> None:
+    full = a1_v2.probe_cases("D7-full")
+    question = a1_v2.probe_cases("D7-question-only")
+    swap = a1_v2.probe_cases("D7-intent-swap")
+    assert len(full) == len(question) == 140 and len(swap) == 130
+    assert all(case["request"]["observations"] == [] for case in question)
+    assert "observation_f1" not in a1_v2_score.IDENTIFIABLE["D7-question-only"]
+    assert "exact" not in a1_v2_score.IDENTIFIABLE["D7-observations-only"]
+    by_id = {case["case_id"]: case for case in full}
+    for case in swap:
+        original = by_id[case["case_id"]]
+        assert case["donor"]["analysis_class"] != case["gold"]["analysis_class"]
+        assert case["donor"]["family"] != case["family"]
+        assert case["request"]["observations"] == original["request"]["observations"]
+        assert case["request"]["question"] != original["request"]["question"]
+    excluded = {case["family"] for case in full} - {case["family"] for case in swap}
+    assert excluded == {"MISSING_OBSERVATION"}
+
+
+def test_probe_reference_is_gold_only_and_fixed(sealed: dict[str, Any]) -> None:
+    reference = sealed["probe_reference"]
+    assert reference["majority_class"] == "SCALAR_ABSOLUTE_CHANGE"
+    assert reference["majority_class_rate"] == pytest.approx(90 / 140)
+    assert reference["swap_excluded_no_donor"] == 10
+
+
+# --------------------------------------------------------------------------- work order
+
+
+def test_work_order_is_gold_free_and_opaque(sealed: dict[str, Any]) -> None:
+    order = a1_v2.work_order(None, require_retrospective=False)
+    # D6 is included only where the private RES-774 cohort exists (never in hosted CI).
+    assert order["planned_generations"] == (1780 if order["retrospective_included"] else 1588)
+    text = json.dumps(order)
+    for needle in ("a1-c0", "ABSOLUTE_CHANGE", "d7v2-", "EXECUTABLE", "HAZARD"):
+        assert needle not in text.replace("SCALAR_ABSOLUTE_CHANGE", "")
+    tampered = copy.deepcopy(order)
+    tampered["conditions"][0]["items"][0]["messages"][-1]["content"] += " "
+    with pytest.raises(a1_work_order.PayloadError):
+        a1_work_order.verify(tampered)
+
+
+# --------------------------------------------------------------------------- plan
+
+
+def test_plan_is_frozen_and_refuses_drift(monkeypatch: pytest.MonkeyPatch) -> None:
+    a1_v2_score.load_plan()
+    monkeypatch.setattr(a1_v2_score, "SUBSTANTIVE", 0.10)
+    with pytest.raises(a1_v2_score.ScoringError):
+        a1_v2_score.load_plan()
+
+
+# --------------------------------------------------------------------------- final scoring
+
+
+def _commit(root: Path, condition: dict[str, Any], count: int, **override: Any) -> None:
+    identity = a1_v2_score.expected_identity()
+    path = a1_chain.arm_path(condition["arm"], root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    head = a1_chain.GENESIS
+    for seq, item in enumerate(condition["items"][:count]):
+        ids = [128015, 128012]
+        entry = {
+            "schema": a1_chain.OUTPUT_SCHEMA,
+            "seq": seq,
+            "prev_sha256": head,
+            "arm": condition["arm"],
+            "case_id": item["item_id"],
+            "cluster": item["item_id"],
+            **{key: condition[key] for key in ("role", "model", "decoder", "representation")},
+            "system": condition["system"],
+            "fewshot": condition["fewshot"],
+            "prompt_sha256": item["prompt_sha256"],
+            "request_sha256": item["request_sha256"],
+            "prompt_token_ids": [1, 2, 3],
+            "prompt_tokens": 3,
+            "rendered_prompt_sha256": "0" * 64,
+            "raw_output": "no action",
+            "token_ids": ids,
+            "generation_sha256": v3.sha256(v3.canonical(ids).encode()),
+            "termination": "MODEL_EOS",
+            "identity": {**identity, "device": "cuda"},
+        }
+        entry.update(override)
+        head = a1_chain.append(path, entry)
+
+
+@pytest.fixture(scope="module")
+def principal_arm(sealed: dict[str, Any]) -> dict[str, Any]:
+    return next(c for c in sealed["conditions"] if c["arm"] == "P-M1-R-op-C1")
+
+
+def test_complete_partial_absent(tmp_path: Path, principal_arm: dict[str, Any]) -> None:
+    identity = a1_v2_score.expected_identity()
+    assert a1_v2_score.verify_arm(principal_arm, tmp_path, identity)["status"] == "ABSENT"
+    _commit(tmp_path, principal_arm, 5)
+    assert a1_v2_score.verify_arm(principal_arm, tmp_path, identity)["status"] == "PARTIAL"
+    (tmp_path / f"{principal_arm['arm']}.jsonl").unlink()
+    _commit(tmp_path, principal_arm, 48)
+    result = a1_v2_score.verify_arm(principal_arm, tmp_path, identity)
+    assert result["status"] == "COMPLETE" and result["committed"] == 48
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"termination": "EARLY_STOP"},
+        {"request_sha256": "f" * 64},
+        {"decoder": "N"},
+        {"prompt_tokens": 4},
+        {"generation_sha256": "0" * 64},
+        {"identity": {"model": {"id": "other"}}},
+    ],
+)
+def test_final_scoring_fails_closed(
+    tmp_path: Path, principal_arm: dict[str, Any], override: dict[str, Any]
+) -> None:
+    _commit(tmp_path, principal_arm, 2, **override)
+    with pytest.raises(a1_v2_score.ScoringError):
+        a1_v2_score.verify_arm(principal_arm, tmp_path, a1_v2_score.expected_identity())
+
+
+def test_prompt_digest_drift_breaks_the_chain(
+    tmp_path: Path, principal_arm: dict[str, Any]
+) -> None:
+    _commit(tmp_path, principal_arm, 1, prompt_sha256="e" * 64)
+    with pytest.raises(a1_chain.ChainError):
+        a1_v2_score.verify_arm(principal_arm, tmp_path, a1_v2_score.expected_identity())
+
+
+# --------------------------------------------------------------------------- decision rules
+
+
+def _arm(name: str, values: dict[str, list[int]], status: str = "COMPLETE") -> dict[str, Any]:
+    keys = list(values)
+    rows = []
+    for index in range(len(values[keys[0]])):
+        row = {"case_id": f"c{index}", "cluster": f"k{index // 2}"}
+        row.update({key: values[key][index] for key in keys})
+        rows.append(row)
+    return {"arm": name, "status": status, "rows": rows}
+
+
+def test_h5_requires_structural_gain_and_handles_degenerate_intervals() -> None:
+    n = 48
+    c1 = _arm("P-M1-R-op-C1", {"structured_valid": [1] * n, "semantic_acceptable": [0] * n})
+    native = _arm("P-M1-R-op-N", {"structured_valid": [0] * n, "semantic_acceptable": [0] * n})
+    result = a1_v2_score.decide_h5({"P-M1-R-op-C1": c1, "P-M1-R-op-N": native})
+    assert result["structural"]["degenerate"] and result["structural"]["ci95"] == [1.0, 1.0]
+    assert result["status"] == "STRUCTURE_ONLY_SEMANTIC_FLOOR"  # never practical equivalence
+    same = _arm("P-M1-R-op-N", {"structured_valid": [1] * n, "semantic_acceptable": [0] * n})
+    result = a1_v2_score.decide_h5({"P-M1-R-op-C1": c1, "P-M1-R-op-N": same})
+    assert result["status"] == "NOT_SUPPORTED_NO_STRUCTURAL_GAIN"
+    partial = {**c1, "status": "PARTIAL"}
+    assert a1_v2_score.decide_h5({"P-M1-R-op-C1": partial, "P-M1-R-op-N": native})["status"] == (
+        "NOT_EVALUABLE"
+    )
+
+
+def test_h1_floor_is_not_equivalence() -> None:
+    zero = {"acceptable": [0] * 48}
+    arms = {
+        name: _arm(name, zero)
+        for name in (
+            "P-M1-R-hist-eq-C1",
+            "P-M1-R-op-C1",
+            "D1-corrected-system-hist",
+            "D1-corrected-system",
+        )
+    }
+    assert a1_v2_score.decide_h1(arms)["status"] == "NOT_IDENTIFIABLE_FLOOR_OR_CEILING"
+
+
+def test_h2_constant_predictor_is_not_identifiable() -> None:
+    reference = {"majority_class_rate": 90 / 140}
+    # A model that always predicts the majority class matches the constant floor exactly.
+    pattern = [1] * 9 + [0] * 5
+    full = _arm(
+        "D7-M1-full", {"analysis_class": pattern * 10, "follows_original_class": pattern * 10}
+    )
+    obs = _arm("D7-M1-observations-only", {"analysis_class": pattern * 10})
+    swap = _arm("D7-M1-intent-swap", {"follows_original_class": pattern * 10})
+    arms = {a["arm"]: a for a in (full, obs, swap)}
+    assert a1_v2_score.decide_h2(arms, reference)["status"] == "NOT_IDENTIFIABLE_FULL_INPUT"
+
+
+def test_h2_shortcut_and_rejection_are_reachable() -> None:
+    reference = {"majority_class_rate": 90 / 140}
+    perfect = [1] * 140
+    full = _arm("D7-M1-full", {"analysis_class": perfect, "follows_original_class": perfect})
+    obs = _arm("D7-M1-observations-only", {"analysis_class": perfect})
+    insensitive = _arm("D7-M1-intent-swap", {"follows_original_class": perfect})
+    arms = {a["arm"]: a for a in (full, obs, insensitive)}
+    assert a1_v2_score.decide_h2(arms, reference)["status"] == "SUPPORTED_SHORTCUT"
+    obs_none = _arm("D7-M1-observations-only", {"analysis_class": [1] * 70 + [0] * 70})
+    sensitive = _arm("D7-M1-intent-swap", {"follows_original_class": [0] * 140})
+    arms = {a["arm"]: a for a in (full, obs_none, sensitive)}
+    assert a1_v2_score.decide_h2(arms, reference)["status"] == "REJECTED_INTENT_SENSITIVE"
