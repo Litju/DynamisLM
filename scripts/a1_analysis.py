@@ -456,6 +456,7 @@ def render(analysis: dict[str, Any]) -> str:
     add("CPU baseline results are computed from the frozen cohort and the frozen A0.2 training")
     add("split. Where an arm did not execute, that is stated and the arm is not imputed.")
     add("")
+    _v2_section(add)
     add("## 1. Comparison arms (none executed)")
     add("")
     campaign = analysis.get("campaign", {"available": False})
@@ -1035,6 +1036,189 @@ def render(analysis: dict[str, Any]) -> str:
         "or A2/A3 work was started."
     )
     return "\n".join(lines).rstrip("\n") + "\n"
+
+
+# --------------------------------------------------------------------------- v2 amendment
+
+V2_RECEIPT = ROOT / "reports/a1/v2-cpu-smoke-receipt.json"
+# RES-774 measured T4 inference on this model and runtime: 192 calls, mean 7.87 s per call,
+# 1,594 s run phase and 1,807 s session; the observed T4 rate was 1.24-1.25 CU/h.
+RES774_SECONDS_PER_CALL = 7.87
+RES774_P95_SECONDS_PER_CALL = 9.14
+OBSERVED_RATE_CU_PER_HOUR = 1.25
+CEILING_RATE_CU_PER_HOUR = 1.65
+SESSION_OVERHEAD_SECONDS = 1300  # bootstrap, download, five model loads, smoke, fetch, teardown
+
+
+def v2_compute_estimate(calls: int, m0_calls: int) -> dict[str, float]:
+    """Expected and conservative T4 cost of the sealed v2 order, from RES-774 measurements.
+
+    Conservative: M1 calls at the RES-774 95th percentile, M0 calls at the 128-token cap (decode
+    time scaled from RES-774's 60.2 mean generated tokens).
+    """
+    expected = calls * RES774_SECONDS_PER_CALL + SESSION_OVERHEAD_SECONDS
+    capped = RES774_SECONDS_PER_CALL * 128 / 60.2
+    conservative = (
+        (calls - m0_calls) * RES774_P95_SECONDS_PER_CALL
+        + m0_calls * capped
+        + SESSION_OVERHEAD_SECONDS
+    )
+
+    def cu(seconds: float, rate: float) -> float:
+        return round(seconds / 3600 * rate + 0.20, 2)
+
+    return {
+        "expected_hours": round(expected / 3600, 2),
+        "expected_cu_observed_rate": cu(expected, OBSERVED_RATE_CU_PER_HOUR),
+        "expected_cu_ceiling_rate": cu(expected, CEILING_RATE_CU_PER_HOUR),
+        "conservative_hours": round(conservative / 3600, 2),
+        "conservative_cu_observed_rate": cu(conservative, OBSERVED_RATE_CU_PER_HOUR),
+        "conservative_cu_ceiling_rate": cu(conservative, CEILING_RATE_CU_PER_HOUR),
+    }
+
+
+def _v2_section(add: Any) -> None:
+    from scripts import a1_v2, a1_v2_score
+
+    sealed = a1_v2.load_manifest()
+    plan = a1_v2_score.load_plan()
+    receipt = v3.json_object(V2_RECEIPT.read_text(encoding="utf-8"))
+    conditions = [*sealed["conditions"], *sealed["retrospective"]["conditions"]]
+    add("## 0. A1 v2 amendment (prospective, frozen, not executed)")
+    add("")
+    add(
+        "**v1 is not valid for inference.** Its renderer serialised the raw request, so none of "
+        "the 1,332 sealed v1 prompts showed the model the `observation-N` identifiers that the "
+        "system prompt, the C1 grammar and the scorer require. A0.2 training, the deployed path "
+        "and RES-774 all showed them. The v1 seal, renderers and execution records are preserved "
+        "unchanged. No v1 or v2 evaluation generation exists."
+    )
+    add("")
+    add(
+        f"The v2 call manifest (`call-manifest-v2.json`, sha256 "
+        f"`{v3.sha256(a1_v2.SEAL_PATH.read_bytes())}`) and the analysis plan "
+        f"(`analysis-plan-v2.json`, sha256 `{v3.sha256(a1_v2.PLAN_PATH.read_bytes())}`) were "
+        "frozen before any v2 model call. Every target prompt is rendered through the canonical "
+        "V3 renderer and is checked to show exactly the identifiers the decoder and scorer accept."
+    )
+    add("")
+    add("### 0.1 Exact v2 manifest")
+    add("")
+    add("| Arm | Role | Model | Representation | Decoder | System | Shots | Calls |")
+    add("| --- | --- | --- | --- | --- | --- | --- | ---: |")
+    for entry in conditions:
+        add(
+            f"| `{entry['arm']}` | {entry['role']} | {entry['model']} | "
+            f"`{entry['representation']}` | {entry['decoder']} | {entry['system']} | "
+            f"{entry['fewshot']} | {len(entry['items'])} |"
+        )
+    total = sum(len(entry["items"]) for entry in conditions)
+    add(f"| **total** | | | | | | | **{total}** |")
+    add("")
+    proof = sealed["information_equivalence"]
+    reference = sealed["probe_reference"]
+    add(
+        f"Amended call count: v1 sealed 1,332; v2 seals {total}. The principal factorial (384) "
+        f"and D1-D5 (336) are unchanged in size. D8 (48) separates the enriched v1 history "
+        f"content from H1. D7 grows from 420 to {total - 384 - 384 - 192}: matched full-input "
+        f"controls on M1 and M0 and an intent-swap counterfactual on both models are added; the "
+        f"separate objective-only probe is folded into question-only, which carries both intent "
+        f"texts. D6 is unchanged (192). The 48-case "
+        f"cohort is reused unchanged. `R-hist-eq` inverts to `R-op` on {proof['invertible']} of "
+        f"{proof['cases']} cases; the v1 history differs from it on "
+        f"{proof['e_hist_measurement_differs']} cases through the authored stated measurement. "
+        f"{reference['swap_excluded_no_donor']} single-observation held-out items have no "
+        f"admissible swap donor and are excluded from the swap arms only."
+    )
+    add("")
+    add("### 0.2 Scientific comparison matrix")
+    add("")
+    add("| Hypothesis | Decisive contrast | Required evidence | Never decides it |")
+    add("| --- | --- | --- | --- |")
+    h1 = plan["hypotheses"]["H1"]
+    h2 = plan["hypotheses"]["H2"]
+    h5 = plan["hypotheses"]["H5"]
+    add(
+        f"| H1 representation | `{h1['primary'][0]}` - `{h1['primary'][1]}` (acceptable) | "
+        f"LB > 0, point >= {plan['substantive_effect']:.2f}, and the S-corrected contrast "
+        f"`{h1['robustness'][0]}` - `{h1['robustness'][1]}` > 0 | D8 enriched history "
+        f"(semantic assistance), M0 contrast |"
+    )
+    add(
+        f"| H2 shortcut | intent sensitivity `{h2['swap'][0]}` vs `{h2['swap'][1]}`; "
+        f"`{h2['observations_only']}` class accuracy minus the majority rate "
+        f"{reference['majority_class_rate']:.3f} | full-input class LB above the majority rate; "
+        f"sensitivity UB < {plan['intent_sensitivity_floor']:.2f} and excess LB > 0 | "
+        f"observation ids or exact action on probes without observations |"
+    )
+    add(
+        f"| H5 decoder | structural `{h5['structural'][0]}` - `{h5['structural'][1]}`; "
+        f"semantic (structure-independent) on the same pair | a structural gain first; "
+        f"semantic CI inside +/-{plan['equivalence_margin']:.2f} or UB <= 0 | a floor or "
+        f"ceiling read as equivalence |"
+    )
+    add("")
+    add(
+        "Decisions use only COMPLETE arms with exact frozen case coverage, after the final scorer "
+        "has verified every chain, the frozen model identity, termination and the prompt and "
+        "request digests. A degenerate (zero-width) bootstrap interval is judged from the exact "
+        "cluster values."
+    )
+    add("")
+    add("### 0.3 Development-only CPU smoke (actual inference)")
+    add("")
+    add(
+        "Four development-only generations on the sealed v2 smoke prompt, real SmolLM3-3B "
+        "weights, the real step-510 PEFT adapter and both decoders, on a local CPU. Disclosed "
+        f"deviation: torch `{receipt['deviation']['installed']}` instead of the pinned "
+        f"`{receipt['deviation']['runtime_torch_expected']}` build label. Not an A1 observation."
+    )
+    add("")
+    add("| Model | Decoder | Termination | Tokens | Seconds | Parse | Cited ids |")
+    add("| --- | --- | --- | ---: | ---: | --- | --- |")
+    for row in receipt["receipts"]:
+        cited = ", ".join(row["cited_ids"] or [])
+        add(
+            f"| {row['model']} | {row['decoder']} | {row['termination']} | {row['n_tokens']} | "
+            f"{row['seconds']:.1f} | {row['parse_status']} | {cited} |"
+        )
+    add("")
+    resources = receipt["resources"]
+    parity = receipt["d6_parity"]
+    add(
+        f"Visible ids: {', '.join(receipt['visible_ids'])}. Distinct outputs: "
+        f"{receipt['distinct_outputs']}; adapter state checks: {receipt['adapter_checks']}, "
+        f"restored: {receipt['adapter_state_after']}. Model load {resources['setup_seconds']} s, "
+        f"mean {resources['mean_seconds_per_call']:.1f} s per call, peak RSS "
+        f"{resources['peak_rss_kbytes'] / 1e6:.1f} GB, wall clock {resources['wall_clock']}."
+    )
+    add("")
+    add(
+        f"D6 parity (tokenizer level): {parity['rendered_prompt_digest_equal_res774']} of "
+        f"{parity['items']} v2 D6 prompts reproduce the rendered-prompt digest of every RES-774 "
+        f"receipt, and {parity['messages_equal_deployed_builder']} equal the deployed message "
+        f"builder. Every v2 prompt is within the {receipt['prompt_tokens']['bound']}-token bound "
+        f"(maximum {receipt['prompt_tokens']['max']} over {receipt['prompt_tokens']['items']} "
+        "prompts)."
+    )
+    add("")
+    m0_calls = sum(len(entry["items"]) for entry in conditions if entry["model"] == "M0")
+    estimate = v2_compute_estimate(total, m0_calls)
+    add("### 0.4 Compute estimate for the actual experiment")
+    add("")
+    add(
+        f"From RES-774's measured T4 inference ({RES774_SECONDS_PER_CALL} s mean and "
+        f"{RES774_P95_SECONDS_PER_CALL} s 95th percentile per call, same model, adapter, runtime "
+        f"and prompt size): {total} calls take about {estimate['expected_hours']} h including "
+        f"{SESSION_OVERHEAD_SECONDS} s of session overhead, i.e. "
+        f"{estimate['expected_cu_observed_rate']} CU at the observed "
+        f"{OBSERVED_RATE_CU_PER_HOUR} CU/h or {estimate['expected_cu_ceiling_rate']} CU at the "
+        f"{CEILING_RATE_CU_PER_HOUR} CU/h ceiling. Conservatively ({m0_calls} M0 calls at the "
+        f"128-token cap, M1 calls at the 95th percentile): {estimate['conservative_hours']} h, "
+        f"{estimate['conservative_cu_observed_rate']}-{estimate['conservative_cu_ceiling_rate']} "
+        "CU. No GPU allocation is authorized by this report."
+    )
+    add("")
 
 
 def _contrast_table(add: Any, analysis: dict[str, Any], names: tuple[str, ...]) -> None:

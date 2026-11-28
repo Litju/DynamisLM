@@ -5,6 +5,73 @@ modified. Model-arm results are computed from committed generations and frozen g
 CPU baseline results are computed from the frozen cohort and the frozen A0.2 training
 split. Where an arm did not execute, that is stated and the arm is not imputed.
 
+## 0. A1 v2 amendment (prospective, frozen, not executed)
+
+**v1 is not valid for inference.** Its renderer serialised the raw request, so none of the 1,332 sealed v1 prompts showed the model the `observation-N` identifiers that the system prompt, the C1 grammar and the scorer require. A0.2 training, the deployed path and RES-774 all showed them. The v1 seal, renderers and execution records are preserved unchanged. No v1 or v2 evaluation generation exists.
+
+The v2 call manifest (`call-manifest-v2.json`, sha256 `c775acadc2ab0480bc273803f16f61d82afa233ee35ef7cf754d86c243856822`) and the analysis plan (`analysis-plan-v2.json`, sha256 `d4dfc89b110603d6687814562c79c7e81fbb425c2ba524ca2e7b81a81f7832e1`) were frozen before any v2 model call. Every target prompt is rendered through the canonical V3 renderer and is checked to show exactly the identifiers the decoder and scorer accept.
+
+### 0.1 Exact v2 manifest
+
+| Arm | Role | Model | Representation | Decoder | System | Shots | Calls |
+| --- | --- | --- | --- | --- | --- | --- | ---: |
+| `P-M0-R-hist-eq-N` | PRINCIPAL_FACTORIAL | M0 | `R-hist-eq` | N | S-hist | 0 | 48 |
+| `P-M0-R-hist-eq-C1` | PRINCIPAL_FACTORIAL | M0 | `R-hist-eq` | C1 | S-hist | 0 | 48 |
+| `P-M0-R-op-N` | PRINCIPAL_FACTORIAL | M0 | `R-op` | N | S-hist | 0 | 48 |
+| `P-M0-R-op-C1` | PRINCIPAL_FACTORIAL | M0 | `R-op` | C1 | S-hist | 0 | 48 |
+| `P-M1-R-hist-eq-N` | PRINCIPAL_FACTORIAL | M1 | `R-hist-eq` | N | S-hist | 0 | 48 |
+| `P-M1-R-hist-eq-C1` | PRINCIPAL_FACTORIAL | M1 | `R-hist-eq` | C1 | S-hist | 0 | 48 |
+| `P-M1-R-op-N` | PRINCIPAL_FACTORIAL | M1 | `R-op` | N | S-hist | 0 | 48 |
+| `P-M1-R-op-C1` | PRINCIPAL_FACTORIAL | M1 | `R-op` | C1 | S-hist | 0 | 48 |
+| `D1-corrected-system` | DIAGNOSTIC | M1 | `R-op` | C1 | S-corrected | 0 | 48 |
+| `D1-corrected-system-hist` | DIAGNOSTIC | M1 | `R-hist-eq` | C1 | S-corrected | 0 | 48 |
+| `D2-enriched-objective` | DIAGNOSTIC_ASSISTED | M1 | `E-op` | C1 | S-hist | 0 | 48 |
+| `D3-constant-claims` | DIAGNOSTIC | M1 | `D3-constant-claims` | C1 | S-hist | 0 | 48 |
+| `D4-human-labels` | DIAGNOSTIC | M1 | `D4-human` | C1 | S-hist | 0 | 48 |
+| `D5-three-shot` | DIAGNOSTIC_FEWSHOT | M1 | `R-op` | C1 | S-hist | 3 | 48 |
+| `D5-three-shot-m0` | DIAGNOSTIC_FEWSHOT | M0 | `R-op` | C1 | S-hist | 3 | 48 |
+| `D8-enriched-history` | DIAGNOSTIC_ASSISTED | M1 | `E-hist` | C1 | S-hist | 0 | 48 |
+| `D7-M1-full` | SHORTCUT_PROBE | M1 | `D7-full` | C1 | S-hist | 0 | 140 |
+| `D7-M0-full` | SHORTCUT_PROBE | M0 | `D7-full` | C1 | S-hist | 0 | 140 |
+| `D7-M1-observations-only` | SHORTCUT_PROBE | M1 | `D7-observations-only` | C1 | S-hist | 0 | 140 |
+| `D7-M1-question-only` | SHORTCUT_PROBE | M1 | `D7-question-only` | C1 | S-hist | 0 | 140 |
+| `D7-M1-intent-swap` | SHORTCUT_PROBE | M1 | `D7-intent-swap` | C1 | S-hist | 0 | 130 |
+| `D7-M0-intent-swap` | SHORTCUT_PROBE | M0 | `D7-intent-swap` | C1 | S-hist | 0 | 130 |
+| `D6-M0-N` | RETROSPECTIVE_NOT_FINAL_EVIDENCE | M0 | `D6-retrospective` | N | S-hist | 0 | 96 |
+| `D6-M0-C1` | RETROSPECTIVE_NOT_FINAL_EVIDENCE | M0 | `D6-retrospective` | C1 | S-hist | 0 | 96 |
+| **total** | | | | | | | **1780** |
+
+Amended call count: v1 sealed 1,332; v2 seals 1780. The principal factorial (384) and D1-D5 (336) are unchanged in size. D8 (48) separates the enriched v1 history content from H1. D7 grows from 420 to 820: matched full-input controls on M1 and M0 and an intent-swap counterfactual on both models are added; the separate objective-only probe is folded into question-only, which carries both intent texts. D6 is unchanged (192). The 48-case cohort is reused unchanged. `R-hist-eq` inverts to `R-op` on 48 of 48 cases; the v1 history differs from it on 24 cases through the authored stated measurement. 10 single-observation held-out items have no admissible swap donor and are excluded from the swap arms only.
+
+### 0.2 Scientific comparison matrix
+
+| Hypothesis | Decisive contrast | Required evidence | Never decides it |
+| --- | --- | --- | --- |
+| H1 representation | `P-M1-R-hist-eq-C1` - `P-M1-R-op-C1` (acceptable) | LB > 0, point >= 0.20, and the S-corrected contrast `D1-corrected-system-hist` - `D1-corrected-system` > 0 | D8 enriched history (semantic assistance), M0 contrast |
+| H2 shortcut | intent sensitivity `D7-M1-full` vs `D7-M1-intent-swap`; `D7-M1-observations-only` class accuracy minus the majority rate 0.643 | full-input class LB above the majority rate; sensitivity UB < 0.20 and excess LB > 0 | observation ids or exact action on probes without observations |
+| H5 decoder | structural `P-M1-R-op-C1` - `P-M1-R-op-N`; semantic (structure-independent) on the same pair | a structural gain first; semantic CI inside +/-0.15 or UB <= 0 | a floor or ceiling read as equivalence |
+
+Decisions use only COMPLETE arms with exact frozen case coverage, after the final scorer has verified every chain, the frozen model identity, termination and the prompt and request digests. A degenerate (zero-width) bootstrap interval is judged from the exact cluster values.
+
+### 0.3 Development-only CPU smoke (actual inference)
+
+Four development-only generations on the sealed v2 smoke prompt, real SmolLM3-3B weights, the real step-510 PEFT adapter and both decoders, on a local CPU. Disclosed deviation: torch `2.14.1+cpu` instead of the pinned `2.14.1+cu130` build label. Not an A1 observation.
+
+| Model | Decoder | Termination | Tokens | Seconds | Parse | Cited ids |
+| --- | --- | --- | ---: | ---: | --- | --- |
+| M0 | N | MODEL_EOS | 61 | 349.8 | PARSED | observation-1, observation-2 |
+| M0 | C1 | MODEL_EOS | 54 | 181.8 | PARSED | observation-1, observation-2 |
+| M1 | N | MODEL_EOS | 55 | 189.8 | PARSED | observation-1, observation-2 |
+| M1 | C1 | MODEL_EOS | 55 | 229.0 | PARSED | observation-1, observation-2 |
+
+Visible ids: observation-1, observation-2. Distinct outputs: 3; adapter state checks: 16, restored: True. Model load 64.8 s, mean 237.4 s per call, peak RSS 15.0 GB, wall clock 16:32.15.
+
+D6 parity (tokenizer level): 96 of 96 v2 D6 prompts reproduce the rendered-prompt digest of every RES-774 receipt, and 96 equal the deployed message builder. Every v2 prompt is within the 4096-token bound (maximum 2719 over 1780 prompts).
+
+### 0.4 Compute estimate for the actual experiment
+
+From RES-774's measured T4 inference (7.87 s mean and 9.14 s 95th percentile per call, same model, adapter, runtime and prompt size): 1780 calls take about 4.25 h including 1300 s of session overhead, i.e. 5.52 CU at the observed 1.25 CU/h or 7.22 CU at the 1.65 CU/h ceiling. Conservatively (702 M0 calls at the 128-token cap, M1 calls at the 95th percentile): 6.36 h, 8.15-10.7 CU. No GPU allocation is authorized by this report.
+
 ## 1. Comparison arms (none executed)
 
 ### 1.1 Attempt 1 - infrastructure failure (historical record)

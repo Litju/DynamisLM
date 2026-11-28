@@ -335,3 +335,31 @@ def test_h2_shortcut_and_rejection_are_reachable() -> None:
     sensitive = _arm("D7-M1-intent-swap", {"follows_original_class": [0] * 140})
     arms = {a["arm"]: a for a in (full, obs_none, sensitive)}
     assert a1_v2_score.decide_h2(arms, reference)["status"] == "REJECTED_INTENT_SENSITIVE"
+
+
+# --------------------------------------------------------------------------- execution receipt
+
+
+def test_cpu_smoke_receipt_binds_the_sealed_v2_prompt() -> None:
+    receipt = v3.json_object((ROOT / "reports/a1/v2-cpu-smoke-receipt.json").read_text())
+    smoke = a1_v2.smoke_work()
+    assert receipt["source"]["smoke_prompt_sha256"] == smoke["prompt_sha256"]
+    assert receipt["source"]["call_manifest_sha256"] == v3.sha256(a1_v2.SEAL_PATH.read_bytes())
+    assert receipt["visible_ids"] == v3.observation_ids(smoke["request"])
+    arms = {(row["model"], row["decoder"]) for row in receipt["receipts"]}
+    assert arms == {(m, d) for m in ("M0", "M1") for d in ("N", "C1")}
+    for row in receipt["receipts"]:
+        assert row["termination"] in a1_v2.TERMINATIONS
+        assert set(row["cited_ids"] or []) <= set(receipt["visible_ids"])
+    assert receipt["adapter_state_after"] is True
+    assert receipt["prompt_tokens"]["items"] == 1780
+    assert receipt["prompt_tokens"]["max"] <= receipt["prompt_tokens"]["bound"]
+    assert receipt["d6_parity"]["rendered_prompt_digest_equal_res774"] == 96
+
+
+def test_compute_estimate_is_derived_from_the_seal() -> None:
+    from scripts import a1_analysis
+
+    estimate = a1_analysis.v2_compute_estimate(1780, 702)
+    assert estimate["expected_hours"] == pytest.approx((1780 * 7.87 + 1300) / 3600, abs=0.01)
+    assert estimate["conservative_cu_ceiling_rate"] <= 11.0  # within the earlier 11 CU cap
