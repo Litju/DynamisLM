@@ -5,29 +5,29 @@ modified. Model-arm results are computed from committed generations and frozen g
 CPU baseline results are computed from the frozen cohort and the frozen A0.2 training
 split. Where an arm did not execute, that is stated and the arm is not imputed.
 
-## 1. Executed comparison arms
+## 1. Comparison arms (none executed)
 
 ### 1.1 Attempt 1 - infrastructure failure (historical record)
 
 Stop reason `SESSION_LIMIT`. 4 of 4 sessions, 272.3 s wall clock, 0.9250 CU modelled, 0 completed generations. Exact-target absence verified after every session: [True, True, True, True].
 
-Attempt 1 failed at the controller entrypoint before any inference: the phase was passed in the environment while the worker required a positional argument. It is preserved unchanged as an execution record and is not a scientific result.
+Attempt 1 failed at the worker entrypoint before any inference. The recorded bootstrap output of every session shows argparse rejecting the IPython kernel's own argv (`invalid choice: '.../kernel-<id>.json'`): `colab exec --file` runs the file inside a live kernel, so `sys.argv` is the kernel's, not empty. The contemporaneous diagnosis (phase in the environment, worker requiring a positional argument) did not match the recorded output, and the repair built on it did not prevent the same failure in attempt 3 (independent audit). Attempt 1 is preserved unchanged as an execution record and is not a scientific result.
 
 ### 1.2 Continuation allocations
 
-Stop reason `SESSION_LIMIT`. 4 sessions allocated in the final launch, 532.1 s wall clock in that launch, 0 of 1332 frozen generations committed. That launch was bounded at four sessions and spent all four on the same reproducible entrypoint defect, because the loop bound was the original maximum instead of the remaining allowance. Every allocation is itemised in Section 1.3 and totalled in Section 14.
+Stop reason `SESSION_LIMIT`. 4 sessions allocated in the final launch, 532.1 s wall clock in that launch, 0 of 1332 frozen generations committed. That launch was bounded at four sessions. Its first allocation was not confirmed; because a non-defect failure did not stop the loop, the controller allocated again, and the next three sessions bound an endpoint and exited on the kernel-argv defect. Every allocation is itemised in Section 1.3 and totalled in Section 14.
 
 Continuation total: 5 controller sessions, 692.1 s, 1.0441 CU modelled. Attempt 1 is preserved separately at 0.9250 CU and 272.3 s.
 
 The first continuation attempt is recorded as `ALLOCATION_TRANSPORT_TIMEOUT`: Stopped in the allocation command before any target endpoint was bound or any payload was uploaded. The provider reported no active session or assignment afterwards and the balance was unchanged. Repairs: the allocation bound widens to 420 s, and an unsent allocation is now verified by reserved-name absence instead of an endpoint that never existed.
 
-The second continuation attempt is recorded in the allocation ledger below as four sessions that reached the remote and ran the bootstrap phase without producing a generation.
+The second continuation attempt is recorded in the allocation ledger below as four allocations: one not confirmed, and three that reached the remote and ran the bootstrap phase without producing a generation.
 
-**No model comparison generation was produced by any continuation allocation.** Attempt 2 stopped inside the allocation command before an endpoint was bound. Attempt 3 allocated four T4 sessions; every session reached the remote and ran the bootstrap phase, but the worker exited at argument parsing inside the IPython kernel and no payload phase ran. The defect, its deterministic reproduction and the pre-allocation self-test that now covers the real kernel invocation are recorded in the branch history.
+**No model comparison generation was produced by any continuation allocation.** Attempt 2 stopped inside the allocation command before an endpoint was bound. Attempt 3 requested four T4 sessions; the first allocation was not confirmed, and the other three reached the remote and ran the bootstrap phase, but the worker exited at argument parsing inside the IPython kernel and no payload phase ran. The defect, its deterministic reproduction and the pre-allocation self-test that now covers the real kernel invocation are recorded in the branch history.
 
 ### 1.3 Envelope breach disclosure
 
-The continuation authorization allowed **4 additional sessions**. The mechanical allocation ledger records **6 T4 allocations**, of which 4 bound an endpoint. The session ceiling was therefore **exceeded by 2**, and the campaign is reported as a genuine bounded experimental limitation rather than as an authorized completion.
+The continuation authorization allowed **4 additional sessions**. The allocation ledger (entered into the local control record after the launch; the controller did not write it) records **6 T4 allocations**, of which 4 bound an endpoint. The session ceiling was therefore **exceeded by 2**, and the campaign is reported as a genuine bounded experimental limitation rather than as an authorized completion.
 
 | Allocation | Endpoint | Seconds | Modelled CU | Generations | Outcome |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -39,7 +39,7 @@ The continuation authorization allowed **4 additional sessions**. The mechanical
 | `attempt-3/session-4` | True | 102.2 | 0.2469 | 0 | bootstrap ran; worker exited on the kernel-argv defect |
 | **total** | | **695.1** | **1.0441** | **0** | |
 
-The cause is an accounting defect in the controller, not a scientific choice: the loop bound was the original maximum session count rather than the remaining allowance, so each launch restarted the count. The loop now subtracts consumed sessions, an exhausted envelope allocates nothing, and a test pins that the recorded attempts already exhaust the allowance. The CU ceiling (1.0441 of 11.0 modelled) and the wall-clock ceiling (692.1 of 21300 s recorded by the controller, 695.1 s including the interactive diagnostic allocation) were **not** exceeded.
+The controller itself recorded 5 continuation sessions; the sixth is the interactive diagnostic allocation made outside it. The breach has three controller causes, not a scientific choice: the loop bound restarted at the original maximum each launch; a non-defect failure (here an unconfirmed allocation) let the loop allocate the next session; and nothing was recorded before an allocation request. The first PR #76 repair only subtracted hard-coded attempt constants, which also omitted the diagnostic allocation. The audited repair appends and fsyncs every allocation intent to a locked, durable ledger before the request, derives the allowance from it, and stops the loop on any failed session. The CU ceiling (1.0441 of 11.0 modelled) and the wall-clock ceiling (692.1 of 21300 s recorded by the controller, 695.1 s including the interactive diagnostic allocation) were **not** exceeded.
 No further allocation is performed by this work. Any further attempt requires a new owner authorization naming a fresh session allowance, and it must not be read as authorized by this report.
 
 Planned: **20 conditions / 1332 generations**. Completed: **0 conditions / 0 generations**.
@@ -169,13 +169,13 @@ The rule-based baseline is a fixed keyword map, not a learned system. Its correc
 
 **This is not evidence about the language model.** A rule baseline that binds some observations from question text says nothing about whether observation binding causes the adapted model's failure. That question is answered only by the model arms, and it is left unresolved while they are unexecuted.
 
-Restricted-input baselines are identical across the three single components (0.292), because the rule-based reader cannot name an observation without the observation rows and cannot name an analysis without the question. These arms are therefore a floor, not a shortcut estimate. They are reported because the A2 audit needs the same instrument, and because a single-component floor at this level is the reference a corrected audit must exceed to be informative.
+Restricted-input baselines are identical across the three single components (0.292), because each restricted reader returns no action for every case: the rule cannot propose an action without observation rows, and the question-only projection has none. The shared value is the cohort's no-action base rate (14 of 48 gold actions are NONE). These arms are a constant always-abstain predictor, not an information-limited reader and not a shortcut estimate, so they are not a usable reference for the A2 shortcut audit as implemented.
 
 ## 11. Recommended A2 dataset intervention
 
 The recommendation below is derived from the executed CPU evidence and the A0 factual record only. It does **not** depend on the A1 factorial, which did not execute in any allocation, and it is explicitly provisional pending a factorial that actually runs. Because no model-arm result exists, this is a stated research direction, not a confirmatory finding.
 
-1. **Render training in the deployed request form as the primary arm.** The rule-based baseline shows that analysis-family recognition is comparatively easy (0.854) while observation binding is hard (0.625). The intervention with the largest expected effect is therefore supervision that exercises binding, not supervision that repeats family labels.
+1. **Render training in the deployed request form as the primary arm.** The rule-based baseline shows that analysis-family recognition is comparatively easy (0.854) while observation binding is hard (0.625 observation-reference F1, which scores a correct no-action prediction as perfect; 0.588 over the 34 actionable cases). That is a property of a keyword rule, so it suggests, as a hypothesis for A2, that supervision exercising binding may matter more than supervision that repeats family labels; no intervention effect has been measured.
 
 2. **Make observation selection the primary supervised decision.** At least half of the training rows should require choosing a subset or a specific pair from 3-6 candidate observations with distractors of the same and different measurement, so the target cannot be produced by selecting every matching row.
 
@@ -199,11 +199,11 @@ Provisional. The A1 factorial that would justify this did not execute:
 
 ## 13a. Established experimental limitation
 
-This campaign did not produce interpretable evidence about why the step-510 model fails. The limitation is execution, not design: the frozen cohort, conditions, digests, gold and hypotheses are intact, and the repaired execution path is covered by deterministic contract tests, but no generation was ever produced on a GPU. Three distinct infrastructure defects were found and repaired in sequence, and the continuation's session allowance was exhausted before a fourth attempt could exercise the repaired path.
+This campaign did not produce interpretable evidence about why the step-510 model fails. No generation was ever produced on a GPU. The campaigns failed on infrastructure defects, and the continuation exceeded its session allowance by 2 (Section 1.3), so no further attempt was authorized. These are execution failures; they are not evidence for or against any hypothesis.
 
 The honest statement of scientific status is therefore: **the frozen model comparisons have not executed.** No adaptation, representation, decoder, interaction, counterfactual-sensitivity or cluster-aware model estimate exists, and none is reported. The CPU baselines are real executed evidence about a fixed rule system, not about a language model.
 
-A future attempt needs only a fresh session allowance. The remaining risk is low and specific: the payload verification, smoke wiring and generation loop have been exercised end to end with a stub backend over all 1,332 frozen calls, and with the real tokenizer over all 1,332 preserved messages, so the first remaining unknown is the actual T4 model load and decode.
+**Pre-inference design defect (independent audit).** The frozen design is not executable as sealed. `a1_representation.render_messages` serialises the raw request instead of `a02_v3_contract.visible_request`, so none of the 1,332 sealed prompts (and not the smoke prompt) shows the `observation-N` identifiers that the system prompt requires the model to copy, that A0.2 training and the deployed path always showed, and that the C1 grammar and the scorer enumerate. Every observation-binding measure, and therefore H1, H5, D6 and D7, would be confounded by this. Inference on the v1 seal is not valid. The v1 seal and digests are preserved unchanged as the original design. A versioned v2 amendment that renders every request through `visible_request`, re-seals the digests and states the change must be frozen and reviewed before any model call. The audit also records, for that review, that R-hist adds authored and derived fields (`stated_measurement`, precomputed comparability judgments) that R-op lacks, so H1 as specified estimates a package effect, and that H2 as implemented cannot be identified: the question-only and objective-only probes cannot cite observations, so they score zero by construction.
 
 ## 14. Compute consumption and teardown
 
@@ -211,7 +211,7 @@ A future attempt needs only a fresh session allowance. The remaining risk is low
 
 **Continuation.** 5 controller sessions plus one interactive diagnostic allocation used only to measure the allocation bound, i.e. **6 T4 allocations** in total, 692.1 s of controller wall clock, 1.0441 CU modelled. Exact-target absence was verified after every session that bound an endpoint: [True, True, True, True].
 
-**Combined totals.** 4 historical sessions plus every allocation in the mechanical ledger, 10 allocations in total, 967.4 s of recorded wall clock, 1.9691 CU modelled, 0 generations. The displayed balance was unchanged at 0.00 CU because the provider charges on a settlement schedule that had not been applied when the record was written; the modelled figure is the conservative bound.
+**Combined totals.** 4 historical sessions plus every allocation in the mechanical ledger, 10 allocations in total, 967.4 s of recorded wall clock, 1.9691 CU modelled, 0 generations. The displayed balance changed by 0.01 CU in attempt 1 and by 0.00 CU in the continuation, at 0.01 CU display resolution; the record does not establish why. The modelled figure is used as the bound. It records attempt 2 and the diagnostic allocation at 0.0 CU; the controller's own cost rule would charge them 0.2734 and 0.2014 CU, giving 2.4439 CU.
 
 **Envelope.** The authorized continuation allowed 4 additional sessions at most 11.0 CU and 5 h 55 min. The six T4 allocations exceeded the session ceiling by 2, disclosed in Section 1.3. The CU ceiling (1.0441 of 11.0 modelled) and the wall-clock ceiling (692.1 of 21,300 s) were not exceeded.
 

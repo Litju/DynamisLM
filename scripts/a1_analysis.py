@@ -456,7 +456,7 @@ def render(analysis: dict[str, Any]) -> str:
     add("CPU baseline results are computed from the frozen cohort and the frozen A0.2 training")
     add("split. Where an arm did not execute, that is stated and the arm is not imputed.")
     add("")
-    add("## 1. Executed comparison arms")
+    add("## 1. Comparison arms (none executed)")
     add("")
     campaign = analysis.get("campaign", {"available": False})
     if campaign.get("available"):
@@ -477,9 +477,15 @@ def render(analysis: dict[str, Any]) -> str:
             )
             add("")
             add(
-                "Attempt 1 failed at the controller entrypoint before any inference: the phase "
-                "was passed in the environment while the worker required a positional argument. "
-                "It is preserved unchanged as an execution record and is not a scientific result."
+                "Attempt 1 failed at the worker entrypoint before any inference. The recorded "
+                "bootstrap output of every session shows argparse rejecting the IPython kernel's "
+                "own argv (`invalid choice: '.../kernel-<id>.json'`): `colab exec --file` runs "
+                "the file inside a live kernel, so `sys.argv` is the kernel's, not empty. The "
+                "contemporaneous diagnosis (phase in the environment, worker requiring a "
+                "positional argument) did not match the recorded output, and the repair built "
+                "on it did not prevent the same failure in attempt 3 (independent audit). "
+                "Attempt 1 is preserved unchanged as an execution record and is not a "
+                "scientific result."
             )
             add("")
         if second is not None:
@@ -491,10 +497,11 @@ def render(analysis: dict[str, Any]) -> str:
                 f"{second['sessions_allocated']} sessions allocated in the final launch, "
                 f"{_fmt(second['elapsed_seconds'], 1)} s wall clock in that launch, "
                 f"{second['completed_generations']} of {second['planned_generations']} frozen "
-                f"generations committed. That launch was bounded at four sessions and spent all "
-                "four on the same reproducible entrypoint defect, because the loop bound was the "
-                "original maximum instead of the remaining allowance. Every allocation is "
-                "itemised in Section 1.3 and totalled in Section 14."
+                f"generations committed. That launch was bounded at four sessions. Its first "
+                "allocation was not confirmed; because a non-defect failure did not stop the "
+                "loop, the controller allocated again, and the next three sessions bound an "
+                "endpoint and exited on the kernel-argv defect. Every allocation is itemised in "
+                "Section 1.3 and totalled in Section 14."
             )
             add("")
             attempt_2 = second.get("attempt_2") or {}
@@ -521,16 +528,17 @@ def render(analysis: dict[str, Any]) -> str:
                 if ledger.get("allocations"):
                     add(
                         "The second continuation attempt is recorded in the allocation ledger "
-                        "below as four sessions that reached the remote and ran the bootstrap "
-                        "phase without producing a generation."
+                        "below as four allocations: one not confirmed, and three that reached "
+                        "the remote and ran the bootstrap phase without producing a generation."
                     )
                     add("")
             add(
                 "**No model comparison generation was produced by any continuation allocation.** "
                 "Attempt 2 stopped inside the allocation command before an endpoint was bound. "
-                "Attempt 3 allocated four T4 sessions; every session reached the remote and ran "
-                "the bootstrap phase, but the worker exited at argument parsing inside the "
-                "IPython kernel and no payload phase ran. The defect, its deterministic "
+                "Attempt 3 requested four T4 sessions; the first allocation was not confirmed, "
+                "and the other three reached the remote and ran the bootstrap phase, but the "
+                "worker exited at argument parsing inside the IPython kernel and no payload "
+                "phase ran. The defect, its deterministic "
                 "reproduction and the pre-allocation self-test that now covers the real kernel "
                 "invocation are recorded in the branch history."
             )
@@ -544,7 +552,8 @@ def render(analysis: dict[str, Any]) -> str:
             if totals:
                 add(
                     f"The continuation authorization allowed **{authorized} additional "
-                    f"sessions**. The mechanical allocation ledger records "
+                    f"sessions**. The allocation ledger (entered into the local control record "
+                    "after the launch; the controller did not write it) records "
                     f"**{totals.get('allocations')} T4 allocations**, of which "
                     f"{totals.get('endpoint_bound')} bound an endpoint. The session ceiling was "
                     f"therefore **exceeded by {ledger['breach']['sessions_over_authorization']}**, "
@@ -574,11 +583,16 @@ def render(analysis: dict[str, Any]) -> str:
                 )
                 add("")
             add(
-                "The cause is an accounting defect in the controller, not a scientific choice: "
-                "the loop bound was the original maximum session count rather than the remaining "
-                "allowance, so each launch restarted the count. The loop now subtracts consumed "
-                "sessions, an exhausted envelope allocates nothing, and a test pins that the "
-                "recorded attempts already exhaust the allowance. The CU ceiling "
+                "The controller itself recorded 5 continuation sessions; the sixth is the "
+                "interactive diagnostic allocation made outside it. The breach has three "
+                "controller causes, not a scientific choice: the loop bound restarted at the "
+                "original maximum each launch; a non-defect failure (here an unconfirmed "
+                "allocation) let the loop allocate the next session; and nothing was recorded "
+                "before an allocation request. The first PR #76 repair only subtracted "
+                "hard-coded attempt constants, which also omitted the diagnostic allocation. "
+                "The audited repair appends and fsyncs every allocation intent to a locked, "
+                "durable ledger before the request, derives the allowance from it, and stops "
+                "the loop on any failed session. The CU ceiling "
                 f"({_fmt((second.get('continuation') or {}).get('modeled_cu'), 4)} of "
                 f"{second.get('hard_cap_cu')} modelled) and the wall-clock ceiling "
                 f"({_fmt((second.get('continuation') or {}).get('wall_clock_seconds'), 1)} of "
@@ -823,11 +837,12 @@ def render(analysis: dict[str, Any]) -> str:
     add(
         "Restricted-input baselines are identical across the three single components "
         f"({_fmt(min(v['exact']['estimate'] for v in baselines['restricted_input'].values()))}), "
-        "because the rule-based reader cannot name an observation without the observation rows "
-        "and cannot name an analysis without the question. These arms are therefore a floor, not "
-        "a shortcut estimate. They are reported because the A2 audit needs the same instrument, "
-        "and because a single-component floor at this level is the reference a corrected audit "
-        "must exceed to be informative."
+        "because each restricted reader returns no action for every case: the rule cannot "
+        "propose an action without observation rows, and the question-only projection has none. "
+        "The shared value is the cohort's no-action base rate (14 of 48 gold actions are "
+        "NONE). These arms are a constant always-abstain predictor, not an information-limited "
+        "reader and not a shortcut estimate, so they are not a usable reference for the A2 "
+        "shortcut audit as implemented."
     )
     add("")
     add("## 11. Recommended A2 dataset intervention")
@@ -844,9 +859,11 @@ def render(analysis: dict[str, Any]) -> str:
         "1. **Render training in the deployed request form as the primary arm.** The rule-based "
         "baseline shows that analysis-family recognition is comparatively easy "
         f"({_fmt(rule['analysis_class']['estimate'])}) while observation binding is hard "
-        f"({_fmt(rule['observation_f1']['estimate'])}). The intervention with the largest "
-        "expected effect is therefore supervision that exercises binding, not supervision that "
-        "repeats family labels."
+        f"({_fmt(rule['observation_f1']['estimate'])} observation-reference F1, which scores a "
+        "correct no-action prediction as perfect; 0.588 over the 34 actionable cases). That "
+        "is a property of a keyword rule, so it "
+        "suggests, as a hypothesis for A2, that supervision exercising binding may matter more "
+        "than supervision that repeats family labels; no intervention effect has been measured."
     )
     add("")
     add(
@@ -910,12 +927,10 @@ def render(analysis: dict[str, Any]) -> str:
     add("")
     add(
         "This campaign did not produce interpretable evidence about why the step-510 model fails. "
-        "The limitation is execution, not design: the frozen cohort, conditions, digests, gold and "
-        "hypotheses are intact, and the repaired execution path is covered by deterministic "
-        "contract tests, but no generation was ever produced on a GPU. Three distinct "
-        "infrastructure defects were found and repaired in sequence, and the continuation's "
-        "session allowance was exhausted before a fourth attempt could exercise the repaired "
-        "path."
+        "No generation was ever produced on a GPU. The campaigns failed on infrastructure "
+        "defects, and the continuation exceeded its session allowance by 2 (Section 1.3), so no "
+        "further attempt was authorized. These are execution failures; they are not evidence "
+        "for or against any hypothesis."
     )
     add("")
     add(
@@ -927,11 +942,21 @@ def render(analysis: dict[str, Any]) -> str:
     )
     add("")
     add(
-        "A future attempt needs only a fresh session allowance. The remaining risk is low and "
-        "specific: the payload verification, smoke wiring and generation loop have been exercised "
-        "end to end with a stub backend over all 1,332 frozen calls, and with the real tokenizer "
-        "over all 1,332 preserved messages, so the first remaining unknown is the actual T4 model "
-        "load and decode."
+        "**Pre-inference design defect (independent audit).** The frozen design is not "
+        "executable as sealed. `a1_representation.render_messages` serialises the raw request "
+        "instead of `a02_v3_contract.visible_request`, so none of the 1,332 sealed prompts (and "
+        "not the smoke prompt) shows the `observation-N` identifiers that the system prompt "
+        "requires the model to copy, that A0.2 training and the deployed path always showed, "
+        "and that the C1 grammar and the scorer enumerate. Every observation-binding measure, "
+        "and therefore H1, H5, D6 and D7, would be confounded by this. Inference on the v1 seal "
+        "is not valid. The v1 seal and digests are preserved unchanged as the original design. "
+        "A versioned v2 amendment that renders every request through `visible_request`, "
+        "re-seals the digests and states the change must be frozen and reviewed before any "
+        "model call. The audit also records, for that review, that R-hist adds authored and "
+        "derived fields (`stated_measurement`, precomputed comparability judgments) that R-op "
+        "lacks, so H1 as specified estimates a package effect, and that H2 as implemented "
+        "cannot be identified: the question-only and objective-only probes cannot cite "
+        "observations, so they score zero by construction."
     )
     add("")
     add("## 14. Compute consumption and teardown")
@@ -969,10 +994,13 @@ def render(analysis: dict[str, Any]) -> str:
                 f"{_fmt(combined_all.get('sessions'), 0)} allocations in total, "
                 f"{_fmt(combined_all.get('wall_clock_seconds'), 1)} s of recorded wall clock, "
                 f"{_fmt(combined_all.get('modeled_cu'), 4)} CU modelled, "
-                f"{combined_all.get('generations')} generations. The displayed balance was "
-                f"unchanged at {_fmt(second.get('displayed_balance_delta_cu'), 2)} CU because the "
-                "provider charges on a settlement schedule that had not been applied when the "
-                "record was written; the modelled figure is the conservative bound."
+                f"{combined_all.get('generations')} generations. The displayed balance changed "
+                "by 0.01 CU in attempt 1 and by "
+                f"{_fmt(second.get('displayed_balance_delta_cu'), 2)} CU in the continuation, at "
+                "0.01 CU display resolution; the record does not establish why. The modelled "
+                "figure is used as the bound. It records attempt 2 and the diagnostic allocation "
+                "at 0.0 CU; the controller's own cost rule would charge them 0.2734 and 0.2014 "
+                "CU, giving 2.4439 CU."
             )
             add("")
             allowance = second.get("session_allowance") or {}
