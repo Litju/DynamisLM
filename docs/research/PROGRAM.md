@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Status as of 27 November 2026. Scheduling authority lives in the Linear project
+Status as of 29 November 2026. Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -28,9 +28,9 @@ The program keeps four things apart:
 | Track | Status | Linear milestone |
 | --- | --- | --- |
 | A — DynamisLM-Action: scientific action selection and tool learning | Active | Track A — Scientific Action Selection and Tool Learning |
-| B — DynamisLM-Science: knowledge and domain adaptation | Proposed; independent of A | Track B — Scientific Knowledge and Domain Adaptation |
-| C — DynamisLM-Reason: mathematical and multistep scientific reasoning | Proposed; independent of A | Track C — Scientific and Mathematical Reasoning |
-| D — DynamisLM-Unified: integration | Proposed; integration is a hypothesis | Track D — Unified Scientific Language Model |
+| B — DynamisLM-Science: knowledge and domain adaptation | Proposed and deferred until A completes | Track B — Scientific Knowledge and Domain Adaptation |
+| C — DynamisLM-Reason: mathematical and multistep scientific reasoning | Proposed and deferred until A completes | Track C — Scientific and Mathematical Reasoning |
+| D — DynamisLM-Unified: integration | Proposed and deferred until A completes. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
 
 The tracks are capability programs. They do not assume separate architectures
 or permanently separate checkpoints. Experiments, datasets, checkpoints and
@@ -54,6 +54,28 @@ releases are separated by track, and shared code is reused.
 - **H6.** Scientific domain adaptation (Track B) may help action selection.
   This is optional and not a prerequisite.
 
+### Owner sequencing decision (29 November 2026)
+
+Finish Action Track A through A6 before starting Tracks B, C or D or considering
+Rust/C++ migrations. Python remains primary for training, inference and
+scientific computation. Lean is an optional tool for formal specification,
+mathematical verification and implementation correspondence. Track A proceeds
+independently of Track C. RES-901 is a **LIMITED** Track A pilot.
+
+Lean contributes within the existing Track A issues.
+
+| Track A step | Possible Lean contribution | Boundary |
+| --- | --- | --- |
+| A1 | Observation-binding correspondence (RES-901 pilot) | The pilot covers the modeled alias and selection relation. |
+| A2 | Generated reference validity and schema derivability | Python validation and the shortcut audit remain authoritative. |
+| A3 | Qualified supervision and empirical model comparisons | Empirical comparisons follow their qualification gates. Training requires explicit mission or gate authorization. |
+| A4 | Selected tool prerequisites, mathematical identities and admissible compositions | Python owns runtime behavior. Lean can formalize selected contracts. |
+| A5 | Selected evaluator and admission invariants | Python evaluation and admission retain empirical and scientific qualification. |
+| A6 | Reproducible artifacts and accurate limitations | Preserve provenance and bind each proof or executable-check claim to its evidence. |
+
+These contributions follow existing acceptance thresholds and owner approvals.
+RES-832 remains the immediate inference experiment.
+
 ### Issues and dependencies
 
 ```text
@@ -62,9 +84,12 @@ A0 (done) ─► A1 RES-832 ─► A2 RES-833 ─► A3 RES-834 ─► A4 RES-42
                  └─► A6.1 RES-836 manuscript (starts now; later sections follow results)
 ```
 
-| Step | Issue | Compute | Gate to the next step |
+The compute figures below preserve the original planning estimates. A1 requires
+a fresh, measured envelope and owner approval for new GPU inference.
+
+| Step | Issue | Historical planning compute | Gate to the next step |
 | --- | --- | --- | --- |
-| A1 diagnosis | RES-832 | ≈ 5 CU T4 expected, 12 CU cap; inference only | A justified intervention recommendation |
+| A1 diagnosis | RES-832 | ≈ 5 CU T4 expected, 12 CU historical cap; inference only | A justified intervention recommendation |
 | A2 dataset | RES-833 | CPU | Shortcut audit passes |
 | A3 training | RES-834 | ≈ 17 CU per M2 run (provisional) | DEV-OOD acceptable intent ≥ 0.70 (LB ≥ 0.55) and ≥ 0.20 above M0 |
 | A4 multi-tool | RES-427 | ≈ 1 training run | Prespecified tool-selection macro-F1 |
