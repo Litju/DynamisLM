@@ -1,0 +1,9 @@
+name = "DynamisLM"
+defaultTargets = ["DynamisLM"]
+
+[[lean_lib]]
+name = "DynamisLM"
+
+[[lean_exe]]
+name = "binding_check"
+root = "BindingCheck"

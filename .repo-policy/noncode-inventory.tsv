@@ -186,3 +186,8 @@ docs/release/ALPHA-0.1-CLAIM-BOUNDARY.md	documentation	-	Supported and unsupport
 docs/release/ALPHA-0.1-EXPERIMENTAL-REPORT.md	documentation	-	Full RES-774 internal evaluation report, failure attribution and evidence digests
 docs/release/ALPHA-0.1-RELEASE-DECISION.json	configuration	-	Digest-bound NO_GO release decision; no publication authorization
 packaging/research-model-constraints.txt	configuration	-	RES-430 pinned CPython 3.13 CPU inference dependency versions
+formal/.gitignore	configuration	-	Exclude generated Lean build and local Python cache files
+formal/lake-manifest.json	configuration	-	Lake dependency lock for the isolated core and Std package
+formal/lakefile.toml	configuration	-	Optional RES-901 Lean library and conformance executable build configuration
+formal/lean-toolchain	configuration	-	Exact stable Lean toolchain for the RES-901 pilot
+formal/README.md	documentation	-	RES-901 proof scope, reproducible setup, conformance evidence and adoption decision
