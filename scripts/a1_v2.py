@@ -45,6 +45,7 @@ SEAL_SCHEMA = "DYNAMISLM_A1_CALL_SEAL_V2"
 SEAL_PATH = ROOT / "experiments/a1/call-manifest-v2.json"
 PLAN_PATH = ROOT / "experiments/a1/analysis-plan-v2.json"
 SMOKE_PATH = ROOT / "experiments/a1/smoke-input-v1.json"
+PRINCIPAL_STAGE_PATH = ROOT / "experiments/a1/principal-stage-v1.json"
 V1_SEAL_SHA256 = "9e76dfe93c8a3e3c132379fd053fdd1a5c0d5f624f83c94c0b7931f5674ea435"
 
 MODELS = {"M0": "untouched SmolLM3-3B", "M1": "historical step-510 LoRA"}
@@ -651,13 +652,57 @@ def smoke_work() -> dict[str, Any]:
 WORK_ORDER_SCHEMA = "DYNAMISLM_A1_INFERENCE_WORK_ORDER_V2"
 
 
-@functools.lru_cache(maxsize=1)
-def _local_cases() -> dict[str, dict[str, Any]]:
-    from scripts import a1_retrospective
+def load_principal_stage(path: Path = PRINCIPAL_STAGE_PATH) -> tuple[dict[str, Any], str]:
+    raw = path.read_bytes()
+    value = v3.json_object(raw.decode("utf-8"))
+    if raw != (v3.canonical(value) + "\n").encode():
+        raise DesignError("A1 principal-stage manifest is not canonical JSON")
+    digest = v3.sha256(raw)
+    _validate_principal_stage(value, digest, load_manifest())
+    return value, digest
 
+
+def _validate_principal_stage(stage: dict[str, Any], digest: str, sealed: dict[str, Any]) -> None:
+    required = {
+        "analysis",
+        "analysis_plan_sha256",
+        "call_manifest_sha256",
+        "calls",
+        "expected_arms",
+        "role",
+        "schema",
+        "smoke_calls",
+        "smoke_input_sha256",
+        "stage",
+    }
+    principal = [entry for entry in sealed["conditions"] if entry["role"] == "PRINCIPAL_FACTORIAL"]
+    expected_arms = [entry["arm"] for entry in principal]
+    if (
+        set(stage) != required
+        or stage["schema"] != "DYNAMISLM_A1_PRINCIPAL_STAGE_V1"
+        or stage["stage"] != "PRINCIPAL_ONLY_V1"
+        or stage["role"] != "PRINCIPAL_FACTORIAL"
+        or stage["call_manifest_sha256"] != v3.sha256(SEAL_PATH.read_bytes())
+        or stage["analysis_plan_sha256"] != v3.sha256(PLAN_PATH.read_bytes())
+        or stage["smoke_input_sha256"] != v3.sha256(SMOKE_PATH.read_bytes())
+        or sorted(stage["expected_arms"]) != sorted(expected_arms)
+        or stage["calls"] != sum(len(entry["items"]) for entry in principal)
+        or stage["calls"] != 384
+        or stage["smoke_calls"] != 4
+        or not isinstance(stage["analysis"], dict)
+        or digest != v3.sha256((v3.canonical(stage) + "\n").encode())
+    ):
+        raise DesignError("A1 principal-stage manifest differs from the frozen inputs")
+
+
+@functools.lru_cache(maxsize=2)
+def _local_cases(include_retrospective: bool = True) -> dict[str, dict[str, Any]]:
     cases = {case["case_id"]: case for case in a1_cases.load_manifest()["cases"]}
-    if a1_retrospective.available():
-        cases.update({case["case_id"]: case for case in a1_retrospective.cohort_cases()})
+    if include_retrospective:
+        from scripts import a1_retrospective
+
+        if a1_retrospective.available():
+            cases.update({case["case_id"]: case for case in a1_retrospective.cohort_cases()})
     return cases
 
 
@@ -670,22 +715,42 @@ def case_for(condition_: dict[str, Any], case_id: str) -> dict[str, Any]:
     """Local-only case lookup for scoring; never reachable from the transported payload."""
     if condition_["representation"] in D7_VARIANTS:
         return _probe_index(condition_["representation"])[case_id]
-    return _local_cases()[case_id]
+    return _local_cases(include_retrospective=condition_["representation"] == "D6-retrospective")[
+        case_id
+    ]
 
 
-def work_order(commit: str | None, *, require_retrospective: bool = True) -> dict[str, Any]:
+def work_order(
+    commit: str | None,
+    *,
+    require_retrospective: bool = True,
+    stage_manifest: dict[str, Any] | None = None,
+    stage_manifest_sha256: str | None = None,
+) -> dict[str, Any]:
     """Gold-free transported order with opaque item ids and the exact messages per call."""
     from scripts import a1_work_order
 
     sealed = load_manifest()
-    present = bool(retrospective()["available"])
+    present = bool(retrospective()["available"]) if stage_manifest is None else False
     if require_retrospective and not present:
         raise DesignError("the v2 work order requires the private RES-774 D6 cohort")
     conditions = list(sealed["conditions"])
     if present:
         conditions += sealed["retrospective"]["conditions"]
-    probes = {variant: {c["case_id"]: c for c in probe_cases(variant)} for variant in D7_VARIANTS}
-    local = _local_cases()
+    if stage_manifest is not None:
+        if stage_manifest_sha256 is None:
+            raise DesignError("A1 principal-stage manifest digest is absent")
+        _validate_principal_stage(stage_manifest, stage_manifest_sha256, sealed)
+        conditions = [
+            entry for entry in sealed["conditions"] if entry["role"] == "PRINCIPAL_FACTORIAL"
+        ]
+    representations = {entry["representation"] for entry in conditions}
+    probes = {
+        variant: {c["case_id"]: c for c in probe_cases(variant)}
+        for variant in D7_VARIANTS
+        if variant in representations
+    }
+    local = _local_cases(include_retrospective=stage_manifest is None)
     work = []
     for entry in conditions:
         items = []
@@ -730,6 +795,8 @@ def work_order(commit: str | None, *, require_retrospective: bool = True) -> dic
     order = sealed["priority"]
     work.sort(key=lambda entry: order.index(entry["role"]))
     planned = sum(len(entry["items"]) for entry in work)
+    if stage_manifest is not None and planned != stage_manifest["calls"]:
+        raise DesignError("A1 principal-stage work order count differs")
     value = {
         "schema": WORK_ORDER_SCHEMA,
         "source_commit": commit,
@@ -745,6 +812,11 @@ def work_order(commit: str | None, *, require_retrospective: bool = True) -> dic
         "smoke": smoke_work(),
         "priority": order,
     }
+    if stage_manifest is not None:
+        value.update(
+            stage=stage_manifest["stage"],
+            stage_manifest_sha256=stage_manifest_sha256,
+        )
     a1_work_order.verify(value)
     return value
 

@@ -19,6 +19,25 @@ ROOT = Path(__file__).resolve().parents[1]
 SMOKE_PROMPT_SHA256 = "586fca55e4d78f140f346f36cd84ac12dbb4cf23350a4d9ac57ed8cda93302c5"
 
 
+class _Tokenizer:
+    def __len__(self) -> int:
+        return 200_000
+
+    def decode(self, token_ids: list[int], *, skip_special_tokens: bool) -> str:
+        assert skip_special_tokens
+        return "no action"
+
+    def apply_chat_template(self, messages: Any, *, tokenize: bool, **kwargs: Any) -> Any:
+        return [1, 2, 3] if tokenize else "rendered prompt"
+
+    def encode(self, rendered: str, *, add_special_tokens: bool) -> list[int]:
+        assert not add_special_tokens and rendered == "rendered prompt"
+        return [1, 2, 3]
+
+
+TOKENIZER = _Tokenizer()
+
+
 @pytest.fixture(scope="module")
 def sealed() -> dict[str, Any]:
     return a1_v2.load_manifest()
@@ -198,14 +217,14 @@ def _commit(root: Path, condition: dict[str, Any], count: int, **override: Any) 
     path.parent.mkdir(parents=True, exist_ok=True)
     head = a1_chain.GENESIS
     for seq, item in enumerate(condition["items"][:count]):
-        ids = [128015, 128012]
+        ids = [42, 128012]
         entry = {
             "schema": a1_chain.OUTPUT_SCHEMA,
             "seq": seq,
             "prev_sha256": head,
             "arm": condition["arm"],
             "case_id": item["item_id"],
-            "cluster": item["item_id"],
+            "cluster": item["cluster"],
             **{key: condition[key] for key in ("role", "model", "decoder", "representation")},
             "system": condition["system"],
             "fewshot": condition["fewshot"],
@@ -213,7 +232,7 @@ def _commit(root: Path, condition: dict[str, Any], count: int, **override: Any) 
             "request_sha256": item["request_sha256"],
             "prompt_token_ids": [1, 2, 3],
             "prompt_tokens": 3,
-            "rendered_prompt_sha256": "0" * 64,
+            "rendered_prompt_sha256": v3.sha256(b"rendered prompt"),
             "raw_output": "no action",
             "token_ids": ids,
             "generation_sha256": v3.sha256(v3.canonical(ids).encode()),
@@ -231,12 +250,16 @@ def principal_arm(sealed: dict[str, Any]) -> dict[str, Any]:
 
 def test_complete_partial_absent(tmp_path: Path, principal_arm: dict[str, Any]) -> None:
     identity = a1_v2_score.expected_identity()
-    assert a1_v2_score.verify_arm(principal_arm, tmp_path, identity)["status"] == "ABSENT"
+    assert (
+        a1_v2_score.verify_arm(principal_arm, tmp_path, identity, TOKENIZER)["status"] == "ABSENT"
+    )
     _commit(tmp_path, principal_arm, 5)
-    assert a1_v2_score.verify_arm(principal_arm, tmp_path, identity)["status"] == "PARTIAL"
+    assert (
+        a1_v2_score.verify_arm(principal_arm, tmp_path, identity, TOKENIZER)["status"] == "PARTIAL"
+    )
     (tmp_path / f"{principal_arm['arm']}.jsonl").unlink()
     _commit(tmp_path, principal_arm, 48)
-    result = a1_v2_score.verify_arm(principal_arm, tmp_path, identity)
+    result = a1_v2_score.verify_arm(principal_arm, tmp_path, identity, TOKENIZER)
     assert result["status"] == "COMPLETE" and result["committed"] == 48
 
 
@@ -256,7 +279,7 @@ def test_final_scoring_fails_closed(
 ) -> None:
     _commit(tmp_path, principal_arm, 2, **override)
     with pytest.raises(a1_v2_score.ScoringError):
-        a1_v2_score.verify_arm(principal_arm, tmp_path, a1_v2_score.expected_identity())
+        a1_v2_score.verify_arm(principal_arm, tmp_path, a1_v2_score.expected_identity(), TOKENIZER)
 
 
 def test_prompt_digest_drift_breaks_the_chain(
@@ -264,7 +287,96 @@ def test_prompt_digest_drift_breaks_the_chain(
 ) -> None:
     _commit(tmp_path, principal_arm, 1, prompt_sha256="e" * 64)
     with pytest.raises(a1_chain.ChainError):
-        a1_v2_score.verify_arm(principal_arm, tmp_path, a1_v2_score.expected_identity())
+        a1_v2_score.verify_arm(principal_arm, tmp_path, a1_v2_score.expected_identity(), TOKENIZER)
+
+
+@pytest.mark.parametrize(
+    ("ids", "termination"),
+    [
+        ([True, 128012], "MODEL_EOS"),
+        ([-1, 128012], "MODEL_EOS"),
+        ([42, 128012, 43], "MODEL_EOS"),
+        ([128012, 42, 128012], "MODEL_EOS"),
+        ([42], "TOKEN_LIMIT"),
+        ([42, 128012], "TOKEN_LIMIT"),
+        ([42] * 129, "MODEL_EOS"),
+    ],
+)
+def test_generation_token_vector_is_authoritative(ids: list[int], termination: str) -> None:
+    identity = a1_v2_score.expected_identity()
+    with pytest.raises(a1_v2_score.ScoringError):
+        a1_v2_score._verify_generation(
+            {"token_ids": ids, "termination": termination, "raw_output": "no action"},
+            identity,
+            TOKENIZER,
+        )
+
+
+def test_generation_accepts_exact_token_limit_without_eos() -> None:
+    identity = a1_v2_score.expected_identity()
+    ids = [42] * identity["max_new_tokens"]
+    a1_v2_score._verify_generation(
+        {
+            "token_ids": ids,
+            "termination": "TOKEN_LIMIT",
+            "raw_output": "no action",
+            "generation_sha256": v3.sha256(v3.canonical(ids).encode()),
+        },
+        identity,
+        TOKENIZER,
+    )
+
+
+def test_generation_requires_pinned_decode_to_match_raw_output() -> None:
+    identity = a1_v2_score.expected_identity()
+    ids = [42, identity["eos_token_id"]]
+    with pytest.raises(a1_v2_score.ScoringError, match="raw output"):
+        a1_v2_score._verify_generation(
+            {
+                "token_ids": ids,
+                "termination": "MODEL_EOS",
+                "raw_output": "forged",
+                "generation_sha256": v3.sha256(v3.canonical(ids).encode()),
+            },
+            identity,
+            TOKENIZER,
+        )
+
+
+def test_unique_action_recovery_accepts_explicit_empty_arrays_and_rejects_ambiguity(
+    cases: list[dict[str, Any]],
+) -> None:
+    request = a1_v2.request_for("R-op", cases[0])
+    empty = {
+        "analysis_class": "NONE",
+        "observation_ids": [],
+        "operation": "NONE",
+        "target_claims": {"measurement": [], "relationship": []},
+    }
+    raw = json.dumps(empty)
+    assert a1_v2_score._unique_complete_action(raw, request) == v3.normalize_action(empty)
+    envelope = {"name": v3.TOOL_NAME, "arguments": empty}
+    assert a1_v2_score._unique_complete_action(
+        json.dumps(envelope), request
+    ) == v3.normalize_action(empty)
+    assert a1_v2_score._unique_complete_action(raw + "\n" + raw, request) is None
+    assert (
+        a1_v2_score._unique_complete_action(
+            json.dumps({"name": "untrusted_tool", "arguments": empty}), request
+        )
+        is None
+    )
+    assert a1_v2_score._unique_complete_action(json.dumps({"metadata": empty}), request) is None
+    duplicate_key = raw.replace(
+        '"analysis_class": "NONE"', '"analysis_class": "NONE", "analysis_class": "NONE"'
+    )
+    assert a1_v2_score._unique_complete_action(duplicate_key, request) is None
+
+
+def test_paired_contrast_refuses_implicit_inventory_intersection() -> None:
+    left = _arm("left", {"v": [1, 0]})
+    right = _arm("right", {"v": [1]})
+    assert a1_v2_score.contrast(left, right, "v") is None
 
 
 # --------------------------------------------------------------------------- decision rules
@@ -328,13 +440,119 @@ def test_h2_shortcut_and_rejection_are_reachable() -> None:
     perfect = [1] * 140
     full = _arm("D7-M1-full", {"analysis_class": perfect, "follows_original_class": perfect})
     obs = _arm("D7-M1-observations-only", {"analysis_class": perfect})
-    insensitive = _arm("D7-M1-intent-swap", {"follows_original_class": perfect})
+    insensitive = _arm("D7-M1-intent-swap", {"follows_original_class": perfect[:130]})
     arms = {a["arm"]: a for a in (full, obs, insensitive)}
     assert a1_v2_score.decide_h2(arms, reference)["status"] == "SUPPORTED_SHORTCUT"
     obs_none = _arm("D7-M1-observations-only", {"analysis_class": [1] * 70 + [0] * 70})
-    sensitive = _arm("D7-M1-intent-swap", {"follows_original_class": [0] * 140})
+    sensitive = _arm("D7-M1-intent-swap", {"follows_original_class": [0] * 130})
     arms = {a["arm"]: a for a in (full, obs_none, sensitive)}
     assert a1_v2_score.decide_h2(arms, reference)["status"] == "REJECTED_INTENT_SENSITIVE"
+
+
+def test_principal_factorial_reports_all_seven_paired_effects() -> None:
+    arms: dict[str, dict[str, Any]] = {}
+    cells = a1_v2.principal(a1_cases.load_manifest()["cases"])
+    for condition in cells:
+        sign = (
+            (1 if condition["model"] == "M1" else -1)
+            * (1 if condition["representation"] == "R-hist-eq" else -1)
+            * (1 if condition["decoder"] == "C1" else -1)
+        )
+        value = int(sign == 1)
+        rows = [
+            {
+                "case_id": item["case_id"],
+                "cluster": item["cluster"],
+                "acceptable": value,
+                "structured_valid": value,
+                "prospective_semantic_acceptable": value,
+            }
+            for item in condition["items"]
+        ]
+        arms[condition["arm"]] = {
+            "arm": condition["arm"],
+            "status": "COMPLETE",
+            "rows": rows,
+            "model": condition["model"],
+            "representation": condition["representation"],
+            "decoder": condition["decoder"],
+        }
+    result = a1_v2_score._factorial_effects(
+        arms,
+        ["acceptable"],
+        {
+            "adaptation": "M1 minus M0",
+            "representation": "R-hist-eq minus R-op",
+            "decoder": "C1 minus N",
+        },
+    )["acceptable"]
+    assert len(result) == 7
+    assert result["adaptation_x_representation_x_decoder"]["estimate"] == 4.0
+    assert all(
+        result[name]["estimate"] == 0
+        for name in (
+            "adaptation",
+            "representation",
+            "decoder",
+            "adaptation_x_representation",
+            "adaptation_x_decoder",
+            "representation_x_decoder",
+        )
+    )
+    arms[next(iter(arms))]["rows"].pop()
+    with pytest.raises(a1_v2_score.ScoringError, match="exact paired"):
+        a1_v2_score._factorial_effects(
+            arms,
+            ["acceptable"],
+            {
+                "adaptation": "M1 minus M0",
+                "representation": "R-hist-eq minus R-op",
+                "decoder": "C1 minus N",
+            },
+        )
+
+
+def _prospective_h5_arms(
+    c1_semantic: list[int], native_semantic: list[int]
+) -> dict[str, dict[str, Any]]:
+    c1 = _arm(
+        "P-M1-R-op-C1",
+        {"structured_valid": [1] * 48, "prospective_semantic_acceptable": c1_semantic},
+    )
+    native = _arm(
+        "P-M1-R-op-N",
+        {"structured_valid": [0] * 48, "prospective_semantic_acceptable": native_semantic},
+    )
+    return {c1["arm"]: c1, native["arm"]: native}
+
+
+def test_prospective_h5_separates_direction_and_equivalence() -> None:
+    spec = {"pair": ["P-M1-R-op-C1", "P-M1-R-op-N"], "equivalence_margin": 0.15}
+    same_pattern = [value for _ in range(24) for value in (1, 0)]
+    zero = a1_v2_score._prospective_h5(_prospective_h5_arms(same_pattern, same_pattern), spec)
+    assert zero["status"] == "DEGENERATE_ZERO_INTERVAL_NOT_EQUIVALENCE"
+    assert zero["practical_equivalence"] == "NOT_ESTABLISHED"
+    nonpositive = a1_v2_score._prospective_h5(_prospective_h5_arms([0] * 48, [1] * 48), spec)
+    assert nonpositive["status"] == "NONPOSITIVE_NOT_EQUIVALENT"
+    assert nonpositive["semantic_direction"] == "NONPOSITIVE"
+    small_effect = [1, 0] + [0] * 46
+    equivalent = a1_v2_score._prospective_h5(_prospective_h5_arms(small_effect, [0] * 48), spec)
+    assert equivalent["status"] == "PRACTICAL_EQUIVALENCE"
+    assert equivalent["practical_equivalence"] == "EQUIVALENT"
+
+
+def test_principal_stage_digest_and_incomplete_status() -> None:
+    from scripts import a1_v2_score as scorer
+
+    result = scorer.analyse_principal_stage(
+        Path("/tmp/empty-a1-principal-stage"),
+        identity=scorer.expected_identity(),
+        tokenizer=TOKENIZER,
+    )
+    assert result["status"] == "NOT_EVALUABLE"
+    assert result["hypotheses"]["H1"]["status"] == "AWAITING_DIAGNOSTICS"
+    assert result["hypotheses"]["H2"]["status"] == "NOT_EVALUABLE_APPLICABILITY"
+    assert result["factorial"] is None
 
 
 # --------------------------------------------------------------------------- execution receipt

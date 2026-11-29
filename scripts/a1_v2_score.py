@@ -26,6 +26,7 @@ flagged ``degenerate`` and judged from the exact cluster values. When both arms 
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from statistics import fmean
 from typing import Any
@@ -35,6 +36,7 @@ from scripts import a1_chain, a1_score, a1_v2
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN_SCHEMA = "DYNAMISLM_A1_ANALYSIS_PLAN_V2"
+PRINCIPAL_ANALYSIS_SCHEMA = "DYNAMISLM_A1_PRINCIPAL_STAGE_ANALYSIS_V1"
 MARGIN = a1_score.EQUIVALENCE_MARGIN  # 0.15, registered before v1
 SUBSTANTIVE = a1_score.SUBSTANTIVE_EFFECT  # 0.20, registered before v1
 INTENT_SENSITIVITY_FLOOR = 0.20
@@ -195,7 +197,112 @@ def _identity_view(identity: dict[str, Any]) -> dict[str, Any]:
     return view
 
 
-def verify_arm(condition: dict[str, Any], root: Path, identity: dict[str, Any]) -> dict[str, Any]:
+def _load_pinned_tokenizer(identity: dict[str, Any]) -> Any:
+    from importlib.metadata import PackageNotFoundError, version
+
+    from scripts import a02_v3_preflight
+
+    files = (identity.get("tokenizer") or {}).get("files")
+    packages = identity.get("runtime_packages")
+    if not isinstance(files, dict) or not files:
+        raise ScoringError("frozen tokenizer file digests are absent")
+    if not isinstance(packages, dict):
+        raise ScoringError("frozen tokenizer runtime identity is absent")
+    try:
+        if files != v3.load_profile()["tokenizer"]["files"]:
+            raise ScoringError(
+                "generation identity tokenizer digests differ from the pinned profile"
+            )
+        if any(version(name) != packages.get(name) for name in ("transformers", "tokenizers")):
+            raise ScoringError(
+                "local tokenizer runtime differs from the frozen generation identity"
+            )
+        tokenizer = a02_v3_preflight.load_pinned_tokenizer()
+    except (OSError, ValueError, PackageNotFoundError) as exc:
+        raise ScoringError("cannot load the hash-verified pinned tokenizer") from exc
+    return tokenizer
+
+
+def _token_ids(value: Any, label: str, upper: int | None = None) -> list[int]:
+    if not isinstance(value, list) or not value or any(type(item) is not int for item in value):
+        raise ScoringError(f"{label} must be a nonempty vector of integer token ids")
+    if any(item < 0 or (upper is not None and item >= upper) for item in value):
+        raise ScoringError(f"{label} contains an out-of-range token id")
+    return value
+
+
+def _verify_prompt_tokens(
+    condition: dict[str, Any],
+    item: dict[str, Any],
+    entry: dict[str, Any],
+    identity: dict[str, Any],
+    tokenizer: Any,
+) -> None:
+    case = a1_v2.case_for(condition, item["case_id"])
+    request = a1_v2.request_for(condition["representation"], case)
+    messages = a1_v2.render_messages(request, condition["system"], condition["fewshot"])
+    from types import SimpleNamespace
+
+    from scripts import a1_run
+
+    try:
+        prompt_ids, rendered = a1_run.prompt_ids(SimpleNamespace(tokenizer=tokenizer), messages)
+    except (TypeError, ValueError) as exc:
+        raise ScoringError(f"{condition['arm']}: pinned tokenizer cannot reproduce prompt") from exc
+    recorded = _token_ids(entry.get("prompt_token_ids"), "prompt_token_ids", len(tokenizer))
+    from scripts.a1_backend import MAX_PROMPT_TOKENS
+
+    maximum = identity.get("max_prompt_tokens", MAX_PROMPT_TOKENS)
+    if type(maximum) is not int or len(recorded) > maximum:
+        raise ScoringError(f"{condition['arm']}: prompt exceeds the frozen token limit")
+    if (
+        recorded != prompt_ids
+        or entry.get("prompt_tokens") != len(prompt_ids)
+        or entry.get("rendered_prompt_sha256") != v3.sha256(rendered.encode())
+    ):
+        raise ScoringError(f"{condition['arm']}: prompt token vector differs from the seal")
+
+
+def _verify_generation(entry: dict[str, Any], identity: dict[str, Any], tokenizer: Any) -> None:
+    maximum = identity.get("max_new_tokens")
+    eos = identity.get("eos_token_id")
+    if type(maximum) is not int or maximum <= 0 or type(eos) is not int:
+        raise ScoringError("frozen generation bounds or EOS id are invalid")
+    try:
+        vocab_size = len(tokenizer)
+    except (TypeError, AttributeError) as exc:
+        raise ScoringError("pinned tokenizer has no vocabulary size") from exc
+    ids = _token_ids(entry.get("token_ids"), "token_ids", vocab_size)
+    if len(ids) > maximum:
+        raise ScoringError("generation exceeds the frozen token limit")
+    has_eos = eos in ids
+    if eos in ids[:-1]:
+        raise ScoringError("EOS may appear only as the final generated token")
+    termination = entry.get("termination")
+    if termination == "MODEL_EOS":
+        valid_termination = ids[-1] == eos
+    elif termination == "TOKEN_LIMIT":
+        valid_termination = len(ids) == maximum and not has_eos
+    else:
+        valid_termination = False
+    if not valid_termination:
+        raise ScoringError("termination does not match the actual token vector")
+    if entry.get("generation_sha256") != v3.sha256(v3.canonical(ids).encode()):
+        raise ScoringError("generation digest differs from the actual token vector")
+    try:
+        decoded = tokenizer.decode(ids, skip_special_tokens=True)
+    except (TypeError, ValueError) as exc:
+        raise ScoringError("pinned tokenizer cannot decode generation") from exc
+    if not isinstance(entry.get("raw_output"), str) or decoded != entry["raw_output"]:
+        raise ScoringError("raw output differs from pinned-tokenizer decoding")
+
+
+def verify_arm(
+    condition: dict[str, Any],
+    root: Path,
+    identity: dict[str, Any],
+    tokenizer: Any | None = None,
+) -> dict[str, Any]:
     """Verified committed entries of one sealed arm and its COMPLETE/PARTIAL/ABSENT status."""
     arm = condition["arm"]
     expected = [
@@ -205,6 +312,7 @@ def verify_arm(condition: dict[str, Any], root: Path, identity: dict[str, Any]) 
     state = a1_chain.read_arm(a1_chain.arm_path(arm, root), arm, expected)
     if state["torn_tail_discarded"]:
         raise ScoringError(f"{arm}: torn tail must be repaired by the runner before scoring")
+    tokenizer = tokenizer if tokenizer is not None else _load_pinned_tokenizer(identity)
     for seq, entry in enumerate(state["entries"]):
         item = condition["items"][seq]
         for field in ("role", "model", "decoder", "representation", "system", "fewshot"):
@@ -212,14 +320,8 @@ def verify_arm(condition: dict[str, Any], root: Path, identity: dict[str, Any]) 
                 raise ScoringError(f"{arm} line {seq}: {field} differs from the seal")
         if entry.get("request_sha256") != item["request_sha256"]:
             raise ScoringError(f"{arm} line {seq}: request digest differs from the seal")
-        if entry.get("termination") not in a1_v2.TERMINATIONS:
-            raise ScoringError(f"{arm} line {seq}: termination {entry.get('termination')!r}")
-        if entry.get("generation_sha256") != v3.sha256(
-            v3.canonical(list(entry.get("token_ids", []))).encode()
-        ):
-            raise ScoringError(f"{arm} line {seq}: generation digest differs")
-        if entry.get("prompt_tokens") != len(entry.get("prompt_token_ids", [])):
-            raise ScoringError(f"{arm} line {seq}: prompt token count differs")
+        _verify_generation(entry, identity, tokenizer)
+        _verify_prompt_tokens(condition, condition["items"][seq], entry, identity, tokenizer)
         if _identity_view(entry.get("identity") or {}) != identity:
             raise ScoringError(f"{arm} line {seq}: model identity differs from the frozen one")
     committed = len(state["entries"])
@@ -253,6 +355,10 @@ def score_entries(condition: dict[str, Any], entries: list[dict[str, Any]]) -> l
         row["semantic_acceptable"] = int(
             bool(row["acceptable"]) or (relaxed is not None and relaxed in acceptable)
         )
+        recovered = row["action"] or _unique_complete_action(entry["raw_output"], request)
+        row["prospective_semantic_acceptable"] = int(
+            recovered is not None and recovered in acceptable
+        )
         predicted = (row["action"] or {}).get("analysis_class")
         row["follows_original_class"] = int(predicted == gold["analysis_class"])
         donor = case.get("donor")
@@ -260,6 +366,27 @@ def score_entries(condition: dict[str, Any], entries: list[dict[str, Any]]) -> l
         row["termination"] = entry["termination"]
         rows.append(row)
     return rows
+
+
+def _unique_complete_action(raw: str, request: dict[str, Any]) -> dict[str, Any] | None:
+    """Recover one complete action object; never repair values or choose between candidates."""
+    try:
+        value = v3.json_object(raw)
+    except (TypeError, ValueError):
+        return None
+    if set(value) == set(v3.ACTION_FIELDS):
+        action = value
+    elif set(value) == {"name", "arguments"} and value.get("name") == v3.TOOL_NAME:
+        action = value["arguments"]
+        if not isinstance(action, dict) or set(action) != set(v3.ACTION_FIELDS):
+            return None
+    else:
+        return None
+    try:
+        v3.validate_arguments(action, v3.observation_ids(request))
+    except (TypeError, ValueError):
+        return None
+    return v3.normalize_action(action)
 
 
 def _cohort_gold(case: dict[str, Any]) -> dict[str, Any]:
@@ -289,8 +416,17 @@ def contrast(
         return None
     lrows = {row["case_id"]: row for row in left["rows"]}
     rrows = {row["case_id"]: row for row in right["rows"]}
-    common = sorted(set(lrows) & set(rrows))
-    if not common:
+    left_ids, right_ids = set(lrows), set(rrows)
+    exact = left_ids == right_ids
+    documented_h2_subset = (
+        left.get("arm") in ("D7-M1-full", "D7-M0-full")
+        and right.get("arm") == left["arm"].replace("-full", "-intent-swap")
+        and right_ids < left_ids
+    )
+    if not exact and not documented_h2_subset:
+        return None
+    common = sorted(right_ids if documented_h2_subset else left_ids)
+    if not common or any(lrows[case]["cluster"] != rrows[case]["cluster"] for case in common):
         return None
     lsel = [lrows[case] for case in common]
     rsel = [rrows[case] for case in common]
@@ -306,7 +442,13 @@ def contrast(
     lc, rc = _constant(lsel, key), _constant(rsel, key)
     if lc is not None and lc == rc and lc in (0.0, 1.0):
         result["verdict"] = "FLOOR" if lc == 0.0 else "CEILING"
-    result.update(left=left["arm"], right=right["arm"], metric=key, coverage=len(common))
+    result.update(
+        left=left["arm"],
+        right=right["arm"],
+        metric=key,
+        coverage=len(common),
+        coverage_basis="DOCUMENTED_D7_SWAP_SUBSET" if documented_h2_subset else "EXACT_INVENTORY",
+    )
     return result
 
 
@@ -435,13 +577,16 @@ def decide_h2(arms: dict[str, Any], reference: dict[str, Any]) -> dict[str, Any]
 # --------------------------------------------------------------------------- analysis
 
 
-def analyse(root: Path, identity: dict[str, Any] | None = None) -> dict[str, Any]:
+def analyse(
+    root: Path, identity: dict[str, Any] | None = None, tokenizer: Any | None = None
+) -> dict[str, Any]:
     sealed = a1_v2.load_manifest()
     frozen = load_plan()
     ident = identity if identity is not None else expected_identity()
+    tok = tokenizer if tokenizer is not None else _load_pinned_tokenizer(ident)
     arms: dict[str, Any] = {}
     for condition in a1_v2.all_conditions(sealed):
-        verified = verify_arm(condition, root, ident)
+        verified = verify_arm(condition, root, ident, tok)
         verified["rows"] = score_entries(condition, verified.pop("entries"))
         arms[condition["arm"]] = verified
     summaries = {}
@@ -469,6 +614,239 @@ def analyse(root: Path, identity: dict[str, Any] | None = None) -> dict[str, Any
             "H5": decide_h5(arms),
         },
     }
+
+
+def _load_principal_stage(path: Path) -> tuple[dict[str, Any], str]:
+    try:
+        return a1_v2.load_principal_stage(path)
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise ScoringError("principal-stage manifest differs from its frozen inputs") from exc
+
+
+def _factorial_effects(
+    arms: dict[str, dict[str, Any]], endpoints: list[str], directions: dict[str, Any]
+) -> dict[str, Any]:
+    factor_values = {
+        "adaptation": {"M1": 1, "M0": -1},
+        "representation": {"R-hist-eq": 1, "R-op": -1},
+        "decoder": {"C1": 1, "N": -1},
+    }
+    if directions != {
+        "adaptation": "M1 minus M0",
+        "representation": "R-hist-eq minus R-op",
+        "decoder": "C1 minus N",
+    }:
+        raise ScoringError("principal-stage factorial directions differ")
+    factor_order = tuple(factor_values)
+    terms = {
+        "adaptation": ("adaptation",),
+        "representation": ("representation",),
+        "decoder": ("decoder",),
+        "adaptation_x_representation": ("adaptation", "representation"),
+        "adaptation_x_decoder": ("adaptation", "decoder"),
+        "representation_x_decoder": ("representation", "decoder"),
+        "adaptation_x_representation_x_decoder": factor_order,
+    }
+    denominators = {1: 4.0, 2: 2.0, 3: 1.0}
+    expected_cells = {
+        (model, representation, decoder)
+        for model in factor_values["adaptation"]
+        for representation in factor_values["representation"]
+        for decoder in factor_values["decoder"]
+    }
+    observed_cells = {
+        (arm.get("model"), arm.get("representation"), arm.get("decoder")) for arm in arms.values()
+    }
+    if len(arms) != 8 or observed_cells != expected_cells:
+        raise ScoringError("principal effects require the exact eight factorial cells")
+    lookup: dict[str, dict[str, dict[str, Any]]] = {}
+    expected_ids: set[str] | None = None
+    cluster_by_case: dict[str, str] = {}
+    for arm_name, arm in arms.items():
+        rows = arm["rows"]
+        by_id = {row["case_id"]: row for row in rows}
+        ids = set(by_id)
+        if len(ids) != len(rows) or (expected_ids is not None and ids != expected_ids):
+            raise ScoringError("principal arms do not have exact paired case inventories")
+        expected_ids = ids
+        for case_id, row in by_id.items():
+            cluster = row["cluster"]
+            if case_id in cluster_by_case and cluster_by_case[case_id] != cluster:
+                raise ScoringError("principal case cluster assignment differs across arms")
+            cluster_by_case[case_id] = cluster
+        lookup[arm_name] = by_id
+    if expected_ids is None or len(expected_ids) != 48 or len(set(cluster_by_case.values())) != 24:
+        raise ScoringError("principal stage requires 48 paired cases in 24 clusters")
+
+    result: dict[str, Any] = {}
+    for endpoint in endpoints:
+        metric = (
+            "prospective_semantic_acceptable" if endpoint == "semantic_acceptable" else endpoint
+        )
+        result[endpoint] = {}
+        for name, factors in terms.items():
+            factor_keys = {
+                "adaptation": "model",
+                "representation": "representation",
+                "decoder": "decoder",
+            }
+            weights = {
+                arm_name: math.prod(
+                    factor_values[factor][arms[arm_name][factor_keys[factor]]] for factor in factors
+                )
+                / denominators[len(factors)]
+                for arm_name in arms
+            }
+            case_effects: dict[str, float] = {}
+            for case_id in sorted(expected_ids):
+                weighted = 0.0
+                for arm_name, row_by_id in lookup.items():
+                    observed = row_by_id[case_id][metric]
+                    if type(observed) not in (int, float) or not math.isfinite(float(observed)):
+                        raise ScoringError(f"{endpoint}: invalid value in principal rows")
+                    weighted += weights[arm_name] * float(observed)
+                case_effects[case_id] = weighted
+            effect_rows = [
+                {"cluster": cluster_by_case[case_id], "effect": value}
+                for case_id, value in case_effects.items()
+            ]
+            estimate = a1_score.cluster_bootstrap(effect_rows, "effect")
+            result[endpoint][name] = {
+                "estimate": estimate["estimate"],
+                "ci95": estimate["ci95"],
+                "clusters": estimate["clusters"],
+                "items": len(expected_ids),
+                "basis": "PAIRED_CASE_EFFECTS_EQUAL_CLUSTER_BOOTSTRAP",
+            }
+    return result
+
+
+def _prospective_h5(arms: dict[str, dict[str, Any]], spec: dict[str, Any]) -> dict[str, Any]:
+    c1_name, native_name = spec["pair"]
+    structural = contrast(arms[c1_name], arms[native_name], "structured_valid")
+    semantic = contrast(arms[c1_name], arms[native_name], "prospective_semantic_acceptable")
+    if structural is None or semantic is None:
+        return {"status": "NOT_EVALUABLE"}
+    structural_gain = (
+        structural["all_clusters_improve"]
+        if structural["degenerate"]
+        else structural["ci95"][0] > 0
+    )
+    low, high = semantic["ci95"]
+    left, right = arms[c1_name]["rows"], arms[native_name]["rows"]
+    shared_endpoint = _constant(left, "prospective_semantic_acceptable")
+    shared_control = _constant(right, "prospective_semantic_acceptable")
+    floor_ceiling = shared_endpoint == shared_control and shared_endpoint in (0.0, 1.0)
+    degenerate_zero = semantic["degenerate"] and low == high == 0.0
+    equivalent = (
+        not floor_ceiling
+        and not degenerate_zero
+        and low > -float(spec["equivalence_margin"])
+        and high < float(spec["equivalence_margin"])
+    )
+    direction = "POSITIVE" if low > 0 else ("NONPOSITIVE" if high <= 0 else "UNCERTAIN")
+    if not structural_gain:
+        status = "NOT_SUPPORTED_NO_STRUCTURAL_GAIN"
+    elif floor_ceiling:
+        status = (
+            "STRUCTURE_ONLY_SEMANTIC_FLOOR"
+            if shared_endpoint == 0.0
+            else "STRUCTURE_ONLY_SEMANTIC_CEILING"
+        )
+    elif degenerate_zero:
+        status = "DEGENERATE_ZERO_INTERVAL_NOT_EQUIVALENCE"
+    elif equivalent:
+        status = "PRACTICAL_EQUIVALENCE"
+    elif direction == "POSITIVE":
+        status = "SEMANTIC_IMPROVEMENT"
+    elif direction == "NONPOSITIVE":
+        status = "NONPOSITIVE_NOT_EQUIVALENT"
+    else:
+        status = "INCONCLUSIVE_SEMANTIC_EFFECT"
+    return {
+        "status": status,
+        "structural_gain": structural_gain,
+        "structural": structural,
+        "semantic": semantic,
+        "semantic_direction": direction,
+        "practical_equivalence": "EQUIVALENT" if equivalent else "NOT_ESTABLISHED",
+        "equivalence_reason": (
+            "SHARED_FLOOR_OR_CEILING"
+            if floor_ceiling
+            else "DEGENERATE_ZERO_INTERVAL"
+            if degenerate_zero
+            else "CI_WITHIN_MARGIN"
+            if equivalent
+            else "CI_NOT_WITHIN_MARGIN"
+        ),
+    }
+
+
+def analyse_principal_stage(
+    root: Path,
+    identity: dict[str, Any] | None = None,
+    tokenizer: Any | None = None,
+    stage_path: Path = a1_v2.PRINCIPAL_STAGE_PATH,
+) -> dict[str, Any]:
+    """Analyze the prospective principal-only stage without deciding H1 or H2."""
+    stage, stage_sha256 = _load_principal_stage(stage_path)
+    factorial = stage["analysis"]["factorial"]
+    h5 = stage["analysis"]["H5"]
+    if (
+        factorial["endpoints"] != ["acceptable", "structured_valid", "semantic_acceptable"]
+        or h5["pair"] != HYPOTHESES["H5"]["structural"][:2]
+        or h5["equivalence_margin"] != MARGIN
+    ):
+        raise ScoringError("principal-stage scoring fields differ from the reviewed amendment")
+    sealed = a1_v2.load_manifest()
+    conditions = {
+        condition["arm"]: condition
+        for condition in a1_v2.all_conditions(sealed)
+        if condition["role"] == "PRINCIPAL_FACTORIAL"
+    }
+    ident = identity if identity is not None else expected_identity()
+    tok = tokenizer if tokenizer is not None else _load_pinned_tokenizer(ident)
+    arms = {}
+    for name in stage["expected_arms"]:
+        condition = conditions[name]
+        verified = verify_arm(condition, root, ident, tok)
+        verified["rows"] = score_entries(conditions[name], verified.pop("entries"))
+        verified.update(
+            model=condition["model"],
+            representation=condition["representation"],
+            decoder=condition["decoder"],
+        )
+        arms[name] = verified
+    ready = all(arm["status"] == "COMPLETE" for arm in arms.values())
+    result: dict[str, Any] = {
+        "schema": PRINCIPAL_ANALYSIS_SCHEMA,
+        "stage_sha256": stage_sha256,
+        "status": "COMPLETE" if ready else "NOT_EVALUABLE",
+        "calls_expected": stage["calls"],
+        "calls_committed": sum(arm["committed"] for arm in arms.values()),
+        "arms": {
+            name: {
+                "status": arm["status"],
+                "committed": arm["committed"],
+                "planned": arm["planned"],
+            }
+            for name, arm in arms.items()
+        },
+        "hypotheses": {
+            "H1": {"status": "AWAITING_DIAGNOSTICS", "reason": stage["analysis"]["H1"]},
+            "H2": {
+                "status": "NOT_EVALUABLE_APPLICABILITY",
+                "reason": stage["analysis"]["H2"],
+            },
+        },
+    }
+    if not ready:
+        result["factorial"] = None
+        result["hypotheses"]["H5"] = {"status": "NOT_EVALUABLE"}
+        return result
+    result["factorial"] = _factorial_effects(arms, factorial["endpoints"], factorial["direction"])
+    result["hypotheses"]["H5"] = _prospective_h5(arms, h5)
+    return result
 
 
 def sealed_representation(sealed: dict[str, Any], arm: str) -> str:
