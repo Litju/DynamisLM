@@ -13,6 +13,12 @@ from scripts.repository_policy import (
 )
 
 
+def test_only_isolated_lean_sources_are_classified_as_code() -> None:
+    assert not policy.is_noncode("formal/DynamisLM/ObservationBinding.lean")
+    assert policy.is_noncode("formal/lake-manifest.json")
+    assert policy.is_noncode("scripts/other.lean")
+
+
 def test_forbidden_dataset_path_is_rejected() -> None:
     assert evaluate_paths((("datasets/foo.parquet", 1),)) == (
         "FORBIDDEN_PATH=datasets/foo.parquet",
