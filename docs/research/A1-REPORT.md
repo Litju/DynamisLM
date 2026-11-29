@@ -164,6 +164,42 @@ factorial under fresh owner authorization before prioritizing a diagnostic arm f
 evidence. D1 supplies the required H1 comparison. A later H2 experiment needs an independently
 reviewed, scientifically applicable counterfactual design.
 
+### 0.7 Transport repair proposed for fresh authorization
+
+The exact failed CLI command in Section 0.6 remains unconfirmed. The read-only investigation
+found the last successful OAuth refresh, quota read and assignment read before the stop. The
+next poll recorded no quota or assignment request. The 15-second `whoami` check is the leading
+suspect. The stop supplies no evidence about model behavior.
+
+The controller checks CLI version and account identity at admission. Live polls read
+authenticated quota, session inventory and independent provider assignments, then enforce the
+bound T4 identity, usage rate, elapsed time and modeled CU. A failed monitor poll writes a
+receipt with the exception and sanitized command details before emergency teardown. Independent
+verification of target absence releases the blocked local exec. The watchdog and final ledger
+settlement retain their roles.
+
+The existing worker packages the four smoke outputs in a separate phase. All four chains must
+verify locally before principal inference starts. The first principal phase is bounded to 600 s
+and later phases to 1,200 s each. Each successful phase returns an archive for prefix verification
+before another phase begins. Evidence archives carry receipts and chains. The model and source
+bundles are already held locally. The pinned interpreter loads the model once per inference
+phase. Concurrent harvest during exec and cross-phase model reuse still need live qualification.
+
+The successful RES-774 attempt completed 192 calls in a single bounded run and downloaded the
+worker-produced archive after checking status. This repair reuses that sequence for smoke and
+each bounded principal slice. A controlled timeout reproduced the fail-closed path and exercised
+failure receipt ordering, independent absence checks and local exec cancellation. Read-only
+probes verified the revised command sequence with idle inventories. Live GPU transport and
+checkpoint timing remain unmeasured.
+
+Using the RES-774 timing model in Section 0.4 and adding 180 s of planning allowance for
+additional loads and checkpoint handoffs, the 388-call stage is estimated at 1.26 h and 2.28 CU,
+or 1.81 h and 3.18 CU conservatively at the ceiling rate. This allowance is an estimate. The
+proposed cap stays at one T4 allocation, 6,900 s cumulative and per session, and 3.4 modeled CU.
+The controller may stop before all 384 calls if the remaining budget cannot cover a slice and
+teardown. Fresh authorization must bind the new exact source and work-order digest. The
+consumed authorization and ledger in Section 0.6 remain historical records.
+
 ## 1. Historical v1 execution attempts
 
 ### 1.1 Attempt 1 - infrastructure failure (historical record)
