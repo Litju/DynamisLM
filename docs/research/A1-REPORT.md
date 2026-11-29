@@ -7,7 +7,7 @@ split. Where an arm did not execute, that is stated and the arm is not imputed.
 
 ## 0. A1 v2 frozen protocol and principal-stage attempt
 
-**v1 is not valid for inference.** Its renderer serialised the raw request, so none of the 1,332 sealed v1 prompts showed the model the `observation-N` identifiers that the system prompt, the C1 grammar and the scorer require. A0.2 training, the deployed path and RES-774 all showed them. The v1 seal, renderers and execution records are preserved unchanged. The audit established zero v1 evaluation generations. Section 0.6 records the verified principal-stage outcome.
+**v1 is not valid for inference.** Its renderer serialised the raw request, so none of the 1,332 sealed v1 prompts showed the model the `observation-N` identifiers that the system prompt, the C1 grammar and the scorer require. A0.2 training, the deployed path and RES-774 all showed them. The v1 seal, renderers and execution records are preserved unchanged. The audit established zero v1 evaluation generations. Sections 0.6 and 0.8 record the two authorized principal-stage attempts.
 
 The v2 call manifest (`call-manifest-v2.json`, sha256 `c775acadc2ab0480bc273803f16f61d82afa233ee35ef7cf754d86c243856822`) and the analysis plan (`analysis-plan-v2.json`, sha256 `d4dfc89b110603d6687814562c79c7e81fbb425c2ba524ca2e7b81a81f7832e1`) were frozen before any v2 model call. Every target prompt is rendered through the canonical V3 renderer and is checked to show exactly the identifiers the decoder and scorer accept.
 
@@ -200,6 +200,137 @@ The controller may stop before all 384 calls if the remaining budget cannot cove
 teardown. Fresh authorization must bind the new exact source and work-order digest. The
 consumed authorization and ledger in Section 0.6 remain historical records.
 
+### 0.8 Final owner-authorized Colab principal stage (29 November 2026)
+
+The owner authorized one T4 allocation, with limits of 6,900 seconds cumulative and per
+session and 3.4 modeled CU. The authorization bound clean source
+`4b0db24647cbb591a9e8691f432fcb2716524d08`, work order
+`d6e3da998e33051a4dbc5206d6e23fdb1727153641745800de45fcb1779e7ee4`, the principal-stage
+manifest in Section 0.5, and the unchanged v2 call manifest and analysis plan. Admission
+required zero assignments, zero usage and sufficient balance. The allocation ledger records
+one intent and one settlement.
+
+The controller locally verified all four GPU smoke chains before principal inference.
+Separate archive replay confirmed the model identity, prompt tokens, generated token vectors
+and termination. M0 native, M0 C1, M1 native and M1 C1 produced 61, 54, 55 and 55 tokens,
+respectively, all ending at model EOS. Smoke used 61.058 s for model setup and 30.164 s
+for generation. Peak host RSS was 6,414,577,664 bytes and peak CUDA reserved memory was
+13,417,578,496 bytes. These development checks are excluded from the factorial.
+
+The first three principal prefixes passed local verification before the next slice started.
+The fourth worker slice returned successfully, but the final status exec timed out after
+240 s. Its trace reported a lost Jupyter kernel connection. The controller recorded
+`SESSION_FAILED`. Its recovery path downloaded and verified 384 principal chains and all
+four smoke chains. A separate read-only download during the stalled status command was
+byte-identical to the recovered archive. Independent replay verified that the final archive
+extends the 303-call prefix and contains exactly 48 frozen cases in each of eight cells.
+The frozen scorer returned `COMPLETE` for the scientific stage. The transport failure
+ends Colab development under the current strategy.
+
+| Principal slice | Added / cumulative calls | Runner s | Generation s | Model setup s | Mean output tokens | Download s | Checkpoint handoff s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 42 / 42 | 458.5 | 456.1 | 60.7 | 119.6 | 2.8 | 12.4 |
+| 2 | 129 / 171 | 1060.2 | 1052.7 | 56.5 | 80.2 | 3.8 | 50.0 |
+| 3 | 132 / 303 | 1063.5 | 1059.6 | 54.1 | 71.9 | 2.0 | 31.7 |
+| 4 | 81 / 384 | 634.4 | 632.3 | 53.5 | 67.1 | 2.3 | 289.6 |
+
+The first principal slice had a 600 s budget and the later slices a 1,200 s budget.
+Runner time excludes model setup. Four principal model loads took 224.775 s total.
+Peak host RSS was 6,958,059,520 bytes and peak CUDA reserved memory was 13,453,230,080 bytes.
+Runner throughput was 0.1194 calls/s over 3,216.505 s. The 30,291 output tokens took
+3,200.715 s to generate, or 9.46 tokens/s. Output lengths had median 80, nearest-rank
+95th percentile 128 and range 47–128 tokens. Model EOS ended 362 calls and the token cap
+ended 22.
+
+The local process observer timed download and handoff at approximately 0.25 s sampling
+resolution. Handoff spans runner exec exit through the next slice launch or, for the
+last slice, stop initiation. The last handoff includes the status timeout and recovery.
+Runner time exceeded generation time by 15.790 s, which includes prompt and commit work.
+The worker did not measure disk sync independently.
+
+The controller recorded 4,456.1 s through settlement and 2.2424 modeled CU. Colab CLI
+history spans 4,108.016 s from creation to termination. A read-only snapshot shortly after
+allocation showed 275.74 CU and 1.24 CU/h. The post-teardown snapshot showed 274.35 CU, zero
+usage and zero active assignments. The displayed balance fell by 1.39 CU across these
+observations. Both teardown and an independent inventory check verified exact-target absence.
+
+#### Verified principal results
+
+Each cell contains all 48 frozen synthetic cases. The table counts strict structural
+validity, strict acceptable action, and the prospective semantic endpoint that also
+credits one unambiguous complete recovered action.
+
+| Cell | Structured valid | Strict acceptable | Semantic acceptable |
+| --- | ---: | ---: | ---: |
+| `P-M0-R-hist-eq-N` | 0/48 | 0/48 | 0/48 |
+| `P-M0-R-hist-eq-C1` | 48/48 | 0/48 | 0/48 |
+| `P-M0-R-op-N` | 47/48 | 0/48 | 0/48 |
+| `P-M0-R-op-C1` | 48/48 | 0/48 | 0/48 |
+| `P-M1-R-hist-eq-N` | 43/48 | 12/48 | 12/48 |
+| `P-M1-R-hist-eq-C1` | 48/48 | 12/48 | 12/48 |
+| `P-M1-R-op-N` | 47/48 | 5/48 | 5/48 |
+| `P-M1-R-op-C1` | 48/48 | 5/48 | 5/48 |
+
+Paired factorial effects are in percentage points with 95% cluster-bootstrap intervals
+over 24 equally weighted scenarios. Directions are M1 minus M0, R-hist-eq minus R-op,
+and C1 minus native. Strict and semantic acceptable effects were identical.
+
+| Effect | Structured validity | Strict and semantic acceptability |
+| --- | ---: | ---: |
+| Adaptation | +22.40 [19.27, 25.00] | +17.71 [9.38, 27.08] |
+| Representation | -26.56 [-28.65, -24.48] | +7.29 [1.04, 15.62] |
+| Decoder | +28.65 [26.04, 31.77] | +0.00 [0.00, 0.00] |
+| Adaptation × representation | +44.79 [40.62, 48.96] | +14.58 [2.08, 31.25] |
+| Adaptation × decoder | -44.79 [-50.00, -38.54] | +0.00 [0.00, 0.00] |
+| Representation × decoder | +53.12 [48.96, 57.29] | +0.00 [0.00, 0.00] |
+| Adaptation × representation × decoder | -89.58 [-97.92, -81.25] | +0.00 [0.00, 0.00] |
+
+H1 is `AWAITING_DIAGNOSTICS`. The adapted model produced 12/48 acceptable actions with
+R-hist-eq and 5/48 with R-op under either decoder. The registered decision requires
+the corrected-system D1 comparison. H2 remains `NOT_EVALUABLE_APPLICABILITY` under the
+frozen swap amendment. H5 is `NOT_SUPPORTED_NO_STRUCTURAL_GAIN` under the prospective
+rule. For adapted operational requests, C1 raised structural validity from 47/48 to
+48/48 (+2.08 points, 95% interval [0.00, 6.25]). The lower bound was zero. Both decoders
+had 5/48 semantically acceptable actions, with a paired 0.00 [0.00, 0.00] interval.
+The degenerate interval did not establish practical equivalence under the frozen rule.
+
+#### Evidence and next execution platform
+
+The private receipts are relative to `experiments/a1/.campaign/`. The consumed authorization,
+ledger and failure evidence in Section 0.6 retain their original bytes.
+
+| Receipt | SHA-256 |
+| --- | --- |
+| `v2-transport-authorization.json` | `1b7e0759b7366b4ffada54dcae36972923c1a9e3a5c6dc0823a21603c5649cc7` |
+| `allocation-ledger-v2-transport.jsonl` | `5fedd8b71f2688828990f3c41db3062cdb69c523fd34771ab31ad4e78750f4da` |
+| `v2-transport/control.json` | `bf17f13a0da620c4438c4f096b1f9c2a2cdd2b59ed368c540616b95cbbbf1b9c` |
+| `v2-transport/evidence-v2-0-1.tar` | `ed563c2af30d68e08f77d1fb1b8b677f92008d17ffec7b5fd831d00cd1484a27` |
+| `v2-transport/evidence-v2-0-2.tar` | `892f2f04d02660c90c725bc77a948cf0efc3de5e8ff3c0aec90b1d71fdac1c79` |
+| `v2-transport/evidence-v2-0-3.tar` | `a962f15decaaa27a8d124ad873f0ca6c3d69bd5424e7abad1bd15a84b7fe9127` |
+| `v2-transport/evidence-v2-0-4.tar` | `a21bc2b52374bee9f2f585fc52721148287498746f5d1a399b1501d08ac7fead` |
+| `v2-transport/evidence-v2-0-5.tar` | `f74d0deb0d0a5907f213d22404b04394f99b7f9dad431fc9bcc071034aa9e130` |
+| `v2-transport/independent-smoke-verification.json` | `3b3486edc1c1cc9edeaae1e475840d73630301e9c21b87994859cf45bd0a2835` |
+| `v2-transport/manual-final-verification.json` | `943ebcd2e78c8555bb1cd79dbd578ca0cc747827a799c650e5398fdb895838da` |
+| `v2-transport/verified-run-telemetry.json` | `6d4546ebcf279ecdccf77f9f980496db1e86e19878c907ebc20de03711a0a8bf` |
+| `v2-transport/local-checkpoint-observer.jsonl` | `fccfbf7e26a91bc1445007dded42964c9e416c7f2fd5aa952102c234ccf36920` |
+| `v2-transport/provider-accounting.json` | `edb47939b1f585685d96f26d5616fb55f92edcce48cf5b7c53afa60fae4d4e83` |
+| `v2-transport/provider-post-teardown.json` | `5dae24fa02fb79bb374534c1511cd1b4c66229538b710fa4384ad3232720b3a8` |
+| `v2-transport/colab-target-history.jsonl` | `3e67af457e42ecff5f2cc0406449c902d2060dc71035fa5b3a0b840448450c8c` |
+
+For a separately authorized future workload, use a standard Compute Engine Linux VM
+(`n1-standard-8`, 8 vCPUs, 30 GB host RAM) with one 16 GB NVIDIA T4 and a 100 GB persistent disk for
+bundles and evidence. Qualify the pinned CUDA 13.0 runtime on an R580 or newer driver.
+[Compute Engine N1 GPU configurations](https://docs.cloud.google.com/compute/docs/gpus/).
+[NVIDIA CUDA 13.0 compatibility](https://docs.nvidia.com/cuda/archive/13.0.2/cuda-toolkit-release-notes/).
+
+Run the pinned worker over SSH as a supervised Linux process. Write chain checkpoints
+to persistent disk, copy each archive independently, and replay it locally before another
+slice. Set a worker deadline and a provider-enforced VM stop with teardown margin.
+Admission requires verified quota, a provider-specific cost ceiling and fresh owner
+authorization for a named workload. The frozen corrected-system D1 pair is a 96-call
+proposal for a future H1 decision. Use the verified principal evidence for its existing cells.
+[Compute Engine runtime limits](https://docs.cloud.google.com/compute/docs/instances/limit-vm-runtime).
+
 ## 1. Historical v1 execution attempts
 
 ### 1.1 Attempt 1 - infrastructure failure (historical record)
@@ -267,7 +398,9 @@ Missing arms are reported, never imputed:
 
 Estimates are equal-cluster means with 95% percentile cluster-bootstrap intervals.
 
-## 2. Representation effects
+## 2. Historical v1 representation effects
+
+Sections 2–6 and 8–9 retain the v1 execution record. Section 0.8 reports the v2 principal results.
 
 | Contrast | Estimate | 95% interval | Verdict |
 | --- | ---: | --- | --- |
@@ -305,8 +438,19 @@ Allocation and the per-stratum view of the principal arms:
 
 ## 7. Per-field semantic errors
 
-| Arm | Class | Operation | Obs set | Obs F1 | Measure | Relate |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+Verified v2 principal cells, scored on all 48 cases per cell. The values are item means.
+Failed strict parses contribute zero to these fields.
+
+| Arm | Class | Operation | Obs set | Obs F1 | Both claim axes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `P-M0-R-hist-eq-N` | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| `P-M0-R-hist-eq-C1` | 0.542 | 0.729 | 0.500 | 0.645 | 0.271 |
+| `P-M0-R-op-N` | 0.542 | 0.562 | 0.500 | 0.627 | 0.333 |
+| `P-M0-R-op-C1` | 0.562 | 0.729 | 0.500 | 0.648 | 0.333 |
+| `P-M1-R-hist-eq-N` | 0.625 | 0.604 | 0.417 | 0.548 | 0.542 |
+| `P-M1-R-hist-eq-C1` | 0.729 | 0.688 | 0.521 | 0.652 | 0.562 |
+| `P-M1-R-op-N` | 0.771 | 0.729 | 0.521 | 0.642 | 0.333 |
+| `P-M1-R-op-C1` | 0.792 | 0.750 | 0.542 | 0.662 | 0.333 |
 
 ## 8. Effect estimates and uncertainty
 
@@ -362,13 +506,13 @@ Conventional baseline unavailable: scikit-learn unavailable: sklearn.
 
 The rule-based baseline is a fixed keyword map, not a learned system. Its corrected exact-action estimate is 0.604, with analysis-class accuracy 0.854 and observation-reference F1 0.625. Its error is concentrated in observation selection and claim preservation: the keyword map names the right analysis family far more often than it binds the analysis to the right observations.
 
-**This is not evidence about the language model.** A rule baseline that binds some observations from question text says nothing about whether observation binding causes the adapted model's failure. That question is answered only by the model arms, and it is left unresolved while they are unexecuted.
+**This is not evidence about the language model.** A rule baseline that binds some observations from question text says nothing about whether observation binding causes the adapted model's failure. The v2 field scores in Section 7 describe model performance on this cohort. They leave the source of the earlier operational failure unresolved.
 
 Restricted-input baselines are identical across the three single components (0.292), because each restricted reader returns no action for every case: the rule cannot propose an action without observation rows, and the question-only projection has none. The shared value is the cohort's no-action base rate (14 of 48 gold actions are NONE). These arms are a constant always-abstain predictor, not an information-limited reader and not a shortcut estimate, so they are not a usable reference for the A2 shortcut audit as implemented.
 
 ## 11. Recommended A2 dataset intervention
 
-The recommendation below is derived from the executed CPU evidence and the A0 factual record only. It does **not** depend on the A1 factorial, which did not execute in any allocation, and it is explicitly provisional pending a factorial that actually runs. Because no model-arm result exists, this is a stated research direction, not a confirmatory finding.
+These provisional recommendations were written from the CPU evidence and A0 record before the v2 model results. The principal stage adds descriptive comparisons. The registered representation and shortcut decisions still require the evidence specified in Section 0.8.
 
 1. **Render training in the deployed request form as the primary arm.** The rule-based baseline shows that analysis-family recognition is comparatively easy (0.854) while observation binding is hard (0.625 observation-reference F1, which scores a correct no-action prediction as perfect; 0.588 over the 34 actionable cases). That is a property of a keyword rule, so it suggests, as a hypothesis for A2, that supervision exercising binding may matter more than supervision that repeats family labels; no intervention effect has been measured.
 
@@ -380,7 +524,7 @@ The recommendation below is derived from the executed CPU evidence and the A0 fa
 
 ## 12. Recommended A3 training strategy
 
-Provisional. The A1 factorial that would justify this did not execute:
+Provisional strategy recorded before the v2 principal results. A training decision still depends on an A2 evaluation.
 
 - Train M2 from the untouched base on the corrected A2 data, with the deployed representation as the primary arm. A continuation from step-510 is not justified while the representation and shortcut questions remain unresolved, because a continuation would inherit the same supervision artifacts.
 - Report S-hist and S-min with example exposure, optimizer budget and target-token
@@ -390,15 +534,19 @@ Provisional. The A1 factorial that would justify this did not execute:
 
 ## 13. Is a stronger-model comparison justified?
 
-**Not yet established.** The registered conditional trigger for a stronger-model probe is the A1 decision rule, which requires an executed factorial. No model comparison arm has produced a single generation, so no A1-based justification exists and none is invented here. Separately, the corrected rule-based baseline reaching an exact-action estimate of 0.604 shows that the task is not beyond simple methods, which constrains — but does not settle — a capacity-limited explanation. A stronger-model comparison remains deferred.
+Comparative capacity remains unresolved. The v2 principal stage compares one base and its
+adapter. It yields 12/48 acceptable adapted cases in the historical-equivalent representation
+and 5/48 in the operational representation. The registered decisions in Section 0.8 retain
+their prospective evidence requirements.
 
-## 13a. Established experimental limitation
+## 13a. Experimental limitations
 
-This campaign did not produce interpretable evidence about why the step-510 model fails. No generation was ever produced on a GPU. The campaigns failed on infrastructure defects, and the continuation exceeded its session allowance by 2 (Section 1.3), so no further attempt was authorized. These are execution failures; they are not evidence for or against any hypothesis.
+Historical v1 campaigns produced zero verified model generations and exceeded the
+continuation allocation limit by two (Section 1.3). The first v2 attempt also returned zero
+verified generations (Section 0.6). The final v2 principal results apply to the frozen
+synthetic cohort. They leave the source of the historical A0 performance gap unresolved.
 
-The honest statement of scientific status is therefore: **the frozen model comparisons have not executed.** No adaptation, representation, decoder, interaction, counterfactual-sensitivity or cluster-aware model estimate exists, and none is reported. The CPU baselines are real executed evidence about a fixed rule system, not about a language model.
-
-**Pre-inference design defect (independent audit).** The frozen design is not executable as sealed. `a1_representation.render_messages` serialises the raw request instead of `a02_v3_contract.visible_request`, so none of the 1,332 sealed prompts (and not the smoke prompt) shows the `observation-N` identifiers that the system prompt requires the model to copy, that A0.2 training and the deployed path always showed, and that the C1 grammar and the scorer enumerate. Every observation-binding measure, and therefore H1, H5, D6 and D7, would be confounded by this. Inference on the v1 seal is not valid. The v1 seal and digests are preserved unchanged as the original design. A versioned v2 amendment that renders every request through `visible_request`, re-seals the digests and states the change must be frozen and reviewed before any model call. The audit also records, for that review, that R-hist adds authored and derived fields (`stated_measurement`, precomputed comparability judgments) that R-op lacks, so H1 as specified estimates a package effect, and that H2 as implemented cannot be identified: the question-only and objective-only probes cannot cite observations, so they score zero by construction.
+**Historical v1 pre-inference design defect (independent audit).** The v1 design is not executable as sealed. `a1_representation.render_messages` serialises the raw request instead of `a02_v3_contract.visible_request`, so none of the 1,332 sealed prompts (and not the smoke prompt) shows the `observation-N` identifiers that the system prompt requires the model to copy, that A0.2 training and the deployed path always showed, and that the C1 grammar and the scorer enumerate. Every observation-binding measure, and therefore H1, H5, D6 and D7, would be confounded by this. Inference on the v1 seal is not valid. The v1 seal and digests are preserved unchanged as the original design. A versioned v2 amendment that renders every request through `visible_request`, re-seals the digests and states the change must be frozen and reviewed before any model call. The audit also records, for that review, that R-hist adds authored and derived fields (`stated_measurement`, precomputed comparability judgments) that R-op lacks, so H1 as specified estimates a package effect, and that H2 as implemented cannot be identified: the question-only and objective-only probes cannot cite observations, so they score zero by construction.
 
 ## 14. Compute consumption and teardown
 
@@ -406,14 +554,20 @@ The honest statement of scientific status is therefore: **the frozen model compa
 
 **Continuation.** 5 controller sessions plus one interactive diagnostic allocation used only to measure the allocation bound, i.e. **6 T4 allocations** in total, 692.1 s of controller wall clock, 1.0441 CU modelled. Exact-target absence was verified after every session that bound an endpoint: [True, True, True, True].
 
-**Combined totals.** 4 historical sessions plus every allocation in the mechanical ledger, 10 allocations in total, 967.4 s of recorded wall clock, 1.9691 CU modelled, 0 generations. The displayed balance changed by 0.01 CU in attempt 1 and by 0.00 CU in the continuation, at 0.01 CU display resolution; the record does not establish why. The modelled figure is used as the bound. It records attempt 2 and the diagnostic allocation at 0.0 CU; the controller's own cost rule would charge them 0.2734 and 0.2014 CU, giving 2.4439 CU.
+**Historical v1 combined totals.** 4 historical sessions plus every allocation in the mechanical ledger, 10 allocations in total, 967.4 s of recorded wall clock, 1.9691 CU modelled, 0 generations. The displayed balance changed by 0.01 CU in attempt 1 and by 0.00 CU in the continuation, at 0.01 CU display resolution; the record does not establish why. The modelled figure is used as the bound. It records attempt 2 and the diagnostic allocation at 0.0 CU; the controller's own cost rule would charge them 0.2734 and 0.2014 CU, giving 2.4439 CU.
 
 **Envelope.** The authorized continuation allowed 4 additional sessions at most 11.0 CU and 5 h 55 min. The six T4 allocations exceeded the session ceiling by 2, disclosed in Section 1.3. The CU ceiling (1.0441 of 11.0 modelled) and the wall-clock ceiling (692.1 of 21,300 s) were not exceeded.
 
 
+The two v2 allocations are recorded separately from the historical v1 totals above.
+The first used 1,727.8 controller seconds and 0.992 modeled CU. The final one used
+4,456.1 controller seconds and 2.2424 modeled CU. Together the two v2 ledgers recorded
+6,183.9 controller seconds and 3.2344 modeled CU. The verified four smoke chains and
+384 principal chains came from the final allocation.
+
 ## 15. Manuscript progress
 
-`docs/research/MANUSCRIPT.md` contains the introduction, related work, scientific environment, A0 historical methodology and results, the A1 design, prospective A2-A5 sections explicitly labelled as not executed, the discussion, limitations and reproducibility appendix. Primary sources were verified against publisher or arXiv records. Section 5 records that the factorial did not execute in any allocation; it is not presented as an A1 result.
+`docs/research/MANUSCRIPT.md` contains the introduction, related work, scientific environment, A0 historical methodology and results, the A1 design, prospective A2-A5 sections explicitly labelled as not executed, the discussion, limitations and reproducibility appendix. Primary sources were verified against publisher or arXiv records. Section 5 records the verified v2 principal results and the final status-command failure.
 
 ## 16. Repository and issue state
 
