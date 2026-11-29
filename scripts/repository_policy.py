@@ -190,7 +190,10 @@ def tracked_path_sizes(repo_root: Path) -> tuple[TrackedPath, ...]:
 
 
 def is_noncode(path: str) -> bool:
-    return PurePosixPath(path).suffix not in {".py", ".sh"} and not path.startswith(".githooks/")
+    suffix = PurePosixPath(path).suffix
+    if path.startswith("formal/") and suffix == ".lean":
+        return False
+    return suffix not in {".py", ".sh"} and not path.startswith(".githooks/")
 
 
 def is_evidence(path: str) -> bool:

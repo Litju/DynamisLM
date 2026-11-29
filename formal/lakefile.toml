@@ -1,0 +1,5 @@
+name = "DynamisLM"
+defaultTargets = ["DynamisLM"]
+
+[[lean_lib]]
+name = "DynamisLM"
