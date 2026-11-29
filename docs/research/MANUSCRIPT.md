@@ -2,12 +2,12 @@
 
 ### Investigating Semantic Generalization Failure in Small Language Models for Human Performance Science
 
-**Draft — not for external submission.** Status: A0 historical results are reported from
-executed experiments. For A1, only the CPU baselines executed; none of the 1,332 planned model
-generations ran. An independent audit found a pre-inference prompt defect; a prospective v2
-amendment that corrects it is now frozen (1,780 planned generations, none run; Section 5.0).
-Only four development-only CPU smoke generations exist for v2, and they are not results.
-Sections that describe A2–A5 are labelled as not yet executed. No claim in this draft has been reviewed for publication.
+**Draft — not for external submission.** A0 results come from executed historical experiments.
+The CPU baselines are the only verified A1 scientific observations. An audit found a prompt
+defect in v1, and the frozen v2 protocol corrected it. The first authorized v2 principal-stage
+T4 attempt completed bootstrap and base download, then stopped after a provider monitoring
+failure. It returned zero verified evaluation outputs (Section 5.0). Four earlier CPU smoke
+generations were development execution checks. A2–A5 remain prospective.
 
 ---
 
@@ -205,7 +205,7 @@ to an `objective` field that the deployed request does not contain.
 
 ### 5.0 Execution status
 
-The A1 factorial was frozen and sealed before inference
+The v1 A1 factorial was frozen and sealed before inference
 (`experiments/a1/call-manifest-v1.json`, 20 deduplicated conditions, 1,332 generations). Three
 execution attempts allocated T4 sessions and produced **zero generations**.
 
@@ -229,15 +229,15 @@ and one interactive diagnostic allocation outside it. The session ceiling was th
 by two (A1 report, Section 1.3). This is a resource-authorization breach, recorded as such; it
 is not retroactively authorized.
 
-All defects are repaired: the phase is now resolved from the environment under the real kernel
+The continuation repairs covered phase resolution from the environment under the real kernel
 invocation, the backend uses PEFT's actual `disable_adapter()` context manager with per-layer
 state assertions, the base snapshot and adapter archive are explicitly bound and digest-verified,
 the transport is a minimal gold-free payload of exact frozen requests, the generation deadline is
 one cumulative session deadline, and any unexecuted or unverified phase is a deterministic defect
-that aborts further allocation. The repaired path is covered by the executable contract tests,
-but it has **not** been exercised on a GPU, because the continuation's session allowance was
-exceeded. An independent audit then found that the accounting repair only subtracted hard-coded
-attempt counts, so the controller now records each allocation durably before requesting it.
+that aborts further allocation. Executable contract tests covered the repaired path. The v1
+continuation's session allowance was exhausted before a successful GPU test of that path.
+An independent audit found that the accounting repair only subtracted hard-coded attempt counts.
+The controller now records each allocation durably before requesting it.
 
 **Pre-inference design defect.** The same audit found that the frozen prompts never show the
 model the `observation-N` identifiers that the system instruction requires it to copy, that A0.2
@@ -255,8 +255,8 @@ canonical V3 renderer, and each of the 1,588 CI-verifiable prompts is checked to
 identifiers the C1 grammar and the scorer accept; the 192 D6 prompts are bound by digest. The
 48-case cohort is reused unchanged. The amendment also corrects three identifiability defects
 (Section 5.1). It plans 1,780 generations: the principal factorial (384), D1–D5 (336), a separate
-assisted history arm D8 (48), D6 (192) and the amended D7 probes (820). It still requires review
-and a fresh owner authorization before any GPU execution.
+assisted history arm D8 (48), D6 (192) and the amended D7 probes (820). The subsequent
+principal-stage authorization covered just four smoke generations and the 384 principal calls.
 
 **Measured v2 execution evidence (development only, not results).** Four smoke generations on the
 sealed v2 smoke prompt ran on a local CPU with the real base weights, the real step-510 PEFT
@@ -268,16 +268,22 @@ recorded by every RES-774 receipt. Every v2 prompt is within the 4,096-token bou
 These checks establish that the execution path works and that D6 matches the historical prompt;
 they carry no information about H1, H2 or H5.
 
-No model-arm claim is made in this section. The v1 design is not valid for execution, the v2
-design has not been executed, and no evaluation generation exists. An infrastructure failure is not evidence for
-or against H1, H2 or H5. Any further attempt requires a new owner authorization that names a
-fresh session allowance; this work performs no further allocation and none is authorized by this
-document.
+**Authorized v2 principal-stage T4 attempt.** On 29 November 2026, one T4 allocation passed
+bootstrap and pinned base download. A provider snapshot raised `ColabCommandError` during
+the first combined slice. The monitor stopped the session, and teardown verified absence of the
+bound target. The CLI session history spans 487.837 s. The controller ledger recorded 1,727.8 s
+and 0.992 modeled CU, including the blocked local transport and teardown. The displayed balance
+decreased by 0.13 CU. The attempt consumed the sole authorized allocation. The A1 report
+Section 0.6 binds these measurements to the execution receipts.
 
-The CPU baselines did execute on the same frozen cohort and are reported in Section 5.6. They are
-the only newly observed scientific evidence in this section. They say nothing about the language
-model: a rule that binds some observations from question text cannot show that observation
-binding causes the adapted model's failure.
+The attempt returned zero verified smoke chains and zero of 384 verified evaluation chains.
+Remote progress is unknown. All eight principal cells lack verified observations, so paired
+effects, field scores and output distributions remain unestimated. H1 awaits the corrected-system
+comparison, H2 requires an applicable counterfactual design, and H5 is `NOT_EVALUABLE` under
+the prospective principal-stage rules. Any further allocation requires fresh owner authorization.
+
+Section 5.6 reports CPU baselines on the frozen cohort. These baselines describe rule performance
+on this cohort. They leave the source of the adapted model's failure unresolved.
 
 ### 5.1 Design corrections applied before observation
 
@@ -502,8 +508,9 @@ manifests are canonical JSON bound to their own SHA-256. Generation is hash-chai
 resumable; a resumed run never regenerates a committed condition and drops only an unterminated
 tail. Scoring is a pure function of committed outputs and frozen gold; the A1 v2 scorer also
 re-verifies every chain, the frozen model identity, termination and the prompt and request
-digests, and decides only on complete arms with exact frozen case coverage. For A1 no evaluation
-outputs exist yet. A0.3 outputs and gold are digest-bound outside Git (Limitation 5), so A0.3 tables cannot be
+digests, and decides only on complete arms with exact frozen case coverage. The first A1 principal
+attempt returned zero verified evaluation outputs. The A1 report gives the private receipt identities.
+A0.3 outputs and gold are digest-bound outside Git (Limitation 5), so A0.3 tables cannot be
 regenerated from this repository alone.
 
 Artifacts that must remain outside Git — base weights, adapter weights, real held-out rows and
