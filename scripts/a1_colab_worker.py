@@ -9,13 +9,11 @@ Runs inside the allocated T4 under the pinned inference interpreter. Phases:
                base receipt.
 ``verify``     tokenize every frozen request straight from the transported payload and compare
                the tokenizer-level digest with the seal. No model and no local evaluation data.
-``smoke``      load the real model once and execute the four development-only smoke calls
+``smoke``      verify the work order, load the model and execute the four development-only calls
                (M0 native, M0 constrained, M1 native, M1 constrained) through the real backend.
 ``run``        execute the frozen work order in priority order under one cumulative session
                deadline, committing every call to its arm's hash chain.
-``campaign``   one process: verify, smoke when not yet complete, then run under one model load and
-               one cumulative deadline. This is the phase the controller uses, so a successful
-               smoke continues into the frozen factorial in the same session.
+``campaign``   legacy combined phase for the historical continuation controller.
 ``status``     print the current per-arm progress as JSON.
 ``evidence``   package run files so partial progress survives a session boundary.
 ``resume``     unpack a prior evidence archive into the run directory of a fresh session.
@@ -348,7 +346,7 @@ def _identity(label: str) -> dict[str, Any]:
     return dict(value)
 
 
-def smoke_phase(backend: Any) -> dict[str, Any]:
+def smoke_phase(backend: Any, session_deadline: float | None = None) -> dict[str, Any]:
     """Four real development-only generations through the actual backend."""
     _use_source()
     from scripts import a1_chain, a1_run
@@ -385,6 +383,7 @@ def smoke_phase(backend: Any) -> dict[str, Any]:
             identity=ident,
             root=SMOKE_OUT,
             deadline_seconds=180.0,
+            session_deadline=session_deadline,
         )
         receipts.append(receipt)
     entries = {
@@ -590,19 +589,19 @@ def _error() -> dict[str, Any] | None:
 
 
 def evidence() -> None:
-    if EVIDENCE.exists():
-        EVIDENCE.unlink()
-    with tarfile.open(EVIDENCE, "w") as archive:
+    staged = EVIDENCE.with_suffix(".tmp")
+    with tarfile.open(staged, "w") as archive:
         for path in sorted(WORK.rglob("*")):
-            if not path.is_file() or path == EVIDENCE or path.name == ".writer.lock":
+            if not path.is_file() or path in (EVIDENCE, staged) or path.name == ".writer.lock":
                 continue
             if path.is_relative_to(WORK / "base") or path.is_relative_to(WORK / "source"):
                 continue
             if path.is_relative_to(WORK / "adapter-work"):
                 continue
-            if path.name == "resume.tar":
+            if path.parent == WORK and path.name in {"resume.tar", "source.tar", "bundle.tar"}:
                 continue
             archive.add(path, arcname=path.relative_to(WORK).as_posix())
+    staged.replace(EVIDENCE)
 
 
 def evidence_phase() -> dict[str, Any]:
@@ -699,11 +698,21 @@ def main() -> int:
         elif phase == "verify":
             verify_requests()
         elif phase == "smoke":
-            write(WORK / "smoke-summary.json", smoke_phase(open_backend("smoke")))
+            if _smoke_complete():
+                raise ValueError("development smoke already completed")
+            verify_requests()
+            deadline = started + seconds - CAMPAIGN_RESERVE_SECONDS if seconds else None
+            write(WORK / "smoke-summary.json", smoke_phase(open_backend("smoke"), deadline))
         elif phase == "run":
             if seconds <= 0:
                 raise ValueError("run phase requires a positive A1_SECONDS budget")
-            print(json.dumps(run_phase(open_backend("run"), seconds), sort_keys=True))
+            if work_order().get("stage") == "PRINCIPAL_ONLY_V1" and not _smoke_complete():
+                raise ValueError("principal run requires the development smoke receipt")
+            backend = open_backend("run")
+            remaining = seconds - (time.monotonic() - started) - CAMPAIGN_RESERVE_SECONDS
+            if remaining < MIN_GENERATION_SECONDS:
+                raise ValueError("run phase has insufficient generation time after model setup")
+            print(json.dumps(run_phase(backend, remaining), sort_keys=True))
         elif phase == "campaign":
             if seconds <= 0:
                 raise ValueError("campaign phase requires a positive A1_SECONDS budget")

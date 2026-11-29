@@ -1,6 +1,6 @@
 """Run the RES-832 principal stage on one owner-authorized T4 allocation.
 
-The owner authorization at ``experiments/a1/.campaign/v2-authorization.json`` binds the
+The owner authorization at ``experiments/a1/.campaign/v2-transport-authorization.json`` binds the
 principal-stage manifest, frozen v2 seals, source commit, exact work order and resource envelope.
 The worker executes four development smoke generations and the 384 principal calls. Each slice
 harvests verified evidence before the next slice. The watchdog supervises the reserved session
@@ -26,17 +26,17 @@ import time
 from pathlib import Path
 from typing import Any
 
+from scripts import a02_dev_execution, a1_chain, a1_colab, a1_v2
 from scripts import a02_v3_contract as v3
 from scripts import a02_v3_supervision as supervision
-from scripts import a1_chain, a1_colab, a1_v2
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "experiments/a1/.campaign"
 RUNS = ROOT / "experiments/a1/.runs-v2"
-AUTHORIZATION = WORK / "v2-authorization.json"
+AUTHORIZATION = WORK / "v2-transport-authorization.json"
 STAGE_MANIFEST = a1_v2.PRINCIPAL_STAGE_PATH
-LEDGER = WORK / "allocation-ledger-v2.jsonl"
-AUTHORIZATION_SCHEMA = "DYNAMISLM_A1_PRINCIPAL_STAGE_AUTHORIZATION_V1"
+LEDGER = WORK / "allocation-ledger-v2-transport.jsonl"
+AUTHORIZATION_SCHEMA = "DYNAMISLM_A1_PRINCIPAL_STAGE_AUTHORIZATION_V2"
 LEDGER_SCHEMA = "DYNAMISLM_A1_V2_ALLOCATION_LEDGER_V1"
 NAME = a1_colab.NAME
 # Ceiling rate used for every CU projection; the observed T4 rate was 1.24-1.25 CU/h.
@@ -45,7 +45,9 @@ RESERVE_CU = a1_colab.RESERVE_CU
 SETUP_RESERVE_SECONDS = 900  # allocation, upload, bootstrap and base download
 FETCH_RESERVE_SECONDS = 540  # bounded evidence exec, download and verified teardown
 EVIDENCE_EXEC_TIMEOUT = 90  # transport margin leaves the rest of the fetch reserve
-SLICE_SECONDS = 3000  # one bounded campaign exec, as in RES-774's bounded run phase
+SMOKE_SECONDS = 300
+SLICE_SECONDS = 1200
+FIRST_SLICE_SECONDS = 600
 CAMPAIGN_TRANSPORT_SECONDS = 360  # phase grace plus the local exec transport bound
 MIN_SLICE_SECONDS = 600
 POLL_SECONDS = 20
@@ -55,6 +57,18 @@ MAX_STAGE_CU = 3.4
 
 class SessionError(RuntimeError):
     pass
+
+
+class PrincipalColab(a1_colab.A1Colab):
+    def __init__(self) -> None:
+        super().__init__()
+        self.target_absent_event = threading.Event()
+        self._run = functools.partial(
+            a02_dev_execution._run_colab, cancel_exec=self.target_absent_event
+        )
+
+    def live_snapshot(self) -> dict[str, Any]:
+        return a02_dev_execution._colab_resource_snapshot()
 
 
 def model_cost(elapsed: float) -> float:
@@ -305,7 +319,7 @@ def harvest(evidence: Path, sealed: dict[str, Any], stage: dict[str, Any]) -> di
             handle = archive.extractfile(member)
             assert handle is not None
             data = handle.read()
-            target = (RUNS if area == "runs" else WORK / "smoke-v2") / filename
+            target = (RUNS if area == "runs" else evidence.parent / "smoke") / filename
             target.parent.mkdir(parents=True, exist_ok=True)
             existing = target.read_bytes() if target.is_file() else b""
             if existing and not data.startswith(existing):
@@ -388,7 +402,7 @@ def harvest(evidence: Path, sealed: dict[str, Any], stage: dict[str, Any]) -> di
             arm = f"SMOKE-{label}"
             if arm not in seen_smoke or smoke_lines != 4:
                 raise SessionError("four verified smoke chains are required")
-        destination = WORK / "smoke-receipt.json"
+        destination = evidence.parent / "smoke-receipt.json"
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(v3.canonical(smoke_receipt) + "\n", encoding="utf-8")
     return {
@@ -408,11 +422,11 @@ def _capture_evidence(
     sealed: dict[str, Any],
     stage: dict[str, Any],
 ) -> dict[str, Any]:
-    record = a1_colab._invoke(
-        client, "evidence", EVIDENCE_EXEC_TIMEOUT, {**env, "A1_PHASE": "evidence"}
-    )
-    if record.get("returncode") != 0:
-        raise SessionError("remote evidence packaging failed")
+    record = None
+    if env.get("A1_PHASE") == "evidence":
+        record = a1_colab._invoke(client, "evidence", EVIDENCE_EXEC_TIMEOUT, env)
+        if record.get("returncode") != 0:
+            raise SessionError("remote evidence packaging failed")
     evidence = directory / f"evidence-v2-{index}-{slice_index}.tar"
     if not client.download(NAME, "/content/a1/evidence.tar", evidence):
         raise SessionError("evidence download failed")
@@ -515,24 +529,50 @@ def run_session(
         prior_cu = state["cu_used"]
         evidence_sequence = 0
         campaign_started = False
+        emergency: supervision.Termination | None = None
+
+        def record_failure(stage_name: str, exc: Exception) -> dict[str, Any]:
+            failure: dict[str, Any] = {"stage": stage_name, "type": type(exc).__name__}
+            if isinstance(exc, a02_dev_execution.ColabCommandError):
+                a02_dev_execution._record_command_failure(failure, stage_name, exc)
+            else:
+                failure["message"] = a02_dev_execution._safe_command_excerpt(str(exc))
+            return failure
 
         def monitor() -> None:
+            nonlocal emergency
             while not stop.wait(POLL_SECONDS):
                 try:
-                    live = client.snapshot()
+                    live = client.live_snapshot()
+                    elapsed = time.monotonic() - started
+                    if (
+                        not a1_colab.exact_live(live, NAME, endpoint)
+                        or elapsed > budget
+                        or prior_cu + model_cost(elapsed + FETCH_RESERVE_SECONDS)
+                        > float(authorization["max_cu"])
+                    ):
+                        raise SessionError(f"live envelope breach at {elapsed:.0f} s")
                 except Exception as exc:
-                    breach.append(f"snapshot unavailable: {type(exc).__name__}")
-                    client.stop(NAME)
-                    return
-                elapsed = time.monotonic() - started
-                if (
-                    not a1_colab.exact_live(live, NAME, endpoint)
-                    or elapsed > budget
-                    or prior_cu + model_cost(elapsed + FETCH_RESERVE_SECONDS)
-                    > float(authorization["max_cu"])
-                ):
-                    breach.append(f"live envelope breach at {elapsed:.0f} s")
-                    client.stop(NAME)
+                    if stop.is_set():
+                        return
+                    failure = record_failure("live_snapshot", exc)
+                    failure["elapsed_seconds"] = round(time.monotonic() - started, 1)
+                    breach.append(type(exc).__name__)
+                    control["monitor_failure"] = failure
+                    try:
+                        a02_dev_execution._write_state(directory / "monitor-failure.json", failure)
+                    finally:
+                        emergency = supervision.terminate_until_absent(
+                            client,
+                            NAME,
+                            supervision.SessionLifecycle(),
+                            allocation_attempted=True,
+                            rounds=1,
+                            call_timeout=45,
+                            backoff=0,
+                        )
+                        if emergency.absent:
+                            client.target_absent_event.set()
                     return
 
         session: dict[str, Any] = {"phases": control["phases"]}
@@ -547,7 +587,7 @@ def run_session(
             if not client.new(NAME) or client.hardware(NAME) != "T4":
                 raise SessionError("exact T4 allocation failed or was not confirmed")
             endpoint = client.target_endpoint
-            live = client.snapshot()
+            live = client.live_snapshot()
             if not endpoint or not a1_colab.exact_live(live, NAME, endpoint):
                 raise SessionError("live T4 rate or inventory failed qualification")
             control["target_endpoint"] = endpoint
@@ -567,12 +607,50 @@ def run_session(
                 ("bootstrap", 1500, "SETUP_COMPLETE"),
                 ("download", 1200, "BASE_COMPLETE"),
             ):
+                if breach:
+                    raise SessionError("live monitoring stopped setup")
                 control["phases"].append(
                     a1_colab._invoke(client, phase, timeout, {**env, "A1_PHASE": phase})
                 )
                 a1_colab._require_phase(session, phase, expected, client)
             committed = 0
-            first = True
+            if (
+                breach
+                or time.monotonic()
+                - started
+                + SMOKE_SECONDS
+                + CAMPAIGN_TRANSPORT_SECONDS
+                + FETCH_RESERVE_SECONDS
+                > budget
+            ):
+                raise SessionError("live envelope leaves insufficient time for smoke and harvest")
+            campaign_started = True
+            smoke = a1_colab._invoke(
+                client,
+                "smoke",
+                SMOKE_SECONDS,
+                {**env, "A1_PHASE": "smoke", "A1_SECONDS": str(SMOKE_SECONDS)},
+            )
+            control["phases"].append(smoke)
+            if breach or smoke.get("returncode") != 0:
+                raise SessionError("development smoke phase failed")
+            evidence_sequence += 1
+            captured = _capture_evidence(
+                client,
+                directory,
+                env,
+                index,
+                evidence_sequence,
+                sealed,
+                {"manifest": stage, "sha256": stage_sha256},
+            )
+            control.setdefault("harvests", []).append(captured)
+            if (
+                captured["lines"]
+                or not captured["smoke_complete"]
+                or captured["smoke_lines"] != stage["smoke_calls"]
+            ):
+                raise SessionError("four verified smoke chains required before principal inference")
             while not breach:
                 remaining = (
                     budget
@@ -583,28 +661,27 @@ def run_session(
                 if remaining < MIN_SLICE_SECONDS:
                     control["stop_reason"] = "SESSION_BUDGET_REACHED"
                     break
-                seconds = int(min(SLICE_SECONDS, remaining))
-                campaign_started = True
+                seconds = int(
+                    min(FIRST_SLICE_SECONDS if committed == 0 else SLICE_SECONDS, remaining)
+                )
                 record = a1_colab._invoke(
                     client,
-                    "campaign",
+                    "run",
                     seconds + 180,
                     {
                         **env,
-                        "A1_PHASE": "campaign",
+                        "A1_PHASE": "run",
                         "A1_SECONDS": str(seconds),
-                        "A1_SMOKE": "1" if first else "0",
                     },
                 )
                 control["phases"].append(record)
-                if record.get("returncode") != 0:
+                if breach or record.get("returncode") != 0:
                     raise SessionError("campaign slice failed")
                 status = a1_colab._remote_status(client)
                 if status.get("error"):
                     raise SessionError(f"campaign worker error: {status['error']}")
                 a1_colab._require_progress(session, committed, status)
                 committed = int(status["committed"])
-                first = False
                 evidence_sequence += 1
                 captured = _capture_evidence(
                     client,
@@ -615,7 +692,6 @@ def run_session(
                     sealed,
                     {"manifest": stage, "sha256": stage_sha256},
                 )
-                control["phases"].append(captured["phase"])
                 control.setdefault("harvests", []).append(captured)
                 if captured["lines"] != committed:
                     raise SessionError("harvested principal prefixes differ from remote progress")
@@ -635,6 +711,8 @@ def run_session(
                     break
         except Exception as exc:
             control["error"] = f"{type(exc).__name__}: {exc}"
+            if isinstance(exc, a02_dev_execution.ColabCommandError):
+                control["command_failure"] = record_failure("session", exc)["command_failure"]
             control["defect"] = session.get("defect")
             control.setdefault("stop_reason", "SESSION_FAILED")
             if (
@@ -644,13 +722,13 @@ def run_session(
                 and time.monotonic() - started + FETCH_RESERVE_SECONDS <= budget
             ):
                 try:
-                    live = client.snapshot()
+                    live = client.live_snapshot()
                     if a1_colab.exact_live(live, NAME, control["target_endpoint"]):
                         evidence_sequence += 1
                         salvaged = _capture_evidence(
                             client,
                             directory,
-                            env,
+                            {**env, "A1_PHASE": "evidence"},
                             index,
                             evidence_sequence,
                             sealed,
@@ -662,21 +740,28 @@ def run_session(
         finally:
             stop.set()
             if monitor_thread is not None:
-                monitor_thread.join(timeout=2)
+                monitor_thread.join()
             if breach:
                 control["monitor_breach"] = breach
                 control["stop_reason"] = "LIVE_ENVELOPE_BREACH"
-            termination = supervision.terminate_until_absent(
-                client,
-                NAME,
-                supervision.SessionLifecycle(),
-                allocation_attempted=bool(
-                    control.get("target_endpoint") or getattr(client, "target_endpoint", None)
-                ),
-                rounds=3,
-                call_timeout=45,
-                backoff=5,
+            termination = (
+                emergency
+                if emergency is not None and emergency.absent
+                else supervision.terminate_until_absent(
+                    client,
+                    NAME,
+                    supervision.SessionLifecycle(),
+                    allocation_attempted=bool(
+                        control.get("target_endpoint") or getattr(client, "target_endpoint", None)
+                    ),
+                    rounds=3,
+                    call_timeout=45,
+                    backoff=5,
+                )
             )
+            if emergency is not None:
+                control["emergency_teardown_attempts"] = emergency.attempts
+            control["teardown_attempts"] = termination.attempts
             client.finish_watchdog(watchdog, termination.absent)
             elapsed = time.monotonic() - started
             control.update(target_absent=termination.absent, elapsed_seconds=round(elapsed, 1))
@@ -700,8 +785,16 @@ def run_session(
 
 def main() -> int:
     authorization = load_authorization()
-    control = run_session(a1_colab.A1Colab(), WORK / "v2", authorization)
-    (WORK / "v2-control.json").write_text(json.dumps(control, indent=2, sort_keys=True) + "\n")
+    directory = WORK / "v2-transport"
+    receipt = directory / "control.json"
+    if receipt.exists():
+        raise SessionError("principal-stage transport receipt already exists")
+    control = run_session(PrincipalColab(), directory, authorization)
+    with receipt.open("x", encoding="utf-8") as out:
+        json.dump(control, out, indent=2, sort_keys=True)
+        out.write("\n")
+        out.flush()
+        os.fsync(out.fileno())
     print(json.dumps(control, indent=2, sort_keys=True))
     return 0 if control.get("stop_reason") == "COMPLETE" and control.get("target_absent") else 1
 
