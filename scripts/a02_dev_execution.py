@@ -9,6 +9,7 @@ import math
 import os
 import re
 import select
+import signal
 import subprocess
 import sys
 import threading
@@ -61,6 +62,10 @@ INFERENCE_PER_GENERATION_OVERHEAD_SECONDS = 1
 INFERENCE_MIN_DECODE_TOKENS_PER_SECOND = 20
 REMOTE_PREPARE_MIN_SECONDS = 180
 _URL = re.compile(r"https?://[^\s<>\"']+")
+_QUOTED_CREDENTIAL = re.compile(
+    r"""(?i)(["'](?:authorization|cookie|[\w-]*token|[\w-]*secret|password|api[_-]?key)["']"""
+    r"""\s*:\s*)(["'])(.*?)\2"""
+)
 
 
 class DevelopmentRunError(RuntimeError):
@@ -114,12 +119,54 @@ def _write_state(path: Path, value: dict[str, Any]) -> None:
 
 
 def _safe_command_excerpt(value: str | bytes | None) -> str:
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", errors="replace")
+    value = _QUOTED_CREDENTIAL.sub(r"\1\2[REDACTED]\2", value or "")
     return _URL.sub("[URL_REDACTED]", a02_dev_remote._safe_excerpt(value, 4000))
 
 
-def _run_colab(command: list[str], *, timeout: int) -> subprocess.CompletedProcess[str]:
+def _run_colab(
+    command: list[str], *, timeout: int, cancel_exec: threading.Event | None = None
+) -> subprocess.CompletedProcess[str]:
     # a02_execution._run is hash-pinned by the frozen V1 protocol and drops timeout streams.
     try:
+        if cancel_exec is not None and command[:3] == ["colab", "--auth=oauth2", "exec"]:
+            if cancel_exec.is_set():
+                return subprocess.CompletedProcess(command, -signal.SIGKILL, "", "")
+            deadline = time.monotonic() + timeout
+            with subprocess.Popen(
+                command,
+                cwd=ROOT,
+                env=a02_execution.clean_colab_env(),
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
+            ) as process:
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if cancel_exec.is_set() or remaining <= 0:
+                        try:
+                            os.killpg(process.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        try:
+                            stdout, stderr = process.communicate(timeout=5)
+                        except subprocess.TimeoutExpired as exc:
+                            stdout = _safe_command_excerpt(exc.stdout)
+                            stderr = _safe_command_excerpt(exc.stderr)
+                        if cancel_exec.is_set():
+                            return subprocess.CompletedProcess(
+                                command, -signal.SIGKILL, stdout, stderr
+                            )
+                        raise subprocess.TimeoutExpired(command, timeout, stdout, stderr)
+                    try:
+                        stdout, stderr = process.communicate(timeout=min(remaining, 0.25))
+                        return subprocess.CompletedProcess(
+                            command, process.returncode, stdout, stderr
+                        )
+                    except subprocess.TimeoutExpired:
+                        continue
         return subprocess.run(
             command,
             cwd=ROOT,
@@ -370,21 +417,32 @@ def _source_state() -> dict[str, Any]:
 
 
 def _colab_snapshot() -> dict[str, Any]:
+    _colab_admission()
+    return _colab_resource_snapshot()
+
+
+def _colab_admission() -> None:
     version = _run_colab(["colab", "version"], timeout=15)
     identity = _run_colab(["colab", "--auth=oauth2", "whoami"], timeout=15)
+    if version.returncode != 0 or "0.7.5" not in version.stdout or identity.returncode != 0:
+        raise DevelopmentRunError("Colab OAuth or CLI preflight failed")
+
+
+def _colab_resource_snapshot() -> dict[str, Any]:
     usage = _run_colab(["colab", "--auth=oauth2", "usage"], timeout=30)
     sessions = _run_colab(["colab", "--auth=oauth2", "sessions"], timeout=30)
-    if (
-        version.returncode != 0
-        or "0.7.5" not in version.stdout
-        or identity.returncode != 0
-        or usage.returncode != 0
-        or sessions.returncode != 0
-    ):
-        raise DevelopmentRunError("Colab OAuth, CLI, or quota preflight failed")
+    if usage.returncode != 0 or sessions.returncode != 0:
+        raise DevelopmentRunError("Colab authenticated quota or session inventory unavailable")
     balance, rate, usage_assignments = a02_execution._parse_current_usage(usage.stdout)
     session_rows = a02_execution._session_rows(sessions.stdout)
-    assignments = a02_execution._provider_assignments()
+    try:
+        result = _run_colab(a02_execution._assignment_command(), timeout=30)
+    except ColabCommandError as exc:
+        exc.command_name = "assignments"
+        raise
+    if result.returncode != 0 or result.stderr:
+        raise DevelopmentRunError("authenticated Colab provider assignment check failed")
+    assignments = a02_execution._parse_assignments(result.stdout)
     if {row[1] for row in session_rows} != {row["endpoint"] for row in assignments}:
         raise InventoryMismatchError("Colab CLI and provider assignment inventories differ")
     if usage_assignments != len(assignments):

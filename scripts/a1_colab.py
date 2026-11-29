@@ -243,6 +243,8 @@ def build_payload(directory: Path) -> tuple[Path, dict[str, Any]]:
 
 
 def _invoke(client: ColabCLI, phase: str, timeout: int, env: dict[str, str]) -> dict[str, Any]:
+    from scripts import a02_dev_execution
+
     command = [
         "colab",
         "--auth=oauth2",
@@ -262,17 +264,20 @@ def _invoke(client: ColabCLI, phase: str, timeout: int, env: dict[str, str]) -> 
         return {
             "phase": phase,
             "returncode": result.returncode,
-            "stdout": result.stdout[-4000:],
-            "stderr": result.stderr[-4000:],
+            "stdout": a02_dev_execution._safe_command_excerpt(result.stdout),
+            "stderr": a02_dev_execution._safe_command_excerpt(result.stderr),
             "seconds": round(time.monotonic() - started, 1),
         }
     except Exception as exc:
-        return {
+        record = {
             "phase": phase,
             "returncode": None,
             "error": f"{type(exc).__name__}: {exc}",
             "seconds": round(time.monotonic() - started, 1),
         }
+        if isinstance(exc, a02_dev_execution.ColabCommandError):
+            a02_dev_execution._record_command_failure(record, phase, exc)
+        return record
 
 
 def _remote_status(client: ColabCLI) -> dict[str, Any]:
