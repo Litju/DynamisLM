@@ -109,6 +109,11 @@ real weights and adapter, and D6 matches RES-774 at tokenizer level. No v2 evalu
 generation exists. The A1 gate is **not met**; A2 and A3 must not treat A1 as a source
 of results. A v2 GPU run needs review of the amendment and a fresh owner authorization.
 
+**Next A1 stage (29 November 2026).** The first inference stage selects four
+development smoke generations and 384 principal calls. It requires a fresh owner
+authorization. H2 requires a separately reviewed counterfactual design.
+[Prospective principal stage](A1-REPORT.md#05-prospective-principal-stage-v1)
+
 Each GPU campaign needs one measured envelope and one owner approval. It then
 runs autonomously within that envelope. A failed primary training campaign is
 reported, not retried indefinitely.
