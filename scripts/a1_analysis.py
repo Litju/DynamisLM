@@ -1219,6 +1219,47 @@ def _v2_section(add: Any) -> None:
         "CU. No GPU allocation is authorized by this report."
     )
     add("")
+    stage_path = a1_v2.SEAL_PATH.with_name("principal-stage-v1.json")
+    stage_bytes = stage_path.read_bytes()
+    stage = v3.json_object(stage_bytes.decode())
+    principal = [entry for entry in conditions if entry["role"] == stage["role"]]
+    smoke = a1_v2.smoke_work()["conditions"]
+    calls = sum(len(entry["items"]) for entry in principal) + len(smoke)
+    m0_calls = sum(len(entry["items"]) for entry in principal if entry["model"] == "M0")
+    m0_calls += sum(entry["model"] == "M0" for entry in smoke)
+    estimate = v2_compute_estimate(calls, m0_calls)
+    add("### 0.5 Prospective principal stage (v1)")
+    add("")
+    add(
+        f"`principal-stage-v1.json` (SHA-256 `{v3.sha256(stage_bytes)}`) selects "
+        f"{stage['smoke_calls']} development smoke generations followed by "
+        f"{stage['calls']} principal calls across {len(principal)} arms. It binds the frozen v2 "
+        "call manifest, v2 analysis plan and smoke input. The prospective analysis amendment in "
+        "the stage manifest governs first-stage inference. The preceding v2 sections record the "
+        "historical protocol."
+    )
+    add("")
+    add(stage["analysis"]["H1"])
+    add("")
+    add(stage["analysis"]["H2"])
+    add("A later H2 evaluation requires a reviewed swap design and fresh authorization.")
+    add("")
+    add(
+        "The principal factorial estimates adaptation, representation and decoder effects and "
+        "their interactions on matched cases with equal cluster weights. H5 compares structural "
+        "validity and format-tolerant action accuracy on the same case pairs. Both estimates "
+        "require verified generations."
+    )
+    add("")
+    add(
+        f"Based on RES-774's measured timing, the {calls}-generation stage is estimated at "
+        f"{estimate['expected_hours']} hours and {estimate['expected_cu_ceiling_rate']} CU at "
+        f"the ceiling rate, or {estimate['conservative_hours']} hours and "
+        f"{estimate['conservative_cu_ceiling_rate']} CU conservatively. The proposed envelope "
+        "is one T4 allocation up to 6,900 seconds and 3.4 CU. Actual stage timing remains "
+        "unmeasured. A fresh owner authorization is required."
+    )
+    add("")
 
 
 def _contrast_table(add: Any, analysis: dict[str, Any], names: tuple[str, ...]) -> None:

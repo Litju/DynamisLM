@@ -72,6 +72,19 @@ D6 parity (tokenizer level): 96 of 96 v2 D6 prompts reproduce the rendered-promp
 
 From RES-774's measured T4 inference (7.87 s mean and 9.14 s 95th percentile per call, same model, adapter, runtime and prompt size): 1780 calls take about 4.25 h including 1300 s of session overhead, i.e. 5.52 CU at the observed 1.25 CU/h or 7.22 CU at the 1.65 CU/h ceiling. Conservatively (702 M0 calls at the 128-token cap, M1 calls at the 95th percentile): 6.36 h, 8.15-10.7 CU. No GPU allocation is authorized by this report.
 
+### 0.5 Prospective principal stage (v1)
+
+`principal-stage-v1.json` (SHA-256 `d78cc6e878ef744f853b5a2a834f48a8f84386cab2c95361be8de71c65b2a125`) selects 4 development smoke generations followed by 384 principal calls across 8 arms. It binds the frozen v2 call manifest, v2 analysis plan and smoke input. The prospective analysis amendment in the stage manifest governs first-stage inference. The preceding v2 sections record the historical protocol.
+
+The principal comparison is descriptive. The registered decision still requires the corrected-system D1 pair.
+
+The frozen joint intent swap changes the stated measurement or ordered observation contract in 47 of 130 swaps. Agreement on those fields for the other 83 does not establish scientific applicability. Original-class retention and donor-class selection are distinct endpoints. The frozen swaps cannot decide H2 under this amendment.
+A later H2 evaluation requires a reviewed swap design and fresh authorization.
+
+The principal factorial estimates adaptation, representation and decoder effects and their interactions on matched cases with equal cluster weights. H5 compares structural validity and format-tolerant action accuracy on the same case pairs. Both estimates require verified generations.
+
+Based on RES-774's measured timing, the 388-generation stage is estimated at 1.21 hours and 2.2 CU at the ceiling rate, or 1.76 hours and 3.1 CU conservatively. The proposed envelope is one T4 allocation up to 6,900 seconds and 3.4 CU. Actual stage timing remains unmeasured. A fresh owner authorization is required.
+
 ## 1. Comparison arms (none executed)
 
 ### 1.1 Attempt 1 - infrastructure failure (historical record)
