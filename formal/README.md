@@ -47,6 +47,7 @@ Audit the transitive axioms and recheck imported Lean modules with trust level z
 ```bash
 cd formal
 audit=$(mktemp /tmp/res901-axioms.XXXXXX.lean)
+trap 'unlink "$audit"' EXIT
 {
   printf 'import DynamisLM\nopen DynamisLM.ObservationBinding\n'
   awk '/^theorem / {print "#print axioms " $2}' DynamisLM/ObservationBinding.lean
@@ -55,6 +56,12 @@ lake env lean -t0 -DwarningAsError=true "$audit"
 ```
 
 The 15 public theorems reported dependencies drawn from `propext`, `Quot.sound`, and `Classical.choice`, all standard Lean axioms. The proofs use kernel-checked terms. The source was inspected for proof admissions, custom axioms and native decision shortcuts. The optional compiled executable supplies conformance evidence. Its native output is outside the proof trust base.
+
+## Maintenance and cleanup
+
+- Keep `formal/lean-toolchain` pinned to Lean 4.36.0 and keep the project on core/Std. Preserve the qualified elan installation, shared Mathlib checkout and compiled dependencies under `~/.local/share/dynamislm-res901/`, and download cache under `~/.cache/mathlib` across worktree cleanup. Review a pin or contract change with the proof build, trust-level-zero axiom audit and 80-case Python correspondence run above.
+- Keep Lean MCP registrations in an enduring checkout that contains `formal/`. Use that checkout’s own `formal/` path in the ignored Claude `.mcp.json` and Codex `.codex/config.toml`. Retain the project-scoped tool restrictions below and keep the Lean skill installed at user scope. Verify the registration in each harness from the enduring checkout before removing a temporary worktree.
+- Use `git worktree list` and inspect tracked, untracked and ignored files before removal. `formal/.lake/` and `formal/__pycache__/` are regenerable within that worktree. Preserve any unique local configuration or evidence first. Keep active mission worktrees and shared caches during routine cleanup.
 
 [Official Lean installation](https://lean-lang.org/install/) · [elan](https://github.com/leanprover/elan) · [Lean 4.36.0](https://github.com/leanprover/lean4/releases/tag/v4.36.0)
 
@@ -113,11 +120,11 @@ VS Code 1.139.1 with Remote WSL reports `leanprover.lean4@0.0.243` in the Ubuntu
 
 ### Coding agents
 
-Claude Code reported `Scope: Project config` and `Status: ✔ Connected` for the stdio `lean-lsp` server in the RES-901 worktree. The original RES-832 checkout reports no `lean-lsp` registration. The Codex CLI reported the stdio server enabled using the worktree's local `.codex/config.toml`. Both configurations use the absolute RES-901 `formal/` path. Claude's `.mcp.json` and Codex's configuration remain local files under Git exclusion.
+During the pilot, Claude Code reported `Scope: Project config` and `Status: ✔ Connected` for the stdio `lean-lsp` server in the RES-901 worktree. The RES-832 checkout had no registration at that time. Codex reported the server enabled using the mission worktree's `.codex/config.toml`. Both configurations pointed at that worktree's `formal/` directory. Claude's `.mcp.json` and Codex's configuration remain local files under Git exclusion.
 
 Start a fresh Codex session in the worktree to expose the new MCP tools and Lean skill. Claude loads the project registration in a fresh session. The stdio protocol was tested directly with the configured server process. The recorded calls returned zero diagnostics for the valid proof file, an error at line 2 for an intentional bad type, the goal at `decide`, the signature and docstring for `alias`, a local discovery result for `alias_injective_in_v3`, and standard-only proof validation for four parser/resolution theorems.
 
-The package and the Claude project registration can be reproduced from the mission worktree.
+Reproduce the package and Claude project registration from the root of the checkout where you will use Lean.
 
 ```bash
 uv tool install --from lean-lsp-mcp==0.33.0 lean-lsp-mcp
