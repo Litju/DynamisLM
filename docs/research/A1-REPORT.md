@@ -5,9 +5,9 @@ modified. Model-arm results are computed from committed generations and frozen g
 CPU baseline results are computed from the frozen cohort and the frozen A0.2 training
 split. Where an arm did not execute, that is stated and the arm is not imputed.
 
-## 0. A1 v2 amendment (prospective, frozen, not executed)
+## 0. A1 v2 frozen protocol and principal-stage attempt
 
-**v1 is not valid for inference.** Its renderer serialised the raw request, so none of the 1,332 sealed v1 prompts showed the model the `observation-N` identifiers that the system prompt, the C1 grammar and the scorer require. A0.2 training, the deployed path and RES-774 all showed them. The v1 seal, renderers and execution records are preserved unchanged. No v1 or v2 evaluation generation exists.
+**v1 is not valid for inference.** Its renderer serialised the raw request, so none of the 1,332 sealed v1 prompts showed the model the `observation-N` identifiers that the system prompt, the C1 grammar and the scorer require. A0.2 training, the deployed path and RES-774 all showed them. The v1 seal, renderers and execution records are preserved unchanged. The audit established zero v1 evaluation generations. Section 0.6 records the verified principal-stage outcome.
 
 The v2 call manifest (`call-manifest-v2.json`, sha256 `c775acadc2ab0480bc273803f16f61d82afa233ee35ef7cf754d86c243856822`) and the analysis plan (`analysis-plan-v2.json`, sha256 `d4dfc89b110603d6687814562c79c7e81fbb425c2ba524ca2e7b81a81f7832e1`) were frozen before any v2 model call. Every target prompt is rendered through the canonical V3 renderer and is checked to show exactly the identifiers the decoder and scorer accept.
 
@@ -85,7 +85,86 @@ The principal factorial estimates adaptation, representation and decoder effects
 
 Based on RES-774's measured timing, the 388-generation stage is estimated at 1.21 hours and 2.2 CU at the ceiling rate, or 1.76 hours and 3.1 CU conservatively. The proposed envelope is one T4 allocation up to 6,900 seconds and 3.4 CU. Actual stage timing remains unmeasured. A fresh owner authorization is required.
 
-## 1. Comparison arms (none executed)
+### 0.6 Authorized principal-stage attempt (29 November 2026)
+
+The owner authorized exact source `7cb96b97dad8c60893c9fbee2a76b502d1c255cd` and work order
+`7562b12ebc3ddc1b069819048491b4186ee17eaa5ea82c169b9945a53428bfe7`. The limits were one T4 allocation, 6,900 s
+cumulative and per session, and 3.4 modeled CU. The single intent was recorded before the request.
+The controller qualified the T4, completed bootstrap and downloaded the pinned base. The live
+rate observed at launch was 1.24 CU/h.
+
+During the first combined smoke and principal slice, a provider snapshot failed with
+`ColabCommandError`. The monitor stopped the session fail-closed and recorded
+`LIVE_ENVELOPE_BREACH`. The recorded exception identifies loss of the provider snapshot.
+The underlying cause of the failed snapshot is unresolved. The CLI history records a stop
+request and the bound target was verified absent both at teardown and by a separate inventory
+check. The local campaign transport remained blocked after provider absence. It was interrupted
+only after the absence was confirmed, allowing the controller to settle the ledger. The
+authorized allocation was consumed and the allocation count settled at one.
+
+| Measurement | Observed value |
+| --- | ---: |
+| Allocations | 1 of 1 |
+| CLI-recorded session lifetime | 487.837 s |
+| Controller wall time through teardown and settlement | 1,727.8 s |
+| Controller-modeled consumption | 0.992 CU |
+| Displayed balance change, 275.87 to 275.74 CU | 0.13 CU decrease |
+| Bootstrap command wall time | 35.8 s |
+| Pinned base download command wall time | 108.7 s |
+
+The controller wall time includes the blocked local transport and is longer than the
+CLI-recorded session lifetime. The displayed balance change is a provider observation.
+Bootstrap and download times describe setup transport. Runtime model setup, peak host and
+CUDA memory, generation throughput and output token lengths remain unmeasured. Local replay
+with the pinned tokenizer measured the sealed smoke prompt at 1,335 tokens and the 384
+principal prompts at 1,328 to 1,629 tokens, with a mean of 1,432.34.
+
+No slice archive returned before the remote session stopped. The local history, control record,
+and consumed allocation ledger were preserved. Zero smoke and zero principal chains were
+verified locally. The amount of work completed on the remote runtime is unknown. The scorer
+recorded zero committed evaluation observations.
+
+| Principal cell | Planned | Verified | Coverage |
+| --- | ---: | ---: | --- |
+| `P-M0-R-hist-eq-C1` | 48 | 0 | ABSENT |
+| `P-M0-R-hist-eq-N` | 48 | 0 | ABSENT |
+| `P-M0-R-op-C1` | 48 | 0 | ABSENT |
+| `P-M0-R-op-N` | 48 | 0 | ABSENT |
+| `P-M1-R-hist-eq-C1` | 48 | 0 | ABSENT |
+| `P-M1-R-hist-eq-N` | 48 | 0 | ABSENT |
+| `P-M1-R-op-C1` | 48 | 0 | ABSENT |
+| `P-M1-R-op-N` | 48 | 0 | ABSENT |
+
+The paired adaptation, representation and decoding effects, their interactions, confidence
+intervals, field scores and output distributions are not estimable. H1 remains
+`AWAITING_DIAGNOSTICS`, H2 remains
+`NOT_EVALUABLE_APPLICABILITY`, and the amended H5 decision is
+`NOT_EVALUABLE`. The CPU baseline and archived development smoke
+remain separate evidence.
+
+For independent review, the following private receipts are relative to
+`experiments/a1/.campaign/`.
+
+| Receipt | SHA-256 |
+| --- | --- |
+| `v2-authorization.json` | `a76ce88285ac518f04ead4871c6eb51742416b6a47be0a09d01edcdd993ee354` |
+| `v2-control.json` | `7c9b47041e4789ef34107b4d5ec5818d09741e1d6b7194d863e8e58f3433ffa6` |
+| `allocation-ledger-v2.jsonl` | `2c9e8dc974c056a2b6ab050aa1781ac2136cd4ea9d35fb14b5c3fe6072e676a5` |
+| `v2/colab-target-history.jsonl` | `fa950ad7fd46c748577d0e41ab201a47d81e065ee3c28ef29e0a9e0977924f05` |
+| `v2/provider-post-teardown.json` | `0cb15f3e5a8f2f5a8d43cd50967e1a7bcf03e936b172f2be36112067cb66f8c3` |
+| `v2/transport-interruption.json` | `58588208105b5b1ad2a53b632e9d38a08b9ceed59a26885a482fef2f79d8eacd` |
+| `v2/local-input-token-lengths.json` | `bbb39496842898e3bdb466318cbdead9f2d7ab7d777b4501b8c251522582812c` |
+| `v2-principal-analysis.json` | `3ad8bbb7b38cad6aee7c25c98e8fd60fc9cfb24634c2a9230d7cf259c81c0f32` |
+
+Before proposing another allocation, reproduce the snapshot failure with read-only
+provider probes and capture its command-level cause. Review whether a shorter initial
+evidence interval can preserve the smoke and a verified principal prefix while retaining
+fail-closed stopping and the same planned inputs and decision rules. Finish the principal
+factorial under fresh owner authorization before prioritizing a diagnostic arm from model
+evidence. D1 supplies the required H1 comparison. A later H2 experiment needs an independently
+reviewed, scientifically applicable counterfactual design.
+
+## 1. Historical v1 execution attempts
 
 ### 1.1 Attempt 1 - infrastructure failure (historical record)
 
