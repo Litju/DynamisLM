@@ -7,13 +7,16 @@ execution.
 from __future__ import annotations
 
 import json
+import sys
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from scripts import a02_v3_contract as v3
 from scripts import a02_v3_supervision as supervision
-from scripts import a1_colab, a1_v2
+from scripts import a1_colab, a1_colab_worker, a1_v2
 from scripts import a1_v2_session as session
 
 
@@ -46,19 +49,29 @@ class _Provider:
         self.intents_at_request.append(sum(1 for row in rows if row["kind"] == "INTENT"))
         return self.allocate
 
+    def hardware(self, name: str) -> str:
+        return "T4"
+
+    def upload(self, name: str, local: Path, remote: str) -> bool:
+        return True
+
     def stop(self, name: str) -> bool:
         return True
 
 
 def _authorization(**override: Any) -> dict[str, Any]:
+    _, stage_sha256 = session.load_stage_manifest()
     value = {
         "schema": session.AUTHORIZATION_SCHEMA,
+        "stage_manifest_sha256": stage_sha256,
         "call_manifest_sha256": v3.sha256(a1_v2.SEAL_PATH.read_bytes()),
         "analysis_plan_sha256": v3.sha256(a1_v2.PLAN_PATH.read_bytes()),
-        "max_allocations": 2,
-        "max_seconds": 5 * 3600,
-        "max_cu": 8.0,
-        "session_cap_seconds": 5 * 3600,
+        "source_commit": session._source_commit(),
+        "work_order_sha256": "f" * 64,
+        "max_allocations": 1,
+        "max_seconds": 6900,
+        "max_cu": 3.4,
+        "session_cap_seconds": 6900,
         "approved_by": "test",
     }
     value.update(override)
@@ -69,20 +82,35 @@ def _authorization(**override: Any) -> dict[str, Any]:
 def fake_session(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
     ledger = tmp_path / "ledger.jsonl"
     provider = _Provider(ledger)
+    stage, stage_sha256 = session.load_stage_manifest()
+    monkeypatch.setattr(
+        session, "load_stage_manifest", lambda path=session.STAGE_MANIFEST: (stage, stage_sha256)
+    )
+    auth = _authorization()
     monkeypatch.setattr(
         session,
         "build_payload",
         lambda d: (
             tmp_path / "p.tar",
             {
-                "planned_generations": 1780,
+                "planned_generations": 384,
+                "planned_conditions": 8,
+                "source_commit": auth["source_commit"],
+                "work_order_sha256": auth["work_order_sha256"],
+                "prior_evidence_arms": 0,
+                "prior_evidence_lines": 0,
                 "payload_sha256": "0" * 64,
-                "work_order_sha256": "0" * 64,
             },
         ),
     )
     monkeypatch.setattr(a1_colab, "check_worker", lambda: {"status": "fake"})
-    monkeypatch.setattr(a1_v2, "load_manifest", lambda: {"total_planned_generations": 1780})
+    monkeypatch.setattr(session, "_pinned_verifier", lambda: ({"test": True}, object()))
+    monkeypatch.setattr(a1_v2, "load_manifest", lambda: {"total_planned_generations": 384})
+    monkeypatch.setattr(
+        a1_v2,
+        "work_order",
+        lambda *args, **kwargs: {"conditions": [{"arm": arm} for arm in stage["expected_arms"]]},
+    )
 
     class _Termination:
         absent = True
@@ -100,6 +128,22 @@ def test_session_refuses_without_owner_authorization(tmp_path: Path) -> None:
         session.load_authorization(path)
 
 
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"max_allocations": 2}, "exactly one allocation"),
+        ({"max_seconds": 6901}, "max_seconds"),
+        ({"max_cu": 3.5}, "max_cu"),
+        ({"source_commit": "0" * 40}, "exact source commit"),
+    ],
+)
+def test_principal_authorization_fails_closed_on_scope_drift(
+    override: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(session.SessionError, match=message):
+        session._validate_authorization(_authorization(**override))
+
+
 def test_cumulative_accounting_charges_time_cu_and_crashes() -> None:
     auth = _authorization()
     rows = [
@@ -108,15 +152,15 @@ def test_cumulative_accounting_charges_time_cu_and_crashes() -> None:
         {"kind": "INTENT", "index": 1},  # crashed before settlement: worst case is charged
     ]
     state = session.envelope_state(rows, auth)
-    assert state["allocations_used"] == 2 and state["remaining_allocations"] == 0
-    assert state["seconds_used"] == 3600.0 + 5 * 3600
-    assert state["cu_used"] == pytest.approx(1.85 + session.model_cost(5 * 3600))
+    assert state["allocations_used"] == 2 and state["remaining_allocations"] == -1
+    assert state["seconds_used"] == 3600.0 + 6900
+    assert state["cu_used"] == pytest.approx(1.85 + session.model_cost(6900))
     assert state["session_seconds"] == 0.0
     fresh = session.envelope_state([], auth)
     # The per-session duration is derived from the cumulative CU envelope, not set separately.
-    assert fresh["session_seconds"] == pytest.approx((8.0 - 0.20) * 3600 / 1.65, abs=0.1)
+    assert fresh["session_seconds"] == pytest.approx(6900.0, abs=0.1)
     assert fresh["generation_seconds"] == pytest.approx(
-        fresh["session_seconds"] - session.SETUP_RESERVE_SECONDS - session.FETCH_RESERVE_SECONDS,
+        6900.0 - session.SETUP_RESERVE_SECONDS - session.FETCH_RESERVE_SECONDS,
         abs=0.2,
     )
 
@@ -129,21 +173,303 @@ def test_failed_allocation_is_ledgered_first_settled_and_never_retried(fake_sess
     kinds = [row["kind"] for row in session.read_ledger(ledger)]
     assert kinds == ["INTENT", "SETTLEMENT"]
     # A relaunch counts the persisted time and CU, then exhausts the allocation cap.
-    session.run_session(provider, tmp_path / "w", _authorization(), ledger)
-    third = session.run_session(provider, tmp_path / "w", _authorization(), ledger)
-    assert provider.requests == 2 and third["stop_reason"] == "ALLOCATIONS_EXHAUSTED"
+    second = session.run_session(provider, tmp_path / "w", _authorization(), ledger)
+    assert provider.requests == 1 and second["stop_reason"] == "ALLOCATIONS_EXHAUSTED"
 
 
-def test_cu_envelope_blocks_allocation_even_with_allocations_left(fake_session: Any) -> None:
+def test_work_order_digest_mismatch_refuses_before_allocation(fake_session: Any) -> None:
+    provider, ledger, tmp_path = fake_session
+    auth = _authorization(work_order_sha256="0" * 64)
+    with pytest.raises(session.SessionError, match="authorized principal stage"):
+        session.run_session(provider, tmp_path / "w", auth, ledger)
+    assert provider.requests == 0 and session.read_ledger(ledger) == []
+
+
+def test_session_harvests_after_each_successful_slice(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    stage, _ = session.load_stage_manifest()
+    auth = _authorization()
+    ledger = tmp_path / "ledger.jsonl"
+    provider = _Provider(ledger, allocate=True)
+    provider.target_endpoint = "endpoint"
+    monkeypatch.setattr(session, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(
+        session,
+        "build_payload",
+        lambda _directory: (
+            tmp_path / "payload.tar",
+            {
+                "planned_generations": 384,
+                "planned_conditions": 8,
+                "source_commit": auth["source_commit"],
+                "work_order_sha256": auth["work_order_sha256"],
+                "prior_evidence_arms": 0,
+                "prior_evidence_lines": 0,
+                "payload_sha256": "a" * 64,
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        a1_v2,
+        "work_order",
+        lambda *args, **kwargs: {"conditions": [{"arm": arm} for arm in stage["expected_arms"]]},
+    )
+    monkeypatch.setattr(a1_colab, "check_worker", lambda: {"status": "fake"})
+    monkeypatch.setattr(a1_colab, "exact_live", lambda *args: True)
+    monkeypatch.setattr(a1_colab, "_require_phase", lambda *args: None)
+    phase_calls: list[dict[str, Any]] = []
+
+    def invoke(_client: Any, phase: str, _timeout: int, env: dict[str, str]) -> dict[str, Any]:
+        record = {"phase": phase, "returncode": 0, "env": env}
+        phase_calls.append(record)
+        return record
+
+    monkeypatch.setattr(a1_colab, "_invoke", invoke)
+    statuses = iter(
+        (
+            {
+                "committed": 100,
+                "phase": {"phase": "RUN_PARTIAL"},
+                "smoke": {"complete": True},
+                "error": None,
+            },
+            {
+                "committed": 384,
+                "phase": {"phase": "RUN_COMPLETE"},
+                "smoke": {"complete": True},
+                "error": None,
+            },
+        )
+    )
+    monkeypatch.setattr(a1_colab, "_remote_status", lambda _client: next(statuses))
+    monkeypatch.setattr(session, "_pinned_verifier", lambda: ({"test": True}, object()))
+    harvested: list[int] = []
+
+    def capture(
+        _client: Any,
+        _directory: Path,
+        env: dict[str, str],
+        _index: int,
+        step: int,
+        _sealed: dict[str, Any],
+        _stage: dict[str, Any],
+    ) -> dict[str, Any]:
+        harvested.append(step)
+        return {
+            "phase": {"phase": "evidence", "returncode": 0},
+            "lines": 100 if len(harvested) == 1 else 384,
+            "arms": 8,
+            "smoke_lines": 4,
+            "smoke_complete": True,
+        }
+
+    monkeypatch.setattr(session, "_capture_evidence", capture)
+    monkeypatch.setattr(session, "_verify_complete_stage", lambda *_args: {"arms": 8, "lines": 384})
+    monkeypatch.setattr(
+        supervision,
+        "terminate_until_absent",
+        lambda *args, **kwargs: SimpleNamespace(absent=True),
+    )
+    control = session.run_session(provider, tmp_path / "work", auth, ledger)
+    campaign_env = [row for row in phase_calls if row["phase"] == "campaign"]
+    assert provider.requests == 1
+    assert harvested == [1, 2]
+    assert [row["env"]["A1_SMOKE"] for row in campaign_env] == ["1", "0"]
+    assert control["principal_inventory"] == {"arms": 8, "lines": 384}
+    assert control["stop_reason"] == "COMPLETE" and control["target_absent"] is True
+
+
+def test_single_allocation_auth_blocks_relaunch(fake_session: Any) -> None:
     provider, ledger, tmp_path = fake_session
     ledger.write_text(
         json.dumps({"kind": "INTENT", "index": 0})
         + "\n"
         + json.dumps(
-            {"kind": "SETTLEMENT", "index": 0, "elapsed_seconds": 600.0, "modeled_cu": 7.9}
+            {"kind": "SETTLEMENT", "index": 0, "elapsed_seconds": 600.0, "modeled_cu": 3.4}
         )
         + "\n"
     )
     control = session.run_session(provider, tmp_path / "w", _authorization(), ledger)
-    assert control["stop_reason"] == "CUMULATIVE_ENVELOPE_EXHAUSTED"
+    assert control["stop_reason"] == "ALLOCATIONS_EXHAUSTED"
     assert provider.requests == 0
+
+
+def test_late_teardown_is_charged_as_an_envelope_breach(
+    fake_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider, ledger, tmp_path = fake_session
+    samples = iter((0.0, 6901.0))
+    monkeypatch.setattr(session, "time", SimpleNamespace(monotonic=lambda: next(samples)))
+    control = session.run_session(provider, tmp_path / "w", _authorization(), ledger)
+    assert control["stop_reason"] == "SETTLED_ENVELOPE_BREACH"
+    settlement = session.read_ledger(ledger)[-1]
+    assert settlement["elapsed_seconds"] == 6901.0
+    assert settlement["modeled_cu"] == session.model_cost(6901.0)
+
+
+def test_harvest_precedes_next_slice_and_salvages_failure(
+    fake_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider, ledger, tmp_path = fake_session
+    provider.allocate = True
+    provider.target_endpoint = "fake-endpoint"
+    monkeypatch.setattr(provider, "hardware", lambda name: "T4", raising=False)
+    monkeypatch.setattr(provider, "upload", lambda *args: True, raising=False)
+    monkeypatch.setattr(a1_colab, "exact_live", lambda *args: True)
+    monkeypatch.setattr(a1_colab, "_require_phase", lambda *args: None)
+    monkeypatch.setattr(
+        a1_colab,
+        "_remote_status",
+        lambda client: {"phase": {"phase": "RUN_PARTIAL"}, "committed": 1},
+    )
+    events: list[tuple[str, str | int]] = []
+
+    def invoke(client: Any, phase: str, timeout: int, env: dict[str, str]) -> dict[str, Any]:
+        if phase != "campaign":
+            return {"phase": phase, "returncode": 0}
+        smoke = env["A1_SMOKE"]
+        events.append((phase, smoke))
+        return {"phase": phase, "returncode": int(smoke == "0")}
+
+    def capture(*args: Any) -> dict[str, Any]:
+        sequence = args[4]
+        events.append(("harvest", sequence))
+        return {"phase": {"phase": "evidence", "returncode": 0}, "lines": sequence}
+
+    monkeypatch.setattr(a1_colab, "_invoke", invoke)
+    monkeypatch.setattr(session, "_capture_evidence", capture)
+    control = session.run_session(provider, tmp_path / "w", _authorization(), ledger)
+    assert events == [("campaign", "1"), ("harvest", 1), ("campaign", "0"), ("harvest", 2)]
+    assert control["stop_reason"] == "SESSION_FAILED"
+    assert control["harvests"][0]["lines"] == 1
+    assert control["salvaged_evidence"][0]["lines"] == 2
+
+
+def test_missing_pinned_tokenizer_refuses_before_allocation(
+    fake_session: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider, ledger, tmp_path = fake_session
+
+    def unavailable() -> Any:
+        raise session.SessionError("pinned tokenizer unavailable")
+
+    monkeypatch.setattr(session, "_pinned_verifier", unavailable)
+    with pytest.raises(session.SessionError, match="pinned tokenizer unavailable"):
+        session.run_session(provider, tmp_path / "w", _authorization(), ledger)
+    assert provider.requests == 0
+    assert session.read_ledger(ledger) == []
+
+
+def test_principal_stage_work_order_uses_seal_without_d6() -> None:
+    stage, digest = session.load_stage_manifest()
+    order = a1_v2.work_order(
+        "test-commit",
+        require_retrospective=False,
+        stage_manifest=stage,
+        stage_manifest_sha256=digest,
+    )
+    assert order["planned_generations"] == order["principal_generations"] == 384
+    assert order["planned_conditions"] == 8
+    assert order["retrospective_included"] is False
+    sealed_arms = [
+        condition["arm"]
+        for condition in a1_v2.load_manifest()["conditions"]
+        if condition["role"] == "PRINCIPAL_FACTORIAL"
+    ]
+    assert [condition["arm"] for condition in order["conditions"]] == sealed_arms
+    assert sorted(condition["arm"] for condition in order["conditions"]) == stage["expected_arms"]
+    assert order["stage"] == stage["stage"]
+    assert order["stage_manifest_sha256"] == digest
+    assert "stage_manifest" not in order
+
+
+def test_campaign_stack_reuses_smoke_identity_and_returns_verified_counts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    stage, digest = session.load_stage_manifest()
+    order = a1_v2.work_order(
+        "test-commit",
+        require_retrospective=False,
+        stage_manifest=stage,
+        stage_manifest_sha256=digest,
+    )
+    condition = dict(order["conditions"][0])
+    condition["items"] = condition["items"][:1]
+    order["conditions"] = [condition]
+    order["planned_conditions"] = 1
+    order["planned_generations"] = 1
+    work = tmp_path / "remote-work"
+    monkeypatch.setattr(a1_colab_worker, "WORK", work)
+    monkeypatch.setattr(a1_colab_worker, "OUT", work / "runs")
+    monkeypatch.setattr(a1_colab_worker, "SMOKE_OUT", work / "smoke")
+    monkeypatch.setattr(a1_colab_worker, "SOURCE", tmp_path / "source")
+    (tmp_path / "source").mkdir()
+    monkeypatch.setattr(a1_colab_worker, "work_order", lambda: order)
+    monkeypatch.setattr(a1_colab_worker, "verify_requests", lambda: {"complete": True})
+
+    class _Tokenizer:
+        def apply_chat_template(self, messages: Any, *, tokenize: bool, **kwargs: Any) -> Any:
+            return [1, 2] if tokenize else "rendered prompt"
+
+        def encode(self, text: str, *, add_special_tokens: bool) -> list[int]:
+            return [1, 2]
+
+    class _Backend:
+        tokenizer = _Tokenizer()
+        setup_seconds = 0.0
+
+        @contextmanager
+        def adapted(self, model: str) -> Any:
+            yield
+
+        def generate(self, arm: str, request: Any, prompt: Any, deadline: float) -> Any:
+            return SimpleNamespace(ids=[3], raw="output", termination="MODEL_EOS")
+
+        def measurements(self) -> dict[str, str]:
+            return {"device": "synthetic test backend"}
+
+    identity = {"model": {"id": "test"}}
+
+    def open_backend(label: str) -> _Backend:
+        a1_colab_worker.write(work / f"{label}-identity.json", identity)
+        return _Backend()
+
+    monkeypatch.setattr(a1_colab_worker, "open_backend", open_backend)
+    result = a1_colab_worker.campaign_phase(seconds=1000, run_smoke=True)
+    assert result["complete"] is True
+    assert result["committed"] == result["planned"] == 1
+    assert result["smoke"] is True and result["smoke_executed"] is True
+    run_receipt = json.loads((work / "run-receipt.json").read_text())
+    assert run_receipt["committed"] == run_receipt["planned"] == 1
+
+
+def test_inference_worker_dispatch_uses_pinned_interpreter_without_recursing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    worker = tmp_path / "worker.py"
+    worker.write_text("pass\n")
+    python = tmp_path / "venv" / "bin" / "python"
+    monkeypatch.setattr(a1_colab_worker, "PINNED_WORKER", worker)
+    monkeypatch.setattr(a1_colab_worker, "PINNED_PYTHON", python)
+    monkeypatch.setattr(a1_colab_worker, "SOURCE", tmp_path / "source")
+    monkeypatch.setattr(sys, "executable", "/usr/bin/python")
+    monkeypatch.setattr(sys, "prefix", "/usr")
+    calls: list[dict[str, Any]] = []
+
+    def run(command: list[str], **kwargs: Any) -> Any:
+        calls.append({"command": command, **kwargs})
+        return SimpleNamespace(returncode=7, stdout="child stdout", stderr="child stderr")
+
+    monkeypatch.setattr("subprocess.run", run)
+    assert a1_colab_worker._dispatch_pinned_worker("campaign", 45) == 7
+    captured = capsys.readouterr()
+    assert captured.out == "child stdout" and captured.err == "child stderr"
+    assert calls[0]["command"] == [str(python), str(worker)]
+    assert calls[0]["cwd"] == tmp_path / "source"
+    assert calls[0]["env"]["A1_PHASE"] == "campaign"
+    assert calls[0]["env"]["A1_SECONDS"] == "45"
+
+    monkeypatch.setattr(sys, "prefix", str(python.parent.parent))
+    assert a1_colab_worker._dispatch_pinned_worker("campaign", 45) is None
+    assert len(calls) == 1

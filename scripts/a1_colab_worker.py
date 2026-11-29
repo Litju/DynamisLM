@@ -48,6 +48,7 @@ MODEL_ID = "HuggingFaceTB/SmolLM3-3B"
 MODEL_REVISION = "a07cc9a04f16550a088caea529712d1d335b0ac1"
 PINNED_TORCH = "2.14.1+cu130"
 PINNED_PYTHON = Path("/content/a02/inference-venv/bin/python")
+PINNED_WORKER = Path("/content/a1-worker.py")
 PINNED_UV = Path("/content/a02/uv-venv/bin/uv")
 PHASES = (
     "bootstrap",
@@ -438,7 +439,7 @@ def _smoke_complete() -> bool:
     return bool(json.loads(path.read_text()).get("complete"))
 
 
-def run_phase(backend: Any, seconds: float) -> dict[str, Any]:
+def run_phase(backend: Any, seconds: float, identity_label: str = "run") -> dict[str, Any]:
     """Execute the frozen work order under one cumulative session deadline."""
     _use_source()
     from scripts import a1_chain, a1_run
@@ -446,7 +447,7 @@ def run_phase(backend: Any, seconds: float) -> dict[str, Any]:
     order = work_order()
     start = time.monotonic()
     deadline = start + seconds
-    ident = _identity("run")
+    ident = _identity(identity_label)
     OUT.mkdir(mode=0o700, exist_ok=True)
     receipts = []
     for condition in order["conditions"]:
@@ -483,7 +484,13 @@ def run_phase(backend: Any, seconds: float) -> dict[str, Any]:
         WORK / "phase.json",
         {"phase": "RUN_COMPLETE" if complete else "RUN_PARTIAL", "commitments": counts},
     )
-    return {"receipts": receipts, "commitments": counts, "complete": complete}
+    return {
+        "receipts": receipts,
+        "commitments": counts,
+        "committed": sum(counts.values()),
+        "planned": order["planned_generations"],
+        "complete": complete,
+    }
 
 
 def campaign_phase(seconds: float, run_smoke: bool) -> dict[str, Any]:
@@ -511,7 +518,7 @@ def campaign_phase(seconds: float, run_smoke: bool) -> dict[str, Any]:
     remaining = phase_deadline - time.monotonic() - CAMPAIGN_RESERVE_SECONDS
     if remaining < MIN_GENERATION_SECONDS:
         raise ValueError("campaign phase has no generation budget after setup and smoke")
-    run = run_phase(backend, remaining)
+    run = run_phase(backend, remaining, identity_label="smoke")
     write(
         WORK / "campaign-receipt.json",
         {
@@ -675,6 +682,10 @@ def _phase_and_seconds() -> tuple[str, float]:
 
 def main() -> int:
     phase, seconds = _phase_and_seconds()
+    if phase in {"verify", "smoke", "run", "campaign"}:
+        dispatch_status = _dispatch_pinned_worker(phase, seconds)
+        if dispatch_status is not None:
+            return dispatch_status
     started = time.monotonic()
     status_code = 0
     try:
@@ -730,6 +741,30 @@ def main() -> int:
             except Exception as exc:
                 print(f"EVIDENCE_PACKAGING_FAILED={type(exc).__name__}:{exc}", file=sys.stderr)
     return status_code
+
+
+def _dispatch_pinned_worker(phase: str, seconds: float) -> int | None:
+    """Run inference under the installed interpreter, not the Colab IPython kernel."""
+    import subprocess
+
+    if not PINNED_WORKER.is_file() or (
+        Path(sys.executable).absolute() == PINNED_PYTHON.absolute()
+        or Path(sys.prefix).absolute() == PINNED_PYTHON.parent.parent.absolute()
+    ):
+        return None
+    env = {**os.environ, "A1_PHASE": phase, "A1_SECONDS": str(seconds)}
+    result = subprocess.run(
+        [str(PINNED_PYTHON), str(PINNED_WORKER)],
+        cwd=SOURCE,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    sys.stdout.write(result.stdout)
+    sys.stderr.write(result.stderr)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    return result.returncode
 
 
 if __name__ == "__main__":
