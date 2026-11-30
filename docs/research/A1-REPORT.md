@@ -5,9 +5,9 @@ modified. Model-arm results are computed from committed generations and frozen g
 CPU baseline results are computed from the frozen cohort and the frozen A0.2 training
 split. Where an arm did not execute, that is stated and the arm is not imputed.
 
-## 0. A1 v2 frozen protocol and principal-stage attempt
+## 0. A1 v2 frozen protocol and execution
 
-**v1 is not valid for inference.** Its renderer serialised the raw request, so none of the 1,332 sealed v1 prompts showed the model the `observation-N` identifiers that the system prompt, the C1 grammar and the scorer require. A0.2 training, the deployed path and RES-774 all showed them. The v1 seal, renderers and execution records are preserved unchanged. The audit established zero v1 evaluation generations. Sections 0.6 and 0.8 record the two authorized principal-stage attempts.
+**v1 is not valid for inference.** Its renderer serialised the raw request, so none of the 1,332 sealed v1 prompts showed the model the `observation-N` identifiers that the system prompt, the C1 grammar and the scorer require. A0.2 training, the deployed path and RES-774 all showed them. The v1 seal, renderers and execution records are preserved unchanged. The audit established zero v1 evaluation generations. Sections 0.6 and 0.8 record the two authorized principal-stage attempts. Section 0.9 records the corrected-system D1 experiment.
 
 The v2 call manifest (`call-manifest-v2.json`, sha256 `c775acadc2ab0480bc273803f16f61d82afa233ee35ef7cf754d86c243856822`) and the analysis plan (`analysis-plan-v2.json`, sha256 `d4dfc89b110603d6687814562c79c7e81fbb425c2ba524ca2e7b81a81f7832e1`) were frozen before any v2 model call. Every target prompt is rendered through the canonical V3 renderer and is checked to show exactly the identifiers the decoder and scorer accept.
 
@@ -321,7 +321,7 @@ ledger and failure evidence in Section 0.6 retain their original bytes.
 | `v2-transport/provider-post-teardown.json` | `5dae24fa02fb79bb374534c1511cd1b4c66229538b710fa4384ad3232720b3a8` |
 | `v2-transport/colab-target-history.jsonl` | `3e67af457e42ecff5f2cc0406449c902d2060dc71035fa5b3a0b840448450c8c` |
 
-For a separately authorized future workload, use a standard Compute Engine Linux VM
+At principal closeout, the proposed platform for separately authorized work was a standard Compute Engine Linux VM
 (`n1-standard-8`, 8 vCPUs, 30 GB host RAM) with one 16 GB NVIDIA T4 and a 100 GB persistent disk for
 bundles and evidence. Qualify the pinned CUDA 13.0 runtime on an R580 or newer driver.
 [Compute Engine N1 GPU configurations](https://docs.cloud.google.com/compute/docs/gpus/).
@@ -334,6 +334,59 @@ Admission requires verified quota, a provider-specific cost ceiling and fresh ow
 authorization for a named workload. The frozen corrected-system D1 pair is a 96-call
 proposal for a future H1 decision. Use the verified principal evidence for its existing cells.
 [Compute Engine runtime limits](https://docs.cloud.google.com/compute/docs/instances/limit-vm-runtime).
+
+### 0.9 Corrected-system D1 on one Colab T4 (30 November 2026)
+
+The authorized `RES-832-D1-Colab-Drive-v1` run completed four development-only smoke
+generations and exactly 96 frozen D1 generations. The Colab CLI ran the prepared
+notebook's staged commands with the pinned worker and payload. The CLI transferred
+each archive to the local host, which saved it to private Drive and verified the
+downloaded Drive copy. A launcher error before D1 inference was corrected on the
+same assignment. The live rate was 1.24 CU/h. Verified release took 1,673.2 s
+(27 min 53 s) from the allocation request. Colab displayed 274.35 CU before and
+273.86 CU after release, with zero active assignments after teardown. The run used
+existing entitlement.
+
+The existing local verifier accepted all four smoke token vectors against the
+archived GPU receipts before D1 began. It verified the sealed case order, prompts,
+runtime and generation evidence for both D1 checkpoints, including exact chain
+prefix extension. The per-slice generation receipts recorded 53 and 43 new calls.
+The local replay of the principal archive again confirmed all 384 observations.
+
+| Private receipt | Verified coverage | SHA-256 |
+| --- | --- | --- |
+| `work-order.json` | 48 cases per D1 arm | `4c8eefd3ad66b88dde536ce99070e45a0a0bbdf866fdfa2aa5390d678a796e00` |
+| `smoke.tar` | 4 development calls, 0 D1 calls | `1571f7a972881981d52f14acb60d9d02369c29b809a27510e7d1a823bb3c2b7e` |
+| `d1-01.tar` | 53 D1 calls (5 R-hist-eq, 48 R-op) | `92f19a7d80257c66cf32d557a680b8ff29bc512c9e17992221c7286e6a42f6f5` |
+| `d1-02.tar` | 96 D1 calls (48 per arm) | `f741ccaae173101510fee8b01b5b556d0d7778449eab9ce3e5ca1890af3fc2fa` |
+
+With the corrected instruction, M1 and C1 produced **11/48 acceptable actions on
+R-hist-eq and 2/48 on R-op**. All 96 actions parsed. Per-arm exact and prospective
+semantic acceptable counts matched strict acceptable counts. Ten case pairs were
+acceptable only on R-hist-eq, one only on R-op, one on both and 36 on neither.
+The within-session R-hist-eq minus R-op effect was **+18.75 percentage points**
+(95% paired cluster-bootstrap interval **[+6.25, +33.33]**, 48 cases in 24 scenario clusters).
+
+The instruction comparisons below pair the same cases and hold the representation
+fixed across the earlier principal session and D1. Intervals resample the same 24
+scenario clusters, so they describe case-level uncertainty within these two observed
+sessions.
+
+| Representation | S-hist principal | S-corrected D1 | Paired change, pp [95% interval] | Changed parsed actions |
+| --- | ---: | ---: | ---: | ---: |
+| R-hist-eq | 12/48 | 11/48 | −2.08 [−6.25, 0.00] | 3/48 |
+| R-op | 5/48 | 2/48 | −6.25 [−12.50, 0.00] | 15/48 |
+
+The observed representation gap widened by 4.17 points [0.00, 10.42]. The instruction
+change coincided with the session change. The design lacks within-session instruction
+controls and replicated sessions, so the observed changes cannot isolate an instruction
+effect or an instruction-by-representation interaction. The smoke gate establishes
+parity on the four fixed development calls.
+
+The frozen scorer records H1 as **`DIRECTIONAL_NOT_SUBSTANTIVE`**. The corrected-system
+contrast remained positive. The unchanged primary historical-system estimate was
++14.58 points [+2.08, +31.25], below the prespecified +20-point threshold. This
+diagnostic concerns step-510 with C1 on the 48 frozen synthetic cases.
 
 ## 1. Historical v1 execution attempts
 
