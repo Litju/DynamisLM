@@ -5,8 +5,8 @@
 **Draft — not for external submission.** A0 results come from executed historical experiments.
 The frozen v2 protocol corrected a prompt defect in the v1 A1 seal. Independent replay
 verified four development-only GPU smoke chains and all 384 v2 principal generations.
-The principal results apply to this synthetic cohort. H1 awaits its registered D1 diagnostic,
-H2 remains unevaluable under the frozen applicability rule, and H5 missed its structural-gain
+The principal results apply to this synthetic cohort. H1's frozen primary estimate falls below its substantive
+threshold, H2 remains unevaluable under the frozen applicability rule, and H5 missed its structural-gain
 criterion. A2–A5 remain prospective.
 
 ---
@@ -390,9 +390,10 @@ interval of [0.00, 0.00]. The prospective rule requires additional evidence for
 practical equivalence. H5 is `NOT_SUPPORTED_NO_STRUCTURAL_GAIN`.
 
 The principal M1 R-hist-eq C1 and R-op C1 cells returned acceptable actions on 12/48 and 5/48
-cases respectively. H1 remains
-`AWAITING_DIAGNOSTICS` because the registered decision also requires the D1 corrected-system
-pair. H2 remains `NOT_EVALUABLE_APPLICABILITY` because the frozen swaps lack sufficient evidence of
+cases respectively. The frozen primary H1 contrast is +14.58 points [2.08, 31.25].
+Its point estimate falls below the prespecified 20-point substantive threshold.
+The principal-stage record remains `AWAITING_DIAGNOSTICS` for the missing D1 pair.
+D1 tests corrected-system robustness and cannot revise the primary contrast. H2 remains `NOT_EVALUABLE_APPLICABILITY` because the frozen swaps lack sufficient evidence of
 applicability.
 
 ### 5.4 Diagnostic interventions

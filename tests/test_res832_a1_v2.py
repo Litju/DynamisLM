@@ -581,3 +581,32 @@ def test_compute_estimate_is_derived_from_the_seal() -> None:
     estimate = a1_analysis.v2_compute_estimate(1780, 702)
     assert estimate["expected_hours"] == pytest.approx((1780 * 7.87 + 1300) / 3600, abs=0.01)
     assert estimate["conservative_cu_ceiling_rate"] <= 11.0  # within the earlier 11 CU cap
+
+
+def test_principal_error_analysis_rejects_changed_archive(tmp_path: Path) -> None:
+    from scripts import a1_principal_errors
+
+    changed = tmp_path / "changed.tar"
+    changed.write_bytes(b"not accepted principal evidence")
+    with pytest.raises(ValueError, match="archive differs"):
+        a1_principal_errors.analyse(changed)
+
+
+def test_principal_error_analysis_distinguishes_timing_and_claim_errors() -> None:
+    from scripts import a1_principal_errors, a1_score
+
+    case = a1_cases.load_manifest()["cases"][0]
+    request = a1_v2.request_for("R-op", case)
+    gold = a1_cases.gold_action(case)
+    action = {
+        **gold,
+        "observation_ids": ["observation-1", "observation-2"],
+        "target_claims": {**gold["target_claims"], "relationship": []},
+    }
+    row = a1_score.score_row(case=case, gold=gold, raw=v3.format_action(action), request=request)
+    a1_principal_errors.classify(case, request, row, gold)
+    assert row["operation_consistent"]
+    assert row["observation_error"] == "SAME_MEASUREMENT_WRONG_DATE_SET"
+    assert row["missing_latest"] and not row["missing_earliest"]
+    assert row["wrong_claim_given_correct_analysis_operation"]
+    assert not row["wrong_claim_given_correct_analysis_operation_support"]

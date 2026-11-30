@@ -285,9 +285,13 @@ and C1 minus native. Strict and semantic acceptable effects were identical.
 | Representation × decoder | +53.12 [48.96, 57.29] | +0.00 [0.00, 0.00] |
 | Adaptation × representation × decoder | -89.58 [-97.92, -81.25] | +0.00 [0.00, 0.00] |
 
-H1 is `AWAITING_DIAGNOSTICS`. The adapted model produced 12/48 acceptable actions with
-R-hist-eq and 5/48 with R-op under either decoder. The registered decision requires
-the corrected-system D1 comparison. H2 remains `NOT_EVALUABLE_APPLICABILITY` under the
+The principal result gives a directional H1 estimate below the substantive threshold.
+The adapted model produced 12/48 acceptable actions with R-hist-eq and 5/48 with R-op
+under either decoder. The registered C1 difference is 14.58 points [2.08, 31.25], below
+the prespecified 20-point requirement. The principal scorer records `AWAITING_DIAGNOSTICS`
+because it lacks the D1 pair. D1 can test instruction robustness. It cannot change the
+frozen primary estimate. See the [principal diagnosis](A1-PRINCIPAL-DIAGNOSIS.md) for
+the detailed error analysis and remaining experiment plan. H2 remains `NOT_EVALUABLE_APPLICABILITY` under the
 frozen swap amendment. H5 is `NOT_SUPPORTED_NO_STRUCTURAL_GAIN` under the prospective
 rule. For adapted operational requests, C1 raised structural validity from 47/48 to
 48/48 (+2.08 points, 95% interval [0.00, 6.25]). The lower bound was zero. Both decoders
