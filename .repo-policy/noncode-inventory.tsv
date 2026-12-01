@@ -206,3 +206,6 @@ experiments/a2/full-manifest-v4.json	authority	70488d069b0f478bcffbee92712ea691c
 experiments/a2/full-metrics-v4.json	authority	05520df959aa871f8dc92c8c6a5c24bef365a9137050a3c5e5373e71ed2d240e	RES-833 retained V4 qualification and storage evidence
 experiments/a2/full-scientific-review-v4.json	authority	2bed2f6495c1fb074b20435550c85ea338c280d2709ec00fca79bf544ea6c941	RES-833 retained V4 qualification and storage evidence
 experiments/a2/storage-v4.json	authority	b89e03a283544d6f3d01475c0a6b47cf5b12f06879c93654771fe86b3e57a09e	RES-833 retained V4 qualification and storage evidence
+experiments/a3/spec-v1.json	authority	913675678c10bf0d7b2fa7916f752f1d6de3647f67d77e6095c7d51e435c5238	RES-834 frozen experiment design and custody evidence
+experiments/a3/exposures-v1.json	authority	d91e99d1391daace6cffa03b17b19055917a564ed1dcc75faecf5e0c5a5145a6	RES-834 frozen experiment design and custody evidence
+experiments/a3/model-artifact-verification-v1.json	authority	ab188619f97f6d46f79538eab06d1d3e1c87c2ff04f834a9439f0d4dc319631b	RES-834 frozen experiment design and custody evidence
