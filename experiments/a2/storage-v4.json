@@ -1,0 +1,10 @@
+{
+  "archive": "DynamisLM-Action-SFT-v1-A2-V4.tar.gz",
+  "archive_sha256": "bb72466e4fca4f4b62b94bbb8cbaa349b298b8adb7d3f54a2da1385f49dc0b67",
+  "bytes": 2930290,
+  "drive_byte_readback_verified": true,
+  "drive_visibility": "owner-only",
+  "local_volume": "E:",
+  "retained_manifest_sha256": "70488d069b0f478bcffbee92712ea691cc5976f93554dbea3f787161e867cf5f",
+  "schema": "RES833_A2_STORAGE_RECEIPT_V4"
+}

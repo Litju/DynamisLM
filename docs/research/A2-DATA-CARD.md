@@ -11,6 +11,8 @@ Each row contains a system, user and assistant turn. The user turn comes from th
 
 Each split pairs both target versions by example ID. Counts describe underlying requests, with one target per request in each variant. The corpus manifest provides the seed, content hashes, tokenizer pin and exact file counts.
 
+The retained release contains 5,799 TRAIN, 581 DEV and 291 DEV-OOD requests. Dataset files and the verified archive are under `E:\Data\Datasets\DynamisLM\DynamisLM-Action-SFT-v1`. The owner-only Drive copy has the same archive bytes. The proposed analysis classes cover absolute change, relative change and complete abstention. Lean's operation inventory covers the larger registered V3 enumeration. [Corpus manifest](../../experiments/a2/full-manifest-v4.json) · [Scientific report](A2-REPORT.md)
+
 From the repository root, with the pinned tokenizer files in `/mnt/e/DynamisLM-A0/a01/tokenizer`:
 
 ```bash

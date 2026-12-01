@@ -42,3 +42,44 @@ The initial scale plan could reuse an ordinary TRAIN scenario index in a contras
 The 42-row blinded full-corpus inspection flagged two cases for exclusion. A phrase such as “percent difference” does not choose between an initial-value denominator and a symmetric convention. An explicit condition that two readings be comparable requires evidence for their protocol agreement. Two unreported protocols cannot establish that agreement. The latter restriction applies to conditional evidence contrasts. Ordinary identifiable requests can retain semantic intent even when trusted runtime authority refuses them.
 
 The curation step excludes the entire scenario cluster when either condition is unresolved. It applies the same rule to every split and both schema variants, preserves retained bytes, and records the original reason and all removed companions in an item-level ledger. The paired shortcut criteria continue to govern the retained corpus.
+
+## Retained V4 corpus
+
+The two independent builds each produced 6,900 candidate requests. Curation removed 229 requests in 155 clusters, including their contrast companions. The ledger identifies 88 ambiguous percentage requests and 67 unsupported conditional-comparability requests as the initiating cases. Both curated runs reproduced all nine data files, the exclusion ledger and the manifest byte for byte. Lean and Python agreed on all 6,671 retained requests and gold projections. Trusted Python grounded all 334 retained positive conditional evidence cases.
+
+| Split | Requests | Clusters | Complete pairs | Distinct actions | Action entropy, bits | Normalized questions | Word 5-grams |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| TRAIN | 5,799 | 5,064 | 685 | 23 | 4.143 | 385 | 2,139 |
+| DEV | 581 | 507 | 69 | 23 | 4.140 | 219 | 1,286 |
+| DEV-OOD | 291 | 255 | 34 | 23 | 4.135 | 201 | 1,176 |
+
+The corpus contains 5,075 absolute-change targets, 616 identifiable relative-change targets and 980 complete abstentions. Relative change retains the requested analysis, observations and claims with operation `NONE`. Every split represents all four joint claim-presence patterns and covers one through six visible observations. Trusted runtime returned 1,607 grounded results, 4,084 refusals and 980 abstentions. Refusal categories include insufficient statistical authority, unsupported causal and practical claims, and missing required claims. These are runtime outcomes for the proposals. The target remains the independently derived semantic action.
+
+| Split | S-hist prompt p50 / p95 / max | S-min prompt p50 / p95 / max | S-hist target p50 / p95 | S-min target p50 / p95 |
+| --- | --- | --- | --- | --- |
+| TRAIN | 1,288 / 1,489 / 1,517 | 974 / 1,175 / 1,203 | 76 / 88 | 51 / 63 |
+| DEV | 1,289 / 1,492 / 1,518 | 975 / 1,178 / 1,204 | 76 / 88 | 51 / 63 |
+| DEV-OOD | 1,289 / 1,493 / 1,517 | 975 / 1,179 / 1,203 | 76 / 88 | 51 / 63 |
+
+Prompt and completion token counts use the pinned SmolLM3 tokenizer. Completion counts include EOS. The two variants share identical user turns, scientific support and claim labels. The minimum format saves 314 input tokens per request from the instruction and tool-schema differences.
+
+### Split isolation and shortcut controls
+
+The retained corpus had zero exact or registered near matches across 5,225,799 cross-split row pairs. Scenario, pair and template families are disjoint. DEV-OOD contains held-out phrasing and retains both body mass × relative change and peak force × relative change. The constituent measurements and relative-change analysis occur separately in TRAIN. The historical comparison found three single-value coincidences with frozen synthetic A0.2 TRAIN requests. Their historical rows lacked the V4 dates and protocol and device identities, and their question text differed. It found no exact or near historical text matches and no multi-reading value overlap.
+
+| Retained DEV endpoint | Eligible rows | Restricted | Full input | TRAIN majority |
+| --- | ---: | ---: | ---: | ---: |
+| Analysis class, question only | 8 | 75.0% | 87.5% | 50.0% |
+| Joint claims, question only | 40 | 100.0% | 100.0% | 50.0% |
+| Evidence adequacy, observations only | 60 | 100.0% | 100.0% | 50.0% |
+| Evidence adequacy, metadata only | 60 | 50.0% | 100.0% | 50.0% |
+
+The fixed full-input control scored 90.34% normalized full-action exact on DEV, versus 13.51% for TRAIN majority, and succeeded jointly on 61 of 69 contrast pairs. Its most frequent DEV errors affected relationship claims (27 rows), measurement claims (24) and analysis class (20). It missed references on six rows and added spurious references on six. DEV-OOD full-action exact was 74.31%, with 20 of 34 pairs jointly correct. On the descriptive DEV-OOD evidence endpoint, observations-only scored 100% and full input 90.91% across 26 rows. The DEV thresholds were the registered admission comparison.
+
+Applying curation retrospectively to the 480-row qualification pilot left 468 rows. Its split, contrast and diversity checks still passed. The full-input adequacy control scored 91.67% and the observations-only control 100% on 14 rows in six DEV clusters, exceeding the 5-point margin. The prospective candidate pilot had passed before scale. This small retrospective sensitivity and the descriptive DEV-OOD gap are part of the evidence for any later A3 decision. The independently audited retained full DEV corpus meets the registered margins.
+
+### Review and storage
+
+Two independent Luna reviewers inspected 42 blinded full-corpus requests. Both agreed with the gold on all 38 retained review cases. The two disputed cases and their two matched companions were excluded under the same rules used for the complete corpus. The engineering review independently verified the retained file hashes, the unchanged source lines and target IDs, the complete cluster exclusions and the surviving pairs. [Blinded review and dispositions](../../experiments/a2/full-scientific-review-v4.json)
+
+The verified archive is stored on E: and in an owner-only Google Drive folder. The Drive copy was downloaded and compared with the E: archive byte for byte. The retained manifest, audit metrics and exclusion ledger reproduce the qualification and custody evidence. [Manifest](../../experiments/a2/full-manifest-v4.json) · [Metrics](../../experiments/a2/full-metrics-v4.json) · [Exclusion ledger](../../experiments/a2/exclusion-ledger-v4.json)
