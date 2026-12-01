@@ -213,6 +213,10 @@ def seconds(value: Any, *, positive: bool = False) -> float:
     return float(value)
 
 
+def sha256_value(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
 def lifecycle_timings(
     reference: dict[str, Any],
     resumed: dict[str, Any],
@@ -383,6 +387,13 @@ def measured_envelope(
         raise ValueError("receipts must bind the approved source head, grant and sealed proposal")
     lifecycle_costs = lifecycle_timings(reference, resumed, lifecycle, grant)
     settings = specification()
+    budget = settings["calibration"]
+    observed_cu = seconds(lifecycle.get("observed_compute_units"))
+    elapsed_cu = (
+        rate * sum(phase["total_allocation_seconds"] for phase in lifecycle_costs.values()) / 3600
+    )
+    if max(observed_cu, elapsed_cu) > budget["maximum_aggregate_compute_units"]:
+        raise ValueError("calibration exceeds the approved aggregate compute-unit cap")
     policy = settings["envelope_policy"]
     fractions = settings["learning_curve_fractions"]
     if set(session_boundaries) != {
@@ -401,9 +412,18 @@ def measured_envelope(
     for schema in data.SCHEMAS:
         before, after = (receipt["reports"][schema] for receipt in receipts)
         first = planned["schedules"][f"{schema}:100"]["first_four_steps"]
+        cumulative_loss = before.get("loss_sum")
         if (
             after.get("reference_resume_parity_passed") is not True
             or after.get("resume_differences") != {}
+            or type(cumulative_loss) not in (int, float)
+            or not math.isfinite(cumulative_loss)
+            or cumulative_loss < 0
+            or cumulative_loss != after.get("loss_sum")
+            or any(
+                not sha256_value(before.get(key)) or before[key] != after.get(key)
+                for key in ("adapter_fingerprint", "data_order_sha256")
+            )
             or any(
                 record["status"] != "COMPLETED"
                 or record.get("target_schema") != schema
@@ -439,10 +459,7 @@ def measured_envelope(
             after.get("final_checkpoint_sha256"),
         ]
         if (
-            any(
-                not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
-                for value in checkpoint_hashes
-            )
+            not all(sha256_value(value) for value in checkpoint_hashes)
             or after.get("restored_checkpoint_sha256") != checkpoint_hashes[0]
             or after.get("reference_checkpoint_sha256") != checkpoint_hashes[1]
             or [before.get("checkpoint_sha256"), after.get("checkpoint_sha256")]
@@ -553,6 +570,8 @@ def measured_envelope(
         "estimate_basis": "Extrapolated from the initial four-update T4 window and cursor-2 resume",
         "planning_multiplier": multiplier,
         "observed_rate_cu_per_hour": rate,
+        "observed_calibration_compute_units": observed_cu,
+        "elapsed_rate_calibration_compute_units": elapsed_cu,
         "observed_lifecycle": lifecycle_costs,
         "calibration": calibration,
         "training": training,

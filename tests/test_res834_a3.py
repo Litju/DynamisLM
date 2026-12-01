@@ -154,6 +154,9 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
                 "status": "COMPLETED",
                 "target_schema": schema,
                 "next_step": 4,
+                "loss_sum": 10.5,
+                "adapter_fingerprint": "5" * 64,
+                "data_order_sha256": "6" * 64,
                 "target_tokens": plan.exposure(first)["target_tokens"],
                 "reference_resume_parity_passed": phase == "resume",
                 "resume_differences": {},
@@ -204,6 +207,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     before, after = receipt("reference", 0, 0), receipt("resume", 170, 2)
     lifecycle: dict[str, Any] = {
         "binding": dict(binding),
+        "observed_compute_units": 0.2,
         **{
             receipt["phase"]: {
                 "allocated_at": receipt["allocated_at"],
@@ -217,12 +221,12 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     boundaries = {key: [10, 11] for key in frozen["schedules"]}
     boundaries["s-hist:100"].append(262)
 
-    def envelope() -> dict[str, Any]:
+    def envelope(rate: float = 2) -> dict[str, Any]:
         return plan.measured_envelope(
             before,
             after,
             frozen,
-            cu_per_hour=2,
+            cu_per_hour=rate,
             session_boundaries=boundaries,
             lifecycle=lifecycle,
             grant=grant,
@@ -268,6 +272,17 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     assert evals["learning_curve"]["workloads"]["subset_dev_generations"]["units"] == 581 * 2 * 4
     assert evals["terminal"]["workloads"]["selected_dev_ood_generations"]["units"] == 291 * 2
     assert evals["terminal"]["workloads"]["arc_selected_questions"]["units"] == 32
+    assert result["observed_calibration_compute_units"] == 0.2
+    with pytest.raises(ValueError, match="compute-unit cap"):
+        envelope(rate=50)
+    lifecycle["observed_compute_units"] = 4.01
+    with pytest.raises(ValueError, match="compute-unit cap"):
+        envelope()
+    lifecycle["observed_compute_units"] = 0.2
+    after["reports"]["s-min"]["loss_sum"] = 10.6
+    with pytest.raises(ValueError, match="parity"):
+        envelope()
+    after["reports"]["s-min"]["loss_sum"] = 10.5
 
     before["reports"]["s-hist"]["non_step_fit_seconds"] = 10000
     before["reports"]["s-hist"]["calibration_journal_seconds"] += 1

@@ -16,7 +16,7 @@ import random
 import shutil
 import tarfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -285,6 +285,7 @@ def fit(
     stop_at: int | None = None,
     post_save: Callable[[Path, int, float], None] | None = None,
     on_restore: Callable[[float], None] | None = None,
+    checkpoint_cursors: Collection[int] = (),
 ) -> dict[str, Any]:
     """Train at complete optimizer-step boundaries; serialize optimizer and RNG for exact resume."""
     import torch
@@ -294,6 +295,8 @@ def fit(
     total = len(plan)
     if stop_at is not None and (type(stop_at) is not int or not 0 <= stop_at <= total):
         raise ValueError("stop cursor is outside the original optimizer schedule")
+    if any(type(cursor) is not int or not 0 < cursor <= total for cursor in checkpoint_cursors):
+        raise ValueError("checkpoint cursor is outside the original optimizer schedule")
     limit = total if stop_at is None else stop_at
     params = [p for p in model.parameters() if p.requires_grad]
     frozen = [(p, p._version) for p in model.parameters() if not p.requires_grad]
@@ -399,7 +402,12 @@ def fit(
                 batch_loss += float(loss.detach())
                 scaler.scale(loss / denominator).backward()
         scaler.unscale_(optimizer)
-        torch.nn.utils.clip_grad_norm_(params, spec["max_grad_norm"], error_if_nonfinite=True)
+        try:
+            torch.nn.utils.clip_grad_norm_(params, spec["max_grad_norm"], error_if_nonfinite=True)
+        except RuntimeError as exc:
+            if "for gradients from `parameters` is non-finite" not in str(exc):
+                raise
+            raise FloatingPointError("nonfinite training gradient norm; no retry") from exc
         if any(p._version != version or p.requires_grad for p, version in frozen):
             raise ValueError("frozen base weights changed")
         previous_scale = scaler.get_scale()
@@ -432,7 +440,11 @@ def fit(
                 "learning_rate": optimizer.param_groups[0]["lr"],
             }
         )
-        if meta["completed"] or meta["next_step"] % spec["checkpoint_interval_steps"] == 0:
+        if (
+            meta["completed"]
+            or meta["next_step"] % spec["checkpoint_interval_steps"] == 0
+            or meta["next_step"] in checkpoint_cursors
+        ):
             meta = save_checkpoint(meta)
     meta = save_checkpoint(meta)
     if meta["completed"] and meta["adapter_fingerprint"] == meta["initial_adapter_fingerprint"]:

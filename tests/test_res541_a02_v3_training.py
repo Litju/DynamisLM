@@ -266,3 +266,44 @@ def test_post_save_publishes_before_next_update_and_preserves_cpu_parity(
         comparison,
         torch,
     ) == {"adapter_tensors": [name]}
+
+
+def test_selection_checkpoint_and_nonfinite_gradient_stop(
+    setup_training: Any, tmp_path: Path
+) -> None:
+    base, spec, rows = setup_training
+    spec["checkpoint_interval_steps"] = 10
+    model = training.attach(deepcopy(base), spec)
+    saves: list[int] = []
+    result = training.fit(
+        model,
+        rows,
+        spec,
+        tmp_path,
+        {},
+        deadline=float("inf"),
+        emit=lambda _: None,
+        checkpoint_cursors={2},
+        post_save=lambda _, cursor, seconds: saves.append(cursor),
+    )
+    assert result["completed"]
+    assert saves == [0, 2, 3, 3]
+
+    model = training.attach(base, spec)
+    parameter = next(parameter for parameter in model.parameters() if parameter.requires_grad)
+    parameter.register_hook(lambda gradient: torch.full_like(gradient, float("inf")))
+    output = tmp_path / "nonfinite"
+    output.mkdir()
+    saves.clear()
+    with pytest.raises(FloatingPointError, match="nonfinite training gradient norm"):
+        training.fit(
+            model,
+            rows,
+            spec,
+            output,
+            {},
+            deadline=float("inf"),
+            emit=lambda _: None,
+            post_save=lambda _, cursor, seconds: saves.append(cursor),
+        )
+    assert saves == [0]
