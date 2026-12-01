@@ -8,13 +8,14 @@
   },
   "disposition": "PASS",
   "evidence": {
-    "pilot-manifest-v4.json": "f84f93a95fcb2722ddb58973c1c1862121ba21c008027b1d24c5eaf64a1dce74",
+    "pilot-manifest-v4.json": "bd7af9b49d9633c2b81d4f33401ac6a233add6c61958b8cc99c2511605c96b64",
     "pilot-metrics-v4.json": "1f4da179d0dd66a4538a7f89ca5570ed2b392f9e6353179d10a838f0b37fdef5",
-    "pilot-scientific-review-v4.json": "6f591269ffe442aad39dda8d42bae60bdb2ea214a1047518bd17d5ebb9f32723",
+    "pilot-scientific-review-v4.json": "b87c1bceb01f59ab9b6cf6a65a8f9049ae87a4c6f35a1cc4920a61c992539a4d",
     "sample-v4.json": "8fb02e9cad9c670b0024341079adc7a0d8b1c25b97511b51d72fa5287313416e"
   },
+  "independent_scientific_reviewers": 2,
   "schema": "RES833_A2_PILOT_QUALIFICATION_V4",
-  "scientific_reviewers": 2,
+  "scientific_reviewers": 3,
   "scientific_rows_reviewed": 39,
   "sources": {
     "docs/research/A2-PREREGISTRATION.md": "81e3f71e025f325877996afca99e44341dd17ad93cf9b8339acd0cfa41c8d215",
@@ -33,7 +34,7 @@
     "scripts/a03_token_decoder.py": "cbbd93665f59ff0f44e447acd5e3b29b244fdec0a1060f0388a9aa17d141d5fa",
     "scripts/res833_a2_audit.py": "247e06123844f7039ab19818ff3e83ca7817560a076bed7d3e1d6e757a446d7e",
     "scripts/res833_a2_build.py": "e15a9af0fc48e6aa52ca97028108d5a1926d7e7281ae6610882cb86410906b08",
-    "scripts/res833_a2_dataset.py": "d77847ded9d431e01466905deb0ac586e42a504d23cdea1b0af04e79b8153259",
+    "scripts/res833_a2_dataset.py": "3cbea084cac99a412a281c7728e8e594879c3361da060faa9f50467bd350bb5e",
     "scripts/res833_a2_overlap.py": "1efe3c05c6bd010503daa6bda83fcd8874d13023405005c53d28e3d2d2d9b7d1",
     "scripts/res833_a2_scenarios.py": "08a3348e08cfe0a982c8241698370f9f7f4c5cdbde165231b76c910a822c88ff",
     "scripts/res833_operation_projection.py": "51fb14cbb25e9fb5d3f192f96356f24b283f829a468ae87cbf85317c0b548aad",

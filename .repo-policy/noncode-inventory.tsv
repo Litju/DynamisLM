@@ -196,8 +196,8 @@ formal/README.md	documentation	-	RES-901 proof scope, reproducible setup, confor
 docs/research/A2-PREREGISTRATION.md	documentation	-	RES-833 prospective pilot and shortcut qualification criteria
 docs/research/A2-DATA-CARD.md	documentation	-	RES-833 synthetic supervision scope, provenance, rights and limits
 docs/research/A2-REPORT.md	documentation	-	RES-833 scientific intervention and qualification findings
-experiments/a2/pilot-manifest-v4.json	authority	f84f93a95fcb2722ddb58973c1c1862121ba21c008027b1d24c5eaf64a1dce74	RES-833 pilot qualification evidence or permitted synthetic sample
+experiments/a2/pilot-manifest-v4.json	authority	bd7af9b49d9633c2b81d4f33401ac6a233add6c61958b8cc99c2511605c96b64	RES-833 pilot qualification evidence or permitted synthetic sample
 experiments/a2/pilot-metrics-v4.json	authority	1f4da179d0dd66a4538a7f89ca5570ed2b392f9e6353179d10a838f0b37fdef5	RES-833 pilot qualification evidence or permitted synthetic sample
-experiments/a2/pilot-qualification-v4.json	authority	38d4b27440e7afb189aab91b99719fac24fd8af2596925ee7542349f6959c47f	RES-833 pilot qualification evidence or permitted synthetic sample
-experiments/a2/pilot-scientific-review-v4.json	authority	6f591269ffe442aad39dda8d42bae60bdb2ea214a1047518bd17d5ebb9f32723	RES-833 pilot qualification evidence or permitted synthetic sample
+experiments/a2/pilot-qualification-v4.json	authority	1f3455293dc029f98588b04268d15684afb8dbd6ba124a9367faa45872af93af	RES-833 pilot qualification evidence or permitted synthetic sample
+experiments/a2/pilot-scientific-review-v4.json	authority	b87c1bceb01f59ab9b6cf6a65a8f9049ae87a4c6f35a1cc4920a61c992539a4d	RES-833 pilot qualification evidence or permitted synthetic sample
 experiments/a2/sample-v4.json	authority	8fb02e9cad9c670b0024341079adc7a0d8b1c25b97511b51d72fa5287313416e	RES-833 pilot qualification evidence or permitted synthetic sample

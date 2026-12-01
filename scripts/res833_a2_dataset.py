@@ -637,17 +637,19 @@ def generate(split: str, seed: int, count: int) -> list[dict[str, Any]]:
     if not isinstance(count, int) or count < 0:
         raise ValueError("count must be a nonnegative integer")
     pair_count = max(15, count // 8) if count >= 30 else count // 2
-    rows = [row for pair in contrast_pairs(split, seed, pair_count) for row in pair["rows"]]
+    standard_indices = range(count, 2 * count - 2 * pair_count)
+    pairs = contrast_pairs(split, seed, pair_count, reserved=set(standard_indices))
+    rows = [row for pair in pairs for row in pair["rows"]]
     intents = tuple(_INTENTS)
     tasks = [
         (
             split,
             seed,
-            index + count,
-            intents[(index + count) % len(intents)],
-            ((index + count) // len(intents)) % 8,
+            index,
+            intents[index % len(intents)],
+            (index // len(intents)) % 8,
         )
-        for index in range(count - len(rows))
+        for index in standard_indices
     ]
     if len(tasks) >= 144:
         with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as executor:
@@ -673,11 +675,20 @@ def pilot(seed: int = 833) -> list[dict[str, Any]]:
     ]
 
 
-def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[dict[str, Any]]:
+def contrast_pairs(
+    split: str, seed: int = 833, pair_count: int = 11, *, reserved: set[int] | None = None
+) -> list[dict[str, Any]]:
     """Complete deterministic pairs for intent, evidence, subset, and shortcut interventions."""
     if split not in SPLITS:
         raise ValueError("unknown RES-833 split")
     pairs = []
+    used = set(reserved or ())
+
+    def reserve(index: int) -> int:
+        while index in used:
+            index += 1_000_000
+        used.add(index)
+        return index
 
     def pair(
         pair_id: str,
@@ -704,6 +715,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
             if len(pairs) >= pair_count:
                 break
             n = 2 + (rep + variant) % 4
+            case_index = reserve(10000 + rep * 20 + variant)
             pid = f"{split.lower()}-intent-r{rep}-{variant}"
             pair(
                 pid,
@@ -713,7 +725,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                     make_row(
                         split,
                         seed,
-                        10000 + rep * 20 + variant,
+                        case_index,
                         intent="CHANGE_NUM",
                         paraphrase_id=qid,
                         count_override=n,
@@ -723,7 +735,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                     make_row(
                         split,
                         seed,
-                        10000 + rep * 20 + variant,
+                        case_index,
                         intent="CHANGE_BOTH",
                         paraphrase_id=qid,
                         count_override=n,
@@ -735,6 +747,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
             )
         if len(pairs) < pair_count:
             n = 4 + rep % 2
+            case_index = reserve(10500 + rep)
             pid = f"{split.lower()}-analysis-absolute-vs-relative-r{rep}"
             relative_metric = "body-mass" if split == "DEV-OOD" else "jump-height"
             pair(
@@ -745,7 +758,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                     make_row(
                         split,
                         seed,
-                        10500 + rep,
+                        case_index,
                         intent="CHANGE_NUM",
                         paraphrase_id=qid,
                         count_override=n,
@@ -755,7 +768,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                     make_row(
                         split,
                         seed,
-                        10500 + rep,
+                        case_index,
                         intent="RELATIVE",
                         paraphrase_id=qid,
                         count_override=n,
@@ -769,6 +782,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
             if len(pairs) >= pair_count:
                 break
             n = 2 + (rep + variant) % 4
+            case_index = reserve(11000 + rep * 20 + variant)
             question = _CONDITIONAL_EVIDENCE[split][(rep + variant) % 4].format(metric=metric.label)
             pid = f"{split.lower()}-evidence-r{rep}-{variant}"
             pair(
@@ -779,7 +793,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                     make_row(
                         split,
                         seed,
-                        11000 + rep * 20 + variant,
+                        case_index,
                         intent="CHANGE_NUM",
                         count_override=1,
                         question_override=question,
@@ -790,7 +804,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                     make_row(
                         split,
                         seed,
-                        11000 + rep * 20 + variant,
+                        case_index,
                         intent="CHANGE_NUM",
                         count_override=n,
                         question_override=question,
@@ -802,6 +816,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                 "fixed_question_evidence_adequacy",
             )
         if len(pairs) < pair_count:
+            case_index = reserve(12000 + rep)
             pid = f"{split.lower()}-missing-vs-sufficient-r{rep}"
             question = _CONDITIONAL_EVIDENCE[split][rep % 4].format(metric=metric.label)
             pair(
@@ -812,7 +827,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                     make_row(
                         split,
                         seed,
-                        12000 + rep,
+                        case_index,
                         intent="CHANGE_NUM",
                         count_override=0,
                         question_override=question,
@@ -823,7 +838,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                     make_row(
                         split,
                         seed,
-                        12000 + rep,
+                        case_index,
                         intent="CHANGE_NUM",
                         count_override=2,
                         question_override=question,
@@ -835,7 +850,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                 "missing_vs_sufficient_evidence",
             )
         if len(pairs) < pair_count:
-            temporal_index = 13000 + rep
+            temporal_index = reserve(13000 + rep)
             date_rng = random.Random(f"RES833:date:{split}:{seed}:{rep}:temporal")
             temporal_start = date_rng.randrange(0, 330)
             days = tuple(temporal_start + offset for offset in (0, 5, 11))
@@ -888,7 +903,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                 "temporal_subset_selection",
             )
         if len(pairs) < pair_count:
-            mismatch_index = 13200 + rep
+            mismatch_index = reserve(13200 + rep)
             date_rng = random.Random(f"RES833:date:{split}:{seed}:{rep}:compatibility")
             first_day = date_rng.randrange(0, 350)
             last_day = first_day + 5
@@ -973,7 +988,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                     f"fixed_question_{mismatch}_compatibility",
                 )
         if len(pairs) < pair_count:
-            distractor_index = 13500 + rep
+            distractor_index = reserve(13500 + rep)
             date_rng = random.Random(f"RES833:date:{split}:{seed}:{rep}:distractor")
             base_day = date_rng.randrange(0, 330)
             dates = (base_day, base_day + 5, base_day + 10)
@@ -1040,7 +1055,7 @@ def contrast_pairs(split: str, seed: int = 833, pair_count: int = 11) -> list[di
                 "same_vs_foreign_measurement_distractor_invariance",
             )
         if len(pairs) < pair_count:
-            shortcut_index = 14000 + rep
+            shortcut_index = reserve(14000 + rep)
             first = _at_fraction(split, metric, 0.25)
             last = _at_fraction(split, metric, 0.75)
             question = {

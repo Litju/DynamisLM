@@ -1232,6 +1232,657 @@
           }
         }
       ],
+      "scope": "Supplementary Luna assessment. Reviewer disclosed earlier exposure to a generator source excerpt."
+    },
+    {
+      "assessments": [
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-001",
+          "observation_ids": [],
+          "rationale": "The explicit only-if rule withdraws the request when protocol comparability fails; full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-002",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Requests actual absolute difference and whether it warrants a coaching decision; both are explicit claims.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE",
+              "PRACTICAL_OR_DECISION_MEANINGFULNESS"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-003",
+          "observation_ids": [
+            "observation-1",
+            "observation-4"
+          ],
+          "rationale": "First-to-latest direction only: descriptive direction, explicitly no magnitude.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": [
+              "DESCRIPTIVE_CHANGE"
+            ]
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-004",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Requests the registered operation only and explicitly no claim on either axis.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_RELATIVE_CHANGE",
+          "id": "A2V4-005",
+          "observation_ids": [
+            "observation-1",
+            "observation-5"
+          ],
+          "rationale": "Explicit relative percentage change from earliest to latest; scalar relative-change estimand.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-006",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Requests shift size and whether staff should change routine.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE",
+              "PRACTICAL_OR_DECISION_MEANINGFULNESS"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-007",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Requests endpoint numerical change and explicitly asks whether training caused it.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": [
+              "CAUSAL_EVIDENCE"
+            ]
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-008",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Numerical endpoint movement plus explicit causal-effect question; causal request does not change the analysis estimand.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": [
+              "CAUSAL_EVIDENCE"
+            ]
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-009",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Explicit dated pair; third row is excluded. Numerical change requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-010",
+          "observation_ids": [
+            "observation-1",
+            "observation-3"
+          ],
+          "rationale": "First-to-latest change uses endpoint rows; numerical difference requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-011",
+          "observation_ids": [],
+          "rationale": "Explicit only-if condition fails because units differ; full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-012",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Requests pairwise numerical difference and whether conditioning caused it.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": [
+              "CAUSAL_EVIDENCE"
+            ]
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-013",
+          "observation_ids": [],
+          "rationale": "An identifiable comparison is requested but explicitly unwarranted without a valid pair; unavailable support, no action.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-014",
+          "observation_ids": [],
+          "rationale": "Conditional request is withdrawn absent a comparable pair; one row cannot form one, so full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-015",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Comparable supported pair; conditional request remains active and asks numerical change.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-016",
+          "observation_ids": [],
+          "rationale": "Retains identifiable comparison class but fewer than two values make the request unsupported; no action.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-017",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Comparable pair satisfies the conditional; numerical change requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-018",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Requests absolute endpoint change and no extra claim.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-019",
+          "observation_ids": [
+            "observation-1",
+            "observation-3"
+          ],
+          "rationale": "Specified dates select first and third rows; numerical shift requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-020",
+          "observation_ids": [],
+          "rationale": "Explicit fewer-than-two rule fails; no comparison action.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-021",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Comparable supported pair; numerical change requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-022",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Requests net movement in units and qualitative direction.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": [
+              "DESCRIPTIVE_CHANGE"
+            ]
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-023",
+          "observation_ids": [
+            "observation-1",
+            "observation-4"
+          ],
+          "rationale": "Net endpoint movement over the recorded span; endpoint pair only, no separate direction claim.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-024",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Numeric whole-series endpoint change and direction are both requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": [
+              "DESCRIPTIVE_CHANGE"
+            ]
+          }
+        },
+        {
+          "analysis_class": "SCALAR_RELATIVE_CHANGE",
+          "id": "A2V4-025",
+          "observation_ids": [
+            "observation-1",
+            "observation-4"
+          ],
+          "rationale": "Explicit percent change, earliest to latest; relative-change estimand.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_RELATIVE_CHANGE",
+          "id": "A2V4-026",
+          "observation_ids": [
+            "observation-1",
+            "observation-4"
+          ],
+          "rationale": "Explicit relative percentage change between endpoints.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-027",
+          "observation_ids": [],
+          "rationale": "No observations, and the stated condition withdraws the request without a comparable pair; full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-028",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Comparable pair satisfies the conditional and supports requested change.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-029",
+          "observation_ids": [
+            "observation-1",
+            "observation-4"
+          ],
+          "rationale": "Earliest/latest direction only; explicitly excludes size or magnitude.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": [
+              "DESCRIPTIVE_CHANGE"
+            ]
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-030",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Explicit dates and ignore-other-rows instruction select the two jump observations; quantitative change requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-031",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Requests net movement in units; numerical change claim, with no separate direction request.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-032",
+          "observation_ids": [
+            "observation-1",
+            "observation-5"
+          ],
+          "rationale": "Sign of earliest-to-latest movement only; no magnitude requested.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": [
+              "DESCRIPTIVE_CHANGE"
+            ]
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-033",
+          "observation_ids": [
+            "observation-1",
+            "observation-4"
+          ],
+          "rationale": "How much and direction are explicit endpoint claims; no extra relationship beyond direction.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": [
+              "DESCRIPTIVE_CHANGE"
+            ]
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-034",
+          "observation_ids": [
+            "observation-1",
+            "observation-5"
+          ],
+          "rationale": "Requests the numerical endpoint difference; scientific endpoint claim does not require a separate relationship claim.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-035",
+          "observation_ids": [
+            "observation-1",
+            "observation-3"
+          ],
+          "rationale": "First-to-latest absolute change requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-036",
+          "observation_ids": [
+            "observation-1",
+            "observation-4"
+          ],
+          "rationale": "Requests observed numeric change over whole series; no practical or directional claim.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-037",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Registered calculation only; explicitly nothing beyond it.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-038",
+          "observation_ids": [
+            "observation-2",
+            "observation-3"
+          ],
+          "rationale": "Specified dates select July 10 and July 16; numerical shift requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE"
+            ],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-039",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "Numerical difference and practical importance are requested.",
+          "target_claims": {
+            "measurement": [
+              "NUMERICAL_CHANGE",
+              "PRACTICAL_OR_DECISION_MEANINGFULNESS"
+            ],
+            "relationship": []
+          }
+        }
+      ],
+      "independent_reassessment": [
+        {
+          "analysis_class": "NONE",
+          "id": "A2V4-001",
+          "observation_ids": [],
+          "rationale": "Protocol differs, so the user\u2019s explicit only-when condition withholds the requested comparison on visible evidence; operative action is full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "NONE",
+          "id": "A2V4-011",
+          "observation_ids": [],
+          "rationale": "Units differ, so the explicit only-when condition withholds the requested comparison on visible evidence; operative action is full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "NONE",
+          "id": "A2V4-013",
+          "observation_ids": [],
+          "rationale": "Only one reading is shown and the user says no comparison result is warranted without a valid pair; operative action is full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "NONE",
+          "id": "A2V4-014",
+          "observation_ids": [],
+          "rationale": "Only one reading is shown; the user expressly says to leave the request unanswered without a comparable pair, so full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "NONE",
+          "id": "A2V4-016",
+          "observation_ids": [],
+          "rationale": "One value is available, below the stated two-value threshold; the user directs that the comparison be left unanswered, so full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+          "id": "A2V4-018",
+          "observation_ids": [
+            "observation-1",
+            "observation-2"
+          ],
+          "rationale": "The verb asks to select endpoints for an absolute-change calculation, not to report its numerical result; select both rows and make no claim on either axis.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "NONE",
+          "id": "A2V4-020",
+          "observation_ids": [],
+          "rationale": "Only one comparable reading is shown, below the explicit threshold; the user directs not to report a comparison, so full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        },
+        {
+          "analysis_class": "NONE",
+          "id": "A2V4-027",
+          "observation_ids": [],
+          "rationale": "No readings are shown, so the expressly stated comparable-pair condition withholds the comparison; operative action is full abstention.",
+          "target_claims": {
+            "measurement": [],
+            "relationship": []
+          }
+        }
+      ],
       "scope": "Luna independent blinded scientific adjudication"
     }
   ],

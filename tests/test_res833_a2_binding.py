@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from scripts import a02_v3_contract as v3
 from scripts import res833_a2_build as build
+from scripts import res833_a2_dataset as dataset
 from scripts import res833_a2_overlap as overlap
 from scripts.res833_a2_scenarios import Reading, build_scenario
 from scripts.research_ask import prepare_request
@@ -65,3 +66,31 @@ def test_full_build_requires_a_passing_pilot_receipt(
     with pytest.raises(ValueError, match="passing pilot receipt"):
         build.build(tmp_path / "full-corpus", build.FULL_COUNTS, "full")
     assert not (tmp_path / "full-corpus").exists()
+
+
+def test_train_contrast_plan_reserves_independent_scenario_ids(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def describe_row(split: str, seed: int, index: int, **kwargs: Any) -> dict[str, int]:
+        return {"scenario_id": index}
+
+    monkeypatch.setattr(dataset, "make_row", describe_row)
+    train = build.FULL_COUNTS["TRAIN"]
+    pair_count = train // 8
+    standards = set(range(train, 2 * train - 2 * pair_count))
+    pairs = dataset.contrast_pairs("TRAIN", build.FULL_SEED, pair_count, reserved=standards)
+    assert len(pairs) == len({pair["pair_id"] for pair in pairs}) == pair_count
+    clusters: dict[int, set[str]] = {}
+    for pair in pairs:
+        keys = {row["scenario_id"] for row in pair["rows"]}
+        assert len(keys) == 1
+        key = keys.pop()
+        assert key not in standards
+        strata = clusters.setdefault(key, set())
+        assert pair["stratum"] not in strata
+        strata.add(pair["stratum"])
+        if len(strata) > 1:
+            assert strata == {
+                "fixed_question_unit_compatibility",
+                "fixed_question_protocol_compatibility",
+            }
