@@ -74,7 +74,9 @@ Lean contributes within the existing Track A issues.
 | A6 | Reproducible artifacts and accurate limitations | Preserve provenance and bind each proof or executable-check claim to its evidence. |
 
 These contributions follow existing acceptance thresholds and owner approvals.
-RES-832 remains the immediate inference experiment.
+RES-832 completed the principal factorial, D1 and D5. RES-833 is the next Track A
+mission. Its [A2 specification](#res-833-a2-intervention-specification) keeps dataset construction and
+validation on CPU and retains a separate A3 training gate.
 
 ### Issues and dependencies
 
@@ -96,7 +98,7 @@ a fresh, measured envelope and owner approval for new GPU inference.
 | A5 final evaluation | RES-835 | ≈ 3.5 CU | Prospective qualification targets and an adaptation-improvement criterion |
 | A6 releases | RES-836, RES-837, RES-838 | None | Explicit owner publication decision |
 
-**A1 status (28 November 2026, independent audit).** The A1 design is frozen; its
+**Historical A1 status (28 November 2026, independent audit).** The A1 design is frozen; its
 model arms have not executed. Two campaigns made ten T4 allocations and produced 0 of
 1,332 planned generations; the continuation exceeded its four-session allowance by
 two. Only the CPU baselines executed. H1, H2 and H5 are NOT_EVALUABLE. The audit also
@@ -109,14 +111,48 @@ real weights and adapter, and D6 matches RES-774 at tokenizer level. No v2 evalu
 generation exists. The A1 gate is **not met**; A2 and A3 must not treat A1 as a source
 of results. A v2 GPU run needs review of the amendment and a fresh owner authorization.
 
-**Next A1 stage (29 November 2026).** The first inference stage selects four
+**Historical principal proposal (29 November 2026).** The first inference stage selects four
 development smoke generations and 384 principal calls. It requires a fresh owner
 authorization. H2 requires a separately reviewed counterfactual design.
 [Prospective principal stage](A1-REPORT.md#05-prospective-principal-stage-v1)
 
+**A1 closeout (1 December 2026).** The 576 verified scientific generations preserve
+384 principal and 96 D1 observations and add 96 D5 observations. The frozen H1
+decision is directional and below the substantive threshold. H2 remains unevaluable
+on the frozen swaps. D5 favored the untouched base over step-510 under identical
+three-shot inputs, with cross-session zero-shot comparisons kept descriptive.
+[A1 execution and diagnostic dispositions](A1-REPORT.md).
+
 Each GPU campaign needs one measured envelope and one owner approval. It then
 runs autonomously within that envelope. A failed primary training campaign is
 reported, not retried indefinitely.
+
+### RES-833 A2 intervention specification
+
+A2 builds and validates synthetic supervision on local CPU. Keep Python for the generator, training, inference, scoring and scientific authorization. A2 delivers corpora and evidence for an A3 decision. Model training requires its own A3 gate. The [A1 closeout](A1-REPORT.md) supplies the intervention priorities. D5 favored the untouched base under the frozen three-shot regime. If A3 is later authorized, use the untouched base as the primary training initialization and retain an untrained three-shot comparator where the context allows.
+
+#### Supervision contract
+
+| Requirement | Construction | Falsifiable admission and evaluation |
+| --- | --- | --- |
+| Complete scientific abstention | Give genuinely no-action cases the full V3 empty tuple with class and operation `NONE`, empty observations and empty claims on both axes. Pair missing, insufficient, incompatible or out-of-scope evidence with supported examples where intent is unchanged or explicitly contrasted. Preserve an identifiable unavailable analysis class when gold requires it, with operation `NONE` and the independently adjudicated support and claims. | Fail empty-action gold carrying any residual claim, reference or operation. Count complete `NONE` only for a parsed correct tuple. Report false action on no-action cases and false abstention on supported cases separately. |
+| Joint claim preservation | Build measurement-only, relationship-only, both-axis and no-claim examples. Include matched descriptions, practical requests and explicit causal questions with observations and analysis fixed. Record both exact requested claim sets independently of runtime authority. | Reject an extra or missing claim on either axis even when analysis and operation agree. Report each axis, joint exactness and claim errors conditional on the other fields being correct. |
+| Temporal and subset selection | Vary 1–6 visible observations where the deployed route admits them. Use plausible same-measurement and foreign-measurement distractors, multiple occasions, explicit dates and relative wording such as first versus latest. Include subsets where selecting every matching observation fails. | Require unique references that resolve to the intended rows. Report exact set, F1, spurious extras, wrong dates and misses on designated support strata. V3 expresses a reference set. Python binds canonical temporal order and any authorized sign or arithmetic. |
+| Contrastive and compositional supervision | Keep identical observations while changing intent, and keep an identical question while changing evidence. Include compositional requests, count/shape variation, and matched hard negatives. Use the RES-833 prospective paraphrase design and reserve unseen measurement-by-analysis combinations and unseen phrasing for DEV-OOD. | Verify intervention diff and label change against the independent intent record. Keep whole connected scenario/template families within one split. Report joint success on matched pairs and results by task, family and held-out combination. |
+| Exact deployed representation | Build actual `BoundRequest.model_request()` and canonical V3 messages through the pinned deployed path. Retain stable registry identifiers and visible `observation-N` aliases. Use the deployed `requested_claims` behavior, with labels held on the gold side. | Compare rendered payload and visible aliases with the deployed path and parser. Reproduce the v1 missing-ID failure as a regression. Reject target-derived fields, copied gold, injected shortcuts and input/output representation drift. |
+| Lean-backed references and action contract | Reuse RES-901's CPU-only, opt-in binding and ordered-selection relation against actual rendered requests and independently derived gold references. For H4, check operation derivability on the exact frozen registered domain of valid class, applicable support shape and count. Recover the expanded target by recomputing `operation_for` only for admitted projected rows. | Compare Python and Lean binding, exact membership, uniqueness, canonical source order and shape. Exercise absent, malformed, duplicate and out-of-range IDs, identical payloads with distinct positions, wrong operation/arity, an unavailable operation and a refusal despite syntactically valid action. Require projection/re-expansion correspondence only for canonical admitted gold. |
+| Independent semantic adjudication and split validation | Keep scenario truth, intent adjudication, renderer, typed gold derivation, split assignment and runtime authorization independently inspectable. Adjudicators receive the scientific scenario and complete wording without generator family or proposed gold cues. Save disagreements, resolutions and scopes before admission. | Recompute gold and verify each row mechanically. Fail closed on conflicting or uncovered semantics. Use independent review of negative/adversarial rows and paired gold. Verify split isolation and leakage receipts against A0.2, exposed A1 and RES-774 material where authority permits, plus A2 cross-split collisions. |
+
+#### Build and acceptance
+
+1. Freeze scenario schema, authority versions, deterministic seeds, split algorithm, support/claim semantics and out-of-domain policy before generation. Carry measurement identity, units, population, protocol, comparability, provenance and refusal policy from existing registries. Reuse V3 without changing historical hashes. Keep real empirical bytes and protected canonical data outside Git. Record synthetic provenance, license decision, manifest digests and an item-level exclusion ledger.
+2. Assign scenario clusters, template families and connected near-duplicate components to TRAIN, DEV or DEV-OOD before exposing rows. Keep A1/RES-774 cases out of A2 training, calibration and selection, and reserve A5 as separately authored independent evaluation. Measure normalized text, n-gram and relevant value-tuple overlap plus intervention/template leakage. Freeze exact thresholds under RES-833 and record unresolved matches before admission. Use current RES-833 proposed counts and coverage as design inputs pending the review and dataset seal.
+3. Produce exact expanded V3 actions and a minimal research projection from the same admitted scenarios for H4. For every eligible example, round-trip the projection with the registered operation and compare normalized expanded gold and applicable Python behavior. Keep unavailable and refusal cases explicit. The proof starts after the host decodes JSON and provides the ordered source. Alias correctness and derivability leave scientific meaning, support applicability, units, authorization and final-answer correctness to their independent checks. Report precisely which modeled guarantees are verified and where the Python correspondence is finite.
+4. Require byte-identical regeneration, rowwise schema/ID/gold correspondence, independent semantic adjudication receipts and held-out split validation. Report distributions and independent cluster counts by split and stratum, target action diversity and entropy, paraphrase and structural diversity, and the designated hard-negative and abstention coverage. Artifact locations and exact counts are part of the prospective A2 seal.
+5. Before model evaluation, freeze strict normalized full-action exact as the primary endpoint, with parse validity, complete abstention, each field, joint claims, contrastive pair success and subset/date diagnostics as secondary endpoints. Use scenario-cluster uncertainty and explicit denominators. Keep refusal, admitted execution, numerical correctness and grounded output separate from raw proposal semantics.
+6. Reconcile the existing RES-833 restricted-input ceiling with identifiable endpoints before the dataset seal. Run fair, fixed full-input and restricted-input controls on the same eligible cases, including majority baselines. Score a restricted condition on a field only when its input can identify the field. An input that withholds observations cannot supply expected IDs. Document mappings, strata, baseline competence, thresholds and any explicitly approved amendment. Preserve RES-833's stop gate after one unsuccessful redesign and keep A1 H2 unevaluable.
+
+The review deliverables are the data card, generation and curation code, private TRAIN/DEV/DEV-OOD artifacts, manifest and leakage receipts, independent adjudication evidence, and Lean and Python correspondence evidence. Any later A3 training compares interventions only after A2's prospective freeze and owner authorization.
 
 ### Superseded or parked issues
 

@@ -388,6 +388,88 @@ contrast remained positive. The unchanged primary historical-system estimate was
 +14.58 points [+2.08, +31.25], below the prespecified +20-point threshold. This
 diagnostic concerns step-510 with C1 on the 48 frozen synthetic cases.
 
+### 0.10 Three-shot D5 on one Colab T4 (1 December 2026)
+
+The approved proposal `fb051b99368102ccb478acfb79047a470fa5d7f86d4620d6aec6b3ab8ab1637a`
+bound source `ca54babc71d3f5648edd253f5551d8a0ecbe58fa` and work order
+`2542524a543b2853679263913399f33ec6a431b23af14a14ea2572779fad1e5d`.
+The Colab CLI used one T4 under existing entitlement. Four development smoke
+generations matched the archived GPU token vectors locally before scientific
+generation. The worker then completed the frozen M1 block and M0 block with
+48 calls each. Each private Drive checkpoint passed byte-for-byte readback,
+local replay and, where applicable, exact chain-prefix comparison.
+
+| Private archive | Cumulative D5 calls | SHA-256 |
+| --- | ---: | --- |
+| `smoke.tar` | 0 | `bb1ce12f7267a8dba5625c89560db33ddbfd3e1caef924d1a440c04e038959d4` |
+| `d5-01.tar` | 53 (48 M1, 5 M0) | `95b698c8592a81b607f663f99813c6acb7cefccabef3b3026e54ee03530c3f73` |
+| `d5-02.tar` | 96 (48 M1, 48 M0) | `847a47426da475a0960ce6d6e7396bfbed165da64a2b54089eb561c8d0551aea` |
+
+Local replay confirmed 48 byte-identical paired model inputs with R-op, S-hist,
+C1 and three fixed exemplars. D5 used 2,419–2,719 input tokens per generation.
+The two scientific slices recorded 611.430 s and 519.191 s of generation for
+53 and 43 new calls. Maximum CUDA-reserved memory was 14,858,321,920 bytes
+(13.84 GiB). All 96 scientific generations stopped at model EOS.
+Verified release took 1,829.5 s from the allocation request, within the 6,000 s
+cap. The modeled upper-bound use was 1.0386 CU at 1.65 CU/h plus the 0.20 CU
+reserve, within 2.95 CU. The observed live rate was 1.24 CU/h. The displayed
+balance fell from 273.86 to 273.32 CU, with zero active assignments after release.
+
+| Model | Parsed | Exact | Strict acceptable | Prospective semantic acceptable |
+| --- | ---: | ---: | ---: | ---: |
+| M0 untouched | 48/48 | 11/48 | 11/48 | 11/48 |
+| M1 step-510 | 48/48 | 4/48 | 4/48 | 4/48 |
+
+The paired **M1-minus-M0 effect was −14.58 percentage points** (95% paired
+cluster-bootstrap interval **[−27.08, −2.08]**, 48 cases in 24 scenario clusters).
+M0 alone was acceptable on eight cases and M1 alone on one. Both were acceptable
+on three and neither on 36. The independent local arithmetic reproduced the frozen
+estimate and interval. This comparison applies to the paired cases, fixed exemplars,
+fixed block order and one session.
+
+For context, the earlier principal R-op C1 zero-shot cells scored 0/48 for M0
+and 5/48 for M1. The observed changes were +22.92 and −2.08 points respectively.
+Shot count and session changed together across stages. These differences cannot
+identify a causal few-shot gain, and the interval above resamples cases grouped
+by scenario rather than GPU sessions.
+
+### 0.11 Scientific closeout and A2 handoff
+
+The scientific review confirmed both earlier archive digests and all 480 preserved
+observations. D5 replay checked the sealed assignment, prompts and tokens, termination
+and complete coverage. It reconciled fresh generation counts per slice and per model.
+An independent computation reproduced the paired estimate and interval. Tests against
+temporary copies rejected rehashed changes to decoded text and model assignment, plus
+a torn chain tail. The published record contains aggregate results and archive digests.
+
+The final scope is 576 executed and 1,204 deferred of 1,780 sealed scientific
+calls. H1 is `DIRECTIONAL_NOT_SUBSTANTIVE` and H5 is
+`NOT_SUPPORTED_NO_STRUCTURAL_GAIN`. H2 remains `NOT_EVALUABLE_APPLICABILITY`.
+The D7 swap changed the stated measurement or ordered observation contract on
+47/130 pairs. The other 83 lack demonstrated joint applicability. The existing
+CPU census supports a narrow synthetic class contrast across six families and
+a four-family common field-specific subset. It does not qualify the full H2
+estimand, the nuisance transformation or complete abstention. The historical
+swap and its qualification limitations stay in the record.
+
+| Deferred scope | Calls | Scientific disposition |
+| --- | ---: | --- |
+| D2 enriched objective | 48 | Added objective content needs a trusted source and a serving decision. It changes the information available to the model. |
+| D3 constant claims | 48 | A populated constant claim field changes the deployed contract and could introduce a default. A2 instead supervises complete claim inference from the request. |
+| D4 human labels | 48 | The isolated label-rendering intervention needs a deployment decision about replacing registry labels. |
+| D6 exposed retrospective cohort | 192 | The RES-774 cohort is exposed and cannot qualify transfer or serve as independent A2 evidence. |
+| D7 full, restricted and swap controls | 820 | Applicability, independent family breadth and a prespecified paired-gold analysis are unresolved. The incomplete probe inventory cannot decide H2. |
+| D8 enriched history | 48 | The supplied measurement and comparability fields test serving assistance. Both need independently qualified sources before that intervention is warranted. |
+
+The proposed stronger-model probe is outside the sealed inventory. A2 prioritizes
+complete abstention, joint claim preservation, temporal and subset selection,
+contrastive and compositional supervision, and the exact deployed representation.
+D5 favors using untouched M0 as the primary initialization for any later authorized
+A3 training and retaining a three-shot baseline where context permits. Python owns
+generation, scoring and scientific execution. Lean verifies the bounded reference
+and action contracts. Independent adjudication and split validation remain A2 gates.
+[A2 intervention specification](PROGRAM.md#res-833-a2-intervention-specification).
+
 ## 1. Historical v1 execution attempts
 
 ### 1.1 Attempt 1 - infrastructure failure (historical record)
@@ -509,7 +591,7 @@ Failed strict parses contribute zero to these fields.
 | `P-M1-R-op-N` | 0.771 | 0.729 | 0.521 | 0.642 | 0.333 |
 | `P-M1-R-op-C1` | 0.792 | 0.750 | 0.542 | 0.662 | 0.333 |
 
-## 8. Effect estimates and uncertainty
+## 8. Historical v1 effect estimates and uncertainty
 
 All paired contrasts, including every diagnostic intervention:
 
@@ -531,7 +613,7 @@ All paired contrasts, including every diagnostic intervention:
 
 Items inside a cluster share their scenario, so item-level McNemar is descriptive only. Equivalence is claimed only inside the prespecified ±0.15 margin.
 
-## 9. Hypothesis status
+## 9. Historical v1 hypothesis status
 
 - **H1: NOT_EVALUABLE** - {"reason":"required arms are absent","status":"NOT_EVALUABLE"}
 - **H5: NOT_EVALUABLE** - {"reason":"required arms are absent","status":"NOT_EVALUABLE"}
@@ -569,7 +651,8 @@ Restricted-input baselines are identical across the three single components (0.2
 
 ## 11. Recommended A2 dataset intervention
 
-These provisional recommendations were written from the CPU evidence and A0 record before the v2 model results. The principal stage adds descriptive comparisons. The registered representation and shortcut decisions still require the evidence specified in Section 0.8.
+These provisional recommendations predate the v2 model results. The final scientific
+dispositions and A2 intervention specification are in Section 0.11.
 
 1. **Render training in the deployed request form as the primary arm.** The rule-based baseline shows that analysis-family recognition is comparatively easy (0.854) while observation binding is hard (0.625 observation-reference F1, which scores a correct no-action prediction as perfect; 0.588 over the 34 actionable cases). That is a property of a keyword rule, so it suggests, as a hypothesis for A2, that supervision exercising binding may matter more than supervision that repeats family labels; no intervention effect has been measured.
 
@@ -616,16 +699,18 @@ synthetic cohort. They leave the source of the historical A0 performance gap unr
 **Envelope.** The authorized continuation allowed 4 additional sessions at most 11.0 CU and 5 h 55 min. The six T4 allocations exceeded the session ceiling by 2, disclosed in Section 1.3. The CU ceiling (1.0441 of 11.0 modelled) and the wall-clock ceiling (692.1 of 21,300 s) were not exceeded.
 
 
-The two v2 allocations are recorded separately from the historical v1 totals above.
+The two v2 principal-stage attempts are recorded separately from the historical v1 totals above.
 The first used 1,727.8 controller seconds and 0.992 modeled CU. The final one used
 4,456.1 controller seconds and 2.2424 modeled CU. Together the two v2 ledgers recorded
 6,183.9 controller seconds and 3.2344 modeled CU. The verified four smoke chains and
-384 principal chains came from the final allocation.
+384 principal chains came from the final principal-stage allocation. Sections 0.9 and 0.10
+record and account for the separately authorized D1 and D5 diagnostic allocations.
 
 ## 15. Manuscript progress
 
-`docs/research/MANUSCRIPT.md` contains the introduction, related work, scientific environment, A0 historical methodology and results, the A1 design, prospective A2-A5 sections explicitly labelled as not executed, the discussion, limitations and reproducibility appendix. Primary sources were verified against publisher or arXiv records. Section 5 records the verified v2 principal results and the final status-command failure.
+`docs/research/MANUSCRIPT.md` contains the introduction, related work, scientific environment, A0 historical methodology and results, the A1 design, prospective A2-A5 sections, the discussion, limitations and reproducibility appendix. Section 5 records the verified principal, D1 and D5 results.
 
 ## 16. Repository and issue state
 
-All work is on one branch with the issue ID in every commit subject, for one pull request. Local deterministic QA (ruff, format, mypy strict, repository policy and the full pytest suite) passes before each push. No new research issue, experiment redesign or A2/A3 work was started.
+RES-832 uses one mission branch and PR #76. The verified A1 closeout provides the
+handoff to RES-833. A2 implementation belongs to its own mission branch.

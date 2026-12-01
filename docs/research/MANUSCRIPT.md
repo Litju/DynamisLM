@@ -392,9 +392,12 @@ practical equivalence. H5 is `NOT_SUPPORTED_NO_STRUCTURAL_GAIN`.
 The principal M1 R-hist-eq C1 and R-op C1 cells returned acceptable actions on 12/48 and 5/48
 cases respectively. The frozen primary H1 contrast is +14.58 points [2.08, 31.25].
 Its point estimate falls below the prespecified 20-point substantive threshold.
-The principal-stage record remains `AWAITING_DIAGNOSTICS` for the missing D1 pair.
-D1 tests corrected-system robustness and cannot revise the primary contrast. H2 remains `NOT_EVALUABLE_APPLICABILITY` because the frozen swaps lack sufficient evidence of
-applicability.
+Corrected-system D1 preserved the direction, with 11/48 acceptable actions on R-hist-eq
+and 2/48 on R-op (+18.75 points, 95% paired cluster-bootstrap interval [+6.25, +33.33]).
+The frozen H1 decision is `DIRECTIONAL_NOT_SUBSTANTIVE`. The instruction changed across
+sessions, which limits interpretation of the observed instruction sensitivity.
+H2 remains `NOT_EVALUABLE_APPLICABILITY` because the frozen swaps lack sufficient evidence
+of applicability.
 
 ### 5.4 Diagnostic interventions
 
@@ -405,8 +408,17 @@ and never from the cohort; D6 the untouched model on the exposed A0.3 cohort, la
 retrospective and never final evidence; D7 restricted-input probes over 140 A0.2 HELDOUT rows.
 
 The frozen v2 design lists 22 conditions in the call manifest and binds two additional
-D6 conditions by digest. The 1,780 planned v2 generations include the 384 completed
-principal calls. The diagnostic and retrospective arms remain unexecuted.
+D6 conditions by digest. The accepted closeout comprises 384 principal, 96 D1 and 96 D5
+scientific calls. The remaining 1,204 calls are deferred with a disposition for each
+diagnostic in the [A1 report](A1-REPORT.md).
+
+Under the same three-shot prompts, operational representation and C1 in one T4 session,
+M1 returned 4/48 acceptable actions and M0 returned 11/48. The paired M1-minus-M0 estimate
+was −14.58 points (95% cluster-bootstrap interval [−27.08, −2.08]). This comparison is
+specific to the frozen cohort and fixed session and arm order. Earlier zero-shot C1
+operational results were 5/48 for M1 and 0/48 for M0. Shot count and session changed
+together, so those comparisons are descriptive. The intervention priorities for A2
+follow the [scientific handoff](PROGRAM.md#res-833-a2-intervention-specification).
 
 ### 5.5 Statistics
 
@@ -465,8 +477,8 @@ gold-derived hints in model-visible fields.
 Not yet executed and not authorised. Recorded corrections: attribution of a data effect
 requires a matched-budget comparison; schema comparisons must disclose that example exposure,
 optimizer budget and target-token exposure are not simultaneously matched when target lengths
-differ; and the representation of record is to be set at the A2 gate, informed by the completed
-A1 principal factorial and its remaining unresolved diagnostics.
+differ. Set the representation of record at the A2 gate using the completed A1 evidence and
+its documented diagnostic limitations.
 
 ## 8. Multi-tool generalisation (A4) — prospective
 

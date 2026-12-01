@@ -332,7 +332,11 @@ The verified archive digest is `f74d0deb0d0a5907f213d22404b04394f99b7f9dad431fc9
 The private replay receipt `experiments/a1/.campaign/principal-errors-v1.json`
 has SHA-256 `a3c6bbf23aad7265d4d2d9809afd42feb3e47637eb24301b42607cb75a7a6fd5`.
 
-## Remaining A1 experiment plan
+## Historical A1 experiment proposal
+
+The following records the candidate design at principal closeout. The
+[final A1 report](A1-REPORT.md#011-scientific-closeout-and-a2-handoff)
+records the completed D1 and D5, the H2 disposition and the transition to A2.
 
 The minimum work for scientific closure of the principal stage is complete.
 D1 and D5 are separate candidates. The frozen v2 condition digests, request and
