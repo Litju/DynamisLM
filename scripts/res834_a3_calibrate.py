@@ -58,16 +58,31 @@ def authorize(
     return str(grant["owner_approval"])
 
 
+def pending_path(target: Path) -> Path:
+    if os.path.lexists(target):
+        raise FileExistsError(target)
+    # Every writer claims the same pending name exclusively until promotion.
+    return target.with_name(f".{target.name}.pending")
+
+
+def promote_verified(pending: Path, target: Path) -> None:
+    if os.path.lexists(target):
+        raise FileExistsError(target)
+    pending.rename(target)
+
+
 def publish(source: Path, target: Path) -> dict[str, Any]:
     started = time.monotonic()
     expected = digest(source)
-    with source.open("rb") as src, target.open("xb") as dest:
+    pending = pending_path(target)
+    with source.open("rb") as src, pending.open("xb") as dest:
         shutil.copyfileobj(src, dest)
         dest.flush()
         os.fsync(dest.fileno())
     written = time.monotonic()
-    if digest(target) != expected:
+    if digest(pending) != expected:
         raise ValueError("Drive checkpoint readback differs")
+    promote_verified(pending, target)
     return {
         "sha256": expected,
         "write_seconds": written - started,
@@ -77,12 +92,14 @@ def publish(source: Path, target: Path) -> dict[str, Any]:
 
 def write_receipt(path: Path, receipt: dict[str, Any]) -> None:
     payload = (v3.canonical(receipt) + "\n").encode()
-    with path.open("xb") as stream:
+    pending = pending_path(path)
+    with pending.open("xb") as stream:
         stream.write(payload)
         stream.flush()
         os.fsync(stream.fileno())
-    if path.read_bytes() != payload:
+    if pending.read_bytes() != payload:
         raise ValueError("Drive receipt readback differs")
+    promote_verified(pending, path)
 
 
 def _same_state(a: Any, b: Any, torch: Any) -> bool:
@@ -145,6 +162,8 @@ def finish_schema(
     event = publish(local, target)
     report["drive_events"].append({"cursor": report["next_step"], "file": target.name, **event})
     report["final_checkpoint_sha256"] = event["sha256"]
+    if report["checkpoint_sha256"] != event["sha256"]:
+        raise ValueError("published checkpoint differs from the training result")
     if previous is not None:
         reference = previous["reports"][schema]
         archive = drive / f"{schema}-reference-final.tar"
@@ -193,7 +212,11 @@ def run_schema(
     if previous is not None:
         started = time.monotonic()
         prior_archive = args.drive / f"{schema}-step2.tar"
-        if digest(prior_archive) != previous["reports"][schema]["resume_checkpoint_sha256"]:
+        report["restored_checkpoint_sha256"] = digest(prior_archive)
+        if (
+            report["restored_checkpoint_sha256"]
+            != previous["reports"][schema]["resume_checkpoint_sha256"]
+        ):
             raise ValueError("persistent resume checkpoint digest differs")
         restored = root / "restored"
         training.unpack(prior_archive, restored)
@@ -294,6 +317,7 @@ def run_phase(
 
     for schema in data.SCHEMAS:
         report: dict[str, Any] = {
+            "target_schema": schema,
             "status": "IN_PROGRESS",
             "step_events": [],
             "serialization_events": [],
@@ -310,7 +334,6 @@ def run_phase(
             {
                 "binding": receipt["binding"],
                 "phase": args.phase,
-                "schema": schema,
                 **completed,
             },
         )
@@ -336,6 +359,15 @@ def persist_phase(
             for report in receipt["reports"].values()
         ):
             raise ValueError("calibration phase lacks completed schema evidence")
+        # Only a staged and verified completion receipt may admit a following phase.
+        write_receipt(
+            args.drive / f"{args.phase}.json",
+            {
+                **receipt,
+                "status": "COMPLETED",
+                "worker_completed_at": datetime.now(UTC).isoformat(),
+            },
+        )
     except Exception as exc:
         if isinstance(exc, ResumeParityError):
             classification = "RESUME_PARITY_MISMATCH"
@@ -359,11 +391,6 @@ def persist_phase(
             },
         )
         raise
-    # The success marker is separate from incremental evidence and exists only after both arms.
-    write_receipt(
-        args.drive / f"{args.phase}.json",
-        {**receipt, "status": "COMPLETED", "worker_completed_at": datetime.now(UTC).isoformat()},
-    )
 
 
 def run(args: argparse.Namespace) -> None:

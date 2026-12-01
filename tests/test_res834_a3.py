@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from argparse import Namespace
 from datetime import UTC, datetime, timedelta
@@ -125,6 +126,7 @@ def test_calibration_grant_is_bound_to_proposal_head_and_window() -> None:
 def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     frozen = v3.json_object((plan.SPEC.parent / "exposures-v1.json").read_text())
     epoch = datetime(2026, 12, 1, tzinfo=UTC)
+    step2_hash, reference_hash, resume_hash = ("1" * 64, "2" * 64, "3" * 64)
 
     def at(offset: int) -> str:
         return (epoch + timedelta(seconds=offset)).isoformat()
@@ -133,14 +135,19 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
         reports = {}
         for schema in data.SCHEMAS:
             first = frozen["schedules"][f"{schema}:100"]["first_four_steps"]
+            final_hash = resume_hash if start else reference_hash
             reports[schema] = {
                 "status": "COMPLETED",
+                "target_schema": schema,
                 "next_step": 4,
                 "target_tokens": plan.exposure(first)["target_tokens"],
                 "reference_resume_parity_passed": phase == "resume",
                 "resume_differences": {},
-                "final_checkpoint_sha256": phase,
-                "reference_checkpoint_sha256": "reference",
+                "resume_checkpoint_sha256": step2_hash,
+                "restored_checkpoint_sha256": step2_hash,
+                "final_checkpoint_sha256": final_hash,
+                "checkpoint_sha256": final_hash,
+                "reference_checkpoint_sha256": reference_hash,
                 "steps_this_session": 4 - start,
                 "exposure": plan.exposure(first[start:]),
                 "step_events": [{"step": step, "seconds": 2.0} for step in range(start + 1, 5)],
@@ -154,7 +161,12 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
                     for cursor in ([3, 4, 4] if start else [0, 1, 2, 3, 4, 4])
                 ],
                 "drive_events": [
-                    {"cursor": cursor, "write_seconds": 4, "readback_seconds": 2}
+                    {
+                        "cursor": cursor,
+                        "sha256": final_hash if cursor == 4 else step2_hash,
+                        "write_seconds": 4,
+                        "readback_seconds": 2,
+                    }
                     for cursor in ([4] if start else [2, 4])
                 ],
                 "peak_allocated_bytes": 1,
@@ -244,6 +256,16 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     with pytest.raises(ValueError, match="parity"):
         envelope()
     after["reports"]["s-min"]["reference_resume_parity_passed"] = True
+    del before["reports"]["s-min"]["final_checkpoint_sha256"]
+    del after["reports"]["s-min"]["reference_checkpoint_sha256"]
+    with pytest.raises(ValueError, match="checkpoint digests"):
+        envelope()
+    before["reports"]["s-min"]["final_checkpoint_sha256"] = reference_hash
+    after["reports"]["s-min"]["reference_checkpoint_sha256"] = reference_hash
+    after["reports"]["s-min"]["drive_events"][0]["sha256"] = reference_hash
+    with pytest.raises(ValueError, match="checkpoint digests"):
+        envelope()
+    after["reports"]["s-min"]["drive_events"][0]["sha256"] = resume_hash
     after["status"] = "FAILED"
     with pytest.raises(ValueError, match="completed receipts"):
         envelope()
@@ -330,8 +352,11 @@ def test_failed_parity_preserves_both_archives_and_prior_schema(
     monkeypatch.setattr(calibration, "resume_differences", differences)
 
     def run_schema(args: Any, schema: str, report: dict[str, Any], *rest: Any) -> None:
+        report["schema"] = training.SCHEMA
         if schema == "s-min":
-            args.scratch.joinpath("checkpoint.tar").write_bytes(b"synthetic divergence")
+            local = args.scratch / "checkpoint.tar"
+            local.write_bytes(b"synthetic divergence")
+            report["checkpoint_sha256"] = digest(local)
             report["next_step"] = 4
             calibration.finish_schema(
                 schema, args.phase, tmp_path, args.scratch, report, previous, torch
@@ -344,6 +369,8 @@ def test_failed_parity_preserves_both_archives_and_prior_schema(
     assert reference.read_bytes() == b"synthetic reference"
     completed = v3.json_object((tmp_path / "resume-s-hist.json").read_text())
     assert completed["status"] == "COMPLETED"
+    assert completed["target_schema"] == "s-hist"
+    assert completed["schema"] == training.SCHEMA
     failed = v3.json_object((tmp_path / "resume.failed.json").read_text())
     assert failed["status"] == "FAILED"
     assert failed["failure"] == "RESUME_PARITY_MISMATCH"
@@ -357,3 +384,31 @@ def test_failed_parity_preserves_both_archives_and_prior_schema(
     with pytest.raises(FileExistsError):
         calibration.publish(reference, divergent)
     assert divergent.read_bytes() == b"synthetic divergence"
+
+
+def test_failed_completion_sync_leaves_no_success_receipt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    args = Namespace(scratch=tmp_path / "scratch", drive=tmp_path, phase="reference")
+    receipt: dict[str, Any] = {"phase": "reference", "reports": {}}
+
+    def phase(args: Namespace, receipt: dict[str, Any], *rest: Any) -> None:
+        receipt["reports"] = {schema: {"status": "COMPLETED"} for schema in data.SCHEMAS}
+
+    original_fsync = os.fsync
+
+    def fail_completion_once(fd: int) -> None:
+        if (tmp_path / ".reference.json.pending").exists() and not (
+            tmp_path / ".reference.failed.json.pending"
+        ).exists():
+            raise OSError("injected completion sync failure")
+        original_fsync(fd)
+
+    monkeypatch.setattr(calibration, "run_phase", phase)
+    monkeypatch.setattr(os, "fsync", fail_completion_once)
+    with pytest.raises(OSError, match="completion sync failure"):
+        calibration.persist_phase(args, receipt, None, {}, {}, 1)
+    assert not (tmp_path / "reference.json").exists()
+    failed = v3.json_object((tmp_path / "reference.failed.json").read_text())
+    assert failed["status"] == "FAILED"
+    assert failed["failure"] == "QUALIFICATION_ERROR"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import datetime, timedelta
@@ -358,9 +359,9 @@ def measured_envelope(
         if (
             after.get("reference_resume_parity_passed") is not True
             or after.get("resume_differences") != {}
-            or after.get("reference_checkpoint_sha256") != before.get("final_checkpoint_sha256")
             or any(
                 record["status"] != "COMPLETED"
+                or record.get("target_schema") != schema
                 or record["next_step"] != 4
                 or record["target_tokens"] != exposure(first)["target_tokens"]
                 or record["steps_this_session"] != len(expected_steps)
@@ -387,6 +388,24 @@ def measured_envelope(
             or [event["cursor"] for event in after_transfers] != [4]
         ):
             raise ValueError("missing exact per-event serialization or transfer timings")
+        checkpoint_hashes = [
+            before.get("resume_checkpoint_sha256"),
+            before.get("final_checkpoint_sha256"),
+            after.get("final_checkpoint_sha256"),
+        ]
+        if (
+            any(
+                not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
+                for value in checkpoint_hashes
+            )
+            or after.get("restored_checkpoint_sha256") != checkpoint_hashes[0]
+            or after.get("reference_checkpoint_sha256") != checkpoint_hashes[1]
+            or [before.get("checkpoint_sha256"), after.get("checkpoint_sha256")]
+            != checkpoint_hashes[1:]
+            or [event.get("sha256") for event in [*before_transfers, *after_transfers]]
+            != checkpoint_hashes
+        ):
+            raise ValueError("missing or inconsistent verified checkpoint digests")
         initialization = seconds(before_saves[0]["seconds"])
         serialization = max(
             seconds(event["seconds"]) for event in [*before_saves[1:], *after_saves]
