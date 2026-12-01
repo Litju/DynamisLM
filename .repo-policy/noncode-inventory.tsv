@@ -209,3 +209,7 @@ experiments/a2/storage-v4.json	authority	b89e03a283544d6f3d01475c0a6b47cf5b12f06
 experiments/a3/spec-v1.json	authority	913675678c10bf0d7b2fa7916f752f1d6de3647f67d77e6095c7d51e435c5238	RES-834 frozen experiment design and custody evidence
 experiments/a3/exposures-v1.json	authority	d91e99d1391daace6cffa03b17b19055917a564ed1dcc75faecf5e0c5a5145a6	RES-834 frozen experiment design and custody evidence
 experiments/a3/model-artifact-verification-v1.json	authority	ab188619f97f6d46f79538eab06d1d3e1c87c2ff04f834a9439f0d4dc319631b	RES-834 frozen experiment design and custody evidence
+docs/research/A3-PREPARATION.md	documentation	-	RES-834 initial training preparation and calibration proposal
+experiments/a3/calibration-proposal-v1.json	authority	2fa10634174c2bf087cd3136e313995675e262a78277b0692b78ce37afaa63af	RES-834 preparation qualification or proposed calibration controls
+experiments/a3/cpu-training-qualification-v1.json	authority	994ac4c596da1719dc0dbd3043f17ebe39c6de2544e5533c741b4d2b292a72cf	RES-834 preparation qualification or proposed calibration controls
+experiments/a3/dev-cpu-baselines-v1.json	authority	c6bba847bb741583e0219ac4c3e225599d62cc9a1d8fe09b9788b66e517005d9	RES-834 preparation qualification or proposed calibration controls

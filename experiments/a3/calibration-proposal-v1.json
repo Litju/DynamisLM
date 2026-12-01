@@ -1,0 +1,58 @@
+{
+  "schema": "RES834_CALIBRATION_PROPOSAL_V1",
+  "authorization_status": "PROPOSED_NOT_AUTHORIZED",
+  "mission": "RES-834",
+  "specification_sha256": "913675678c10bf0d7b2fa7916f752f1d6de3647f67d77e6095c7d51e435c5238",
+  "exposure_sha256": "d91e99d1391daace6cffa03b17b19055917a564ed1dcc75faecf5e0c5a5145a6",
+  "dataset_archive_sha256": "bb72466e4fca4f4b62b94bbb8cbaa349b298b8adb7d3f54a2da1385f49dc0b67",
+  "request_limits": {
+    "provider": "Colab",
+    "gpu": "Tesla T4",
+    "allocations": 2,
+    "maximum_minutes_per_allocation": 45,
+    "maximum_aggregate_minutes": 90,
+    "maximum_aggregate_compute_units": 4,
+    "reference_steps_per_schema": 4,
+    "restore_cursor": 2,
+    "maximum_updates_total": 12,
+    "expires_after_approval_hours": 48
+  },
+  "required_rate_check": "Owner records live expected T4 CU/h before each allocation and blocks if either planned maximum duration could exhaust the remaining aggregate 4 CU.",
+  "reference": {
+    "s-hist": [
+      0,
+      4
+    ],
+    "s-min": [
+      0,
+      4
+    ],
+    "retain_cursor": 2
+  },
+  "resume": {
+    "s-hist": [
+      2,
+      4
+    ],
+    "s-min": [
+      2,
+      4
+    ],
+    "requires_reference_parity": true
+  },
+  "checkpoint_scope": "Private Drive only. Calibration adapters are diagnostic artifacts and ineligible for model selection.",
+  "stops": [
+    "wrong GPU or package identity",
+    "insufficient VRAM",
+    "nonfinite loss, overflow or adapter state",
+    "clock or compute cap",
+    "checkpoint digest or resume parity divergence"
+  ],
+  "not_in_scope": [
+    "DEV or DEV-OOD inference",
+    "M1/M3/M4 training",
+    "full M2 runs",
+    "substituting accelerators",
+    "automatic retries"
+  ]
+}

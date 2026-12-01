@@ -282,6 +282,7 @@ def fit(
     deadline: float,
     emit: Callable[[dict[str, Any]], None],
     resumed: Path | None = None,
+    stop_at: int | None = None,
 ) -> dict[str, Any]:
     """Train at complete optimizer-step boundaries; serialize optimizer and RNG for exact resume."""
     import torch
@@ -289,6 +290,9 @@ def fit(
 
     plan = batches(data, spec)
     total = len(plan)
+    if stop_at is not None and (type(stop_at) is not int or not 0 <= stop_at <= total):
+        raise ValueError("stop cursor is outside the original optimizer schedule")
+    limit = total if stop_at is None else stop_at
     params = [p for p in model.parameters() if p.requires_grad]
     frozen = [(p, p._version) for p in model.parameters() if not p.requires_grad]
     config = spec["adaptation"]["optimizer"]
@@ -363,7 +367,9 @@ def fit(
     else:
         meta = save(model, optimizer, scheduler, scaler, root, meta)
     first_step = meta["next_step"]
-    while meta["next_step"] < total:
+    if first_step > limit:
+        raise ValueError("restored checkpoint is past the requested stop cursor")
+    while meta["next_step"] < limit:
         if time.monotonic() + meta["step_bound_seconds"] + 30 >= deadline:
             break
         started = time.monotonic()

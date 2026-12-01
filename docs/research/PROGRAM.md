@@ -154,6 +154,10 @@ A2 builds and validates synthetic supervision on local CPU. Keep Python for the 
 
 The review deliverables are the data card, generation and curation code, private TRAIN/DEV/DEV-OOD artifacts, manifest and leakage receipts, independent adjudication evidence, and Lean and Python correspondence evidence. Any later A3 training compares interventions only after A2's prospective freeze and owner authorization.
 
+### RES-834 A3 training preparation
+
+The [A3 preparation specification](A3-PREPARATION.md) binds the qualified V4 corpus, the untouched and step-510 comparators, both fresh M2 schedules, the CPU controls and DEV-only selection. The separately gated T4 calibration measures the training and resume path before any full-training envelope can be submitted.
+
 ### Superseded or parked issues
 
 - **RES-775** is Canceled. Its entry condition (a failure attributed to adapter
