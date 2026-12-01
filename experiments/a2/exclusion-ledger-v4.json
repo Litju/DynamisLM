@@ -1,0 +1,2521 @@
+[
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r0-3-insufficient",
+    "scenario_id": "res833-train-8332026-11003",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r0-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r0-3-sufficient",
+    "scenario_id": "res833-train-8332026-11003",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r0-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r1-1-insufficient",
+    "scenario_id": "res833-train-8332026-11021",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r1-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r1-1-sufficient",
+    "scenario_id": "res833-train-8332026-11021",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r1-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r1-missing",
+    "scenario_id": "res833-train-8332026-12001",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r1-sufficient",
+    "scenario_id": "res833-train-8332026-12001",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r2-1-insufficient",
+    "scenario_id": "res833-train-8332026-11041",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r2-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r2-1-sufficient",
+    "scenario_id": "res833-train-8332026-11041",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r2-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r2-3-insufficient",
+    "scenario_id": "res833-train-8332026-11043",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r2-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r2-3-sufficient",
+    "scenario_id": "res833-train-8332026-11043",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r2-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r2-missing",
+    "scenario_id": "res833-train-8332026-12002",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r2-sufficient",
+    "scenario_id": "res833-train-8332026-12002",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r3-0-insufficient",
+    "scenario_id": "res833-train-8332026-11060",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r3-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r3-0-sufficient",
+    "scenario_id": "res833-train-8332026-11060",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r3-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r4-1-insufficient",
+    "scenario_id": "res833-train-8332026-11081",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r4-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r4-1-sufficient",
+    "scenario_id": "res833-train-8332026-11081",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r4-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r6-2-insufficient",
+    "scenario_id": "res833-train-8332026-11122",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r6-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r6-2-sufficient",
+    "scenario_id": "res833-train-8332026-11122",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r6-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r6-3-insufficient",
+    "scenario_id": "res833-train-8332026-11123",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r6-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r6-3-sufficient",
+    "scenario_id": "res833-train-8332026-11123",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r6-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r6-missing",
+    "scenario_id": "res833-train-8332026-12006",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r6-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r6-sufficient",
+    "scenario_id": "res833-train-8332026-12006",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r6-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r7-absolute",
+    "scenario_id": "res833-train-8332026-10507",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r7-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r7-relative",
+    "scenario_id": "res833-train-8332026-10507",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r7-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r7-1-insufficient",
+    "scenario_id": "res833-train-8332026-11141",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r7-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r7-1-sufficient",
+    "scenario_id": "res833-train-8332026-11141",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r7-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r8-missing",
+    "scenario_id": "res833-train-8332026-12008",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r8-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r8-sufficient",
+    "scenario_id": "res833-train-8332026-12008",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r8-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r9-1-insufficient",
+    "scenario_id": "res833-train-8332026-11181",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r9-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r9-1-sufficient",
+    "scenario_id": "res833-train-8332026-11181",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r9-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r10-missing",
+    "scenario_id": "res833-train-8332026-12010",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r10-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r10-sufficient",
+    "scenario_id": "res833-train-8332026-12010",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r10-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r11-1-insufficient",
+    "scenario_id": "res833-train-8332026-11221",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r11-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r11-1-sufficient",
+    "scenario_id": "res833-train-8332026-11221",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r11-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r12-3-insufficient",
+    "scenario_id": "res833-train-8332026-11243",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r12-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r12-3-sufficient",
+    "scenario_id": "res833-train-8332026-11243",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r12-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r12-missing",
+    "scenario_id": "res833-train-8332026-12012",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r12-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r12-sufficient",
+    "scenario_id": "res833-train-8332026-12012",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r12-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r13-3-insufficient",
+    "scenario_id": "res833-train-8332026-11263",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r13-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r13-3-sufficient",
+    "scenario_id": "res833-train-8332026-11263",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r13-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r15-absolute",
+    "scenario_id": "res833-train-8332026-10515",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r15-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r15-relative",
+    "scenario_id": "res833-train-8332026-10515",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r15-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r15-0-insufficient",
+    "scenario_id": "res833-train-8332026-11300",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r15-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r15-0-sufficient",
+    "scenario_id": "res833-train-8332026-11300",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r15-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r16-1-insufficient",
+    "scenario_id": "res833-train-8332026-11321",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r16-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r16-1-sufficient",
+    "scenario_id": "res833-train-8332026-11321",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r16-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r16-3-insufficient",
+    "scenario_id": "res833-train-8332026-11323",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r16-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r16-3-sufficient",
+    "scenario_id": "res833-train-8332026-11323",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r16-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r16-missing",
+    "scenario_id": "res833-train-8332026-12016",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r16-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r16-sufficient",
+    "scenario_id": "res833-train-8332026-12016",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r16-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r17-2-insufficient",
+    "scenario_id": "res833-train-8332026-11342",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r17-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r17-2-sufficient",
+    "scenario_id": "res833-train-8332026-11342",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r17-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r17-3-insufficient",
+    "scenario_id": "res833-train-8332026-11343",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r17-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r17-3-sufficient",
+    "scenario_id": "res833-train-8332026-11343",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r17-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r17-missing",
+    "scenario_id": "res833-train-8332026-12017",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r17-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r17-sufficient",
+    "scenario_id": "res833-train-8332026-12017",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r17-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r18-1-insufficient",
+    "scenario_id": "res833-train-8332026-11361",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r18-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r18-1-sufficient",
+    "scenario_id": "res833-train-8332026-11361",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r18-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r19-1-insufficient",
+    "scenario_id": "res833-train-8332026-11381",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r19-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r19-1-sufficient",
+    "scenario_id": "res833-train-8332026-11381",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r19-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r20-3-insufficient",
+    "scenario_id": "res833-train-8332026-11403",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r20-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r20-3-sufficient",
+    "scenario_id": "res833-train-8332026-11403",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r20-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r21-1-insufficient",
+    "scenario_id": "res833-train-8332026-11421",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r21-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r21-1-sufficient",
+    "scenario_id": "res833-train-8332026-11421",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r21-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r23-absolute",
+    "scenario_id": "res833-train-8332026-10523",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r23-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r23-relative",
+    "scenario_id": "res833-train-8332026-10523",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r23-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r23-3-insufficient",
+    "scenario_id": "res833-train-8332026-11463",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r23-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r23-3-sufficient",
+    "scenario_id": "res833-train-8332026-11463",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r23-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r25-missing",
+    "scenario_id": "res833-train-8332026-12025",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r25-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r25-sufficient",
+    "scenario_id": "res833-train-8332026-12025",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r25-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r26-2-insufficient",
+    "scenario_id": "res833-train-8332026-11522",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r26-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r26-2-sufficient",
+    "scenario_id": "res833-train-8332026-11522",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r26-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r28-1-insufficient",
+    "scenario_id": "res833-train-8332026-11561",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r28-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r28-1-sufficient",
+    "scenario_id": "res833-train-8332026-11561",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r28-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r29-0-insufficient",
+    "scenario_id": "res833-train-8332026-11580",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r29-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r29-0-sufficient",
+    "scenario_id": "res833-train-8332026-11580",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r29-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r29-1-insufficient",
+    "scenario_id": "res833-train-8332026-11581",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r29-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r29-1-sufficient",
+    "scenario_id": "res833-train-8332026-11581",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r29-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r30-0-insufficient",
+    "scenario_id": "res833-train-8332026-11600",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r30-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r30-0-sufficient",
+    "scenario_id": "res833-train-8332026-11600",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r30-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r30-2-insufficient",
+    "scenario_id": "res833-train-8332026-11602",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r30-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r30-2-sufficient",
+    "scenario_id": "res833-train-8332026-11602",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r30-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r31-absolute",
+    "scenario_id": "res833-train-8332026-10531",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r31-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r31-relative",
+    "scenario_id": "res833-train-8332026-10531",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r31-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r32-0-insufficient",
+    "scenario_id": "res833-train-8332026-11640",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r32-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r32-0-sufficient",
+    "scenario_id": "res833-train-8332026-11640",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r32-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r33-1-insufficient",
+    "scenario_id": "res833-train-8332026-11661",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r33-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r33-1-sufficient",
+    "scenario_id": "res833-train-8332026-11661",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r33-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r33-2-insufficient",
+    "scenario_id": "res833-train-8332026-11662",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r33-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r33-2-sufficient",
+    "scenario_id": "res833-train-8332026-11662",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r33-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r34-2-insufficient",
+    "scenario_id": "res833-train-8332026-11682",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r34-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r34-2-sufficient",
+    "scenario_id": "res833-train-8332026-11682",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r34-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r34-missing",
+    "scenario_id": "res833-train-8332026-12034",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r34-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r34-sufficient",
+    "scenario_id": "res833-train-8332026-12034",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r34-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r35-0-insufficient",
+    "scenario_id": "res833-train-8332026-11700",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r35-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r35-0-sufficient",
+    "scenario_id": "res833-train-8332026-11700",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r35-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r36-0-insufficient",
+    "scenario_id": "res833-train-8332026-11720",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r36-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r36-0-sufficient",
+    "scenario_id": "res833-train-8332026-11720",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r36-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r36-1-insufficient",
+    "scenario_id": "res833-train-8332026-11721",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r36-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r36-1-sufficient",
+    "scenario_id": "res833-train-8332026-11721",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r36-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r37-0-insufficient",
+    "scenario_id": "res833-train-8332026-11740",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r37-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r37-0-sufficient",
+    "scenario_id": "res833-train-8332026-11740",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r37-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r37-3-insufficient",
+    "scenario_id": "res833-train-8332026-11743",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r37-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r37-3-sufficient",
+    "scenario_id": "res833-train-8332026-11743",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r37-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r39-absolute",
+    "scenario_id": "res833-train-8332026-10539",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r39-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r39-relative",
+    "scenario_id": "res833-train-8332026-10539",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r39-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r39-0-insufficient",
+    "scenario_id": "res833-train-8332026-11780",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r39-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r39-0-sufficient",
+    "scenario_id": "res833-train-8332026-11780",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r39-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r39-1-insufficient",
+    "scenario_id": "res833-train-8332026-11781",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r39-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r39-1-sufficient",
+    "scenario_id": "res833-train-8332026-11781",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r39-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r39-missing",
+    "scenario_id": "res833-train-8332026-12039",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r39-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r39-sufficient",
+    "scenario_id": "res833-train-8332026-12039",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r39-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r42-0-insufficient",
+    "scenario_id": "res833-train-8332026-11840",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r42-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r42-0-sufficient",
+    "scenario_id": "res833-train-8332026-11840",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r42-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r44-missing",
+    "scenario_id": "res833-train-8332026-12044",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r44-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r44-sufficient",
+    "scenario_id": "res833-train-8332026-12044",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r44-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r47-absolute",
+    "scenario_id": "res833-train-8332026-10547",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r47-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-analysis-absolute-vs-relative-r47-relative",
+    "scenario_id": "res833-train-8332026-10547",
+    "evidence": [
+      {
+        "example_id": "train-analysis-absolute-vs-relative-r47-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r47-1-insufficient",
+    "scenario_id": "res833-train-8332026-11941",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r47-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r47-1-sufficient",
+    "scenario_id": "res833-train-8332026-11941",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r47-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r47-3-insufficient",
+    "scenario_id": "res833-train-8332026-11943",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r47-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r47-3-sufficient",
+    "scenario_id": "res833-train-8332026-11943",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r47-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r47-missing",
+    "scenario_id": "res833-train-8332026-12047",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r47-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-missing-vs-sufficient-r47-sufficient",
+    "scenario_id": "res833-train-8332026-12047",
+    "evidence": [
+      {
+        "example_id": "train-missing-vs-sufficient-r47-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r48-0-insufficient",
+    "scenario_id": "res833-train-8332026-11960",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r48-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r48-0-sufficient",
+    "scenario_id": "res833-train-8332026-11960",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r48-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r49-1-insufficient",
+    "scenario_id": "res833-train-8332026-11981",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r49-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r49-1-sufficient",
+    "scenario_id": "res833-train-8332026-11981",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r49-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r49-3-insufficient",
+    "scenario_id": "res833-train-8332026-11983",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r49-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "train-evidence-r49-3-sufficient",
+    "scenario_id": "res833-train-8332026-11983",
+    "evidence": [
+      {
+        "example_id": "train-evidence-r49-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006015",
+    "scenario_id": "res833-train-8332026-6015",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006015",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006079",
+    "scenario_id": "res833-train-8332026-6079",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006079",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006143",
+    "scenario_id": "res833-train-8332026-6143",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006143",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006207",
+    "scenario_id": "res833-train-8332026-6207",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006207",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006271",
+    "scenario_id": "res833-train-8332026-6271",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006271",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006335",
+    "scenario_id": "res833-train-8332026-6335",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006335",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006399",
+    "scenario_id": "res833-train-8332026-6399",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006399",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006463",
+    "scenario_id": "res833-train-8332026-6463",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006463",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006527",
+    "scenario_id": "res833-train-8332026-6527",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006527",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006591",
+    "scenario_id": "res833-train-8332026-6591",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006591",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006655",
+    "scenario_id": "res833-train-8332026-6655",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006655",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006719",
+    "scenario_id": "res833-train-8332026-6719",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006719",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006783",
+    "scenario_id": "res833-train-8332026-6783",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006783",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006847",
+    "scenario_id": "res833-train-8332026-6847",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006847",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006911",
+    "scenario_id": "res833-train-8332026-6911",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006911",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-006975",
+    "scenario_id": "res833-train-8332026-6975",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-006975",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007039",
+    "scenario_id": "res833-train-8332026-7039",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007039",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007103",
+    "scenario_id": "res833-train-8332026-7103",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007103",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007167",
+    "scenario_id": "res833-train-8332026-7167",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007167",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007231",
+    "scenario_id": "res833-train-8332026-7231",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007231",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007295",
+    "scenario_id": "res833-train-8332026-7295",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007295",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007359",
+    "scenario_id": "res833-train-8332026-7359",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007359",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007423",
+    "scenario_id": "res833-train-8332026-7423",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007423",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007487",
+    "scenario_id": "res833-train-8332026-7487",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007487",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007551",
+    "scenario_id": "res833-train-8332026-7551",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007551",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007615",
+    "scenario_id": "res833-train-8332026-7615",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007615",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007679",
+    "scenario_id": "res833-train-8332026-7679",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007679",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007743",
+    "scenario_id": "res833-train-8332026-7743",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007743",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007807",
+    "scenario_id": "res833-train-8332026-7807",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007807",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007871",
+    "scenario_id": "res833-train-8332026-7871",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007871",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007935",
+    "scenario_id": "res833-train-8332026-7935",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007935",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-007999",
+    "scenario_id": "res833-train-8332026-7999",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-007999",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008063",
+    "scenario_id": "res833-train-8332026-8063",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008063",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008127",
+    "scenario_id": "res833-train-8332026-8127",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008127",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008191",
+    "scenario_id": "res833-train-8332026-8191",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008191",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008255",
+    "scenario_id": "res833-train-8332026-8255",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008255",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008319",
+    "scenario_id": "res833-train-8332026-8319",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008319",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008383",
+    "scenario_id": "res833-train-8332026-8383",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008383",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008447",
+    "scenario_id": "res833-train-8332026-8447",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008447",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008511",
+    "scenario_id": "res833-train-8332026-8511",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008511",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008575",
+    "scenario_id": "res833-train-8332026-8575",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008575",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008639",
+    "scenario_id": "res833-train-8332026-8639",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008639",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008703",
+    "scenario_id": "res833-train-8332026-8703",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008703",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008767",
+    "scenario_id": "res833-train-8332026-8767",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008767",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008831",
+    "scenario_id": "res833-train-8332026-8831",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008831",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008895",
+    "scenario_id": "res833-train-8332026-8895",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008895",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-008959",
+    "scenario_id": "res833-train-8332026-8959",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-008959",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009023",
+    "scenario_id": "res833-train-8332026-9023",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009023",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009087",
+    "scenario_id": "res833-train-8332026-9087",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009087",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009151",
+    "scenario_id": "res833-train-8332026-9151",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009151",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009215",
+    "scenario_id": "res833-train-8332026-9215",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009215",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009279",
+    "scenario_id": "res833-train-8332026-9279",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009279",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009343",
+    "scenario_id": "res833-train-8332026-9343",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009343",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009407",
+    "scenario_id": "res833-train-8332026-9407",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009407",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009471",
+    "scenario_id": "res833-train-8332026-9471",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009471",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009535",
+    "scenario_id": "res833-train-8332026-9535",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009535",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009599",
+    "scenario_id": "res833-train-8332026-9599",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009599",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009663",
+    "scenario_id": "res833-train-8332026-9663",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009663",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009727",
+    "scenario_id": "res833-train-8332026-9727",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009727",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009791",
+    "scenario_id": "res833-train-8332026-9791",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009791",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009855",
+    "scenario_id": "res833-train-8332026-9855",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009855",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009919",
+    "scenario_id": "res833-train-8332026-9919",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009919",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-009983",
+    "scenario_id": "res833-train-8332026-9983",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-009983",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-010047",
+    "scenario_id": "res833-train-8332026-10047",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-010047",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-010111",
+    "scenario_id": "res833-train-8332026-10111",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-010111",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-010175",
+    "scenario_id": "res833-train-8332026-10175",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-010175",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-010239",
+    "scenario_id": "res833-train-8332026-10239",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-010239",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-010303",
+    "scenario_id": "res833-train-8332026-10303",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-010303",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-010367",
+    "scenario_id": "res833-train-8332026-10367",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-010367",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-010431",
+    "scenario_id": "res833-train-8332026-10431",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-010431",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "TRAIN",
+    "example_id": "res833-train-8332026-010495",
+    "scenario_id": "res833-train-8332026-10495",
+    "evidence": [
+      {
+        "example_id": "res833-train-8332026-010495",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r1-1-insufficient",
+    "scenario_id": "res833-dev-8332026-11021",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r1-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r1-1-sufficient",
+    "scenario_id": "res833-dev-8332026-11021",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r1-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r1-2-insufficient",
+    "scenario_id": "res833-dev-8332026-11022",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r1-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r1-2-sufficient",
+    "scenario_id": "res833-dev-8332026-11022",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r1-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r1-3-insufficient",
+    "scenario_id": "res833-dev-8332026-11023",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r1-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r1-3-sufficient",
+    "scenario_id": "res833-dev-8332026-11023",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r1-3-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r2-1-insufficient",
+    "scenario_id": "res833-dev-8332026-11041",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r2-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r2-1-sufficient",
+    "scenario_id": "res833-dev-8332026-11041",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r2-1-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r2-2-insufficient",
+    "scenario_id": "res833-dev-8332026-11042",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r2-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-evidence-r2-2-sufficient",
+    "scenario_id": "res833-dev-8332026-11042",
+    "evidence": [
+      {
+        "example_id": "dev-evidence-r2-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-analysis-absolute-vs-relative-r3-absolute",
+    "scenario_id": "res833-dev-8332026-10503",
+    "evidence": [
+      {
+        "example_id": "dev-analysis-absolute-vs-relative-r3-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "dev-analysis-absolute-vs-relative-r3-relative",
+    "scenario_id": "res833-dev-8332026-10503",
+    "evidence": [
+      {
+        "example_id": "dev-analysis-absolute-vs-relative-r3-relative",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "res833-dev-8332026-000607",
+    "scenario_id": "res833-dev-8332026-607",
+    "evidence": [
+      {
+        "example_id": "res833-dev-8332026-000607",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "res833-dev-8332026-000671",
+    "scenario_id": "res833-dev-8332026-671",
+    "evidence": [
+      {
+        "example_id": "res833-dev-8332026-000671",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "res833-dev-8332026-000735",
+    "scenario_id": "res833-dev-8332026-735",
+    "evidence": [
+      {
+        "example_id": "res833-dev-8332026-000735",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "res833-dev-8332026-000799",
+    "scenario_id": "res833-dev-8332026-799",
+    "evidence": [
+      {
+        "example_id": "res833-dev-8332026-000799",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "res833-dev-8332026-000863",
+    "scenario_id": "res833-dev-8332026-863",
+    "evidence": [
+      {
+        "example_id": "res833-dev-8332026-000863",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "res833-dev-8332026-000927",
+    "scenario_id": "res833-dev-8332026-927",
+    "evidence": [
+      {
+        "example_id": "res833-dev-8332026-000927",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV",
+    "example_id": "res833-dev-8332026-000991",
+    "scenario_id": "res833-dev-8332026-991",
+    "evidence": [
+      {
+        "example_id": "res833-dev-8332026-000991",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV-OOD",
+    "example_id": "dev-ood-evidence-r0-0-insufficient",
+    "scenario_id": "res833-dev-ood-8332026-11000",
+    "evidence": [
+      {
+        "example_id": "dev-ood-evidence-r0-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV-OOD",
+    "example_id": "dev-ood-evidence-r0-0-sufficient",
+    "scenario_id": "res833-dev-ood-8332026-11000",
+    "evidence": [
+      {
+        "example_id": "dev-ood-evidence-r0-0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV-OOD",
+    "example_id": "dev-ood-evidence-r0-2-insufficient",
+    "scenario_id": "res833-dev-ood-8332026-11002",
+    "evidence": [
+      {
+        "example_id": "dev-ood-evidence-r0-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV-OOD",
+    "example_id": "dev-ood-evidence-r0-2-sufficient",
+    "scenario_id": "res833-dev-ood-8332026-11002",
+    "evidence": [
+      {
+        "example_id": "dev-ood-evidence-r0-2-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV-OOD",
+    "example_id": "dev-ood-missing-vs-sufficient-r0-missing",
+    "scenario_id": "res833-dev-ood-8332026-12000",
+    "evidence": [
+      {
+        "example_id": "dev-ood-missing-vs-sufficient-r0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV-OOD",
+    "example_id": "dev-ood-missing-vs-sufficient-r0-sufficient",
+    "scenario_id": "res833-dev-ood-8332026-12000",
+    "evidence": [
+      {
+        "example_id": "dev-ood-missing-vs-sufficient-r0-sufficient",
+        "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"
+      }
+    ]
+  },
+  {
+    "split": "DEV-OOD",
+    "example_id": "res833-dev-ood-8332026-000351",
+    "scenario_id": "res833-dev-ood-8332026-351",
+    "evidence": [
+      {
+        "example_id": "res833-dev-ood-8332026-000351",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV-OOD",
+    "example_id": "res833-dev-ood-8332026-000415",
+    "scenario_id": "res833-dev-ood-8332026-415",
+    "evidence": [
+      {
+        "example_id": "res833-dev-ood-8332026-000415",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  },
+  {
+    "split": "DEV-OOD",
+    "example_id": "res833-dev-ood-8332026-000479",
+    "scenario_id": "res833-dev-ood-8332026-479",
+    "evidence": [
+      {
+        "example_id": "res833-dev-ood-8332026-000479",
+        "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"
+      }
+    ]
+  }
+]

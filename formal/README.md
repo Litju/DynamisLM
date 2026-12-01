@@ -1,5 +1,25 @@
 # RES-901 Lean observation binding pilot
 
+RES-833 adds a finite operation projection check. `OperationProjection.lean` proves operation
+derivability over 11 registered analysis classes plus `NONE` at every selected count from 0
+through 16. The Python projection parses a native V3 action, normalizes set order and reconstructs
+the omitted operation. Reconstruction requires visible references and a coherent class and
+operation. An identifiable unavailable class retains its support and claims with operation `NONE`.
+Class `NONE` requires empty support and claims. The Lean theorem links reconstruction to the
+existing ordered-selection count. Scientific applicability and runtime authorization have
+their own checks.
+
+Run the opt-in CPU checks from the repository root:
+
+```bash
+(cd formal && lake build operation_check binding_check)
+uv run python formal/res833_operation_conformance.py
+uv run python formal/res901_observation_binding_conformance.py
+```
+
+To check a generated pilot or corpus, pass its `*.audit.jsonl` files to the RES-833 driver.
+The driver compares decoded deployed messages and target projections with both Lean checkers.
+
 **LIMITED adoption.** Keep Lean available as an optional research tool for discrete contracts and exact mathematical identities. The kernel checks the entire modeled alias and selection relation for every admitted input. The Python conformance run checks actual request rendering and admission on a finite set of cases. Production requests, scientific authority, and existing release and A1 gates continue to use the Python implementation.
 
 ## Contract and proof scope

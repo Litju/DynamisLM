@@ -7,3 +7,7 @@ name = "DynamisLM"
 [[lean_exe]]
 name = "binding_check"
 root = "BindingCheck"
+
+[[lean_exe]]
+name = "operation_check"
+root = "OperationCheck"

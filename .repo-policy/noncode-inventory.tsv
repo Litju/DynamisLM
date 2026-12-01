@@ -193,3 +193,16 @@ formal/lake-manifest.json	configuration	-	Lake dependency lock for the isolated 
 formal/lakefile.toml	configuration	-	Optional RES-901 Lean library and conformance executable build configuration
 formal/lean-toolchain	configuration	-	Exact stable Lean toolchain for the RES-901 pilot
 formal/README.md	documentation	-	RES-901 proof scope, reproducible setup, conformance evidence and adoption decision
+docs/research/A2-PREREGISTRATION.md	documentation	-	RES-833 prospective pilot and shortcut qualification criteria
+docs/research/A2-DATA-CARD.md	documentation	-	RES-833 synthetic supervision scope, provenance, rights and limits
+docs/research/A2-REPORT.md	documentation	-	RES-833 scientific intervention and qualification findings
+experiments/a2/pilot-manifest-v4.json	authority	bd7af9b49d9633c2b81d4f33401ac6a233add6c61958b8cc99c2511605c96b64	RES-833 pilot qualification evidence or permitted synthetic sample
+experiments/a2/pilot-metrics-v4.json	authority	1f4da179d0dd66a4538a7f89ca5570ed2b392f9e6353179d10a838f0b37fdef5	RES-833 pilot qualification evidence or permitted synthetic sample
+experiments/a2/pilot-qualification-v4.json	authority	1f3455293dc029f98588b04268d15684afb8dbd6ba124a9367faa45872af93af	RES-833 pilot qualification evidence or permitted synthetic sample
+experiments/a2/pilot-scientific-review-v4.json	authority	b87c1bceb01f59ab9b6cf6a65a8f9049ae87a4c6f35a1cc4920a61c992539a4d	RES-833 pilot qualification evidence or permitted synthetic sample
+experiments/a2/sample-v4.json	authority	8fb02e9cad9c670b0024341079adc7a0d8b1c25b97511b51d72fa5287313416e	RES-833 pilot qualification evidence or permitted synthetic sample
+experiments/a2/exclusion-ledger-v4.json	authority	7ce2db1fdc4c3ef62340b04add359c066b8e04c310f3fc5938b2212a8889c667	RES-833 retained V4 qualification and storage evidence
+experiments/a2/full-manifest-v4.json	authority	70488d069b0f478bcffbee92712ea691cc5976f93554dbea3f787161e867cf5f	RES-833 retained V4 qualification and storage evidence
+experiments/a2/full-metrics-v4.json	authority	05520df959aa871f8dc92c8c6a5c24bef365a9137050a3c5e5373e71ed2d240e	RES-833 retained V4 qualification and storage evidence
+experiments/a2/full-scientific-review-v4.json	authority	2bed2f6495c1fb074b20435550c85ea338c280d2709ec00fca79bf544ea6c941	RES-833 retained V4 qualification and storage evidence
+experiments/a2/storage-v4.json	authority	b89e03a283544d6f3d01475c0a6b47cf5b12f06879c93654771fe86b3e57a09e	RES-833 retained V4 qualification and storage evidence
