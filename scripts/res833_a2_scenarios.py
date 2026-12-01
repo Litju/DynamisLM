@@ -32,24 +32,14 @@ class Measurement:
 
 
 MEASUREMENTS = {
-    "jump-height": Measurement(
-        "countermovement jump height", "m", "cmj-standard", "force-plate", 0.27, 0.60
-    ),
-    "sprint-time": Measurement(
-        "10 m sprint time", "s", "sprint-10m-gates", "timing-gates", 1.57, 2.10
-    ),
-    "peak-force": Measurement(
-        "isometric pull peak force", "N", "isometric-pull", "load-cell", 1150, 3250
-    ),
-    "throw-distance": Measurement(
-        "medicine-ball throw distance", "m", "medicine-ball-throw", "range-tape", 3.5, 9.8
-    ),
-    "ankle-angle": Measurement(
-        "ankle dorsiflexion angle", "deg", "ankle-dorsiflexion", "goniometer", 22, 48
-    ),
-    "body-mass": Measurement("body mass", "kg", "pre-test-weigh-in", "platform-scale", 60, 96),
+    "jump-height": Measurement("countermovement jump height", "m", "cmj", "plate", 0.27, 0.60),
+    "sprint-time": Measurement("10 m sprint time", "s", "sprint", "gates", 1.57, 2.10),
+    "peak-force": Measurement("isometric pull peak force", "N", "pull", "cell", 1150, 3250),
+    "throw-distance": Measurement("medicine-ball throw distance", "m", "throw", "tape", 3.5, 9.8),
+    "ankle-angle": Measurement("ankle dorsiflexion angle", "deg", "ankle", "gauge", 22, 48),
+    "body-mass": Measurement("body mass", "kg", "weigh", "scale", 60, 96),
 }
-UNITS = {"m", "cm", "s", "ms", "N", "kN", "deg", "kg", "g"}
+UNITS = {"m", "cm", "s", "ms", "N", "kN", "deg", "rad", "kg", "g"}
 
 
 @dataclass(frozen=True)
@@ -61,6 +51,7 @@ class Reading:
     protocol: str | None = None
     device: str | None = None
     source: str = "primary"
+    protocol_unreported: bool = False
 
 
 def display_date(day: int) -> str:
@@ -69,7 +60,7 @@ def display_date(day: int) -> str:
 
 @cache
 def ref(kind: str, key: str) -> d.RegistryReference:
-    return d.RegistryReference(d.ScientificIdentifier("synthetic-res833", kind, key, "4.0.0"), key)
+    return d.RegistryReference(d.ScientificIdentifier("syn", kind, key, "4"), key)
 
 
 SEASON = d.SeasonIdentity(ref("season", "v4-fictional-series").identifier, "Synthetic V4 series")
@@ -130,7 +121,7 @@ def make_entry(
         raise ValueError(f"Unregistered synthetic unit {unit}")
     protocol = row.protocol or metric.protocol
     device = ref("device", row.device or metric.device)
-    method = ref("processing-method", protocol)
+    method = ref("processing-method", "reported-scalar" if row.protocol_unreported else protocol)
     artifact_id, obs_id = instance("artifact"), instance("observation")
     digest = d.canonical_hash(
         (
@@ -143,6 +134,7 @@ def make_entry(
             protocol,
             device.stable_id,
             row.source,
+            row.protocol_unreported,
         )
     )
     artifact = d.SourceArtifact(artifact_id, digest, "application/synthetic")
@@ -162,7 +154,7 @@ def make_entry(
         semantic=d.SemanticIdentity(
             construct=ref("construct", row.measurement),
             test_family=ref("test-family", metric.protocol),
-            protocol=ref("protocol", protocol),
+            protocol=None if row.protocol_unreported else ref("protocol", protocol),
             measurand=ref("measurand", row.measurement),
             metric_definition=ref("metric", row.measurement),
         ),
@@ -225,13 +217,14 @@ def build_scenario(key: str, rows: tuple[Reading, ...]) -> SyntheticScenario:
     if days[0] < 0 or tuple(row.day for row in rows) != tuple(sorted(row.day for row in rows)):
         raise ValueError("Synthetic readings must be supplied in chronological order")
     athlete = d.AthleteIdentity(d.InstanceIdentifier("athlete", key), "Fictional athlete")
+    time_of_day = timedelta(minutes=int(d.canonical_hash(key)[-8:], 16) % 55)
     sessions = {
         day: d.TestingSession(
             session_id=d.InstanceIdentifier("session", f"{key}-{day}"),
             team=TEAM,
             season=SEASON,
-            start_at=START + timedelta(days=day),
-            end_at=START + timedelta(days=day, hours=2),
+            start_at=START + timedelta(days=day) + time_of_day,
+            end_at=START + timedelta(days=day, hours=2) + time_of_day,
         )
         for day in days
     }
