@@ -16,6 +16,7 @@ from scripts import res834_a3_data as data
 from scripts.a03_model_core import digest
 
 SPEC = v3.ROOT / "experiments/a3/spec-v1.json"
+PROPOSAL = SPEC.parent / "calibration-proposal-v1.json"
 
 
 def specification() -> dict[str, Any]:
@@ -340,6 +341,20 @@ def measured_envelope(
         or any(set(receipt["reports"]) != set(data.SCHEMAS) for receipt in receipts)
     ):
         raise ValueError("need matching completed receipts from two distinct runtimes")
+    proposal_bytes = PROPOSAL.read_bytes()
+    proposal = v3.json_object(proposal_bytes.decode())
+    exposure_bytes = (SPEC.parent / "exposures-v1.json").read_bytes()
+    binding = reference["binding"]
+    if (
+        not isinstance(binding, dict)
+        or binding.get("proposal_sha256") != v3.sha256(proposal_bytes)
+        or proposal["specification_sha256"] != digest(SPEC)
+        or proposal["exposure_sha256"] != v3.sha256(exposure_bytes)
+        or planned != v3.json_object(exposure_bytes.decode())
+    ):
+        raise ValueError(
+            "calibration receipts and projection must bind the sealed proposal and plan"
+        )
     lifecycle_costs = lifecycle_timings(reference, resumed, lifecycle)
     settings = specification()
     policy = settings["envelope_policy"]
@@ -353,6 +368,10 @@ def measured_envelope(
     multiplier = policy["time_multiplier"]
     training: dict[str, Any] = {}
     calibration: dict[str, Any] = {}
+    observed_work = {
+        receipt["phase"]: seconds(receipt["snapshot_and_tokenizer_load_seconds"])
+        for receipt in receipts
+    }
     for schema in data.SCHEMAS:
         before, after = (receipt["reports"][schema] for receipt in receipts)
         first = planned["schedules"][f"{schema}:100"]["first_four_steps"]
@@ -432,9 +451,26 @@ def measured_envelope(
                 "dataset_verification_and_tokenization": seconds(record["dataset_seconds"]),
                 "model_load": seconds(record["model_load_seconds"]),
                 "adapter_attach": seconds(record["adapter_attach_seconds"]),
+                "training_engine_overhead": seconds(record["training_engine_overhead_seconds"]),
             }
             for receipt, record in zip(receipts, (before, after), strict=True)
         ]
+        for receipt, record, startup in zip(receipts, (before, after), setup, strict=True):
+            phase = receipt["phase"]
+            observed_work[phase] += (
+                startup["dataset_verification_and_tokenization"]
+                + startup["model_load"]
+                + startup["adapter_attach"]
+                + startup["training_engine_overhead"]
+                + sum(seconds(event["seconds"], positive=True) for event in record["step_events"])
+                + sum(seconds(event["seconds"]) for event in record["serialization_events"])
+                + sum(
+                    seconds(event["write_seconds"]) + seconds(event["readback_seconds"])
+                    for event in record["drive_events"]
+                )
+                + seconds(record["calibration_journal_seconds"])
+                + (restore if phase == "resume" else 0.0)
+            )
         calibration[schema] = {
             "observed_updates_per_second": len(step_times) / sum(step_times),
             "observed_input_tokens_per_second": sum(tokens) / sum(step_times),
@@ -483,6 +519,10 @@ def measured_envelope(
                 "seconds_projected": projected,
                 "cu_projected": projected * rate / 3600,
             }
+    for phase, measured_seconds in observed_work.items():
+        # Intervals use a monotonic clock. The operator window uses UTC timestamps.
+        if measured_seconds > lifecycle_costs[phase]["worker_seconds"] + 0.1:
+            raise ValueError("timed events exceed the recorded worker window")
     return {
         "estimate_basis": "Extrapolated from the initial four-update T4 window and cursor-2 resume",
         "planning_multiplier": multiplier,

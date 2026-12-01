@@ -127,6 +127,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     frozen = v3.json_object((plan.SPEC.parent / "exposures-v1.json").read_text())
     epoch = datetime(2026, 12, 1, tzinfo=UTC)
     step2_hash, reference_hash, resume_hash = ("1" * 64, "2" * 64, "3" * 64)
+    binding = {"proposal_sha256": digest(plan.PROPOSAL), "head": "4" * 40}
 
     def at(offset: int) -> str:
         return (epoch + timedelta(seconds=offset)).isoformat()
@@ -156,6 +157,8 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
                 "adapter_attach_seconds": 7,
                 "checkpoint_read_seconds": 8,
                 "optimizer_restore_seconds": 9,
+                "training_engine_overhead_seconds": 4,
+                "calibration_journal_seconds": 3,
                 "serialization_events": [
                     {"cursor": cursor, "seconds": 3 if cursor else 1}
                     for cursor in ([3, 4, 4] if start else [0, 1, 2, 3, 4, 4])
@@ -174,28 +177,28 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
             }
         return {
             "phase": phase,
-            "binding": "synthetic",
+            "binding": dict(binding),
             "status": "COMPLETED",
             "boot_id": phase,
             "accelerator": {"name": "T4"},
             "allocated_at": at(offset),
             "worker_started_at": at(offset + 10),
-            "worker_completed_at": at(offset + 100),
+            "worker_completed_at": at(offset + 150),
             "snapshot_and_tokenizer_load_seconds": 3,
             "reports": reports,
         }
 
-    before, after = receipt("reference", 0, 0), receipt("resume", 120, 2)
+    before, after = receipt("reference", 0, 0), receipt("resume", 170, 2)
     lifecycle: dict[str, Any] = {
-        "binding": "synthetic",
+        "binding": dict(binding),
         **{
             receipt["phase"]: {
                 "allocated_at": receipt["allocated_at"],
-                "teardown_started_at": at(offset + 102),
-                "verified_absent_at": at(offset + 111),
+                "teardown_started_at": at(offset + 152),
+                "verified_absent_at": at(offset + 161),
                 "target_absent": True,
             }
-            for offset, receipt in ((0, before), (120, after))
+            for offset, receipt in ((0, before), (170, after))
         },
     }
     boundaries = {key: [10, 11] for key in frozen["schedules"]}
@@ -236,6 +239,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     assert costs["checkpoint_restore"] == 17 * 3
     assert costs["allocation_and_provisioning"] == 10 * 4
     assert costs["teardown"] == 9 * 4
+    assert costs["training_engine_overhead"] == 4 * 4
 
     evals = result["evaluation"]
     assert evals["baseline"]["status"] == "UNMEASURED"
@@ -251,7 +255,18 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     assert evals["terminal"]["workloads"]["arc_selected_questions"]["units"] == 32
 
     before["reports"]["s-hist"]["non_step_fit_seconds"] = 10000
+    before["reports"]["s-hist"]["calibration_journal_seconds"] += 1
     assert envelope() == result
+    before["reports"]["s-hist"]["calibration_journal_seconds"] += 1000
+    with pytest.raises(ValueError, match="timed events exceed"):
+        envelope()
+    before["reports"]["s-hist"]["calibration_journal_seconds"] -= 1000
+    for record in (before, after, lifecycle):
+        record["binding"]["proposal_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="sealed proposal"):
+        envelope()
+    for record in (before, after, lifecycle):
+        record["binding"]["proposal_sha256"] = binding["proposal_sha256"]
     after["reports"]["s-min"]["reference_resume_parity_passed"] = False
     with pytest.raises(ValueError, match="parity"):
         envelope()

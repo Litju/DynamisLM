@@ -23,8 +23,6 @@ from scripts.a02_v3_preflight import load_pinned_tokenizer
 from scripts.a03_model_core import MIN_FREE_VRAM, MODEL_FILES, digest, verify_files
 from scripts.a03_model_runtime import require_file_inventory
 
-PROPOSAL = v3.ROOT / "experiments/a3/calibration-proposal-v1.json"
-
 
 def timestamp(raw: str) -> datetime:
     date = datetime.fromisoformat(raw)
@@ -234,10 +232,12 @@ def run_schema(
     report["adapter_attach_seconds"] = time.monotonic() - started
 
     def progress(event: dict[str, Any]) -> None:
+        started = time.monotonic()
         with (args.drive / f"{args.phase}-steps.jsonl").open("a") as stream:
             stream.write(v3.canonical({"schema": schema, **event}) + "\n")
             stream.flush()
             os.fsync(stream.fileno())
+        report["calibration_journal_seconds"] += time.monotonic() - started
 
     def emit(event: dict[str, Any]) -> None:
         report["step_events"].append(event)
@@ -257,6 +257,8 @@ def run_schema(
     def restored_state(seconds: float) -> None:
         report["optimizer_restore_seconds"] = seconds
 
+    report["calibration_journal_seconds"] = 0.0
+    started = time.monotonic()
     result = training.fit(
         model,
         rows,
@@ -269,6 +271,19 @@ def run_schema(
         stop_at=4,
         post_save=saved,
         on_restore=restored_state,
+    )
+    # These intervals are disjoint. Calibration journal and cursor-2 Drive writes
+    # belong to their own events and must not enter per-session engine overhead.
+    report["training_engine_overhead_seconds"] = (
+        time.monotonic()
+        - started
+        - sum(event["seconds"] for event in report["step_events"])
+        - sum(event["seconds"] for event in report["serialization_events"])
+        - sum(
+            event["write_seconds"] + event["readback_seconds"] for event in report["drive_events"]
+        )
+        - report.get("optimizer_restore_seconds", 0.0)
+        - report["calibration_journal_seconds"]
     )
     report.update(result)
     report["peak_allocated_bytes"] = torch.cuda.max_memory_allocated()
@@ -394,8 +409,8 @@ def persist_phase(
 
 
 def run(args: argparse.Namespace) -> None:
-    proposal_hash = digest(PROPOSAL)
-    proposal = v3.json_object(PROPOSAL.read_text())
+    proposal_hash = digest(plan.PROPOSAL)
+    proposal = v3.json_object(plan.PROPOSAL.read_text())
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=v3.ROOT, text=True).strip()
     subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=v3.ROOT, check=True)
     now = datetime.now(UTC)
