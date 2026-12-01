@@ -80,6 +80,7 @@ class AuditTests(unittest.TestCase):
     def test_reverse_shortcut_pair_keeps_gold_fixed_and_changes_one_feature(self) -> None:
         a = row("a", "TRAIN", "s1", "Summarize the jump result", 1, "MEAN", "p", "shortcut")
         b = row("b", "TRAIN", "s1", "Summarize the jump result", 2, "MEAN", "p", "shortcut")
+        a["gold_action"]["observation_ids"] = []
         b["gold_action"] = dict(a["gold_action"])
         b["intent_record"] = dict(a["intent_record"])
         a["intervention"] = b["intervention"] = {

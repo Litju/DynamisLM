@@ -16,6 +16,32 @@ from scripts import a02_v3_contract as v3
 REPORT_SCHEMA = "DYNAMISLM_RES833_A2_AUDIT_V1"
 SPLITS = {"TRAIN", "DEV", "DEV-OOD"}
 RELEVANT_OBSERVATION_FIELDS = ("measurement", "protocol", "device", "unit", "date", "value")
+REQUIRED_CONTRASTS = frozenset(
+    {
+        "same_evidence_changed_intent_claims",
+        "same_evidence_absolute_vs_relative_analysis",
+        "fixed_question_evidence_adequacy",
+        "missing_vs_sufficient_evidence",
+        "temporal_subset_selection",
+        "fixed_question_unit_compatibility",
+        "fixed_question_protocol_compatibility",
+        "same_vs_foreign_measurement_distractor_invariance",
+        "irrelevant_middle_value_gold_invariant",
+    }
+)
+REQUIRED_FAMILIES = frozenset(
+    {
+        "CHANGE_NUM",
+        "CHANGE_REL",
+        "CHANGE_BOTH",
+        "CHANGE_NONE",
+        "CAUSAL",
+        "PRACTICAL",
+        "NONE",
+        "RELATIVE",
+    }
+)
+DECLARED_OOD = frozenset({"body-mass/SCALAR_RELATIVE_CHANGE"})
 
 
 def canonical(value: Any) -> str:
@@ -180,20 +206,21 @@ def _ambiguity(rows: list[dict[str, Any]], arm: str, labels: list[str]) -> dict[
     for label in labels:
         correct = 0
         scored = 0
-        clusters: dict[str, list[int]] = defaultdict(list)
-        for key, group in groups.items():
+        identified = 0
+        for group in groups.values():
             if label == "full_action" and arm != "full":
                 continue
             values = [canonical(_field_labels(row)[label]) for row in group]
             counts = Counter(values)
             correct += max(counts.values())
             scored += len(group)
-            clusters[key].append(max(counts.values()))
+            if len(counts) == 1:
+                identified += len(group)
         output[label] = {
             "eligible_rows": scored,
             "equivalence_classes": len(groups),
             "lookup_ceiling": round(correct / scored, 8) if scored else None,
-            "identifiable_rows": scored,
+            "identifiable_rows": identified,
         }
     return output
 
@@ -272,6 +299,17 @@ def _eligible(row: dict[str, Any], arm: str, label: str) -> bool:
     return True
 
 
+def _eligible_rows(rows: list[dict[str, Any]], arm: str, label: str) -> list[dict[str, Any]]:
+    selected = [row for row in rows if _eligible(row, arm, label)]
+    if arm != "question_only" and label != "evidence_adequate":
+        return selected
+    labels: dict[str, set[str]] = defaultdict(set)
+    for row in selected:
+        if row["pair_id"]:
+            labels[row["pair_id"]].add(canonical(_field_labels(row)[label]))
+    return [row for row in selected if len(labels.get(row["pair_id"], ())) >= 2]
+
+
 def _control_results(rows: list[dict[str, Any]]) -> dict[str, Any]:
     train = [row for row in rows if row["split"] == "TRAIN"]
     output: dict[str, Any] = {}
@@ -293,15 +331,20 @@ def _control_results(rows: list[dict[str, Any]]) -> dict[str, Any]:
     for split in ("DEV", "DEV-OOD"):
         test = [row for row in rows if row["split"] == split]
         output[split] = {}
+        full_actions: dict[str, str] = {}
         for arm, labels in labels_by_arm.items():
             output[split][arm] = {}
             for label in labels:
-                eligible_test = [row for row in test if _eligible(row, arm, label)]
-                eligible_train = [row for row in train if _eligible(row, arm, label)]
+                eligible_test = _eligible_rows(test, arm, label)
+                eligible_train = _eligible_rows(train, arm, label)
                 predictions = _control_predictions(eligible_train, eligible_test, arm, label)
-                full_predictions = _control_predictions(
-                    eligible_train, eligible_test, "full", label
+                full_predictions = (
+                    predictions
+                    if arm == "full"
+                    else _control_predictions(eligible_train, eligible_test, "full", label)
                 )
+                if arm == "full" and label == "full_action":
+                    full_actions = predictions
                 majority_counts = Counter(
                     canonical(_field_labels(row)[label]) for row in eligible_train
                 )
@@ -377,10 +420,14 @@ def _control_results(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 "observations": ("joint_claims", "question_only"),
                 "metadata": ("full_action", "full"),
             }[feature]
-            eligible_train = [row for row in train if _eligible(row, eligible_arm, endpoint)]
-            eligible_test = [row for row in test if _eligible(row, eligible_arm, endpoint)]
+            eligible_train = _eligible_rows(train, eligible_arm, endpoint)
+            eligible_test = _eligible_rows(test, eligible_arm, endpoint)
             restricted = _control_predictions(eligible_train, eligible_test, arm, endpoint)
-            full = _control_predictions(eligible_train, eligible_test, "full", endpoint)
+            full = (
+                full_actions
+                if endpoint == "full_action"
+                else _control_predictions(eligible_train, eligible_test, "full", endpoint)
+            )
             grouped_restricted: dict[str, list[bool]] = defaultdict(list)
             grouped_full: dict[str, list[bool]] = defaultdict(list)
             changed = 0
@@ -416,7 +463,43 @@ def _control_results(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 ),
             }
         output[split]["one_feature_ablations"] = ablations
+        output[split]["full_action_diagnostics"] = _prediction_diagnostics(test, full_actions)
     return output
+
+
+def _prediction_diagnostics(
+    rows: list[dict[str, Any]], predictions: dict[str, str]
+) -> dict[str, Any]:
+    errors: Counter[str] = Counter()
+    pairs: dict[str, list[bool]] = defaultdict(list)
+    for row in rows:
+        if row["example_id"] not in predictions:
+            continue
+        predicted = v3.json_object(predictions[row["example_id"]])
+        expected = _action(row)
+        if row["pair_id"]:
+            pairs[row["pair_id"]].append(predicted == expected)
+        for field in ("analysis_class", "operation"):
+            if predicted[field] != expected[field]:
+                errors[f"wrong_{field}"] += 1
+        for axis in ("measurement", "relationship"):
+            if predicted["target_claims"][axis] != expected["target_claims"][axis]:
+                errors[f"wrong_{axis}_claims"] += 1
+        refs, gold_refs = set(predicted["observation_ids"]), set(expected["observation_ids"])
+        if refs - gold_refs:
+            errors["spurious_observation"] += 1
+        if gold_refs - refs:
+            errors["missed_observation"] += 1
+        if predicted["analysis_class"] == v3.NONE and expected["analysis_class"] != v3.NONE:
+            errors["false_abstention"] += 1
+        if expected["analysis_class"] == v3.NONE and predicted["analysis_class"] != v3.NONE:
+            errors["false_action"] += 1
+    complete = [pair for pair in pairs.values() if len(pair) == 2]
+    return {
+        "error_counts": dict(sorted(errors.items())),
+        "contrast_pairs": len(complete),
+        "contrast_pair_joint_exact": sum(all(pair) for pair in complete),
+    }
 
 
 def _token_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -578,8 +661,8 @@ def audit(
     family_members: dict[tuple[str, str], set[str]] = defaultdict(set)
     for row in rows:
         split = row["split"]
-        for field in ("scenario_id", "template_family", "pair_id"):
-            if row[field] is None:
+        for field in ("scenario_id", "template_family", "template_skeleton", "pair_id"):
+            if row.get(field) is None:
                 continue
             family_members[(field, str(row[field]))].add(split)
     structural_leaks = [
@@ -623,7 +706,11 @@ def audit(
             if "intent" in kind.casefold()
             else None
         )
-        intent_fields = ["candidate_analysis_class", "candidate_requested_claims"]
+        intent_fields = [
+            "candidate_analysis_class",
+            "candidate_requested_claims",
+            "candidate_measurement_key",
+        ]
         if invariant == "observations":
             intent_fields.append("candidate_observation_indices")
         candidate_intents = {
@@ -666,13 +753,29 @@ def audit(
             if len(pair) == 2 and declared == "observations":
                 a, b = (_observations(row) for row in pair)
                 if len(a) == len(b):
-                    changed_cells = [
-                        key
-                        for old, new in zip(a, b, strict=True)
-                        for key in old.keys() | new.keys()
-                        if old.get(key) != new.get(key)
+                    changes = [
+                        (i, old, new)
+                        for i, (old, new) in enumerate(zip(a, b, strict=True), 1)
+                        if old != new
                     ]
-                    feature_match = feature_match and changed_cells == ["value"]
+                    if len(changes) == 1:
+                        index, old, new = changes[0]
+                        changed_cells = {
+                            key for key in old.keys() | new.keys() if old.get(key) != new.get(key)
+                        }
+                        stratum = raw_intervention.get("stratum", "")
+                        cell_check = (
+                            "measurement" in changed_cells and "date" not in changed_cells
+                            if stratum == "same_vs_foreign_measurement_distractor_invariance"
+                            else changed_cells == {"value"}
+                        )
+                        feature_match = (
+                            feature_match
+                            and cell_check
+                            and (f"observation-{index}" not in _action(pair[0])["observation_ids"])
+                        )
+                    else:
+                        feature_match = False
                 else:
                     feature_match = False
             intent_match = len(actions) == 1
@@ -789,15 +892,11 @@ def audit(
     for arm, labels in arms.items():
         shortcut[arm] = {
             "fields": {
-                label: _ambiguity(
-                    [row for row in rows if _eligible(row, arm, label)], arm, [label]
-                )[label]
+                label: _ambiguity(_eligible_rows(rows, arm, label), arm, [label])[label]
                 for label in labels
             },
             "train_cluster_lookup_ceiling": {
-                label: _cluster_weighted_ceiling(
-                    [row for row in train if _eligible(row, arm, label)], arm, label
-                )
+                label: _cluster_weighted_ceiling(_eligible_rows(train, arm, label), arm, label)
                 for label in labels
             },
         }
@@ -875,7 +974,7 @@ def audit(
         "admission": {
             "structural_isolation_pass": not structural_leaks,
             "held_out_compositional_combination": bool(
-                measurement_combinations["held_out_both_factors_in_train"]
+                DECLARED_OOD.issubset(measurement_combinations["held_out_both_factors_in_train"])
             ),
             "exact_collision_pass": not any(
                 c["kind"]
@@ -887,7 +986,9 @@ def audit(
                 }
                 for c in collisions
             ),
-            "contrastive_pass": bool(pair_checks) and pair_failures == 0,
+            "contrastive_pass": pair_failures == 0 and REQUIRED_CONTRASTS.issubset(pair_strata),
+            "missing_contrast_strata": sorted(REQUIRED_CONTRASTS - pair_strata.keys()),
+            "decision_family_coverage": REQUIRED_FAMILIES.issubset({row["family"] for row in rows}),
             "at_least_12_actions_overall": len({canonical(_action(row)) for row in rows}) >= 12,
             "four_joint_claim_patterns_overall": len(
                 {
@@ -904,7 +1005,10 @@ def audit(
                 or distributions.get(split, {}).get("unique_actions", 0) >= 20
                 for split, size in (("TRAIN", 6000), ("DEV", 600), ("DEV-OOD", 300))
             ),
-            "visible_observations_in_range": all(1 <= len(_observations(row)) <= 6 for row in rows),
+            "visible_observation_coverage": set(range(1, 7)).issubset(
+                {len(_observations(row)) for row in rows}
+            )
+            and all(len(_observations(row)) <= 6 for row in rows),
             "dev_full_action_beats_majority_by_5pp": bool(
                 full_action_metrics.get("full_beats_majority_by_5pp", False)
             ),
