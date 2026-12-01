@@ -45,19 +45,14 @@ def action(analysis: str, operation: str, refs: list[str]) -> dict[str, Any]:
 
 def inventory() -> tuple[int, int]:
     classes = (*v3.ANALYSIS_CLASSES, v3.NONE)
-    cases = [
-        {"analysis": analysis, "count": count}
-        for analysis in classes
-        for count in range(v3.MAX_OBSERVATIONS + 1)
-    ]
+    cases = [(analysis, count) for analysis in classes for count in range(v3.MAX_OBSERVATIONS + 1)]
     assert len(cases) == 204
-    outputs = lean("operation_check", cases)
+    outputs = lean("operation_check", ({"analysis": a, "count": n} for a, n in cases))
     expanded = []
-    for case, output in zip(cases, outputs, strict=True):
-        analysis, count = case["analysis"], case["count"]
+    for (analysis, count), output in zip(cases, outputs, strict=True):
         expected = ABS_OPERATION if analysis == ABSOLUTE and count == 2 else v3.NONE
         op = v3.operation_for(analysis, count)
-        assert op == output["operation"] == expected, case
+        assert op == output["operation"] == expected, (analysis, count)
         if analysis != v3.NONE or count == 0:
             refs = [f"observation-{i + 1}" for i in range(count)]
             expanded.append(({"count": count, "action": action(analysis, op, refs)}, refs))
