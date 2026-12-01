@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+import subprocess
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import datetime, timedelta
@@ -17,6 +18,32 @@ from scripts.a03_model_core import digest
 
 SPEC = v3.ROOT / "experiments/a3/spec-v1.json"
 PROPOSAL = SPEC.parent / "calibration-proposal-v1.json"
+
+
+def timestamp(raw: str) -> datetime:
+    date = datetime.fromisoformat(raw)
+    if date.utcoffset() != timedelta(0):
+        raise ValueError("authorization and allocation timestamps must be UTC")
+    return date
+
+
+def calibration_binding(grant: dict[str, Any], proposal_hash: str, head: str) -> dict[str, str]:
+    approval = grant.get("owner_approval")
+    if (
+        grant.get("schema") != "RES834_OWNER_CALIBRATION_GRANT_V1"
+        or grant.get("decision") != "APPROVE_CALIBRATION_ONLY"
+        or grant.get("proposal_sha256") != proposal_hash
+        or re.fullmatch(r"[0-9a-f]{40}", head) is None
+        or grant.get("head") != head
+        or not isinstance(approval, str)
+        or re.fullmatch(
+            r"https://linear\.app/alignerr-cmj/issue/RES-834/[a-z0-9-]+#comment-[0-9a-f-]{36}",
+            approval,
+        )
+        is None
+    ):
+        raise ValueError("missing owner authorization for this calibration and head")
+    return {"head": head, "proposal_sha256": proposal_hash, "approval": approval}
 
 
 def specification() -> dict[str, Any]:
@@ -187,30 +214,29 @@ def seconds(value: Any, *, positive: bool = False) -> float:
 
 
 def lifecycle_timings(
-    reference: dict[str, Any], resumed: dict[str, Any], lifecycle: dict[str, Any]
+    reference: dict[str, Any],
+    resumed: dict[str, Any],
+    lifecycle: dict[str, Any],
+    grant: dict[str, Any],
 ) -> dict[str, dict[str, float]]:
-    def utc(value: str) -> datetime:
-        parsed = datetime.fromisoformat(value)
-        if parsed.utcoffset() != timedelta(0):
-            raise ValueError("allocation evidence must use UTC")
-        return parsed
-
     if lifecycle.get("binding") != reference["binding"]:
         raise ValueError("provider lifecycle does not bind this calibration")
+    issued, expires = timestamp(grant["issued_at"]), timestamp(grant["expires_at"])
     out = {}
     last_absent = None
     for receipt in (reference, resumed):
         phase = receipt["phase"]
         observed = lifecycle[phase]
-        allocated = utc(observed["allocated_at"])
-        started = utc(receipt["worker_started_at"])
-        completed = utc(receipt["worker_completed_at"])
-        teardown = utc(observed["teardown_started_at"])
-        absent = utc(observed["verified_absent_at"])
+        allocated = timestamp(observed["allocated_at"])
+        started = timestamp(receipt["worker_started_at"])
+        completed = timestamp(receipt["worker_completed_at"])
+        teardown = timestamp(observed["teardown_started_at"])
+        absent = timestamp(observed["verified_absent_at"])
         if (
             observed.get("target_absent") is not True
-            or allocated != utc(receipt["allocated_at"])
-            or not allocated <= started <= completed <= teardown <= absent
+            or allocated != timestamp(receipt["allocated_at"])
+            or not issued <= allocated <= started <= completed <= teardown <= absent <= expires
+            or expires > issued + timedelta(hours=48)
             or absent - allocated > timedelta(minutes=45)
             or (last_absent is not None and allocated < last_absent)
         ):
@@ -326,6 +352,8 @@ def measured_envelope(
     cu_per_hour: float,
     session_boundaries: dict[str, list[int]],
     lifecycle: dict[str, Any],
+    grant: dict[str, Any],
+    expected_head: str,
     evaluation_timings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     rate = seconds(cu_per_hour, positive=True)
@@ -344,18 +372,16 @@ def measured_envelope(
     proposal_bytes = PROPOSAL.read_bytes()
     proposal = v3.json_object(proposal_bytes.decode())
     exposure_bytes = (SPEC.parent / "exposures-v1.json").read_bytes()
-    binding = reference["binding"]
+    proposal_hash = v3.sha256(proposal_bytes)
     if (
-        not isinstance(binding, dict)
-        or binding.get("proposal_sha256") != v3.sha256(proposal_bytes)
-        or proposal["specification_sha256"] != digest(SPEC)
+        proposal["specification_sha256"] != digest(SPEC)
         or proposal["exposure_sha256"] != v3.sha256(exposure_bytes)
         or planned != v3.json_object(exposure_bytes.decode())
     ):
-        raise ValueError(
-            "calibration receipts and projection must bind the sealed proposal and plan"
-        )
-    lifecycle_costs = lifecycle_timings(reference, resumed, lifecycle)
+        raise ValueError("projection must bind the sealed proposal and plan")
+    if reference["binding"] != calibration_binding(grant, proposal_hash, expected_head):
+        raise ValueError("receipts must bind the approved source head, grant and sealed proposal")
+    lifecycle_costs = lifecycle_timings(reference, resumed, lifecycle, grant)
     settings = specification()
     policy = settings["envelope_policy"]
     fractions = settings["learning_curve_fractions"]
@@ -548,7 +574,7 @@ def main() -> None:
     envelope.add_argument("reference", type=Path)
     envelope.add_argument("resume", type=Path)
     envelope.add_argument("--observed-cu-per-hour", type=float, required=True)
-    for option in ("session-boundaries", "lifecycle"):
+    for option in ("session-boundaries", "lifecycle", "approval"):
         envelope.add_argument(f"--{option}", type=Path, required=True)
     envelope.add_argument("--evaluation-timings", type=Path)
     args = parser.parse_args()
@@ -556,6 +582,8 @@ def main() -> None:
         custody = data.verify_copies(args.dataset, args.e_archive, args.drive_readback)
         result = {"custody": custody, **totals(args.dataset, load_pinned_tokenizer())}
     else:
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=v3.ROOT, text=True).strip()
+        subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=v3.ROOT, check=True)
         result = measured_envelope(
             v3.json_object(args.reference.read_text()),
             v3.json_object(args.resume.read_text()),
@@ -563,6 +591,8 @@ def main() -> None:
             cu_per_hour=args.observed_cu_per_hour,
             session_boundaries=v3.json_object(args.session_boundaries.read_text()),
             lifecycle=v3.json_object(args.lifecycle.read_text()),
+            grant=v3.json_object(args.approval.read_text()),
+            expected_head=head,
             evaluation_timings=(
                 v3.json_object(args.evaluation_timings.read_text())
                 if args.evaluation_timings

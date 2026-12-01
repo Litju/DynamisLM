@@ -75,7 +75,7 @@ timeout -k 5s "${A3_REMAINING_SECONDS}s" "$A3_COLAB_PYTHON" -m scripts.res834_a3
   --scratch /content/res834-resume --approval "$A3_GRANT" --allocated-at "$A3_ALLOCATION_UTC"
 ```
 
-Download both verified phase receipts after teardown. Record an operator lifecycle receipt with the same `binding` as the worker receipts and entries for `reference` and `resume`. Each entry contains UTC `allocated_at`, `teardown_started_at` and `verified_absent_at` timestamps, plus `target_absent: true` after provider verification. Keep the underlying provider observations with the private calibration diagnostics. The timestamps separate allocation and provisioning, worker execution, handoff and teardown.
+Download both verified phase receipts after teardown. Use the clean checkout of the approved commit and provide its original local grant with `--approval`. Record an operator lifecycle receipt with the same `binding` as the worker receipts and entries for `reference` and `resume`. Each entry contains UTC `allocated_at`, `teardown_started_at` and `verified_absent_at` timestamps, plus `target_absent: true` after provider verification. Keep the underlying provider observations with the private calibration diagnostics. The timestamps separate allocation and provisioning, worker execution, handoff and teardown.
 
 The estimator projects each of the six TRAIN schedules. Supply a JSON object with keys `s-hist:25`, `s-hist:50`, `s-hist:100`, `s-min:25`, `s-min:50` and `s-min:100`. Each value is the intended list of nonfinal session-end optimizer cursors in increasing order. An empty list models a single session. The final cursor is implied by the frozen schedule.
 
@@ -84,7 +84,7 @@ The projection measures model loading, adapter attachment, dataset verification 
 ```bash
 uv run --no-sync python -m scripts.res834_a3_plan envelope reference.json resume.json \
   --observed-cu-per-hour "$A3_MEASURED_RATE" --lifecycle lifecycle.json \
-  --session-boundaries session-boundaries.json
+  --session-boundaries session-boundaries.json --approval "$A3_GRANT"
 ```
 
 The evaluation ledger separates baseline DEV generation, full-data DEV checkpoint selection, subset DEV learning-curve evaluation and terminal DEV-OOD and ARC evaluation. It counts C1 and N as separate generations and DEV validation loss as a separate example pass. Reuse the full-data endpoints already costed for checkpoint selection in the learning curves. The two existing conventional controls run on CPU. Evaluation timing lies outside this calibration. If representative timing evidence is separately available under the same rate, pass `--evaluation-timings` with each measured workload's `seconds_per_unit` and `fixed_seconds` for startup and teardown. Unknown evaluation costs are reported as unmeasured and excluded from training totals.

@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import gc
 import os
-import re
 import shutil
 import subprocess
 import time
@@ -24,13 +23,6 @@ from scripts.a03_model_core import MIN_FREE_VRAM, MODEL_FILES, digest, verify_fi
 from scripts.a03_model_runtime import require_file_inventory
 
 
-def timestamp(raw: str) -> datetime:
-    date = datetime.fromisoformat(raw)
-    if date.utcoffset() != timedelta(0):
-        raise ValueError("authorization time must be UTC")
-    return date
-
-
 def authorize(
     grant: dict[str, Any],
     proposal_hash: str,
@@ -38,22 +30,12 @@ def authorize(
     allocated_at: str,
     now: datetime,
 ) -> str:
-    if (
-        grant.get("schema") != "RES834_OWNER_CALIBRATION_GRANT_V1"
-        or grant.get("decision") != "APPROVE_CALIBRATION_ONLY"
-        or grant.get("proposal_sha256") != proposal_hash
-        or grant.get("head") != head
-        or not re.fullmatch(
-            r"https://linear\.app/alignerr-cmj/issue/RES-834/[a-z0-9-]+#comment-[0-9a-f-]{36}",
-            str(grant.get("owner_approval", "")),
-        )
-    ):
-        raise ValueError("missing owner authorization for this calibration and head")
-    start, end = timestamp(grant["issued_at"]), timestamp(grant["expires_at"])
-    allocation = timestamp(allocated_at)
+    binding = plan.calibration_binding(grant, proposal_hash, head)
+    start, end = plan.timestamp(grant["issued_at"]), plan.timestamp(grant["expires_at"])
+    allocation = plan.timestamp(allocated_at)
     if not start <= allocation <= now < end <= start + timedelta(hours=48):
         raise ValueError("authorization or Colab allocation time is outside the approved scope")
-    return str(grant["owner_approval"])
+    return binding["approval"]
 
 
 def pending_path(target: Path) -> Path:
@@ -119,6 +101,8 @@ class ResumeParityError(ValueError):
 def resume_differences(
     result: dict[str, Any], reference: dict[str, Any], local: Path, prior: Path, torch: Any
 ) -> dict[str, Any]:
+    from safetensors.torch import load_file  # type: ignore[import-not-found]
+
     differences: dict[str, Any] = {}
     for key in (
         "adapter_fingerprint",
@@ -130,6 +114,18 @@ def resume_differences(
         if result[key] != reference[key]:
             differences[key] = {"reference": reference[key], "resume": result[key]}
     training.unpack(local, prior / "new-final")
+    resumed_adapter = load_file(prior / "new-final/adapter_model.safetensors", device="cpu")
+    reference_adapter = load_file(prior / "reference-final/adapter_model.safetensors", device="cpu")
+    adapter_names = resumed_adapter.keys() | reference_adapter.keys()
+    adapter_mismatches = sorted(
+        name
+        for name in adapter_names
+        if name not in resumed_adapter
+        or name not in reference_adapter
+        or not _same_state(resumed_adapter[name], reference_adapter[name], torch)
+    )
+    if not adapter_names or adapter_mismatches:
+        differences["adapter_tensors"] = adapter_mismatches if adapter_names else "EMPTY_STATE"
     state = torch.load(prior / "new-final/optimizer.pt", map_location="cpu", weights_only=True)
     expected = torch.load(
         prior / "reference-final/optimizer.pt", map_location="cpu", weights_only=True
@@ -137,7 +133,9 @@ def resume_differences(
     differences.update(
         {
             key: "STATE_MISMATCH"
-            for key in state.keys() | expected.keys()
+            for key in state.keys()
+            | expected.keys()
+            | {"optimizer", "scheduler", "scaler", "cpu_rng", "cuda_rng"}
             if key not in state
             or key not in expected
             or not _same_state(state[key], expected[key], torch)
@@ -430,7 +428,8 @@ def run(args: argparse.Namespace) -> None:
         raise ValueError("calibration limits or CPU exposure receipt differ")
     planned = v3.json_object(exposure_path.read_text())
     approved_until = min(
-        timestamp(args.allocated_at) + timedelta(minutes=45), timestamp(grant["expires_at"])
+        plan.timestamp(args.allocated_at) + timedelta(minutes=45),
+        plan.timestamp(grant["expires_at"]),
     )
     deadline = time.monotonic() + (approved_until - now).total_seconds() - 60
     if deadline <= time.monotonic():

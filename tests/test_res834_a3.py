@@ -103,11 +103,12 @@ def test_checkpoint_selection_and_gate_use_distinct_splits() -> None:
 
 def test_calibration_grant_is_bound_to_proposal_head_and_window() -> None:
     now = datetime(2026, 12, 1, 23, 2, tzinfo=UTC)
+    head = "a" * 40
     grant = {
         "schema": "RES834_OWNER_CALIBRATION_GRANT_V1",
         "decision": "APPROVE_CALIBRATION_ONLY",
         "proposal_sha256": "proposal",
-        "head": "head",
+        "head": head,
         "owner_approval": (
             "https://linear.app/alignerr-cmj/issue/RES-834/example"
             "#comment-11111111-1111-1111-1111-111111111111"
@@ -115,19 +116,31 @@ def test_calibration_grant_is_bound_to_proposal_head_and_window() -> None:
         "issued_at": (now - timedelta(minutes=2)).isoformat(),
         "expires_at": (now + timedelta(hours=2)).isoformat(),
     }
-    assert authorize(grant, "proposal", "head", now.isoformat(), now) == grant["owner_approval"]
+    assert authorize(grant, "proposal", head, now.isoformat(), now) == grant["owner_approval"]
     for invalid in ({}, {**grant, "head": "other"}, {**grant, "decision": "PROPOSED"}):
         with pytest.raises(ValueError, match="owner authorization"):
-            authorize(invalid, "proposal", "head", now.isoformat(), now)
+            authorize(invalid, "proposal", head, now.isoformat(), now)
     with pytest.raises(ValueError, match="outside"):
-        authorize(grant, "proposal", "head", now.isoformat(), now + timedelta(days=3))
+        authorize(grant, "proposal", head, now.isoformat(), now + timedelta(days=3))
 
 
 def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     frozen = v3.json_object((plan.SPEC.parent / "exposures-v1.json").read_text())
     epoch = datetime(2026, 12, 1, tzinfo=UTC)
     step2_hash, reference_hash, resume_hash = ("1" * 64, "2" * 64, "3" * 64)
-    binding = {"proposal_sha256": digest(plan.PROPOSAL), "head": "4" * 40}
+    grant = {
+        "schema": "RES834_OWNER_CALIBRATION_GRANT_V1",
+        "decision": "APPROVE_CALIBRATION_ONLY",
+        "proposal_sha256": digest(plan.PROPOSAL),
+        "head": "4" * 40,
+        "owner_approval": (
+            "https://linear.app/alignerr-cmj/issue/RES-834/example"
+            "#comment-11111111-1111-1111-1111-111111111111"
+        ),
+        "issued_at": (epoch - timedelta(minutes=1)).isoformat(),
+        "expires_at": (epoch + timedelta(hours=1)).isoformat(),
+    }
+    binding = plan.calibration_binding(grant, grant["proposal_sha256"], grant["head"])
 
     def at(offset: int) -> str:
         return (epoch + timedelta(seconds=offset)).isoformat()
@@ -212,6 +225,8 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
             cu_per_hour=2,
             session_boundaries=boundaries,
             lifecycle=lifecycle,
+            grant=grant,
+            expected_head=grant["head"],
             evaluation_timings={
                 "m0_zero_dev_generations": {"seconds_per_unit": 2, "fixed_seconds": 20}
             },
@@ -267,6 +282,13 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
         envelope()
     for record in (before, after, lifecycle):
         record["binding"]["proposal_sha256"] = binding["proposal_sha256"]
+    for field in ("head", "approval"):
+        for record in (before, after, lifecycle):
+            del record["binding"][field]
+        with pytest.raises(ValueError, match="approved source head"):
+            envelope()
+        for record in (before, after, lifecycle):
+            record["binding"][field] = binding[field]
     after["reports"]["s-min"]["reference_resume_parity_passed"] = False
     with pytest.raises(ValueError, match="parity"):
         envelope()

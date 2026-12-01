@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tarfile
 from collections.abc import Iterator
 from copy import deepcopy
 from pathlib import Path
@@ -180,6 +181,7 @@ def test_batches_preserve_examples_and_reject_oversized_input(setup_training: An
 def test_post_save_publishes_before_next_update_and_preserves_cpu_parity(
     setup_training: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from safetensors.torch import load_file, save_file  # type: ignore[import-not-found]
     from scripts import res834_a3_calibrate as calibration
 
     base, spec, rows = setup_training
@@ -244,3 +246,23 @@ def test_post_save_publishes_before_next_update_and_preserves_cpu_parity(
         )
         == {}
     )
+    altered = tmp_path / "altered"
+    training.unpack(tmp_path / "resumed/checkpoint.tar", altered)
+    adapter_path = altered / "adapter_model.safetensors"
+    weights = load_file(adapter_path)
+    name = min(weights)
+    weights[name] = weights[name] + 1
+    save_file(weights, adapter_path)
+    altered_tar = tmp_path / "altered.tar"
+    with tarfile.open(altered_tar, "w") as archive:
+        for path in sorted(altered.iterdir()):
+            archive.add(path, arcname=path.name)
+    comparison = tmp_path / "altered-comparison"
+    training.unpack(tmp_path / "full/checkpoint.tar", comparison / "reference-final")
+    assert calibration.resume_differences(
+        resumed,
+        uninterrupted,
+        altered_tar,
+        comparison,
+        torch,
+    ) == {"adapter_tensors": [name]}
