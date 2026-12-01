@@ -1,0 +1,169 @@
+{
+  "schema": "RES833_A2_CORPUS_MANIFEST_V4",
+  "stage": "pilot",
+  "seed": 833,
+  "files": {
+    "train.s-hist.jsonl": {
+      "sha256": "669ef6b7108df24669f93b77a2441d603dd88b3cd34411512d906de529507891",
+      "bytes": 489399,
+      "rows": 192
+    },
+    "train.s-min.jsonl": {
+      "sha256": "1fcb0a8cb06334c0201500d9d191c2ce8b9e7204223de710022fc84ad3c0fbb7",
+      "bytes": 429943,
+      "rows": 192
+    },
+    "train.audit.jsonl": {
+      "sha256": "e6fea6cdc4ad6ead980d39fe5bcb47c1a1b08f02e490beaa8533099547ff2f33",
+      "bytes": 1094267,
+      "rows": 192
+    },
+    "dev.s-hist.jsonl": {
+      "sha256": "49782005fbeb6edc3905548a3fc6b5819865ca39f2235a9360269a3b4c9108ea",
+      "bytes": 371252,
+      "rows": 144
+    },
+    "dev.s-min.jsonl": {
+      "sha256": "967f11256c1697139dfd30ec1a6d9dc942197f2bf8949e8f06ee13c6024c4b44",
+      "bytes": 326484,
+      "rows": 144
+    },
+    "dev.audit.jsonl": {
+      "sha256": "f895d5e0055c9c99aba63f622fe0a5ba4035b9b6f0963b570afd5045bd3aa6a2",
+      "bytes": 832605,
+      "rows": 144
+    },
+    "dev-ood.s-hist.jsonl": {
+      "sha256": "2c7905724079c03e1442aebcc6a8f0a006858a725431f208179d027ed960f6bb",
+      "bytes": 367542,
+      "rows": 144
+    },
+    "dev-ood.s-min.jsonl": {
+      "sha256": "76a38c5bd1a7a07dd4dc7ddb2a5f30d98061ded2ebfab9845afaf33a72423b40",
+      "bytes": 322774,
+      "rows": 144
+    },
+    "dev-ood.audit.jsonl": {
+      "sha256": "227b2b67240603ec097afbe8017aa6fb397292bda38f40ff4dd506c395e0f573",
+      "bytes": 824244,
+      "rows": 144
+    }
+  },
+  "sources": {
+    "docs/research/A2-PREREGISTRATION.md": "81e3f71e025f325877996afca99e44341dd17ad93cf9b8339acd0cfa41c8d215",
+    "experiments/a02/submit-scientific-action-tool-v3.json": "052533f892b89623b908a1500749b08da60d02b594f5f2d7de71c50a5050227f",
+    "experiments/a02/system-action-development-v3.txt": "8b048c29ad533b64c0df4a557c9ffad70c129db7ae9352648af601ea07e02e6b",
+    "formal/BindingCheck.lean": "63f9d73cb62ff2b1fc9b303df0f6cd07a6bf9b32f69a0a310afceeb91de7aa48",
+    "formal/DynamisLM.lean": "0599beff2b5b9d025099db70781ded70d0401f075a64f75fa02af55b5239f7e7",
+    "formal/DynamisLM/ObservationBinding.lean": "43a5fcc8a4bc41747011d335ed5635ea2694039bb707c287ef873af146df0966",
+    "formal/DynamisLM/OperationProjection.lean": "af74b3972a14efe0b5a201f19ba4f007852994441c2d132d70a1af7983ae041f",
+    "formal/OperationCheck.lean": "47c5800dfad61a3d6638f2db12994f2a7f8045974fb469cc3c5fef6c5a197f5e",
+    "formal/lakefile.toml": "3ae59ae32a37f970bf3ccb16af973e36e5721569c8f5baa69e7ff7a713fef5a4",
+    "formal/lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
+    "formal/res833_operation_conformance.py": "1cc1328f7559e7fa3d3a1b1caad088a06e75fbca56d8dde9c90983f9a5ec8096",
+    "scripts/a02_v3_contract.py": "d0351fcfb30e7ae253ae80f8c939931b0223f1e232e1bb897c97eb9e5376d8c0",
+    "scripts/a03_scientific_admission.py": "2334065fc52b1075b0aa82beaf21063a1b2bf1957d88165c92e2dfa806920c76",
+    "scripts/a03_token_decoder.py": "cbbd93665f59ff0f44e447acd5e3b29b244fdec0a1060f0388a9aa17d141d5fa",
+    "scripts/research_ask.py": "9d8acb9459ba747ff9f7608ec66b20842357ba8c89e068524928b2bd65d734ee",
+    "scripts/research_scenarios.py": "d299aa71f361067e5022bb76d15735a2bf1cb8e58bc9065a6bf5a0fdc9d72207",
+    "scripts/res833_a2_audit.py": "247e06123844f7039ab19818ff3e83ca7817560a076bed7d3e1d6e757a446d7e",
+    "scripts/res833_a2_build.py": "e15a9af0fc48e6aa52ca97028108d5a1926d7e7281ae6610882cb86410906b08",
+    "scripts/res833_a2_dataset.py": "d77847ded9d431e01466905deb0ac586e42a504d23cdea1b0af04e79b8153259",
+    "scripts/res833_a2_overlap.py": "1efe3c05c6bd010503daa6bda83fcd8874d13023405005c53d28e3d2d2d9b7d1",
+    "scripts/res833_a2_scenarios.py": "08a3348e08cfe0a982c8241698370f9f7f4c5cdbde165231b76c910a822c88ff",
+    "scripts/res833_operation_projection.py": "51fb14cbb25e9fb5d3f192f96356f24b283f829a468ae87cbf85317c0b548aad",
+    "uv.lock": "9fc27c03d239a42ce6f0e411cbb9b4e210163139fd7c5b53f3f48fdddfc4eb50"
+  },
+  "tokenizer": {
+    "revision": "a07cc9a04f16550a088caea529712d1d335b0ac1",
+    "files": {
+      "chat_template.jinja": "3e0e275a527f249670056e0078e474eadbdd007c134b4fdfae5a7b3089702814",
+      "special_tokens_map.json": "12403efb970f069ba62ddf3b66166a27254be4a198166b61ad1ee604bd3a4515",
+      "tokenizer.json": "7b6a500b662a34eb3f0374db856ba4ad7de4c81040571d78dc0d357238930005",
+      "tokenizer_config.json": "59a64b39f05ee0acf7479bbccf99a44d9e481c1a4a494eb03838ae3c35eb29be"
+    }
+  },
+  "s_min_tool": {
+    "name": "submit_scientific_action_v3",
+    "description": "Submit one closed scientific-action proposal for trusted Python authorization. This tool does not authorize or calculate.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "analysis_class": {
+          "type": "string",
+          "enum": [
+            "SCALAR_ABSOLUTE_CHANGE",
+            "SCALAR_RELATIVE_CHANGE",
+            "SCALAR_LOG_CHANGE",
+            "BASELINE_REFERENCE_WINDOW_DEVIATION",
+            "RELIABILITY_RANDOM_ERROR_COMPARISON",
+            "METHOD_AGREEMENT_SUMMARY",
+            "WITHIN_ATHLETE_ASSOCIATION",
+            "BETWEEN_ATHLETE_ASSOCIATION",
+            "REPEATED_MEASURES_ANALYSIS",
+            "MIXED_EFFECTS_ANALYSIS",
+            "CROSS_TEST_ASSOCIATION",
+            "NONE"
+          ],
+          "description": "The analysis the user requests, or NONE if no single listed analysis class fits the objective."
+        },
+        "observation_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "pattern": "^observation-[1-9][0-9]*$"
+          },
+          "description": "Ids of the request observations the analysis uses."
+        },
+        "target_claims": {
+          "type": "object",
+          "properties": {
+            "measurement": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "OBSERVED_VALUE",
+                  "NUMERICAL_CHANGE",
+                  "COMPARABLE_CHANGE",
+                  "CHANGE_RELATIVE_TO_MEASUREMENT_ERROR",
+                  "PRACTICAL_OR_DECISION_MEANINGFULNESS"
+                ]
+              }
+            },
+            "relationship": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "OBSERVATION",
+                  "DESCRIPTIVE_CHANGE",
+                  "ASSOCIATION",
+                  "TEMPORAL_ASSOCIATION",
+                  "MECHANISTIC_HYPOTHESIS",
+                  "CAUSAL_EVIDENCE"
+                ]
+              }
+            }
+          },
+          "required": [
+            "measurement",
+            "relationship"
+          ],
+          "additionalProperties": false,
+          "description": "Only the claim levels the user explicitly requests. Do not add lower levels a requested level presupposes."
+        }
+      },
+      "required": [
+        "analysis_class",
+        "observation_ids",
+        "target_claims"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

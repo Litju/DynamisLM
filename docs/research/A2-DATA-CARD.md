@@ -11,6 +11,17 @@ Each row contains a system, user and assistant turn. The user turn comes from th
 
 Each split pairs both target versions by example ID. Counts describe underlying requests, with one target per request in each variant. The corpus manifest provides the seed, content hashes, tokenizer pin and exact file counts.
 
+From the repository root, with the pinned tokenizer files in `/mnt/e/DynamisLM-A0/a01/tokenizer`:
+
+```bash
+uv sync --frozen --group tokenizer-check
+uv run --no-sync python -m scripts.res833_a2_build pilot /tmp/res833-pilot-v4
+uv run --no-sync python -m scripts.res833_a2_build full /tmp/res833-full-v4
+uv run --no-sync python -m scripts.res833_a2_audit /tmp/res833-full-v4/*.audit.jsonl
+```
+
+Use new output directories for regeneration. The full build checks the committed pilot qualification receipt and source hashes before generation.
+
 ## Provenance and rights
 
 All scenarios, values and language are synthetic and repository-generated. They are scoped to the fictional qualified population modeled by the source constructors. A0.2, A1 and permitted RES-774 material are used only in the overlap audit. The A5 evaluation cohort is separately authored.

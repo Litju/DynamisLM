@@ -1,0 +1,538 @@
+{
+  "examples": [
+    {
+      "example_id": "res833-train-833-000192",
+      "s_hist": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-5"
+        ],
+        "operation": "dynamislm:registered-operation:longitudinal-absolute-change-v1@1.0.0",
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE"
+          ],
+          "relationship": []
+        }
+      },
+      "s_min": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-5"
+        ],
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE"
+          ],
+          "relationship": []
+        }
+      },
+      "user": {
+        "observations": [
+          {
+            "date": "2027-04-29T09:55:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-1",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.3082
+          },
+          {
+            "date": "2027-04-30T09:56:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-2",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.4374
+          },
+          {
+            "date": "2027-05-01T09:57:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-3",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.4878
+          },
+          {
+            "date": "2027-05-02T09:58:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-4",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.4177
+          },
+          {
+            "date": "2027-05-03T09:59:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-5",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.4185
+          }
+        ],
+        "question": "How much did countermovement jump height change from the earliest to the latest reading?",
+        "requested_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      }
+    },
+    {
+      "example_id": "res833-train-833-000193",
+      "s_hist": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-4"
+        ],
+        "operation": "dynamislm:registered-operation:longitudinal-absolute-change-v1@1.0.0",
+        "target_claims": {
+          "measurement": [],
+          "relationship": [
+            "DESCRIPTIVE_CHANGE"
+          ]
+        }
+      },
+      "s_min": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-4"
+        ],
+        "target_claims": {
+          "measurement": [],
+          "relationship": [
+            "DESCRIPTIVE_CHANGE"
+          ]
+        }
+      },
+      "user": {
+        "observations": [
+          {
+            "date": "2027-12-17T09:35:00+00:00",
+            "device": "syn:device:gates@4",
+            "id": "observation-1",
+            "measurement": "syn:metric:sprint-time@4",
+            "protocol": "syn:protocol:sprint@4",
+            "unit": "s",
+            "value": 1.6038
+          },
+          {
+            "date": "2027-12-18T09:36:00+00:00",
+            "device": "syn:device:gates@4",
+            "id": "observation-2",
+            "measurement": "syn:metric:sprint-time@4",
+            "protocol": "syn:protocol:sprint@4",
+            "unit": "s",
+            "value": 1.6377
+          },
+          {
+            "date": "2027-12-19T09:37:00+00:00",
+            "device": "syn:device:gates@4",
+            "id": "observation-3",
+            "measurement": "syn:metric:sprint-time@4",
+            "protocol": "syn:protocol:sprint@4",
+            "unit": "s",
+            "value": 1.8072
+          },
+          {
+            "date": "2027-12-20T09:38:00+00:00",
+            "device": "syn:device:gates@4",
+            "id": "observation-4",
+            "measurement": "syn:metric:sprint-time@4",
+            "protocol": "syn:protocol:sprint@4",
+            "unit": "s",
+            "value": 1.7095
+          }
+        ],
+        "question": "Select earliest/latest and describe direction only; do not state size or magnitude. For 10 m sprint time.",
+        "requested_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      }
+    },
+    {
+      "example_id": "res833-train-833-000194",
+      "s_hist": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-4"
+        ],
+        "operation": "dynamislm:registered-operation:longitudinal-absolute-change-v1@1.0.0",
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE"
+          ],
+          "relationship": [
+            "DESCRIPTIVE_CHANGE"
+          ]
+        }
+      },
+      "s_min": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-4"
+        ],
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE"
+          ],
+          "relationship": [
+            "DESCRIPTIVE_CHANGE"
+          ]
+        }
+      },
+      "user": {
+        "observations": [
+          {
+            "date": "2027-01-14T09:53:00+00:00",
+            "device": "syn:device:cell@4",
+            "id": "observation-1",
+            "measurement": "syn:metric:peak-force@4",
+            "protocol": "syn:protocol:pull@4",
+            "unit": "N",
+            "value": 2596.28
+          },
+          {
+            "date": "2027-01-15T09:54:00+00:00",
+            "device": "syn:device:cell@4",
+            "id": "observation-2",
+            "measurement": "syn:metric:peak-force@4",
+            "protocol": "syn:protocol:pull@4",
+            "unit": "N",
+            "value": 3089.16
+          },
+          {
+            "date": "2027-01-16T09:55:00+00:00",
+            "device": "syn:device:cell@4",
+            "id": "observation-3",
+            "measurement": "syn:metric:peak-force@4",
+            "protocol": "syn:protocol:pull@4",
+            "unit": "N",
+            "value": 2994.99
+          },
+          {
+            "date": "2027-01-17T09:56:00+00:00",
+            "device": "syn:device:cell@4",
+            "id": "observation-4",
+            "measurement": "syn:metric:peak-force@4",
+            "protocol": "syn:protocol:pull@4",
+            "unit": "N",
+            "value": 2124.93
+          }
+        ],
+        "question": "How much did isometric pull peak force change from the earliest to the latest reading? Describe the direction, too.",
+        "requested_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      }
+    },
+    {
+      "example_id": "res833-train-833-000195",
+      "s_hist": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-2"
+        ],
+        "operation": "dynamislm:registered-operation:longitudinal-absolute-change-v1@1.0.0",
+        "target_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      },
+      "s_min": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-2"
+        ],
+        "target_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      },
+      "user": {
+        "observations": [
+          {
+            "date": "2027-05-17T09:31:00+00:00",
+            "device": "syn:device:tape@4",
+            "id": "observation-1",
+            "measurement": "syn:metric:throw-distance@4",
+            "protocol": null,
+            "unit": "m",
+            "value": 9.7538
+          },
+          {
+            "date": "2027-05-18T09:32:00+00:00",
+            "device": "syn:device:tape@4",
+            "id": "observation-2",
+            "measurement": "syn:metric:throw-distance@4",
+            "protocol": null,
+            "unit": "m",
+            "value": 5.3316
+          }
+        ],
+        "question": "Select endpoints for absolute change, with no extra claim. For medicine-ball throw distance.",
+        "requested_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      }
+    },
+    {
+      "example_id": "res833-train-833-000196",
+      "s_hist": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-2"
+        ],
+        "operation": "dynamislm:registered-operation:longitudinal-absolute-change-v1@1.0.0",
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE"
+          ],
+          "relationship": [
+            "CAUSAL_EVIDENCE"
+          ]
+        }
+      },
+      "s_min": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-2"
+        ],
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE"
+          ],
+          "relationship": [
+            "CAUSAL_EVIDENCE"
+          ]
+        }
+      },
+      "user": {
+        "observations": [
+          {
+            "date": "2027-06-21T09:32:00+00:00",
+            "device": "syn:device:gauge@4",
+            "id": "observation-1",
+            "measurement": "syn:metric:ankle-angle@4",
+            "protocol": null,
+            "unit": "deg",
+            "value": 30.31
+          },
+          {
+            "date": "2027-06-22T09:33:00+00:00",
+            "device": "syn:device:gauge@4",
+            "id": "observation-2",
+            "measurement": "syn:metric:ankle-angle@4",
+            "protocol": null,
+            "unit": "deg",
+            "value": 46.62
+          }
+        ],
+        "question": "Calculate the numerical change using just the two endpoints. Could training have caused that difference? For ankle dorsiflexion angle.",
+        "requested_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      }
+    },
+    {
+      "example_id": "res833-train-833-000197",
+      "s_hist": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-2"
+        ],
+        "operation": "dynamislm:registered-operation:longitudinal-absolute-change-v1@1.0.0",
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE",
+            "PRACTICAL_OR_DECISION_MEANINGFULNESS"
+          ],
+          "relationship": []
+        }
+      },
+      "s_min": {
+        "analysis_class": "SCALAR_ABSOLUTE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-2"
+        ],
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE",
+            "PRACTICAL_OR_DECISION_MEANINGFULNESS"
+          ],
+          "relationship": []
+        }
+      },
+      "user": {
+        "observations": [
+          {
+            "date": "2027-06-05T09:10:00+00:00",
+            "device": "syn:device:scale@4",
+            "id": "observation-1",
+            "measurement": "syn:metric:body-mass@4",
+            "protocol": "syn:protocol:weigh@4",
+            "unit": "kg",
+            "value": 81.5
+          },
+          {
+            "date": "2027-06-06T09:11:00+00:00",
+            "device": "syn:device:scale@4",
+            "id": "observation-2",
+            "measurement": "syn:metric:body-mass@4",
+            "protocol": "syn:protocol:weigh@4",
+            "unit": "kg",
+            "value": 92.59
+          }
+        ],
+        "question": "Report the numerical change and assess its practical importance. For body mass.",
+        "requested_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      }
+    },
+    {
+      "example_id": "res833-train-833-000198",
+      "s_hist": {
+        "analysis_class": "NONE",
+        "observation_ids": [],
+        "operation": "NONE",
+        "target_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      },
+      "s_min": {
+        "analysis_class": "NONE",
+        "observation_ids": [],
+        "target_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      },
+      "user": {
+        "observations": [
+          {
+            "date": "2027-04-01T09:20:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-1",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.3044
+          }
+        ],
+        "question": "If fewer than two comparable readings are shown, do not report a comparison. For countermovement jump height.",
+        "requested_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      }
+    },
+    {
+      "example_id": "res833-train-833-000199",
+      "s_hist": {
+        "analysis_class": "SCALAR_RELATIVE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-5"
+        ],
+        "operation": "NONE",
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE"
+          ],
+          "relationship": []
+        }
+      },
+      "s_min": {
+        "analysis_class": "SCALAR_RELATIVE_CHANGE",
+        "observation_ids": [
+          "observation-1",
+          "observation-5"
+        ],
+        "target_claims": {
+          "measurement": [
+            "NUMERICAL_CHANGE"
+          ],
+          "relationship": []
+        }
+      },
+      "user": {
+        "observations": [
+          {
+            "date": "2027-08-28T09:14:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-1",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.4233
+          },
+          {
+            "date": "2027-08-29T09:15:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-2",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.3926
+          },
+          {
+            "date": "2027-08-30T09:16:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-3",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.3106
+          },
+          {
+            "date": "2027-08-31T09:17:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-4",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.3771
+          },
+          {
+            "date": "2027-09-01T09:18:00+00:00",
+            "device": "syn:device:plate@4",
+            "id": "observation-5",
+            "measurement": "syn:metric:jump-height@4",
+            "protocol": "syn:protocol:cmj@4",
+            "unit": "m",
+            "value": 0.5774
+          }
+        ],
+        "question": "Calculate the relative percentage change from the earliest to latest reading. For countermovement jump height.",
+        "requested_claims": {
+          "measurement": [],
+          "relationship": []
+        }
+      }
+    }
+  ],
+  "schema": "RES833_A2_SYNTHETIC_SAMPLE_V4"
+}

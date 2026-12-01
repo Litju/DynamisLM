@@ -1,0 +1,45 @@
+{
+  "checks": {
+    "formal": true,
+    "paired_shortcuts": true,
+    "renderer": true,
+    "scientific": true,
+    "splits": true
+  },
+  "disposition": "PASS",
+  "evidence": {
+    "pilot-manifest-v4.json": "f84f93a95fcb2722ddb58973c1c1862121ba21c008027b1d24c5eaf64a1dce74",
+    "pilot-metrics-v4.json": "1f4da179d0dd66a4538a7f89ca5570ed2b392f9e6353179d10a838f0b37fdef5",
+    "pilot-scientific-review-v4.json": "6f591269ffe442aad39dda8d42bae60bdb2ea214a1047518bd17d5ebb9f32723",
+    "sample-v4.json": "8fb02e9cad9c670b0024341079adc7a0d8b1c25b97511b51d72fa5287313416e"
+  },
+  "schema": "RES833_A2_PILOT_QUALIFICATION_V4",
+  "scientific_reviewers": 2,
+  "scientific_rows_reviewed": 39,
+  "sources": {
+    "docs/research/A2-PREREGISTRATION.md": "81e3f71e025f325877996afca99e44341dd17ad93cf9b8339acd0cfa41c8d215",
+    "experiments/a02/submit-scientific-action-tool-v3.json": "052533f892b89623b908a1500749b08da60d02b594f5f2d7de71c50a5050227f",
+    "experiments/a02/system-action-development-v3.txt": "8b048c29ad533b64c0df4a557c9ffad70c129db7ae9352648af601ea07e02e6b",
+    "formal/BindingCheck.lean": "63f9d73cb62ff2b1fc9b303df0f6cd07a6bf9b32f69a0a310afceeb91de7aa48",
+    "formal/DynamisLM.lean": "0599beff2b5b9d025099db70781ded70d0401f075a64f75fa02af55b5239f7e7",
+    "formal/DynamisLM/ObservationBinding.lean": "43a5fcc8a4bc41747011d335ed5635ea2694039bb707c287ef873af146df0966",
+    "formal/DynamisLM/OperationProjection.lean": "af74b3972a14efe0b5a201f19ba4f007852994441c2d132d70a1af7983ae041f",
+    "formal/OperationCheck.lean": "47c5800dfad61a3d6638f2db12994f2a7f8045974fb469cc3c5fef6c5a197f5e",
+    "formal/lakefile.toml": "3ae59ae32a37f970bf3ccb16af973e36e5721569c8f5baa69e7ff7a713fef5a4",
+    "formal/lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
+    "formal/res833_operation_conformance.py": "1cc1328f7559e7fa3d3a1b1caad088a06e75fbca56d8dde9c90983f9a5ec8096",
+    "scripts/a02_v3_contract.py": "d0351fcfb30e7ae253ae80f8c939931b0223f1e232e1bb897c97eb9e5376d8c0",
+    "scripts/a03_scientific_admission.py": "2334065fc52b1075b0aa82beaf21063a1b2bf1957d88165c92e2dfa806920c76",
+    "scripts/a03_token_decoder.py": "cbbd93665f59ff0f44e447acd5e3b29b244fdec0a1060f0388a9aa17d141d5fa",
+    "scripts/res833_a2_audit.py": "247e06123844f7039ab19818ff3e83ca7817560a076bed7d3e1d6e757a446d7e",
+    "scripts/res833_a2_build.py": "e15a9af0fc48e6aa52ca97028108d5a1926d7e7281ae6610882cb86410906b08",
+    "scripts/res833_a2_dataset.py": "d77847ded9d431e01466905deb0ac586e42a504d23cdea1b0af04e79b8153259",
+    "scripts/res833_a2_overlap.py": "1efe3c05c6bd010503daa6bda83fcd8874d13023405005c53d28e3d2d2d9b7d1",
+    "scripts/res833_a2_scenarios.py": "08a3348e08cfe0a982c8241698370f9f7f4c5cdbde165231b76c910a822c88ff",
+    "scripts/res833_operation_projection.py": "51fb14cbb25e9fb5d3f192f96356f24b283f829a468ae87cbf85317c0b548aad",
+    "scripts/research_ask.py": "9d8acb9459ba747ff9f7608ec66b20842357ba8c89e068524928b2bd65d734ee",
+    "scripts/research_scenarios.py": "d299aa71f361067e5022bb76d15735a2bf1cb8e58bc9065a6bf5a0fdc9d72207",
+    "uv.lock": "9fc27c03d239a42ce6f0e411cbb9b4e210163139fd7c5b53f3f48fdddfc4eb50"
+  },
+  "unresolved": []
+}
