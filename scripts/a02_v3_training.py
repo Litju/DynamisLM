@@ -283,6 +283,8 @@ def fit(
     emit: Callable[[dict[str, Any]], None],
     resumed: Path | None = None,
     stop_at: int | None = None,
+    post_save: Callable[[Path, int, float], None] | None = None,
+    on_restore: Callable[[float], None] | None = None,
 ) -> dict[str, Any]:
     """Train at complete optimizer-step boundaries; serialize optimizer and RNG for exact resume."""
     import torch
@@ -335,7 +337,16 @@ def fit(
         "completed": False,
         "step_bound_seconds": spec["first_step_bound_seconds"],
     }
+
+    def save_checkpoint(metadata: dict[str, Any]) -> dict[str, Any]:
+        started = time.monotonic() if post_save is not None else 0.0
+        saved = save(model, optimizer, scheduler, scaler, root, metadata)
+        if post_save is not None:
+            post_save(root / "checkpoint.tar", saved["next_step"], time.monotonic() - started)
+        return saved
+
     if resumed is not None:
+        started = time.monotonic() if on_restore is not None else 0.0
         old = json.loads((resumed / "metadata.json").read_bytes())
         for key in (
             "schema",
@@ -364,8 +375,10 @@ def fit(
         if state["cuda_rng"] is not None:
             torch.cuda.set_rng_state(state["cuda_rng"])
         meta = old
+        if on_restore is not None:
+            on_restore(time.monotonic() - started)
     else:
-        meta = save(model, optimizer, scheduler, scaler, root, meta)
+        meta = save_checkpoint(meta)
     first_step = meta["next_step"]
     if first_step > limit:
         raise ValueError("restored checkpoint is past the requested stop cursor")
@@ -420,8 +433,8 @@ def fit(
             }
         )
         if meta["completed"] or meta["next_step"] % spec["checkpoint_interval_steps"] == 0:
-            meta = save(model, optimizer, scheduler, scaler, root, meta)
-    meta = save(model, optimizer, scheduler, scaler, root, meta)
+            meta = save_checkpoint(meta)
+    meta = save_checkpoint(meta)
     if meta["completed"] and meta["adapter_fingerprint"] == meta["initial_adapter_fingerprint"]:
         raise ValueError("completed training produced no changed adapter weights")
     return {

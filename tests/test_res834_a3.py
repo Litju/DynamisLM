@@ -1,13 +1,21 @@
 from __future__ import annotations
 
+import sys
+from argparse import Namespace
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from scripts import a02_v3_contract as v3
+from scripts import a02_v3_precision as precision
+from scripts import a02_v3_training as training
+from scripts import res834_a3_calibrate as calibration
 from scripts import res834_a3_data as data
 from scripts import res834_a3_evaluate as evaluate
 from scripts import res834_a3_plan as plan
+from scripts.a03_model_core import MIN_FREE_VRAM, digest
 from scripts.res833_a2_scenarios import Reading, build_scenario
 from scripts.res834_a3_calibrate import authorize
 from scripts.research_ask import prepare_request
@@ -154,3 +162,109 @@ def test_envelope_requires_measured_parity_and_uses_exposure() -> None:
     after["reports"]["s-min"]["reference_resume_parity_passed"] = False
     with pytest.raises(ValueError, match="parity"):
         plan.measured_envelope(before, after, frozen, cu_per_hour=2, sessions_per_arm=1)
+
+
+def test_cursor_two_is_durable_before_update_three(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    args = Namespace(
+        scratch=tmp_path / "scratch", drive=tmp_path, dataset=None, snapshot=None, phase="reference"
+    )
+    args.scratch.mkdir()
+    row = training.TokenExample([1, 2], 1, "synthetic")
+    schedule = [{"input_tokens": 1, "target_tokens": 1, "examples": 1}] * 4
+    planned = {
+        "schedules": {
+            "s-hist:100": {
+                "tokens_sha256": v3.sha256(v3.canonical([[row.id, row.start, row.ids]]).encode()),
+                "first_four_steps": schedule,
+                "totals": plan.exposure(schedule),
+            }
+        }
+    }
+    monkeypatch.setattr(data, "examples", lambda *_: ([row], []))
+    monkeypatch.setattr(plan, "schedule", lambda *_: schedule)
+    monkeypatch.setattr(precision, "load_model", lambda *_: None)
+    monkeypatch.setattr(training, "attach", lambda *_: None)
+    torch = SimpleNamespace(
+        manual_seed=lambda _: None,
+        cuda=SimpleNamespace(reset_peak_memory_stats=lambda: None, manual_seed_all=lambda _: None),
+    )
+
+    def interrupted_fit(*pos: Any, **kwargs: Any) -> Any:
+        archive = pos[3] / "checkpoint.tar"
+        archive.write_bytes(b"synthetic cursor 2")
+        kwargs["post_save"](archive, 2, 0.1)
+        assert (tmp_path / "s-hist-step2.tar").read_bytes() == archive.read_bytes()
+        raise FloatingPointError("injected update 3 failure")
+
+    monkeypatch.setattr(training, "fit", interrupted_fit)
+    report: dict[str, Any] = {"step_events": [], "drive_events": [], "serialization_events": []}
+    with pytest.raises(FloatingPointError, match="update 3"):
+        calibration.run_schema(args, "s-hist", report, None, planned, None, torch, {}, float("inf"))
+    assert report["resume_checkpoint_sha256"] == digest(tmp_path / "s-hist-step2.tar")
+    assert '"phase":"DRIVE_VERIFIED"' in (tmp_path / "reference-steps.jsonl").read_text()
+
+
+def test_failed_parity_preserves_both_archives_and_prior_schema(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    args = Namespace(scratch=tmp_path / "scratch", drive=tmp_path, snapshot=None, phase="resume")
+    receipt: dict[str, Any] = {"binding": {"head": "tested"}, "reports": {}, "phase": "resume"}
+    reference = tmp_path / "s-min-reference-final.tar"
+    reference.write_bytes(b"synthetic reference")
+    reference_hash = digest(reference)
+    previous = {"reports": {"s-min": {"final_checkpoint_sha256": reference_hash}}}
+    torch = SimpleNamespace(
+        version=SimpleNamespace(cuda="13.0"),
+        use_deterministic_algorithms=lambda _: None,
+        cuda=SimpleNamespace(
+            device_count=lambda: 1,
+            get_device_name=lambda _: "T4",
+            mem_get_info=lambda _: (MIN_FREE_VRAM, 0),
+            get_device_capability=lambda _: (7, 5),
+            get_device_properties=lambda _: SimpleNamespace(total_memory=1),
+            empty_cache=lambda: None,
+        ),
+    )
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setattr(precision, "configure", lambda _: None)
+    monkeypatch.setattr(calibration, "verify_files", lambda *_: None)
+    monkeypatch.setattr(calibration, "require_file_inventory", lambda *_: None)
+    monkeypatch.setattr(calibration, "load_pinned_tokenizer", lambda _: None)
+    monkeypatch.setattr(training, "unpack", lambda *_: None)
+
+    def differences(*pos: Any) -> dict[str, Any]:
+        assert pos[2].read_bytes() == b"synthetic divergence"
+        return {"optimizer": "STATE_MISMATCH"}
+
+    monkeypatch.setattr(calibration, "resume_differences", differences)
+
+    def run_schema(args: Any, schema: str, report: dict[str, Any], *rest: Any) -> None:
+        if schema == "s-min":
+            args.scratch.joinpath("checkpoint.tar").write_bytes(b"synthetic divergence")
+            report["next_step"] = 4
+            calibration.finish_schema(
+                schema, args.phase, tmp_path, args.scratch, report, previous, torch
+            )
+
+    monkeypatch.setattr(calibration, "run_schema", run_schema)
+    with pytest.raises(calibration.ResumeParityError):
+        calibration.persist_phase(args, receipt, previous, {}, {"training_runtime": {}}, 1)
+    assert not (tmp_path / "resume.json").exists()
+    assert reference.read_bytes() == b"synthetic reference"
+    completed = v3.json_object((tmp_path / "resume-s-hist.json").read_text())
+    assert completed["status"] == "COMPLETED"
+    failed = v3.json_object((tmp_path / "resume.failed.json").read_text())
+    assert failed["status"] == "FAILED"
+    assert failed["failure"] == "RESUME_PARITY_MISMATCH"
+    report = failed["reports"]["s-min"]
+    assert report["status"] == "FAILED"
+    assert report["reference_resume_parity_passed"] is False
+    assert report["resume_differences"] == {"optimizer": "STATE_MISMATCH"}
+    assert report["reference_checkpoint_sha256"] == reference_hash
+    divergent = tmp_path / "s-min-resume-final.tar"
+    assert report["final_checkpoint_sha256"] == digest(divergent)
+    with pytest.raises(FileExistsError):
+        calibration.publish(reference, divergent)
+    assert divergent.read_bytes() == b"synthetic divergence"

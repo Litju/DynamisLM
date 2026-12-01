@@ -58,15 +58,31 @@ def authorize(
     return str(grant["owner_approval"])
 
 
-def publish(source: Path, target: Path) -> str:
+def publish(source: Path, target: Path) -> dict[str, Any]:
+    started = time.monotonic()
     expected = digest(source)
     with source.open("rb") as src, target.open("xb") as dest:
         shutil.copyfileobj(src, dest)
         dest.flush()
         os.fsync(dest.fileno())
+    written = time.monotonic()
     if digest(target) != expected:
         raise ValueError("Drive checkpoint readback differs")
-    return expected
+    return {
+        "sha256": expected,
+        "write_seconds": written - started,
+        "readback_seconds": time.monotonic() - written,
+    }
+
+
+def write_receipt(path: Path, receipt: dict[str, Any]) -> None:
+    payload = (v3.canonical(receipt) + "\n").encode()
+    with path.open("xb") as stream:
+        stream.write(payload)
+        stream.flush()
+        os.fsync(stream.fileno())
+    if path.read_bytes() != payload:
+        raise ValueError("Drive receipt readback differs")
 
 
 def _same_state(a: Any, b: Any, torch: Any) -> bool:
@@ -81,9 +97,14 @@ def _same_state(a: Any, b: Any, torch: Any) -> bool:
     return bool(a == b)
 
 
-def _verify_resume(
+class ResumeParityError(ValueError):
+    pass
+
+
+def resume_differences(
     result: dict[str, Any], reference: dict[str, Any], local: Path, prior: Path, torch: Any
-) -> None:
+) -> dict[str, Any]:
+    differences: dict[str, Any] = {}
     for key in (
         "adapter_fingerprint",
         "loss_sum",
@@ -92,14 +113,257 @@ def _verify_resume(
         "next_step",
     ):
         if result[key] != reference[key]:
-            raise ValueError(f"resumed execution disagrees with the reference: {key}")
+            differences[key] = {"reference": reference[key], "resume": result[key]}
     training.unpack(local, prior / "new-final")
     state = torch.load(prior / "new-final/optimizer.pt", map_location="cpu", weights_only=True)
     expected = torch.load(
         prior / "reference-final/optimizer.pt", map_location="cpu", weights_only=True
     )
-    if not _same_state(state, expected, torch):
-        raise ValueError("post-resume optimizer, scheduler, scaler or RNG state differs")
+    differences.update(
+        {
+            key: "STATE_MISMATCH"
+            for key in state.keys() | expected.keys()
+            if key not in state
+            or key not in expected
+            or not _same_state(state[key], expected[key], torch)
+        }
+    )
+    return differences
+
+
+def finish_schema(
+    schema: str,
+    phase: str,
+    drive: Path,
+    root: Path,
+    report: dict[str, Any],
+    previous: dict[str, Any] | None,
+    torch: Any,
+) -> None:
+    local = root / "checkpoint.tar"
+    target = drive / f"{schema}-{phase}-final.tar"
+    event = publish(local, target)
+    report["drive_events"].append({"cursor": report["next_step"], "file": target.name, **event})
+    report["final_checkpoint_sha256"] = event["sha256"]
+    if previous is not None:
+        reference = previous["reports"][schema]
+        archive = drive / f"{schema}-reference-final.tar"
+        report["reference_checkpoint_sha256"] = digest(archive)
+        if report["reference_checkpoint_sha256"] != reference["final_checkpoint_sha256"]:
+            raise ValueError("persistent reference checkpoint digest differs")
+        training.unpack(archive, root / "reference-final")
+        differences = resume_differences(report, reference, target, root, torch)
+        report["resume_differences"] = differences
+        report["reference_resume_parity_passed"] = not differences
+        if differences:
+            raise ResumeParityError("post-resume training state differs")
+    elif "resume_checkpoint_sha256" not in report:
+        raise ValueError("step two persistence was not verified")
+
+
+def run_schema(
+    args: argparse.Namespace,
+    schema: str,
+    report: dict[str, Any],
+    previous: dict[str, Any] | None,
+    planned: dict[str, Any],
+    tokenizer: Any,
+    torch: Any,
+    binding: dict[str, str],
+    deadline: float,
+) -> None:
+    if deadline <= time.monotonic():
+        raise TimeoutError("calibration wall-clock cap reached")
+    root = args.scratch / schema
+    root.mkdir()
+    started = time.monotonic()
+    rows, _ = data.examples(args.dataset, tokenizer, schema)
+    spec = plan.fit_spec(schema, 100, calibration=True)
+    schedule = plan.schedule(rows, spec)
+    frozen = planned["schedules"][f"{schema}:100"]
+    tokens = v3.sha256(v3.canonical([[e.id, e.start, e.ids] for e in rows]).encode())
+    if (
+        tokens != frozen["tokens_sha256"]
+        or schedule[:4] != frozen["first_four_steps"]
+        or plan.exposure(schedule) != frozen["totals"]
+    ):
+        raise ValueError("calibration input or optimizer plan differs from CPU qualification")
+    report["dataset_seconds"] = time.monotonic() - started
+    restored = None
+    if previous is not None:
+        started = time.monotonic()
+        prior_archive = args.drive / f"{schema}-step2.tar"
+        if digest(prior_archive) != previous["reports"][schema]["resume_checkpoint_sha256"]:
+            raise ValueError("persistent resume checkpoint digest differs")
+        restored = root / "restored"
+        training.unpack(prior_archive, restored)
+        if v3.json_object((restored / "metadata.json").read_text())["next_step"] != 2:
+            raise ValueError("persistent resume cursor differs")
+        report["checkpoint_read_seconds"] = time.monotonic() - started
+    torch.cuda.reset_peak_memory_stats()
+    torch.manual_seed(spec["adaptation"]["optimizer"]["seed"])
+    torch.cuda.manual_seed_all(spec["adaptation"]["optimizer"]["seed"])
+    started = time.monotonic()
+    base = precision.load_model(args.snapshot, spec["base_precision"])
+    report["model_load_seconds"] = time.monotonic() - started
+    started = time.monotonic()
+    model = training.attach(base, spec, restored)
+    report["adapter_attach_seconds"] = time.monotonic() - started
+
+    def progress(event: dict[str, Any]) -> None:
+        with (args.drive / f"{args.phase}-steps.jsonl").open("a") as stream:
+            stream.write(v3.canonical({"schema": schema, **event}) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+
+    def emit(event: dict[str, Any]) -> None:
+        report["step_events"].append(event)
+        progress(event)
+
+    def saved(archive: Path, cursor: int, seconds: float) -> None:
+        event = {"cursor": cursor, "seconds": seconds}
+        report["serialization_events"].append(event)
+        progress({"phase": "SERIALIZED", **event})
+        if previous is None and cursor == 2 and "resume_checkpoint_sha256" not in report:
+            target = args.drive / f"{schema}-step2.tar"
+            event = {"cursor": cursor, "file": target.name, **publish(archive, target)}
+            report["resume_checkpoint_sha256"] = event["sha256"]
+            report["drive_events"].append(event)
+            progress({"phase": "DRIVE_VERIFIED", **event})
+
+    def restored_state(seconds: float) -> None:
+        report["optimizer_restore_seconds"] = seconds
+
+    result = training.fit(
+        model,
+        rows,
+        spec,
+        root,
+        {**binding, "schema": schema},
+        deadline=deadline,
+        emit=emit,
+        resumed=restored,
+        stop_at=4,
+        post_save=saved,
+        on_restore=restored_state,
+    )
+    report.update(result)
+    report["peak_allocated_bytes"] = torch.cuda.max_memory_allocated()
+    report["peak_reserved_bytes"] = torch.cuda.max_memory_reserved()
+    start = 0 if previous is None else 2
+    if result["next_step"] != 4 or result["steps_this_session"] != 4 - start:
+        raise TimeoutError("calibration departed from its exact bounded update plan")
+    report["exposure"] = plan.exposure(schedule[start:4])
+    finish_schema(schema, args.phase, args.drive, root, report, previous, torch)
+
+
+def run_phase(
+    args: argparse.Namespace,
+    receipt: dict[str, Any],
+    previous: dict[str, Any] | None,
+    planned: dict[str, Any],
+    settings: dict[str, Any],
+    deadline: float,
+) -> None:
+    runtime = settings["training_runtime"]
+    if {name: version(name) for name in runtime} != runtime:
+        raise ValueError("unpinned Colab runtime")
+    os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
+    import torch  # type: ignore[import-not-found]
+
+    if (
+        torch.version.cuda != "13.0"
+        or torch.cuda.device_count() != 1
+        or "T4" not in torch.cuda.get_device_name(0)
+        or torch.cuda.mem_get_info(0)[0] < MIN_FREE_VRAM
+    ):
+        raise ValueError("calibration requires one T4 and the pinned CUDA profile")
+    receipt["accelerator"] = {
+        "name": torch.cuda.get_device_name(0),
+        "compute_capability": torch.cuda.get_device_capability(0),
+        "total_memory_bytes": torch.cuda.get_device_properties(0).total_memory,
+    }
+    precision.configure("float32")
+    torch.use_deterministic_algorithms(True)
+    started = time.monotonic()
+    files = MODEL_FILES | data.frozen_manifest()["tokenizer"]["files"]
+    require_file_inventory(args.snapshot, files)
+    verify_files(args.snapshot, files)
+    tokenizer = load_pinned_tokenizer(args.snapshot)
+    receipt["snapshot_and_tokenizer_load_seconds"] = time.monotonic() - started
+
+    for schema in data.SCHEMAS:
+        report: dict[str, Any] = {
+            "status": "IN_PROGRESS",
+            "step_events": [],
+            "serialization_events": [],
+            "drive_events": [],
+        }
+        receipt["reports"][schema] = report
+        schema_path = args.drive / f"{args.phase}-{schema}.json"
+        run_schema(
+            args, schema, report, previous, planned, tokenizer, torch, receipt["binding"], deadline
+        )
+        completed = {**report, "status": "COMPLETED"}
+        write_receipt(
+            schema_path,
+            {
+                "binding": receipt["binding"],
+                "phase": args.phase,
+                "schema": schema,
+                **completed,
+            },
+        )
+        report["status"] = "COMPLETED"
+        gc.collect()
+        torch.cuda.empty_cache()
+
+
+def persist_phase(
+    args: argparse.Namespace,
+    receipt: dict[str, Any],
+    previous: dict[str, Any] | None,
+    planned: dict[str, Any],
+    settings: dict[str, Any],
+    deadline: float,
+) -> None:
+    try:
+        args.scratch.mkdir()
+        run_phase(args, receipt, previous, planned, settings, deadline)
+        if set(receipt["reports"]) != set(data.SCHEMAS) or any(
+            report["status"] != "COMPLETED"
+            or (args.phase == "resume" and report.get("reference_resume_parity_passed") is not True)
+            for report in receipt["reports"].values()
+        ):
+            raise ValueError("calibration phase lacks completed schema evidence")
+    except Exception as exc:
+        if isinstance(exc, ResumeParityError):
+            classification = "RESUME_PARITY_MISMATCH"
+        elif isinstance(exc, TimeoutError):
+            classification = "RESOURCE_LIMIT"
+        elif isinstance(exc, FloatingPointError):
+            classification = "NUMERICAL_FAILURE"
+        else:
+            classification = "QUALIFICATION_ERROR"
+        for report in receipt["reports"].values():
+            if report["status"] == "IN_PROGRESS":
+                report["status"] = "FAILED"
+        write_receipt(
+            args.drive / f"{args.phase}.failed.json",
+            {
+                **receipt,
+                "status": "FAILED",
+                "failure": classification,
+                "error_type": type(exc).__name__,
+                "error": str(exc),
+            },
+        )
+        raise
+    # The success marker is separate from incremental evidence and exists only after both arms.
+    write_receipt(
+        args.drive / f"{args.phase}.json",
+        {**receipt, "status": "COMPLETED", "worker_completed_at": datetime.now(UTC).isoformat()},
+    )
 
 
 def run(args: argparse.Namespace) -> None:
@@ -139,151 +403,28 @@ def run(args: argparse.Namespace) -> None:
         raise ValueError("calibration phases must be consecutive with a completed reference")
     binding = {"head": head, "proposal_sha256": proposal_hash, "approval": approved_by}
     previous = v3.json_object(existing.read_text()) if args.phase == "resume" else None
-    if previous is not None and previous["binding"] != binding:
-        raise ValueError("persistent reference belongs to another authorization")
+    if previous is not None and (
+        previous["binding"] != binding
+        or previous.get("status") != "COMPLETED"
+        or (args.drive / "reference.failed.json").exists()
+        or set(previous.get("reports", {})) != set(data.SCHEMAS)
+        or any(report.get("status") != "COMPLETED" for report in previous["reports"].values())
+    ):
+        raise ValueError("persistent reference is incomplete or belongs to another authorization")
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     if previous is not None and previous["boot_id"] == boot:
         raise ValueError("resume requires a fresh Colab VM")
-    receipt_path = args.drive / f"{args.phase}.json"
-    with (args.drive / f"{args.phase}.started.json").open("x") as f:
-        f.write(v3.canonical({**binding, "allocated_at": args.allocated_at}) + "\n")
-    args.scratch.mkdir()
-    runtime = settings["training_runtime"]
-    if {name: version(name) for name in runtime} != runtime:
-        raise ValueError("unpinned Colab runtime")
-    os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
-    import torch  # type: ignore[import-not-found]
-
-    if (
-        torch.version.cuda != "13.0"
-        or torch.cuda.device_count() != 1
-        or "T4" not in torch.cuda.get_device_name(0)
-        or torch.cuda.mem_get_info(0)[0] < MIN_FREE_VRAM
-    ):
-        raise ValueError("calibration requires one T4 and the pinned CUDA profile")
-    accelerator = {
-        "name": torch.cuda.get_device_name(0),
-        "compute_capability": torch.cuda.get_device_capability(0),
-        "total_memory_bytes": torch.cuda.get_device_properties(0).total_memory,
+    receipt: dict[str, Any] = {
+        "binding": binding,
+        "phase": args.phase,
+        "boot_id": boot,
+        "allocated_at": args.allocated_at,
+        "worker_started_at": now.isoformat(),
+        "checkpoint_scope": "CALIBRATION_DIAGNOSTIC_ONLY",
+        "reports": {},
     }
-    precision.configure("float32")
-    torch.use_deterministic_algorithms(True)
-    files = MODEL_FILES | data.frozen_manifest()["tokenizer"]["files"]
-    require_file_inventory(args.snapshot, files)
-    verify_files(args.snapshot, files)
-    tokenizer = load_pinned_tokenizer(args.snapshot)
-    reports: dict[str, Any] = {}
-    for schema in data.SCHEMAS:
-        if deadline <= time.monotonic():
-            raise TimeoutError("calibration wall-clock cap reached")
-        root = args.scratch / schema
-        root.mkdir()
-        started = time.monotonic()
-        rows, _ = data.examples(args.dataset, tokenizer, schema)
-        spec = plan.fit_spec(schema, 100, calibration=True)
-        schedule = plan.schedule(rows, spec)
-        frozen = planned["schedules"][f"{schema}:100"]
-        tokens = v3.sha256(v3.canonical([[e.id, e.start, e.ids] for e in rows]).encode())
-        if (
-            tokens != frozen["tokens_sha256"]
-            or schedule[:4] != frozen["first_four_steps"]
-            or plan.exposure(schedule) != frozen["totals"]
-        ):
-            raise ValueError("calibration input or optimizer plan differs from CPU qualification")
-        identity = {**binding, "schema": schema}
-        events: list[dict[str, Any]] = []
-        restored = None
-        if previous is not None:
-            prior_archive = args.drive / f"{schema}-step2.tar"
-            if digest(prior_archive) != previous["reports"][schema]["resume_checkpoint_sha256"]:
-                raise ValueError("persistent resume checkpoint digest differs")
-            restored = root / "restored"
-            training.unpack(prior_archive, restored)
-            if v3.json_object((restored / "metadata.json").read_text())["next_step"] != 2:
-                raise ValueError("persistent resume cursor differs")
-        torch.cuda.reset_peak_memory_stats()
-        torch.manual_seed(spec["adaptation"]["optimizer"]["seed"])
-        torch.cuda.manual_seed_all(spec["adaptation"]["optimizer"]["seed"])
-        base = precision.load_model(args.snapshot, spec["base_precision"])
-        model = training.attach(base, spec, restored)
-        setup = time.monotonic() - started
-        retained: str | None = None
-
-        def emit(
-            event: dict[str, Any],
-            schema: str = schema,
-            root: Path = root,
-            events: list[dict[str, Any]] = events,
-        ) -> None:
-            nonlocal retained
-            events.append(event)
-            with (args.drive / f"{args.phase}-steps.jsonl").open("a") as stream:
-                stream.write(v3.canonical({"schema": schema, **event}) + "\n")
-            if args.phase == "reference" and event["step"] == 3:
-                retained = publish(root / "checkpoint.tar", args.drive / f"{schema}-step2.tar")
-
-        fit_started = time.monotonic()
-        result = training.fit(
-            model,
-            rows,
-            spec,
-            root,
-            identity,
-            deadline=deadline,
-            emit=emit,
-            resumed=restored,
-            stop_at=4,
-        )
-        if result["next_step"] != 4 or result["steps_this_session"] != (
-            4 if previous is None else 2
-        ):
-            raise TimeoutError("calibration departed from its exact bounded update plan")
-        report = {
-            **result,
-            "setup_seconds": setup,
-            "non_step_fit_seconds": time.monotonic()
-            - fit_started
-            - sum(event["seconds"] for event in events),
-            "step_events": events,
-            "exposure": plan.exposure(schedule[0 if previous is None else 2 : 4]),
-            "peak_allocated_bytes": torch.cuda.max_memory_allocated(),
-            "peak_reserved_bytes": torch.cuda.max_memory_reserved(),
-        }
-        if previous is None:
-            if retained is None:
-                raise ValueError("step two persistence was not verified")
-            report["resume_checkpoint_sha256"] = retained
-        else:
-            reference = previous["reports"][schema]
-            archive = args.drive / f"{schema}-reference-final.tar"
-            if digest(archive) != reference["final_checkpoint_sha256"]:
-                raise ValueError("persistent reference checkpoint digest differs")
-            training.unpack(archive, root / "reference-final")
-            _verify_resume(result, reference, root / "checkpoint.tar", root, torch)
-            report["reference_resume_parity_passed"] = True
-        publish_started = time.monotonic()
-        report["final_checkpoint_sha256"] = publish(
-            root / "checkpoint.tar", args.drive / f"{schema}-{args.phase}-final.tar"
-        )
-        report["final_publish_seconds"] = time.monotonic() - publish_started
-        reports[schema] = report
-        del model, base
-        gc.collect()
-        torch.cuda.empty_cache()
-    with receipt_path.open("x") as f:
-        f.write(
-            v3.canonical(
-                {
-                    "binding": binding,
-                    "phase": args.phase,
-                    "boot_id": boot,
-                    "accelerator": accelerator,
-                    "allocated_at": args.allocated_at,
-                    "reports": reports,
-                }
-            )
-            + "\n"
-        )
+    write_receipt(args.drive / f"{args.phase}.started.json", {**receipt, "status": "STARTED"})
+    persist_phase(args, receipt, previous, planned, settings, deadline)
 
 
 def main() -> None:
