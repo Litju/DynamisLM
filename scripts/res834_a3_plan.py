@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Sequence
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -172,70 +173,306 @@ def totals(root: Path, tokenizer: Any) -> dict[str, Any]:
     }
 
 
+def seconds(value: Any, *, positive: bool = False) -> float:
+    if (
+        type(value) not in (int, float)
+        or not math.isfinite(value)
+        or value < 0
+        or (positive and value == 0)
+    ):
+        raise ValueError("missing or invalid timing measurement")
+    return float(value)
+
+
+def lifecycle_timings(
+    reference: dict[str, Any], resumed: dict[str, Any], lifecycle: dict[str, Any]
+) -> dict[str, dict[str, float]]:
+    def utc(value: str) -> datetime:
+        parsed = datetime.fromisoformat(value)
+        if parsed.utcoffset() != timedelta(0):
+            raise ValueError("allocation evidence must use UTC")
+        return parsed
+
+    if lifecycle.get("binding") != reference["binding"]:
+        raise ValueError("provider lifecycle does not bind this calibration")
+    out = {}
+    last_absent = None
+    for receipt in (reference, resumed):
+        phase = receipt["phase"]
+        observed = lifecycle[phase]
+        allocated = utc(observed["allocated_at"])
+        started = utc(receipt["worker_started_at"])
+        completed = utc(receipt["worker_completed_at"])
+        teardown = utc(observed["teardown_started_at"])
+        absent = utc(observed["verified_absent_at"])
+        if (
+            observed.get("target_absent") is not True
+            or allocated != utc(receipt["allocated_at"])
+            or not allocated <= started <= completed <= teardown <= absent
+            or absent - allocated > timedelta(minutes=45)
+            or (last_absent is not None and allocated < last_absent)
+        ):
+            raise ValueError("invalid or unverified allocation and teardown evidence")
+        last_absent = absent
+        out[phase] = {
+            "allocation_and_provisioning_seconds": (started - allocated).total_seconds(),
+            "worker_seconds": (completed - started).total_seconds(),
+            "post_worker_handoff_seconds": (teardown - completed).total_seconds(),
+            "teardown_seconds": (absent - teardown).total_seconds(),
+            "total_allocation_seconds": (absent - allocated).total_seconds(),
+        }
+    return out
+
+
+def checkpoint_schedule(
+    total: int, interval: int, candidates: list[int], boundaries: list[int]
+) -> dict[str, list[int]]:
+    if (
+        not isinstance(boundaries, list)
+        or any(type(cursor) is not int or not 0 < cursor < total for cursor in boundaries)
+        or boundaries != sorted(set(boundaries))
+    ):
+        raise ValueError("session boundaries must be increasing, interior optimizer cursors")
+    ends = [*boundaries, total]
+    periodic = list(range(interval, total, interval))
+    regular = set(periodic) | set(candidates) | {total}
+    return {
+        "periodic_save_cursors": periodic,
+        "evaluation_checkpoint_cursors": candidates,
+        "session_end_cursors": ends,
+        # The existing engine saves once more on each stop, even at a cursor already saved.
+        "serialization_cursors": [0, *sorted([*regular, *ends])],
+        "drive_transfer_cursors": sorted(set(candidates) | set(ends)),
+    }
+
+
+def evaluation_envelope(
+    planned: dict[str, Any], timings: dict[str, Any], rate: float, multiplier: float
+) -> dict[str, Any]:
+    rows = planned["custody"]["rows"]
+    dev, ood = rows["dev"], rows["dev-ood"]
+    candidates = planned["matched_prefixes"]
+    dev_checks = sum(len(candidates[schema]["evaluation_cursors"]) for schema in data.SCHEMAS)
+    subset_checks = len(data.SCHEMAS) * (len(specification()["learning_curve_fractions"]) - 1)
+    arc = specification()["capability_probe"]
+    # The capability probe pins a physical range, including both endpoints.
+    first, last = arc["rows"].split()[3:6:2]
+    arc_rows = int(last) - int(first) + 1
+    workloads = {
+        "baseline": {
+            "m0_zero_dev_generations": dev * 2,
+            "m0_three_dev_generations": dev * 2,
+            "m1_dev_generations": dev * 2,
+        },
+        "checkpoint_selection": {
+            "full_data_dev_generations": dev * 2 * dev_checks,
+            "full_data_dev_loss_examples": dev * dev_checks,
+        },
+        "learning_curve": {
+            "subset_dev_generations": dev * 2 * subset_checks,
+            "subset_dev_loss_examples": dev * subset_checks,
+        },
+        "terminal": {
+            "m0_zero_dev_ood_generations": ood * 2,
+            "m0_three_dev_ood_generations": ood * 2,
+            "m1_dev_ood_generations": ood * 2,
+            "selected_dev_ood_generations": ood * 2,
+            "arc_baseline_questions": arc_rows,
+            "arc_selected_questions": arc_rows,
+        },
+    }
+    if timings.keys() - {name for items in workloads.values() for name in items}:
+        raise ValueError("unknown evaluation timing workload")
+    out: dict[str, Any] = {}
+    for group, items in workloads.items():
+        costs: dict[str, Any] = {}
+        for name, units in items.items():
+            timing = timings.get(name)
+            duration = None
+            if timing is not None:
+                duration = multiplier * (
+                    units * seconds(timing["seconds_per_unit"], positive=True)
+                    + seconds(timing["fixed_seconds"])
+                )
+            costs[name] = {
+                "units": units,
+                "seconds_projected": duration,
+                "cu_projected": None if duration is None else duration * rate / 3600,
+            }
+        complete = all(item["seconds_projected"] is not None for item in costs.values())
+        out[group] = {
+            "workloads": costs,
+            "status": "EXTRAPOLATED_FROM_EVALUATION_TIMINGS" if complete else "UNMEASURED",
+            "cu_projected": sum(item["cu_projected"] for item in costs.values())
+            if complete
+            else None,
+        }
+    out["baseline"]["cpu_workloads"] = {
+        "dev_examples_per_control": dev,
+        "controls": ["a2-retrieval", "per-field-nb"],
+        "gpu_cu": 0,
+    }
+    out["learning_curve"]["full_data_endpoints_reused_from_selection"] = len(data.SCHEMAS)
+    return out
+
+
 def measured_envelope(
     reference: dict[str, Any],
     resumed: dict[str, Any],
     planned: dict[str, Any],
     *,
     cu_per_hour: float,
-    sessions_per_arm: int,
+    session_boundaries: dict[str, list[int]],
+    lifecycle: dict[str, Any],
+    evaluation_timings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    rate = seconds(cu_per_hour, positive=True)
+    receipts = (reference, resumed)
     if (
-        not math.isfinite(cu_per_hour)
-        or cu_per_hour <= 0
-        or sessions_per_arm < 1
+        any(receipt.get("status") != "COMPLETED" for receipt in receipts)
         or reference["binding"] != resumed["binding"]
         or (reference["phase"], resumed["phase"]) != ("reference", "resume")
+        or not all(receipt["boot_id"] for receipt in receipts)
+        or reference["boot_id"] == resumed["boot_id"]
+        or reference["accelerator"] != resumed["accelerator"]
+        or "T4" not in reference["accelerator"]["name"]
+        or any(set(receipt["reports"]) != set(data.SCHEMAS) for receipt in receipts)
     ):
-        raise ValueError("need matching completed receipts and observed provider accounting inputs")
-    policy = specification()["envelope_policy"]
-    out = {}
+        raise ValueError("need matching completed receipts from two distinct runtimes")
+    lifecycle_costs = lifecycle_timings(reference, resumed, lifecycle)
+    settings = specification()
+    policy = settings["envelope_policy"]
+    fractions = settings["learning_curve_fractions"]
+    if set(session_boundaries) != {
+        f"{schema}:{fraction}" for schema in data.SCHEMAS for fraction in fractions
+    }:
+        raise ValueError(
+            "need explicitly planned session boundaries for all six training schedules"
+        )
+    multiplier = policy["time_multiplier"]
+    training: dict[str, Any] = {}
+    calibration: dict[str, Any] = {}
     for schema in data.SCHEMAS:
-        before, after = (record["reports"][schema] for record in (reference, resumed))
-        if after.get("reference_resume_parity_passed") is not True or (
-            before["steps_this_session"],
-            after["steps_this_session"],
-        ) != (4, 2):
-            raise ValueError("calibration did not complete both measured cohorts and resume parity")
-        frozen = planned["schedules"][f"{schema}:100"]
-        first = frozen["first_four_steps"]
-        seconds = [
-            event["seconds"] for record in (before, after) for event in record["step_events"]
-        ]
+        before, after = (receipt["reports"][schema] for receipt in receipts)
+        first = planned["schedules"][f"{schema}:100"]["first_four_steps"]
+        if (
+            after.get("reference_resume_parity_passed") is not True
+            or after.get("resume_differences") != {}
+            or after.get("reference_checkpoint_sha256") != before.get("final_checkpoint_sha256")
+            or any(
+                record["status"] != "COMPLETED"
+                or record["next_step"] != 4
+                or record["target_tokens"] != exposure(first)["target_tokens"]
+                or record["steps_this_session"] != len(expected_steps)
+                or [event["step"] for event in record["step_events"]] != expected_steps
+                or record["exposure"] != exposure(first[start - 1 :])
+                for record, expected_steps, start in ((before, [1, 2, 3, 4], 1), (after, [3, 4], 3))
+            )
+        ):
+            raise ValueError(
+                "calibration needs exact exposure, completed cohorts and resume parity"
+            )
         tokens = [step["input_tokens"] for step in [*first, *first[2:]]]
-        if any(not math.isfinite(x) or x <= 0 for x in seconds) or len(seconds) != len(tokens):
-            raise ValueError("missing or invalid calibration step timings")
-        if before["exposure"] != exposure(first) or after["exposure"] != exposure(first[2:]):
-            raise ValueError("measured exposure differs from the sealed schedule")
-        total = frozen["totals"]
-        updates = max(
-            max(seconds) * total["steps"],
-            max(t / n for t, n in zip(seconds, tokens, strict=True)) * total["input_tokens"],
-        )
-        setup = max(record["setup_seconds"] for record in (before, after))
-        checkpoint = max(
-            record["non_step_fit_seconds"] + record["final_publish_seconds"]
+        step_times = [
+            seconds(event["seconds"], positive=True)
             for record in (before, after)
+            for event in record["step_events"]
+        ]
+        before_saves, after_saves = (record["serialization_events"] for record in (before, after))
+        before_transfers, after_transfers = (record["drive_events"] for record in (before, after))
+        if (
+            [event["cursor"] for event in before_saves] != [0, 1, 2, 3, 4, 4]
+            or [event["cursor"] for event in after_saves] != [3, 4, 4]
+            or [event["cursor"] for event in before_transfers] != [2, 4]
+            or [event["cursor"] for event in after_transfers] != [4]
+        ):
+            raise ValueError("missing exact per-event serialization or transfer timings")
+        initialization = seconds(before_saves[0]["seconds"])
+        serialization = max(
+            seconds(event["seconds"]) for event in [*before_saves[1:], *after_saves]
         )
-        if any(not math.isfinite(x) or x < 0 for x in (setup, checkpoint)):
-            raise ValueError("missing setup or checkpoint overhead measurements")
-        checkpoints = math.ceil(total["steps"] / policy["checkpoint_interval_steps"])
-        upper = policy["time_multiplier"] * (
-            updates + sessions_per_arm * setup + (checkpoints + 2 * sessions_per_arm) * checkpoint
+        transfer = max(
+            seconds(event["write_seconds"]) + seconds(event["readback_seconds"])
+            for event in [*before_transfers, *after_transfers]
         )
-        out[schema] = {
-            "planned": total,
-            "observed_input_tokens_per_second": sum(tokens) / sum(seconds),
-            "seconds_projected": upper,
-            "cu_projected": upper * cu_per_hour / 3600,
-            "sessions_assumed": sessions_per_arm,
-            "observed_rate_cu_per_hour": cu_per_hour,
+        restore = seconds(after["checkpoint_read_seconds"]) + seconds(
+            after["optimizer_restore_seconds"]
+        )
+        setup = [
+            {
+                "allocation_and_provisioning": lifecycle_costs[receipt["phase"]][
+                    "allocation_and_provisioning_seconds"
+                ],
+                "teardown": lifecycle_costs[receipt["phase"]]["teardown_seconds"],
+                "post_worker_handoff": lifecycle_costs[receipt["phase"]][
+                    "post_worker_handoff_seconds"
+                ],
+                "snapshot_and_tokenizer_load": seconds(
+                    receipt["snapshot_and_tokenizer_load_seconds"]
+                ),
+                "dataset_verification_and_tokenization": seconds(record["dataset_seconds"]),
+                "model_load": seconds(record["model_load_seconds"]),
+                "adapter_attach": seconds(record["adapter_attach_seconds"]),
+            }
+            for receipt, record in zip(receipts, (before, after), strict=True)
+        ]
+        calibration[schema] = {
+            "observed_updates_per_second": len(step_times) / sum(step_times),
+            "observed_input_tokens_per_second": sum(tokens) / sum(step_times),
             "peak_allocated_bytes": max(
                 record["peak_allocated_bytes"] for record in (before, after)
             ),
             "peak_reserved_bytes": max(record["peak_reserved_bytes"] for record in (before, after)),
+            "initial_serialization_seconds": initialization,
+            "optimizer_checkpoint_serialization_seconds_per_event": serialization,
+            "drive_transfer_and_readback_seconds_per_event": transfer,
+            "checkpoint_restore_seconds_per_event": restore,
         }
-    return out
+        for fraction in fractions:
+            name = f"{schema}:{fraction}"
+            total = planned["schedules"][name]["totals"]
+            candidates = (
+                planned["matched_prefixes"][schema]["evaluation_cursors"]
+                if fraction == 100
+                else [total["steps"]]
+            )
+            schedule = checkpoint_schedule(
+                total["steps"],
+                policy["checkpoint_interval_steps"],
+                candidates,
+                session_boundaries[name],
+            )
+            resumes = len(schedule["session_end_cursors"]) - 1
+            costs = {key: setup[0][key] + resumes * setup[1][key] for key in setup[0]}
+            costs.update(
+                optimizer_updates=max(
+                    max(step_times) * total["steps"],
+                    max(t / n for t, n in zip(step_times, tokens, strict=True))
+                    * total["input_tokens"],
+                ),
+                checkpoint_initialization=initialization,
+                checkpoint_serialization=(len(schedule["serialization_cursors"]) - 1)
+                * serialization,
+                drive_publication_and_readback=len(schedule["drive_transfer_cursors"]) * transfer,
+                checkpoint_restore=resumes * restore,
+            )
+            projected = multiplier * sum(costs.values())
+            training[name] = {
+                "planned": total,
+                "checkpoints": schedule,
+                "seconds_before_planning_multiplier": costs,
+                "seconds_projected": projected,
+                "cu_projected": projected * rate / 3600,
+            }
+    return {
+        "estimate_basis": "Extrapolated from the initial four-update T4 window and cursor-2 resume",
+        "planning_multiplier": multiplier,
+        "observed_rate_cu_per_hour": rate,
+        "observed_lifecycle": lifecycle_costs,
+        "calibration": calibration,
+        "training": training,
+        "evaluation": evaluation_envelope(planned, evaluation_timings or {}, rate, multiplier),
+    }
 
 
 def main() -> None:
@@ -252,7 +489,9 @@ def main() -> None:
     envelope.add_argument("reference", type=Path)
     envelope.add_argument("resume", type=Path)
     envelope.add_argument("--observed-cu-per-hour", type=float, required=True)
-    envelope.add_argument("--sessions-per-arm", type=int, required=True)
+    for option in ("session-boundaries", "lifecycle"):
+        envelope.add_argument(f"--{option}", type=Path, required=True)
+    envelope.add_argument("--evaluation-timings", type=Path)
     args = parser.parse_args()
     if args.action == "preflight":
         custody = data.verify_copies(args.dataset, args.e_archive, args.drive_readback)
@@ -263,7 +502,13 @@ def main() -> None:
             v3.json_object(args.resume.read_text()),
             v3.json_object((SPEC.parent / "exposures-v1.json").read_text()),
             cu_per_hour=args.observed_cu_per_hour,
-            sessions_per_arm=args.sessions_per_arm,
+            session_boundaries=v3.json_object(args.session_boundaries.read_text()),
+            lifecycle=v3.json_object(args.lifecycle.read_text()),
+            evaluation_timings=(
+                v3.json_object(args.evaluation_timings.read_text())
+                if args.evaluation_timings
+                else None
+            ),
         )
     print(v3.canonical(result))
 

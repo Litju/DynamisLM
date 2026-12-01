@@ -122,46 +122,135 @@ def test_calibration_grant_is_bound_to_proposal_head_and_window() -> None:
         authorize(grant, "proposal", "head", now.isoformat(), now + timedelta(days=3))
 
 
-def test_envelope_requires_measured_parity_and_uses_exposure() -> None:
-    step = {"examples": 2, "input_tokens": 20, "target_tokens": 5}
-    steps = [step] * 4
-    frozen = {
-        "schedules": {
-            f"{schema}:100": {
-                "first_four_steps": steps,
-                "totals": plan.exposure([step] * 20),
-            }
-            for schema in data.SCHEMAS
-        }
-    }
+def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
+    frozen = v3.json_object((plan.SPEC.parent / "exposures-v1.json").read_text())
+    epoch = datetime(2026, 12, 1, tzinfo=UTC)
 
-    def receipt(phase: str, occupied: list[dict[str, int]]) -> dict[str, Any]:
+    def at(offset: int) -> str:
+        return (epoch + timedelta(seconds=offset)).isoformat()
+
+    def receipt(phase: str, offset: int, start: int) -> dict[str, Any]:
+        reports = {}
+        for schema in data.SCHEMAS:
+            first = frozen["schedules"][f"{schema}:100"]["first_four_steps"]
+            reports[schema] = {
+                "status": "COMPLETED",
+                "next_step": 4,
+                "target_tokens": plan.exposure(first)["target_tokens"],
+                "reference_resume_parity_passed": phase == "resume",
+                "resume_differences": {},
+                "final_checkpoint_sha256": phase,
+                "reference_checkpoint_sha256": "reference",
+                "steps_this_session": 4 - start,
+                "exposure": plan.exposure(first[start:]),
+                "step_events": [{"step": step, "seconds": 2.0} for step in range(start + 1, 5)],
+                "dataset_seconds": 2,
+                "model_load_seconds": 5,
+                "adapter_attach_seconds": 7,
+                "checkpoint_read_seconds": 8,
+                "optimizer_restore_seconds": 9,
+                "serialization_events": [
+                    {"cursor": cursor, "seconds": 3 if cursor else 1}
+                    for cursor in ([3, 4, 4] if start else [0, 1, 2, 3, 4, 4])
+                ],
+                "drive_events": [
+                    {"cursor": cursor, "write_seconds": 4, "readback_seconds": 2}
+                    for cursor in ([4] if start else [2, 4])
+                ],
+                "peak_allocated_bytes": 1,
+                "peak_reserved_bytes": 1,
+            }
         return {
             "phase": phase,
             "binding": "synthetic",
-            "reports": {
-                schema: {
-                    "reference_resume_parity_passed": phase == "resume",
-                    "steps_this_session": len(occupied),
-                    "exposure": plan.exposure(occupied),
-                    "step_events": [{"seconds": 2.0}] * len(occupied),
-                    "setup_seconds": 10.0,
-                    "non_step_fit_seconds": 3.0,
-                    "final_publish_seconds": 2.0,
-                    "peak_allocated_bytes": 1,
-                    "peak_reserved_bytes": 1,
-                }
-                for schema in data.SCHEMAS
-            },
+            "status": "COMPLETED",
+            "boot_id": phase,
+            "accelerator": {"name": "T4"},
+            "allocated_at": at(offset),
+            "worker_started_at": at(offset + 10),
+            "worker_completed_at": at(offset + 100),
+            "snapshot_and_tokenizer_load_seconds": 3,
+            "reports": reports,
         }
 
-    before, after = receipt("reference", steps), receipt("resume", steps[2:])
-    modelled = plan.measured_envelope(before, after, frozen, cu_per_hour=2, sessions_per_arm=1)
-    assert modelled["s-hist"]["seconds_projected"] == 87.5
-    assert modelled["s-min"]["observed_input_tokens_per_second"] == 10
+    before, after = receipt("reference", 0, 0), receipt("resume", 120, 2)
+    lifecycle: dict[str, Any] = {
+        "binding": "synthetic",
+        **{
+            receipt["phase"]: {
+                "allocated_at": receipt["allocated_at"],
+                "teardown_started_at": at(offset + 102),
+                "verified_absent_at": at(offset + 111),
+                "target_absent": True,
+            }
+            for offset, receipt in ((0, before), (120, after))
+        },
+    }
+    boundaries = {key: [10, 11] for key in frozen["schedules"]}
+    boundaries["s-hist:100"].append(262)
+
+    def envelope() -> dict[str, Any]:
+        return plan.measured_envelope(
+            before,
+            after,
+            frozen,
+            cu_per_hour=2,
+            session_boundaries=boundaries,
+            lifecycle=lifecycle,
+            evaluation_timings={
+                "m0_zero_dev_generations": {"seconds_per_unit": 2, "fixed_seconds": 20}
+            },
+        )
+
+    result = envelope()
+    assert set(result["training"]) == set(frozen["schedules"])
+    for key, model in result["training"].items():
+        assert model["planned"] == frozen["schedules"][key]["totals"]
+        costs = model["seconds_before_planning_multiplier"]
+        assert model["seconds_projected"] == pytest.approx(1.25 * sum(costs.values()))
+        assert model["cu_projected"] == pytest.approx(model["seconds_projected"] * 2 / 3600)
+    model = result["training"]["s-hist:100"]
+    schedule = model["checkpoints"]
+    assert schedule["evaluation_checkpoint_cursors"] == [262, 523, 749, 780, 1046]
+    assert schedule["drive_transfer_cursors"] == [10, 11, 262, 523, 749, 780, 1046]
+    assert schedule["serialization_cursors"].count(10) == 2
+    assert schedule["serialization_cursors"].count(11) == 1
+    assert schedule["serialization_cursors"].count(262) == 2
+    assert schedule["serialization_cursors"].count(1046) == 2
+    costs = model["seconds_before_planning_multiplier"]
+    assert costs["checkpoint_initialization"] == 1
+    assert costs["checkpoint_serialization"] == 3 * (len(schedule["serialization_cursors"]) - 1)
+    assert costs["drive_publication_and_readback"] == 6 * 7
+    assert costs["checkpoint_restore"] == 17 * 3
+    assert costs["allocation_and_provisioning"] == 10 * 4
+    assert costs["teardown"] == 9 * 4
+
+    evals = result["evaluation"]
+    assert evals["baseline"]["status"] == "UNMEASURED"
+    baseline = evals["baseline"]["workloads"]["m0_zero_dev_generations"]
+    assert baseline["seconds_projected"] == 1.25 * (581 * 2 * 2 + 20)
+    assert evals["baseline"]["cu_projected"] is None
+    assert (
+        evals["checkpoint_selection"]["workloads"]["full_data_dev_generations"]["units"]
+        == 581 * 2 * 8
+    )
+    assert evals["learning_curve"]["workloads"]["subset_dev_generations"]["units"] == 581 * 2 * 4
+    assert evals["terminal"]["workloads"]["selected_dev_ood_generations"]["units"] == 291 * 2
+    assert evals["terminal"]["workloads"]["arc_selected_questions"]["units"] == 32
+
+    before["reports"]["s-hist"]["non_step_fit_seconds"] = 10000
+    assert envelope() == result
     after["reports"]["s-min"]["reference_resume_parity_passed"] = False
     with pytest.raises(ValueError, match="parity"):
-        plan.measured_envelope(before, after, frozen, cu_per_hour=2, sessions_per_arm=1)
+        envelope()
+    after["reports"]["s-min"]["reference_resume_parity_passed"] = True
+    after["status"] = "FAILED"
+    with pytest.raises(ValueError, match="completed receipts"):
+        envelope()
+    after["status"] = "COMPLETED"
+    lifecycle["resume"]["target_absent"] = False
+    with pytest.raises(ValueError, match="unverified allocation"):
+        envelope()
 
 
 def test_cursor_two_is_durable_before_update_three(
