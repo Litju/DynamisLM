@@ -16,11 +16,12 @@ From the repository root, with the pinned tokenizer files in `/mnt/e/DynamisLM-A
 ```bash
 uv sync --frozen --group tokenizer-check
 uv run --no-sync python -m scripts.res833_a2_build pilot /tmp/res833-pilot-v4
-uv run --no-sync python -m scripts.res833_a2_build full /tmp/res833-full-v4
+uv run --no-sync python -m scripts.res833_a2_build full /tmp/res833-candidate-v4
+uv run --no-sync python -m scripts.res833_a2_curate /tmp/res833-candidate-v4 /tmp/res833-full-v4
 uv run --no-sync python -m scripts.res833_a2_audit /tmp/res833-full-v4/*.audit.jsonl
 ```
 
-Use new output directories for regeneration. The full build checks the committed pilot qualification receipt and source hashes before generation.
+Use new output directories for regeneration. The full build checks the committed pilot qualification receipt and source hashes before generation. Curation yields the release files and a row-level exclusion ledger. It removes whole scenario clusters with an unspecified percent-difference convention or an unestablished protocol condition for comparability. Retained input and target bytes are copied directly from the verified candidate files.
 
 ## Provenance and rights
 

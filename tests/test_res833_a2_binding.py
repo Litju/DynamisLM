@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from scripts import a02_v3_contract as v3
 from scripts import res833_a2_build as build
+from scripts import res833_a2_curate as curate
 from scripts import res833_a2_dataset as dataset
 from scripts import res833_a2_overlap as overlap
 from scripts.res833_a2_scenarios import Reading, build_scenario
@@ -94,3 +95,26 @@ def test_train_contrast_plan_reserves_independent_scenario_ids(
                 "fixed_question_unit_compatibility",
                 "fixed_question_protocol_compatibility",
             }
+
+
+def test_curation_flags_unclear_percent_convention_and_missing_protocol() -> None:
+    def row(ident: str, analysis: str, question: str, conditional: bool) -> dict[str, Any]:
+        return {
+            "example_id": ident,
+            "scenario_id": "paired-scenario",
+            "intervention": {"kind": "evidence"} if conditional else None,
+            "request": {"question": question},
+            "visible_request": {"observations": [{"id": "observation-1", "protocol": None}]},
+            "gold_action": {"analysis_class": analysis, "observation_ids": ["observation-1"]},
+        }
+
+    ambiguous = row("a", "SCALAR_RELATIVE_CHANGE", "Report the percent difference.", False)
+    conditional = row("b", "SCALAR_ABSOLUTE_CHANGE", "Compare only if appropriate.", True)
+    ordinary = row("c", "SCALAR_ABSOLUTE_CHANGE", "Compute the signed difference.", False)
+    assert curate.exclusions([ordinary]) == {}
+    assert curate.exclusions([ambiguous, conditional, ordinary]) == {
+        "paired-scenario": [
+            {"example_id": "a", "reason": "AMBIGUOUS_PERCENT_DIFFERENCE"},
+            {"example_id": "b", "reason": "UNESTABLISHED_CONDITIONAL_COMPARABILITY"},
+        ]
+    }
