@@ -1,0 +1,24 @@
+# RES-833 A2 qualification preregistration
+
+This plan supersedes the universal 25% restricted-input accuracy ceiling under the [RES-833 owner correction](https://linear.app/alignerr-cmj/issue/RES-833/a2-dynamislm-action-sft-v1-contrastive-scientific-supervision-and#comment-768bfcbc-3ccf-408c-8ce5-ffd5032b2914). It applies to the CPU-only V4 synthetic action supervision study. A1 evidence remains frozen.
+
+## Primary endpoint and eligibility
+
+Use strict parsed, normalized full-action exactness for full-input evaluation. Use the same examples for every paired contrast. Weight independent scenario clusters equally, then rows equally within each cluster. Report counts, cluster counts, individual arm scores, paired differences and joint success on both sides of a contrast. Report analysis class, operation, support set and its precision and recall, measurement and relationship claims separately and jointly, full abstention, and the error strata for date misses, distractor inclusion, unsupported action and false abstention.
+
+| Restricted arm | Paired endpoint and eligibility |
+| --- | --- |
+| Question only | Analysis class and joint claims on intent contrasts where the wording explicitly identifies the requested analysis and claim axes. Evidence-dependent abstention enters the separate fixed-intent evidence stratum. |
+| Observations only | Evidence adequacy on fixed-intent evidence contrasts where held-constant scientific intent has a specified selection rule and the observations identify whether the evidence satisfies it. |
+| Request metadata only | Evidence adequacy on those same fixed-intent contrasts as a negative control for deployed metadata. Also report metadata invariance and correspondence to majority under empty host claim fields. |
+
+For full-input evidence contrasts, evidence adequacy means the adjudicated availability of enough matching observations to answer the fixed question. Do not score literal observation aliases in an arm lacking observations or pretend an observations-only arm can distinguish different questions on identical observations. Report exact collision ceilings and withheld endpoints as descriptive results. Fit no model. Use fixed CPU retrieval controls against TRAIN with the same implementation, candidates and deterministic majority fallback for all feature arms. Compare full input with a TRAIN-majority control. Report DEV results for admission and DEV-OOD separately using the frozen settings.
+
+## Admission criteria
+
+- Each paired variable primary endpoint must have nonzero eligible cases and both labels or multiple multiclass labels as applicable. Full input must beat TRAIN majority by at least 5 percentage points. Restricted accuracy minus paired full accuracy must be at most 5 percentage points. A restricted score alone has no fixed ceiling.
+- Audit one-feature ablations with every other input feature held fixed. Include counterfactuals changing necessary evidence or intent while a candidate shortcut is fixed, and counterfactuals changing a candidate shortcut while the gold stays fixed. Require at least one complete pilot pair per designed intervention stratum and zero intervention-direction or gold-change violations. Report pairwise success and scores for each ablation.
+- Require zero mismatches in rowwise independent gold derivation, visible alias/reference checks, strict parser and rendering correspondence, S-hist/S-min round trips on the modeled domain, and independently adjudicated pilot gold. Record and resolve discrepancies and exclusions before admission.
+- Require zero split overlap in scenario clusters, template families, exact normalized full inputs, or nonempty ordered evidence tuples across splits. Review cross-split normalized word or character 5-gram Jaccard similarity of at least 0.80 on questions. Report normalization, matches, denominator and disposition. Check A0.2, exposed A1 and authorized RES-774 evidence for normalized question and observation-value overlap before corpus admission, and record unavailable sources. DEV-OOD holds out measurement-by-analysis combinations and paraphrase families. A5 remains separately authored.
+- The pilot must cover every supported decision family, include 1–6 visible observations, at least 12 distinct normalized actions overall and all four joint claim presence patterns. Full target splits are approximately 6,000 TRAIN, 600 DEV and 300 DEV-OOD. Report splitwise action entropy, joint claim balance, visible and selected cardinalities, paraphrase families, n-gram diversity, and token distributions under the pinned SmolLM3 tokenizer. Require at least 20 distinct normalized actions per full split.
+- Regenerate and compare every dataset byte and SHA-256. After one unsuccessful shortcut redesign, keep A3 blocked. Review the pilot before full generation and the full evidence before merge. Track exclusions and retained limitations in the qualification report.

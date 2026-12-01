@@ -193,3 +193,4 @@ formal/lake-manifest.json	configuration	-	Lake dependency lock for the isolated 
 formal/lakefile.toml	configuration	-	Optional RES-901 Lean library and conformance executable build configuration
 formal/lean-toolchain	configuration	-	Exact stable Lean toolchain for the RES-901 pilot
 formal/README.md	documentation	-	RES-901 proof scope, reproducible setup, conformance evidence and adoption decision
+docs/research/A2-PREREGISTRATION.md	documentation	-	RES-833 prospective pilot and shortcut qualification criteria
