@@ -429,15 +429,17 @@ def run(args: argparse.Namespace) -> None:
     limits = settings["calibration"] = proposal["request_limits"]
     planned = v3.json_object(plan.SPEC.with_name("exposures-v1.json").read_text())
     allocation_limit = limits["maximum_minutes_per_allocation"] * 60
+    teardown_reserve = 60
     if gpu == "A100":
         allocation_limit = plan.a100_allocation_seconds(
             proposal, args.observed_cu_per_hour, args.spent_cu, args.phase
         )
+        teardown_reserve = proposal["a100_rate_policy"]["teardown_reserve_seconds"]
     approved_until = min(
         plan.timestamp(args.allocated_at) + timedelta(seconds=allocation_limit),
         plan.timestamp(grant["expires_at"]),
     )
-    deadline = time.monotonic() + (approved_until - now).total_seconds() - 60
+    deadline = time.monotonic() + (approved_until - now).total_seconds() - teardown_reserve
     if deadline <= time.monotonic():
         raise ValueError("Colab time budget is exhausted")
     approved_drive = Path(grant["drive_directory"])

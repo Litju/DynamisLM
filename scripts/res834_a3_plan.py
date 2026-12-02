@@ -268,7 +268,7 @@ def lifecycle_timings(
     if lifecycle.get("binding") != reference["binding"]:
         raise ValueError("provider lifecycle does not bind this calibration")
     issued, expires = timestamp(grant["issued_at"]), timestamp(grant["expires_at"])
-    out = {}
+    out: dict[str, dict[str, float]] = {}
     last_absent = None
     for receipt in (reference, resumed):
         phase = receipt["phase"]
@@ -282,11 +282,18 @@ def lifecycle_timings(
         if expected_gpu == "A100":
             rate_limit = receipt["rate_limit"]
             limit = a100_allocation_seconds(proposal, reported_rate, rate_limit["spent_cu"], phase)
+            reserve = proposal["a100_rate_policy"]["teardown_reserve_seconds"]
             if (
                 rate_limit["observed_cu_per_hour"] != reported_rate
                 or rate_limit["allocation_seconds"] != limit
+                or completed - allocated > timedelta(seconds=limit - reserve)
             ):
                 raise ValueError("A100 reported rate and allocation limit differ from the receipt")
+            if phase == "resume" and rate_limit["spent_cu"] < max(
+                out["reference"]["total_allocation_seconds"] * reported_rate / 3600,
+                seconds(lifecycle["reference"].get("observed_compute_units", 0)),
+            ):
+                raise ValueError("A100 resume spending omits verified reference consumption")
         if (
             observed.get("target_absent") is not True
             or allocated != timestamp(receipt["allocated_at"])
@@ -426,6 +433,13 @@ def measured_envelope(
         or any(set(receipt["reports"]) != set(data.SCHEMAS) for receipt in receipts)
     ):
         raise ValueError("need matching completed receipts from two distinct runtimes")
+    if gpu == "A100" and any(
+        receipt["accelerator"].get("compute_capability") != [8, 0]
+        or type(receipt["accelerator"].get("total_memory_bytes")) is not int
+        or receipt["accelerator"]["total_memory_bytes"] < 35 * 1024**3
+        for receipt in receipts
+    ):
+        raise ValueError("incomplete or invalid A100 capability and VRAM evidence")
     exposure_bytes = (SPEC.parent / "exposures-v1.json").read_bytes()
     if (
         proposal["specification_sha256"] != digest(SPEC)

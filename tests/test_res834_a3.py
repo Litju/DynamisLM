@@ -268,26 +268,45 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     a100_lifecycle["binding"]["proposal_sha256"] = a100_hash
     for record in (a100_before, a100_after):
         record["binding"]["proposal_sha256"] = a100_hash
-        record["accelerator"]["name"] = "NVIDIA A100-SXM4-40GB"
+        record["accelerator"] = {
+            "name": "NVIDIA A100-SXM4-40GB",
+            "compute_capability": [8, 0],
+            "total_memory_bytes": 40 * 1024**3,
+        }
+        spent = 0 if record["phase"] == "reference" else 0.3
         record["rate_limit"] = {
-            "spent_cu": 0,
+            "spent_cu": spent,
             "observed_cu_per_hour": 6,
             "allocation_seconds": plan.a100_allocation_seconds(
-                a100_proposal, 6, 0, record["phase"]
+                a100_proposal, 6, spent, record["phase"]
             ),
         }
-    a100_result = plan.measured_envelope(
-        a100_before,
-        a100_after,
-        frozen,
-        cu_per_hour=6,
-        session_boundaries=boundaries,
-        lifecycle=a100_lifecycle,
-        grant=a100_grant,
-        expected_head=grant["head"],
-    )
+
+    def a100_projection() -> dict[str, Any]:
+        return plan.measured_envelope(
+            a100_before,
+            a100_after,
+            frozen,
+            cu_per_hour=6,
+            session_boundaries=boundaries,
+            lifecycle=a100_lifecycle,
+            grant=a100_grant,
+            expected_head=grant["head"],
+        )
+
+    a100_result = a100_projection()
     assert "A100" in a100_result["estimate_basis"]
     assert set(a100_result["training"]) == set(result["training"])
+    a100_after["rate_limit"]["spent_cu"] = 0
+    a100_after["rate_limit"]["allocation_seconds"] = plan.a100_allocation_seconds(
+        a100_proposal, 6, 0, "resume"
+    )
+    with pytest.raises(ValueError, match="omits verified reference consumption"):
+        a100_projection()
+    for record in (a100_before, a100_after):
+        del record["accelerator"]["total_memory_bytes"]
+    with pytest.raises(ValueError, match="A100 capability and VRAM"):
+        a100_projection()
     assert set(result["training"]) == set(frozen["schedules"])
     for key, model in result["training"].items():
         assert model["planned"] == frozen["schedules"][key]["totals"]
