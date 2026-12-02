@@ -244,13 +244,15 @@ def run_schema(
     def saved(archive: Path, cursor: int, seconds: float) -> None:
         event = {"cursor": cursor, "seconds": seconds}
         report["serialization_events"].append(event)
-        progress({"phase": "SERIALIZED", **event})
         if previous is None and cursor == 2 and "resume_checkpoint_sha256" not in report:
             target = args.drive / f"{schema}-step2.tar"
-            event = {"cursor": cursor, "file": target.name, **publish(archive, target)}
-            report["resume_checkpoint_sha256"] = event["sha256"]
-            report["drive_events"].append(event)
-            progress({"phase": "DRIVE_VERIFIED", **event})
+            published = {"cursor": cursor, "file": target.name, **publish(archive, target)}
+            report["resume_checkpoint_sha256"] = published["sha256"]
+            report["drive_events"].append(published)
+            progress({"phase": "SERIALIZED", **event})
+            progress({"phase": "DRIVE_VERIFIED", **published})
+        else:
+            progress({"phase": "SERIALIZED", **event})
 
     def restored_state(seconds: float) -> None:
         report["optimizer_restore_seconds"] = seconds

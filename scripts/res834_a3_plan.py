@@ -413,6 +413,7 @@ def measured_envelope(
         + seconds(receipt["snapshot_and_tokenizer_load_seconds"])
         for receipt in receipts
     }
+    seen_digests: set[str] = set()
     for schema in data.SCHEMAS:
         before, after = (receipt["reports"][schema] for receipt in receipts)
         first = planned["schedules"][f"{schema}:100"]["first_four_steps"]
@@ -473,6 +474,9 @@ def measured_envelope(
             != checkpoint_hashes
         ):
             raise ValueError("missing or inconsistent verified checkpoint digests")
+        if seen_digests.intersection(checkpoint_hashes):
+            raise ValueError("verified checkpoint digests cannot be shared across schemas")
+        seen_digests.update(checkpoint_hashes)
         initialization = seconds(before_saves[0]["seconds"])
         serialization = max(
             seconds(event["seconds"]) for event in [*before_saves[1:], *after_saves]

@@ -128,6 +128,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     frozen = v3.json_object((plan.SPEC.parent / "exposures-v1.json").read_text())
     epoch = datetime(2026, 12, 1, tzinfo=UTC)
     step2_hash, reference_hash, resume_hash = ("1" * 64, "2" * 64, "3" * 64)
+    hist_hashes = ("a" * 64, "b" * 64, "c" * 64)
     grant = {
         "schema": "RES834_OWNER_CALIBRATION_GRANT_V1",
         "decision": "APPROVE_CALIBRATION_ONLY",
@@ -149,7 +150,10 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
         reports = {}
         for schema in data.SCHEMAS:
             first = frozen["schedules"][f"{schema}:100"]["first_four_steps"]
-            final_hash = resume_hash if start else reference_hash
+            cursor_two, reference_final, resume_final = (
+                hist_hashes if schema == "s-hist" else (step2_hash, reference_hash, resume_hash)
+            )
+            final_hash = resume_final if start else reference_final
             reports[schema] = {
                 "status": "COMPLETED",
                 "target_schema": schema,
@@ -160,11 +164,11 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
                 "target_tokens": plan.exposure(first)["target_tokens"],
                 "reference_resume_parity_passed": phase == "resume",
                 "resume_differences": {},
-                "resume_checkpoint_sha256": step2_hash,
-                "restored_checkpoint_sha256": step2_hash,
+                "resume_checkpoint_sha256": cursor_two,
+                "restored_checkpoint_sha256": cursor_two,
                 "final_checkpoint_sha256": final_hash,
                 "checkpoint_sha256": final_hash,
-                "reference_checkpoint_sha256": reference_hash,
+                "reference_checkpoint_sha256": reference_final,
                 "steps_this_session": 4 - start,
                 "exposure": plan.exposure(first[start:]),
                 "step_events": [{"step": step, "seconds": 2.0} for step in range(start + 1, 5)],
@@ -182,7 +186,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
                 "drive_events": [
                     {
                         "cursor": cursor,
-                        "sha256": final_hash if cursor == 4 else step2_hash,
+                        "sha256": final_hash if cursor == 4 else cursor_two,
                         "write_seconds": 4,
                         "readback_seconds": 2,
                     }
@@ -335,6 +339,14 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     before["reports"]["s-min"]["resume_checkpoint_sha256"] = step2_hash
     before["reports"]["s-min"]["drive_events"][0]["sha256"] = step2_hash
     after["reports"]["s-min"]["restored_checkpoint_sha256"] = step2_hash
+    before["reports"]["s-min"]["resume_checkpoint_sha256"] = hist_hashes[0]
+    before["reports"]["s-min"]["drive_events"][0]["sha256"] = hist_hashes[0]
+    after["reports"]["s-min"]["restored_checkpoint_sha256"] = hist_hashes[0]
+    with pytest.raises(ValueError, match="shared across schemas"):
+        envelope()
+    before["reports"]["s-min"]["resume_checkpoint_sha256"] = step2_hash
+    before["reports"]["s-min"]["drive_events"][0]["sha256"] = step2_hash
+    after["reports"]["s-min"]["restored_checkpoint_sha256"] = step2_hash
     after["status"] = "FAILED"
     with pytest.raises(ValueError, match="completed receipts"):
         envelope()
@@ -344,8 +356,9 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
         envelope()
 
 
+@pytest.mark.parametrize("journal_fails", [False, True])
 def test_cursor_two_is_durable_before_update_three(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, journal_fails: bool
 ) -> None:
     args = Namespace(
         scratch=tmp_path / "scratch", drive=tmp_path, dataset=None, snapshot=None, phase="reference"
@@ -380,10 +393,20 @@ def test_cursor_two_is_durable_before_update_three(
 
     monkeypatch.setattr(training, "fit", interrupted_fit)
     report: dict[str, Any] = {"step_events": [], "drive_events": [], "serialization_events": []}
-    with pytest.raises(FloatingPointError, match="update 3"):
+    original_open = Path.open
+
+    def open_file(path: Path, *pos: Any, **kwargs: Any) -> Any:
+        if journal_fails and path.name == "reference-steps.jsonl":
+            raise OSError("journal unavailable")
+        return original_open(path, *pos, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_file)
+    failure = OSError if journal_fails else FloatingPointError
+    with pytest.raises(failure, match="journal unavailable" if journal_fails else "update 3"):
         calibration.run_schema(args, "s-hist", report, None, planned, None, torch, {}, float("inf"))
     assert report["resume_checkpoint_sha256"] == digest(tmp_path / "s-hist-step2.tar")
-    assert '"phase":"DRIVE_VERIFIED"' in (tmp_path / "reference-steps.jsonl").read_text()
+    if not journal_fails:
+        assert '"phase":"DRIVE_VERIFIED"' in (tmp_path / "reference-steps.jsonl").read_text()
 
 
 def test_failed_parity_preserves_both_archives_and_prior_schema(
