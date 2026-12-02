@@ -82,11 +82,11 @@ def a100_allocation_seconds(
         raise ValueError("unknown calibration phase")
     limits = proposal["request_limits"]
     policy = proposal["a100_rate_policy"]
-    remaining = limits["maximum_aggregate_compute_units"] - seconds(spent_cu)
-    remaining -= policy["aggregate_billing_reserve_cu"]
-    allocations = limits["allocations"] if phase == "reference" else 1
+    remaining = seconds(limits["maximum_aggregate_compute_units"]) - seconds(spent_cu)
+    remaining -= seconds(policy["aggregate_billing_reserve_cu"])
+    allocations = int(limits["allocations"]) if phase == "reference" else 1
     time_cap = math.floor(remaining * 3600 / seconds(rate_cu_per_hour, positive=True) / allocations)
-    limit = min(limits["maximum_minutes_per_allocation"] * 60, time_cap)
+    limit = min(int(limits["maximum_minutes_per_allocation"]) * 60, time_cap)
     if limit <= policy["teardown_reserve_seconds"]:
         raise ValueError("A100 remaining CU cannot cover teardown and calibration")
     return limit
