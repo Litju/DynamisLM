@@ -286,11 +286,13 @@ def lifecycle_timings(
             if (
                 rate_limit["observed_cu_per_hour"] != reported_rate
                 or rate_limit["allocation_seconds"] != limit
-                or completed - allocated > timedelta(seconds=limit - reserve)
+                or completed
+                > min(allocated + timedelta(seconds=limit), expires) - timedelta(seconds=reserve)
             ):
                 raise ValueError("A100 reported rate and allocation limit differ from the receipt")
             if phase == "resume" and rate_limit["spent_cu"] < max(
-                out["reference"]["total_allocation_seconds"] * reported_rate / 3600,
+                seconds(reference["rate_limit"]["spent_cu"])
+                + out["reference"]["total_allocation_seconds"] * reported_rate / 3600,
                 seconds(lifecycle["reference"].get("observed_compute_units", 0)),
             ):
                 raise ValueError("A100 resume spending omits verified reference consumption")

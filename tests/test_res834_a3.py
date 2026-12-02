@@ -297,6 +297,20 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     a100_result = a100_projection()
     assert "A100" in a100_result["estimate_basis"]
     assert set(a100_result["training"]) == set(result["training"])
+    a100_grant["expires_at"] = at(331)
+    with pytest.raises(ValueError, match="allocation limit"):
+        a100_projection()
+    a100_grant["expires_at"] = grant["expires_at"]
+    a100_before["rate_limit"]["spent_cu"] = 0.8
+    a100_before["rate_limit"]["allocation_seconds"] = plan.a100_allocation_seconds(
+        a100_proposal, 6, 0.8, "reference"
+    )
+    with pytest.raises(ValueError, match="omits verified reference consumption"):
+        a100_projection()
+    a100_before["rate_limit"]["spent_cu"] = 0
+    a100_before["rate_limit"]["allocation_seconds"] = plan.a100_allocation_seconds(
+        a100_proposal, 6, 0, "reference"
+    )
     a100_after["rate_limit"]["spent_cu"] = 0
     a100_after["rate_limit"]["allocation_seconds"] = plan.a100_allocation_seconds(
         a100_proposal, 6, 0, "resume"
