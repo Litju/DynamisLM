@@ -360,7 +360,7 @@ def measured_envelope(
     expected_head: str,
     evaluation_timings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    rate = seconds(cu_per_hour, positive=True)
+    reported_rate = seconds(cu_per_hour, positive=True)
     receipts = (reference, resumed)
     if (
         any(receipt.get("status") != "COMPLETED" for receipt in receipts)
@@ -389,11 +389,14 @@ def measured_envelope(
     settings = specification()
     budget = settings["calibration"]
     observed_cu = seconds(lifecycle.get("observed_compute_units"))
-    elapsed_cu = (
-        rate * sum(phase["total_allocation_seconds"] for phase in lifecycle_costs.values()) / 3600
+    allocation_seconds = seconds(
+        sum(phase["total_allocation_seconds"] for phase in lifecycle_costs.values()),
+        positive=True,
     )
+    elapsed_cu = reported_rate * allocation_seconds / 3600
     if max(observed_cu, elapsed_cu) > budget["maximum_aggregate_compute_units"]:
         raise ValueError("calibration exceeds the approved aggregate compute-unit cap")
+    rate = max(reported_rate, observed_cu * 3600 / allocation_seconds)
     policy = settings["envelope_policy"]
     fractions = settings["learning_curve_fractions"]
     if set(session_boundaries) != {
@@ -406,7 +409,8 @@ def measured_envelope(
     training: dict[str, Any] = {}
     calibration: dict[str, Any] = {}
     observed_work = {
-        receipt["phase"]: seconds(receipt["snapshot_and_tokenizer_load_seconds"])
+        receipt["phase"]: seconds(receipt["runtime_initialization_seconds"])
+        + seconds(receipt["snapshot_and_tokenizer_load_seconds"])
         for receipt in receipts
     }
     for schema in data.SCHEMAS:
@@ -460,6 +464,7 @@ def measured_envelope(
         ]
         if (
             not all(sha256_value(value) for value in checkpoint_hashes)
+            or checkpoint_hashes[0] in checkpoint_hashes[1:]
             or after.get("restored_checkpoint_sha256") != checkpoint_hashes[0]
             or after.get("reference_checkpoint_sha256") != checkpoint_hashes[1]
             or [before.get("checkpoint_sha256"), after.get("checkpoint_sha256")]
@@ -488,6 +493,7 @@ def measured_envelope(
                 "post_worker_handoff": lifecycle_costs[receipt["phase"]][
                     "post_worker_handoff_seconds"
                 ],
+                "runtime_initialization": seconds(receipt["runtime_initialization_seconds"]),
                 "snapshot_and_tokenizer_load": seconds(
                     receipt["snapshot_and_tokenizer_load_seconds"]
                 ),
@@ -569,7 +575,8 @@ def measured_envelope(
     return {
         "estimate_basis": "Extrapolated from the initial four-update T4 window and cursor-2 resume",
         "planning_multiplier": multiplier,
-        "observed_rate_cu_per_hour": rate,
+        "observed_rate_cu_per_hour": reported_rate,
+        "projection_rate_cu_per_hour": rate,
         "observed_calibration_compute_units": observed_cu,
         "elapsed_rate_calibration_compute_units": elapsed_cu,
         "observed_lifecycle": lifecycle_costs,

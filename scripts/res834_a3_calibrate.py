@@ -301,6 +301,7 @@ def run_phase(
     settings: dict[str, Any],
     deadline: float,
 ) -> None:
+    started = time.monotonic()
     runtime = settings["training_runtime"]
     if {name: version(name) for name in runtime} != runtime:
         raise ValueError("unpinned Colab runtime")
@@ -321,6 +322,7 @@ def run_phase(
     }
     precision.configure("float32")
     torch.use_deterministic_algorithms(True)
+    receipt["runtime_initialization_seconds"] = time.monotonic() - started
     started = time.monotonic()
     files = MODEL_FILES | data.frozen_manifest()["tokenizer"]["files"]
     require_file_inventory(args.snapshot, files)

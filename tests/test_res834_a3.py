@@ -200,6 +200,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
             "allocated_at": at(offset),
             "worker_started_at": at(offset + 10),
             "worker_completed_at": at(offset + 150),
+            "runtime_initialization_seconds": 2,
             "snapshot_and_tokenizer_load_seconds": 3,
             "reports": reports,
         }
@@ -207,7 +208,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     before, after = receipt("reference", 0, 0), receipt("resume", 170, 2)
     lifecycle: dict[str, Any] = {
         "binding": dict(binding),
-        "observed_compute_units": 0.2,
+        "observed_compute_units": 0.15,
         **{
             receipt["phase"]: {
                 "allocated_at": receipt["allocated_at"],
@@ -258,6 +259,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     assert costs["checkpoint_restore"] == 17 * 3
     assert costs["allocation_and_provisioning"] == 10 * 4
     assert costs["teardown"] == 9 * 4
+    assert costs["runtime_initialization"] == 2 * 4
     assert costs["training_engine_overhead"] == 4 * 4
 
     evals = result["evaluation"]
@@ -272,13 +274,20 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     assert evals["learning_curve"]["workloads"]["subset_dev_generations"]["units"] == 581 * 2 * 4
     assert evals["terminal"]["workloads"]["selected_dev_ood_generations"]["units"] == 291 * 2
     assert evals["terminal"]["workloads"]["arc_selected_questions"]["units"] == 32
-    assert result["observed_calibration_compute_units"] == 0.2
+    assert result["observed_calibration_compute_units"] == 0.15
+    assert result["projection_rate_cu_per_hour"] == 2
+    lifecycle["observed_compute_units"] = 3.9
+    reconciled = envelope()
+    rate = 3.9 * 3600 / (161 * 2)
+    assert reconciled["projection_rate_cu_per_hour"] == pytest.approx(rate)
+    projected = reconciled["training"]["s-hist:100"]
+    assert projected["cu_projected"] == pytest.approx(projected["seconds_projected"] * rate / 3600)
     with pytest.raises(ValueError, match="compute-unit cap"):
         envelope(rate=50)
     lifecycle["observed_compute_units"] = 4.01
     with pytest.raises(ValueError, match="compute-unit cap"):
         envelope()
-    lifecycle["observed_compute_units"] = 0.2
+    lifecycle["observed_compute_units"] = 0.15
     after["reports"]["s-min"]["loss_sum"] = 10.6
     with pytest.raises(ValueError, match="parity"):
         envelope()
@@ -318,6 +327,14 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     with pytest.raises(ValueError, match="checkpoint digests"):
         envelope()
     after["reports"]["s-min"]["drive_events"][0]["sha256"] = resume_hash
+    before["reports"]["s-min"]["resume_checkpoint_sha256"] = reference_hash
+    before["reports"]["s-min"]["drive_events"][0]["sha256"] = reference_hash
+    after["reports"]["s-min"]["restored_checkpoint_sha256"] = reference_hash
+    with pytest.raises(ValueError, match="checkpoint digests"):
+        envelope()
+    before["reports"]["s-min"]["resume_checkpoint_sha256"] = step2_hash
+    before["reports"]["s-min"]["drive_events"][0]["sha256"] = step2_hash
+    after["reports"]["s-min"]["restored_checkpoint_sha256"] = step2_hash
     after["status"] = "FAILED"
     with pytest.raises(ValueError, match="completed receipts"):
         envelope()
