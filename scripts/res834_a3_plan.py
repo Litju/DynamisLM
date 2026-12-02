@@ -8,6 +8,7 @@ import subprocess
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -290,12 +291,15 @@ def lifecycle_timings(
                 > min(allocated + timedelta(seconds=limit), expires) - timedelta(seconds=reserve)
             ):
                 raise ValueError("A100 reported rate and allocation limit differ from the receipt")
-            if phase == "resume" and rate_limit["spent_cu"] < max(
-                seconds(reference["rate_limit"]["spent_cu"])
-                + out["reference"]["total_allocation_seconds"] * reported_rate / 3600,
-                seconds(lifecycle["reference"].get("observed_compute_units", 0)),
-            ):
-                raise ValueError("A100 resume spending omits verified reference consumption")
+            if phase == "resume":
+                startup = Fraction(str(reference["rate_limit"]["spent_cu"]))
+                elapsed = Fraction(str(out["reference"]["total_allocation_seconds"]))
+                billed = Fraction(
+                    str(seconds(lifecycle["reference"].get("observed_compute_units", 0)))
+                )
+                floor = max(startup + elapsed * Fraction(str(reported_rate)) / 3600, billed)
+                if Fraction(str(rate_limit["spent_cu"])) < floor:
+                    raise ValueError("A100 resume spending omits verified reference consumption")
         if (
             observed.get("target_absent") is not True
             or allocated != timestamp(receipt["allocated_at"])

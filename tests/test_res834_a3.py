@@ -266,6 +266,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     a100_grant = {**grant, "proposal_sha256": a100_hash}
     a100_proposal, _ = plan.calibration_proposal(a100_hash)
     a100_lifecycle["binding"]["proposal_sha256"] = a100_hash
+    a100_lifecycle["reference"]["verified_absent_at"] = at(162)
     for record in (a100_before, a100_after):
         record["binding"]["proposal_sha256"] = a100_hash
         record["accelerator"] = {
@@ -273,7 +274,7 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
             "compute_capability": [8, 0],
             "total_memory_bytes": 40 * 1024**3,
         }
-        spent = 0 if record["phase"] == "reference" else 0.3
+        spent = 0.02 if record["phase"] == "reference" else 0.29
         record["rate_limit"] = {
             "spent_cu": spent,
             "observed_cu_per_hour": 6,
