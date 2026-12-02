@@ -213,3 +213,4 @@ docs/research/A3-PREPARATION.md	documentation	-	RES-834 initial training prepara
 experiments/a3/calibration-proposal-v1.json	authority	2fa10634174c2bf087cd3136e313995675e262a78277b0692b78ce37afaa63af	RES-834 preparation qualification or proposed calibration controls
 experiments/a3/cpu-training-qualification-v1.json	authority	994ac4c596da1719dc0dbd3043f17ebe39c6de2544e5533c741b4d2b292a72cf	RES-834 preparation qualification or proposed calibration controls
 experiments/a3/dev-cpu-baselines-v1.json	authority	c6bba847bb741583e0219ac4c3e225599d62cc9a1d8fe09b9788b66e517005d9	RES-834 preparation qualification or proposed calibration controls
+experiments/a3/calibration-proposal-a100-v1.json	authority	03868eed06a4603f700394cd1fae90b1359f8871cb68f7dd347b31c7dcb7fbbb	RES-834 A100 fallback calibration proposal

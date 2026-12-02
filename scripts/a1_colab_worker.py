@@ -113,7 +113,9 @@ def verify_payload() -> dict[str, Any]:
     }
 
 
-def install_environment() -> dict[str, Any]:
+def install_environment(expected_gpu: str = "T4") -> dict[str, Any]:
+    if expected_gpu not in {"T4", "A100"}:
+        raise ValueError("unknown GPU runtime profile")
     _use_source()
     from scripts import a02_remote as remote
 
@@ -185,11 +187,11 @@ def install_environment() -> dict[str, Any]:
     ):
         raise ValueError(f"pinned runtime differs: {observed}")
     if (
-        "T4" not in observed["gpu_name"]
+        expected_gpu not in observed["gpu_name"]
         or observed["total_vram_bytes"] < 12 * 1024**3
         or observed["free_vram_bytes"] < 14 * 1024**3
     ):
-        raise ValueError("T4 VRAM qualification differs")
+        raise ValueError(f"{expected_gpu} VRAM qualification differs")
     return {
         "observed": observed,
         "python": str(python),

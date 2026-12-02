@@ -18,6 +18,7 @@ from scripts.a03_model_core import digest
 
 SPEC = v3.ROOT / "experiments/a3/spec-v1.json"
 PROPOSAL = SPEC.parent / "calibration-proposal-v1.json"
+A100_PROPOSAL = SPEC.parent / "calibration-proposal-a100-v1.json"
 
 
 def timestamp(raw: str) -> datetime:
@@ -51,6 +52,44 @@ def specification() -> dict[str, Any]:
     if spec["dataset_manifest_sha256"] != digest(data.MANIFEST):
         raise ValueError("A3 specification is bound to another corpus")
     return spec
+
+
+def calibration_proposal(proposal_hash: str) -> tuple[dict[str, Any], str]:
+    settings = specification()
+    for path, gpu in ((PROPOSAL, "Tesla T4"), (A100_PROPOSAL, "A100")):
+        blob = path.read_bytes()
+        if v3.sha256(blob) != proposal_hash:
+            continue
+        proposal = v3.json_object(blob.decode())
+        if (
+            proposal["specification_sha256"] != digest(SPEC)
+            or proposal["exposure_sha256"] != digest(SPEC.with_name("exposures-v1.json"))
+            or proposal["request_limits"] != {**settings["calibration"], "gpu": gpu}
+        ):
+            raise ValueError("calibration proposal differs from the frozen specification")
+        return proposal, gpu
+    raise ValueError("unknown calibration proposal SHA-256")
+
+
+def accelerator_matches(expected: str, observed: str) -> bool:
+    return re.search(rf"\b{re.escape(expected.split()[-1])}\b", observed) is not None
+
+
+def a100_allocation_seconds(
+    proposal: dict[str, Any], rate_cu_per_hour: float, spent_cu: float, phase: str
+) -> int:
+    if phase not in {"reference", "resume"}:
+        raise ValueError("unknown calibration phase")
+    limits = proposal["request_limits"]
+    policy = proposal["a100_rate_policy"]
+    remaining = limits["maximum_aggregate_compute_units"] - seconds(spent_cu)
+    remaining -= policy["aggregate_billing_reserve_cu"]
+    allocations = limits["allocations"] if phase == "reference" else 1
+    time_cap = math.floor(remaining * 3600 / seconds(rate_cu_per_hour, positive=True) / allocations)
+    limit = min(limits["maximum_minutes_per_allocation"] * 60, time_cap)
+    if limit <= policy["teardown_reserve_seconds"]:
+        raise ValueError("A100 remaining CU cannot cover teardown and calibration")
+    return limit
 
 
 def fit_spec(schema: str, fraction: int, *, calibration: bool = False) -> dict[str, Any]:
@@ -222,6 +261,9 @@ def lifecycle_timings(
     resumed: dict[str, Any],
     lifecycle: dict[str, Any],
     grant: dict[str, Any],
+    proposal: dict[str, Any],
+    expected_gpu: str,
+    reported_rate: float,
 ) -> dict[str, dict[str, float]]:
     if lifecycle.get("binding") != reference["binding"]:
         raise ValueError("provider lifecycle does not bind this calibration")
@@ -236,12 +278,21 @@ def lifecycle_timings(
         completed = timestamp(receipt["worker_completed_at"])
         teardown = timestamp(observed["teardown_started_at"])
         absent = timestamp(observed["verified_absent_at"])
+        limit = proposal["request_limits"]["maximum_minutes_per_allocation"] * 60
+        if expected_gpu == "A100":
+            rate_limit = receipt["rate_limit"]
+            limit = a100_allocation_seconds(proposal, reported_rate, rate_limit["spent_cu"], phase)
+            if (
+                rate_limit["observed_cu_per_hour"] != reported_rate
+                or rate_limit["allocation_seconds"] != limit
+            ):
+                raise ValueError("A100 reported rate and allocation limit differ from the receipt")
         if (
             observed.get("target_absent") is not True
             or allocated != timestamp(receipt["allocated_at"])
             or not issued <= allocated <= started <= completed <= teardown <= absent <= expires
             or expires > issued + timedelta(hours=48)
-            or absent - allocated > timedelta(minutes=45)
+            or absent - allocated > timedelta(seconds=limit)
             or (last_absent is not None and allocated < last_absent)
         ):
             raise ValueError("invalid or unverified allocation and teardown evidence")
@@ -361,6 +412,8 @@ def measured_envelope(
     evaluation_timings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     reported_rate = seconds(cu_per_hour, positive=True)
+    proposal_hash = grant["proposal_sha256"]
+    proposal, gpu = calibration_proposal(proposal_hash)
     receipts = (reference, resumed)
     if (
         any(receipt.get("status") != "COMPLETED" for receipt in receipts)
@@ -369,14 +422,11 @@ def measured_envelope(
         or not all(receipt["boot_id"] for receipt in receipts)
         or reference["boot_id"] == resumed["boot_id"]
         or reference["accelerator"] != resumed["accelerator"]
-        or "T4" not in reference["accelerator"]["name"]
+        or not accelerator_matches(gpu, reference["accelerator"]["name"])
         or any(set(receipt["reports"]) != set(data.SCHEMAS) for receipt in receipts)
     ):
         raise ValueError("need matching completed receipts from two distinct runtimes")
-    proposal_bytes = PROPOSAL.read_bytes()
-    proposal = v3.json_object(proposal_bytes.decode())
     exposure_bytes = (SPEC.parent / "exposures-v1.json").read_bytes()
-    proposal_hash = v3.sha256(proposal_bytes)
     if (
         proposal["specification_sha256"] != digest(SPEC)
         or proposal["exposure_sha256"] != v3.sha256(exposure_bytes)
@@ -385,9 +435,11 @@ def measured_envelope(
         raise ValueError("projection must bind the sealed proposal and plan")
     if reference["binding"] != calibration_binding(grant, proposal_hash, expected_head):
         raise ValueError("receipts must bind the approved source head, grant and sealed proposal")
-    lifecycle_costs = lifecycle_timings(reference, resumed, lifecycle, grant)
+    lifecycle_costs = lifecycle_timings(
+        reference, resumed, lifecycle, grant, proposal, gpu, reported_rate
+    )
     settings = specification()
-    budget = settings["calibration"]
+    budget = proposal["request_limits"]
     observed_cu = seconds(lifecycle.get("observed_compute_units"))
     allocation_seconds = seconds(
         sum(phase["total_allocation_seconds"] for phase in lifecycle_costs.values()),
@@ -577,7 +629,9 @@ def measured_envelope(
         if measured_seconds > lifecycle_costs[phase]["worker_seconds"] + 0.1:
             raise ValueError("timed events exceed the recorded worker window")
     return {
-        "estimate_basis": "Extrapolated from the initial four-update T4 window and cursor-2 resume",
+        "estimate_basis": (
+            f"Extrapolated from the initial four-update {gpu} window and cursor-2 resume"
+        ),
         "planning_multiplier": multiplier,
         "observed_rate_cu_per_hour": reported_rate,
         "projection_rate_cu_per_hour": rate,

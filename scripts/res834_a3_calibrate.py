@@ -1,4 +1,4 @@
-"""Run only the separately approved two-session A3 calibration on an existing Colab T4."""
+"""Run only the separately approved two-session A3 calibration on Colab."""
 
 from __future__ import annotations
 
@@ -310,18 +310,23 @@ def run_phase(
     os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
     import torch  # type: ignore[import-not-found]
 
+    gpu = settings["calibration"]["gpu"]
+    device_name = torch.cuda.get_device_name(0) if torch.cuda.device_count() == 1 else ""
     if (
         torch.version.cuda != "13.0"
-        or torch.cuda.device_count() != 1
-        or "T4" not in torch.cuda.get_device_name(0)
+        or not plan.accelerator_matches(gpu, device_name)
         or torch.cuda.mem_get_info(0)[0] < MIN_FREE_VRAM
     ):
-        raise ValueError("calibration requires one T4 and the pinned CUDA profile")
+        raise ValueError(f"calibration requires one {gpu} and the pinned CUDA profile")
     receipt["accelerator"] = {
-        "name": torch.cuda.get_device_name(0),
+        "name": device_name,
         "compute_capability": torch.cuda.get_device_capability(0),
         "total_memory_bytes": torch.cuda.get_device_properties(0).total_memory,
     }
+    if previous is not None and v3.canonical(previous["accelerator"]) != v3.canonical(
+        receipt["accelerator"]
+    ):
+        raise ValueError("resume hardware differs from the reference")
     precision.configure("float32")
     torch.use_deterministic_algorithms(True)
     receipt["runtime_initialization_seconds"] = time.monotonic() - started
@@ -411,28 +416,25 @@ def persist_phase(
 
 
 def run(args: argparse.Namespace) -> None:
-    proposal_hash = digest(plan.PROPOSAL)
-    proposal = v3.json_object(plan.PROPOSAL.read_text())
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=v3.ROOT, text=True).strip()
     subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=v3.ROOT, check=True)
     now = datetime.now(UTC)
     grant = v3.json_object(args.approval.read_text())
+    proposal_hash = grant["proposal_sha256"]
+    proposal, gpu = plan.calibration_proposal(proposal_hash)
     approved_by = authorize(grant, proposal_hash, head, args.allocated_at, now)
-    if (
-        proposal["specification_sha256"] != digest(plan.SPEC)
-        or "COLAB_RELEASE_TAG" not in os.environ
-    ):
-        raise ValueError("calibration needs the frozen specification and a Colab runtime")
+    if "COLAB_RELEASE_TAG" not in os.environ:
+        raise ValueError("calibration needs a Colab runtime")
     settings = plan.specification()
-    exposure_path = plan.SPEC.parent / "exposures-v1.json"
-    if (
-        proposal["request_limits"] != settings["calibration"]
-        or digest(exposure_path) != proposal["exposure_sha256"]
-    ):
-        raise ValueError("calibration limits or CPU exposure receipt differ")
-    planned = v3.json_object(exposure_path.read_text())
+    limits = settings["calibration"] = proposal["request_limits"]
+    planned = v3.json_object(plan.SPEC.with_name("exposures-v1.json").read_text())
+    allocation_limit = limits["maximum_minutes_per_allocation"] * 60
+    if gpu == "A100":
+        allocation_limit = plan.a100_allocation_seconds(
+            proposal, args.observed_cu_per_hour, args.spent_cu, args.phase
+        )
     approved_until = min(
-        plan.timestamp(args.allocated_at) + timedelta(minutes=45),
+        plan.timestamp(args.allocated_at) + timedelta(seconds=allocation_limit),
         plan.timestamp(grant["expires_at"]),
     )
     deadline = time.monotonic() + (approved_until - now).total_seconds() - 60
@@ -459,6 +461,12 @@ def run(args: argparse.Namespace) -> None:
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     if previous is not None and previous["boot_id"] == boot:
         raise ValueError("resume requires a fresh Colab VM")
+    if (
+        previous is not None
+        and gpu == "A100"
+        and (previous["rate_limit"]["observed_cu_per_hour"] != args.observed_cu_per_hour)
+    ):
+        raise ValueError("A100 resume rate differs from the reference")
     receipt: dict[str, Any] = {
         "binding": binding,
         "phase": args.phase,
@@ -468,6 +476,12 @@ def run(args: argparse.Namespace) -> None:
         "checkpoint_scope": "CALIBRATION_DIAGNOSTIC_ONLY",
         "reports": {},
     }
+    if gpu == "A100":
+        receipt["rate_limit"] = {
+            "observed_cu_per_hour": args.observed_cu_per_hour,
+            "spent_cu": args.spent_cu,
+            "allocation_seconds": allocation_limit,
+        }
     write_receipt(args.drive / f"{args.phase}.started.json", {**receipt, "status": "STARTED"})
     persist_phase(args, receipt, previous, planned, settings, deadline)
 
@@ -478,6 +492,8 @@ def main() -> None:
     for item in ("snapshot", "dataset", "drive", "scratch", "approval"):
         parser.add_argument(f"--{item}", required=True, type=Path)
     parser.add_argument("--allocated-at", required=True)
+    parser.add_argument("--observed-cu-per-hour", type=float)
+    parser.add_argument("--spent-cu", type=float)
     run(parser.parse_args())
 
 

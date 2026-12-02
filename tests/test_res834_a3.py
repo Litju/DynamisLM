@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import sys
 from argparse import Namespace
+from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -124,6 +125,24 @@ def test_calibration_grant_is_bound_to_proposal_head_and_window() -> None:
         authorize(grant, "proposal", head, now.isoformat(), now + timedelta(days=3))
 
 
+def test_a100_proposal_and_rate_budget_bind_same_workload() -> None:
+    t4, _ = plan.calibration_proposal(digest(plan.PROPOSAL))
+    a100, gpu = plan.calibration_proposal(digest(plan.A100_PROPOSAL))
+    assert gpu == "A100"
+    assert a100["request_limits"] == {**t4["request_limits"], "gpu": "A100"}
+    assert a100["reference"] == t4["reference"] and a100["resume"] == t4["resume"]
+    assert plan.a100_allocation_seconds(a100, 6, 0, "reference") == 1140
+    assert plan.a100_allocation_seconds(a100, 6, 2.0, "resume") == 1080
+    with pytest.raises(ValueError, match="cover teardown"):
+        plan.a100_allocation_seconds(a100, 6, 3.6, "resume")
+    with pytest.raises(ValueError, match="invalid timing"):
+        plan.a100_allocation_seconds(a100, 0, 0, "reference")
+    assert plan.accelerator_matches(gpu, "NVIDIA A100-SXM4-40GB")
+    assert not plan.accelerator_matches(gpu, "Tesla T4")
+    with pytest.raises(ValueError, match="unknown calibration proposal"):
+        plan.calibration_proposal("0" * 64)
+
+
 def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
     frozen = v3.json_object((plan.SPEC.parent / "exposures-v1.json").read_text())
     epoch = datetime(2026, 12, 1, tzinfo=UTC)
@@ -242,6 +261,33 @@ def test_envelope_projects_per_event_costs_for_all_six_schedules() -> None:
         )
 
     result = envelope()
+    a100_before, a100_after, a100_lifecycle = deepcopy((before, after, lifecycle))
+    a100_hash = digest(plan.A100_PROPOSAL)
+    a100_grant = {**grant, "proposal_sha256": a100_hash}
+    a100_proposal, _ = plan.calibration_proposal(a100_hash)
+    a100_lifecycle["binding"]["proposal_sha256"] = a100_hash
+    for record in (a100_before, a100_after):
+        record["binding"]["proposal_sha256"] = a100_hash
+        record["accelerator"]["name"] = "NVIDIA A100-SXM4-40GB"
+        record["rate_limit"] = {
+            "spent_cu": 0,
+            "observed_cu_per_hour": 6,
+            "allocation_seconds": plan.a100_allocation_seconds(
+                a100_proposal, 6, 0, record["phase"]
+            ),
+        }
+    a100_result = plan.measured_envelope(
+        a100_before,
+        a100_after,
+        frozen,
+        cu_per_hour=6,
+        session_boundaries=boundaries,
+        lifecycle=a100_lifecycle,
+        grant=a100_grant,
+        expected_head=grant["head"],
+    )
+    assert "A100" in a100_result["estimate_basis"]
+    assert set(a100_result["training"]) == set(result["training"])
     assert set(result["training"]) == set(frozen["schedules"])
     for key, model in result["training"].items():
         assert model["planned"] == frozen["schedules"][key]["totals"]
@@ -417,7 +463,10 @@ def test_failed_parity_preserves_both_archives_and_prior_schema(
     reference = tmp_path / "s-min-reference-final.tar"
     reference.write_bytes(b"synthetic reference")
     reference_hash = digest(reference)
-    previous = {"reports": {"s-min": {"final_checkpoint_sha256": reference_hash}}}
+    previous = {
+        "accelerator": {"name": "T4", "compute_capability": [7, 5], "total_memory_bytes": 1},
+        "reports": {"s-min": {"final_checkpoint_sha256": reference_hash}},
+    }
     torch = SimpleNamespace(
         version=SimpleNamespace(cuda="13.0"),
         use_deterministic_algorithms=lambda _: None,
@@ -456,7 +505,14 @@ def test_failed_parity_preserves_both_archives_and_prior_schema(
 
     monkeypatch.setattr(calibration, "run_schema", run_schema)
     with pytest.raises(calibration.ResumeParityError):
-        calibration.persist_phase(args, receipt, previous, {}, {"training_runtime": {}}, 1)
+        calibration.persist_phase(
+            args,
+            receipt,
+            previous,
+            {},
+            {"training_runtime": {}, "calibration": {"gpu": "Tesla T4"}},
+            1,
+        )
     assert not (tmp_path / "resume.json").exists()
     assert reference.read_bytes() == b"synthetic reference"
     completed = v3.json_object((tmp_path / "resume-s-hist.json").read_text())
