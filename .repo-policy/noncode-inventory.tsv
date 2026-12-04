@@ -215,3 +215,5 @@ experiments/a3/cpu-training-qualification-v1.json	authority	994ac4c596da1719dc0d
 experiments/a3/dev-cpu-baselines-v1.json	authority	c6bba847bb741583e0219ac4c3e225599d62cc9a1d8fe09b9788b66e517005d9	RES-834 preparation qualification or proposed calibration controls
 experiments/a3/calibration-proposal-a100-v1.json	authority	03868eed06a4603f700394cd1fae90b1359f8871cb68f7dd347b31c7dcb7fbbb	RES-834 A100 fallback calibration proposal
 experiments/a3/pilot-proposal-v1.json	authority	4c54d44477e3bcd89e823c08afe6498a1c9494a751f48dcf7f22af9bf5feb307	RES-834 exact M2 feasibility pilot authorization proposal and preregistration binding
+experiments/a3/pilot-eval-proposal-v1.json	authority	c4887ca852a0ca805fec185478d8c7f72078b2c41ef54d4bdde097f04b9b38c1	RES-834 evaluation-only recovery proposal and exact training artifact binding
+docs/research/A3-EVALUATION-RECOVERY.md	documentation	-	RES-834 evaluation-only recovery and settled training summary

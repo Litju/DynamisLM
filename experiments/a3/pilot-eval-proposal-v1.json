@@ -1,0 +1,74 @@
+{
+  "schema": "RES834_A3_PILOT_EVAL_PROPOSAL_V1",
+  "status": "PROPOSED_NOT_AUTHORIZED",
+  "decision_requested": "APPROVE_PILOT_EVAL_ONLY",
+  "mission": "RES-834",
+  "provider": "Existing Colab subscription",
+  "hardware": "Tesla T4",
+  "original_proposal_sha256": "4c54d44477e3bcd89e823c08afe6498a1c9494a751f48dcf7f22af9bf5feb307",
+  "preregistration_sha256": "d3296d38742abaea3681b318c789169cd0c37400c98d66c840389c4d50d5f201",
+  "inputs_sha256": "ee0ceac04b8d5d354e219d66a121b410c497af459c6cf53c22afa54d6fe5d4cf",
+  "original_ledger_sha256": "a166d42dc28dcf19aa34658273433dad051606f0d479bde56870d9dce5f84b3e",
+  "training_outcome_sha256": "e4be01b4618fa1ca4465da35a6b0b8eeec7b8202a21778f85cc501917c3b58a0",
+  "loss_trajectory_sha256": "a36cb0496b35ea58cedda09df82a2346b72029c0b1beb77e8671da48116946f6",
+  "checkpoint_directory": "/content/drive/MyDrive/DynamisLM/RES-834-A3-T4-mount-timeout-20261203/m2-feasibility-1d98a3e",
+  "evaluation_directory": "/content/drive/MyDrive/DynamisLM/RES-834-A3-T4-mount-timeout-20261203/m2-feasibility-1d98a3e/eval-only-v1",
+  "terminal_checkpoint": {
+    "allocation_directory": "allocation-1",
+    "cursor": 35,
+    "archive_sha256": "9b3d7fd8a63074affa8f3e59621cfba731cdea74717436035e9bcf60b371e6cd",
+    "receipt_sha256": "ec20d4bcc4ada1c36d4f6120009e9d1476518ec4d75958f2b2ae2d9275d4f631",
+    "adapter_sha256": "687052e8a67b1bec2b95283c849b7c674349eaf0351a9521dd101082dbdbdab5",
+    "training_identity": {
+      "accelerator": "Tesla T4",
+      "approval": "https://linear.app/alignerr-cmj/issue/RES-834/a3-comparative-supervised-action-training-m0-vs-step-510-vs-new-lora#comment-4473ec02-66e6-4f2f-bffc-c37e4deab521",
+      "base_revision": "a07cc9a04f16550a088caea529712d1d335b0ac1",
+      "head": "1d98a3eb2d977e6527300fc1d27c739638f4b0f4",
+      "inputs_sha256": "ee0ceac04b8d5d354e219d66a121b410c497af459c6cf53c22afa54d6fe5d4cf",
+      "proposal_sha256": "4c54d44477e3bcd89e823c08afe6498a1c9494a751f48dcf7f22af9bf5feb307",
+      "runtime": {
+        "peft": "0.16.0",
+        "tokenizers": "0.21.1",
+        "torch": "2.14.1+cu130",
+        "transformers": "4.53.0"
+      },
+      "total_vram_bytes": 15637086208
+    },
+    "target_tokens": 26042
+  },
+  "workload": {
+    "dev_cases": 49,
+    "generations": 147,
+    "optimizer_updates": 0,
+    "dev_ood_access": false,
+    "model_arms": [
+      "m0-zero",
+      "m0-three-shot",
+      "m2"
+    ],
+    "retrieval_controls": [
+      "retrieval-matched",
+      "retrieval-full"
+    ],
+    "decoder": "C1",
+    "inference_precision": "float32",
+    "minimum_free_vram_bytes": 15032385536,
+    "maximum_preload_allocated_bytes": 0
+  },
+  "limits": {
+    "maximum_allocations": 1,
+    "maximum_allocation_seconds": 4500,
+    "maximum_allocation_compute_units": "1.8",
+    "maximum_aggregate_seconds": 7200,
+    "maximum_aggregate_compute_units": "3",
+    "teardown_reserve_seconds": 180,
+    "billing_reserve_cu": "0.12",
+    "maximum_grant_hours": 48
+  },
+  "pricing_policy": {
+    "planning_rate_cu_per_hour": "1.32",
+    "check_live_assigned_t4_rate_before_provisioning": true,
+    "automatic_allocation_retries": 0
+  },
+  "approval_scope": "One additional evaluation-only request, after the two settled pilot requests. Authorization binds the new execution HEAD, this proposal digest and authenticated Linear owner approval. The original training identity remains embedded in the checkpoint and recorded separately from evaluation authority."
+}

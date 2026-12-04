@@ -44,12 +44,20 @@ def restore_checkpoint(
     schedule: list[dict[str, int]],
     specification_sha256: str,
     data_order_sha256: str,
+    *,
+    pinned_receipt: tuple[Path, str] | None = None,
 ) -> tuple[Path | None, int]:
-    receipts = sorted(drive.glob("allocation-*/checkpoint-*.json"), reverse=True)
+    if pinned_receipt is None:
+        receipts = sorted(drive.glob("allocation-*/checkpoint-*.json"), reverse=True)
+    else:
+        receipts = [pinned_receipt[0]]
     best = 0
     chosen = None
     for receipt_path in receipts:
-        receipt = read(receipt_path)
+        payload = receipt_path.read_bytes()
+        if pinned_receipt is not None and v3.sha256(payload) != pinned_receipt[1]:
+            raise ValueError("pilot recovery receipt digest differs")
+        receipt = v3.json_object(payload.decode())
         cursor = receipt.get("cursor")
         if (
             type(cursor) is not int
