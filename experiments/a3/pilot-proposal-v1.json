@@ -1,0 +1,44 @@
+{
+  "schema": "RES834_A3_PILOT_PROPOSAL_V1",
+  "status": "PROPOSED_NOT_AUTHORIZED",
+  "decision_requested": "APPROVE_PILOT_ONLY",
+  "mission": "RES-834",
+  "provider": "Colab existing entitlement",
+  "hardware": "Tesla T4",
+  "pricing_policy": {
+    "planning_rate_cu_per_hour": "1.32",
+    "planning_rate_evidence": "authenticated successful T4 calibration, 2026-12-03",
+    "allow_first_assignment_rate_discovery_if_idle_quote_unavailable": true,
+    "require_live_rate_and_verified_inventory_immediately_after_assignment_before_provisioning": true,
+    "prohibit_allocation_retries": true
+  },
+  "limits": {
+    "maximum_allocations": 2,
+    "maximum_aggregate_seconds": 7200,
+    "maximum_aggregate_compute_units": 3,
+    "teardown_reserve_seconds": 180,
+    "billing_reserve_cu": "0.12",
+    "maximum_grant_hours": 48
+  },
+  "preregistration_sha256": "d3296d38742abaea3681b318c789169cd0c37400c98d66c840389c4d50d5f201",
+  "inputs_sha256": "ee0ceac04b8d5d354e219d66a121b410c497af459c6cf53c22afa54d6fe5d4cf",
+  "workload": {
+    "train_examples": 513,
+    "epochs": 1,
+    "optimizer_updates": 35,
+    "s_min_input_positions": 545339,
+    "s_min_target_tokens_including_eos": 26042,
+    "dev_cases": 49,
+    "model_generations": 147,
+    "checkpoint_cursors": [
+      10,
+      20,
+      30,
+      35
+    ],
+    "second_allocation_only_for_actual_interruption_or_runtime_limit": true,
+    "dev_ood_access": false,
+    "scope": "M2 feasibility only; original A3 qualification and scientific progression remain separate"
+  },
+  "owner_grant_binding": "Exact proposal file SHA-256 and reviewed execution commit, authenticated RES-834 owner approval, private Drive directory, issued and expires UTC"
+}

@@ -1,0 +1,93 @@
+{
+  "schema": "RES834_A3_SPEC_V1",
+  "base_head": "4e6eb74e2a47e1fce867bfba9725768c37704212",
+  "dataset_manifest_sha256": "70488d069b0f478bcffbee92712ea691cc5976f93554dbea3f787161e867cf5f",
+  "base_revision": "a07cc9a04f16550a088caea529712d1d335b0ac1",
+  "lora": {
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj"
+    ]
+  },
+  "optimizer": {
+    "name": "AdamW",
+    "learning_rate": 0.0002,
+    "warmup_ratio": 0.03,
+    "epochs": 2,
+    "batch_tokens": 16384,
+    "seed": 541
+  },
+  "training_runtime": {
+    "torch": "2.14.1+cu130",
+    "transformers": "4.53.0",
+    "peft": "0.16.0",
+    "tokenizers": "0.21.1"
+  },
+  "arms": [
+    "m0-zero",
+    "m0-three-shot",
+    "m1-step-510",
+    "m2-s-hist",
+    "m2-s-min",
+    "a2-retrieval",
+    "per-field-nb"
+  ],
+  "learning_curve_fractions": [
+    25,
+    50,
+    100
+  ],
+  "training_subset_rank": "sha256(RES834:541:<scenario_id>), include boundary cluster",
+  "schema_primary": "identical ordered examples across two epochs, independent token-budget packs",
+  "matched_optimizer_secondary": "common absolute optimizer-step cursor",
+  "matched_target_secondary": "largest prefix checkpoint on each side at or below the smaller final target-token budget",
+  "checkpoint_selection": "highest C1 DEV cluster-weighted exact intent across full-data M2 schedules and frozen checkpoints, then earlier step, then S-hist",
+  "decoders": [
+    "C1",
+    "N"
+  ],
+  "bootstrap": {
+    "seed": 834,
+    "replicates": 10000,
+    "level": 0.95,
+    "unit": "scenario_id",
+    "interval": "nearest-rank equal-tailed percentile"
+  },
+  "progression": {
+    "ood_intent_min": 0.7,
+    "ood_lower_min": 0.55,
+    "paired_m0_gain_min": 0.2,
+    "paired_gain_lower_strictly_above": 0.0
+  },
+  "calibration": {
+    "provider": "Colab",
+    "gpu": "Tesla T4",
+    "allocations": 2,
+    "maximum_minutes_per_allocation": 45,
+    "maximum_aggregate_minutes": 90,
+    "maximum_aggregate_compute_units": 4,
+    "reference_steps_per_schema": 4,
+    "restore_cursor": 2,
+    "maximum_updates_total": 12,
+    "expires_after_approval_hours": 48
+  },
+  "gpu_authorized": false,
+  "capability_probe": {
+    "dataset": "allenai/ai2_arc",
+    "revision": "b4aa6eae7e30ce80562db961fd6947ff2d17d590",
+    "file": "ARC-Challenge/ai2_arc-validation.parquet",
+    "sha256": "a0796ca9c64d4633b595dae2b350485de9cc4f45c4adf9b59b371268f945984d",
+    "rows": "physical row offsets 0 through 31 inclusive in the pinned validation Parquet",
+    "method": "zero-shot forced-choice length-normalized log likelihood, byte order of choice ID breaks exact ties",
+    "role": "post-selection retention diagnostic only"
+  },
+  "envelope_policy": {
+    "time_multiplier": 1.25,
+    "checkpoint_interval_steps": 10
+  }
+}

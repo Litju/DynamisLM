@@ -1,0 +1,30 @@
+{
+  "a2-retrieval": {
+    "cluster_exact": 0.903353057199211,
+    "dev_clusters": 507,
+    "dev_rows": 581,
+    "field_correct_rows": {
+      "analysis_class": 561,
+      "measurement": 557,
+      "observation_ids": 575,
+      "operation": 561,
+      "relationship": 554
+    },
+    "row_exact": 527,
+    "valid_actions": 581
+  },
+  "per-field-nb": {
+    "cluster_exact": 0.8362919132149902,
+    "dev_clusters": 507,
+    "dev_rows": 581,
+    "field_correct_rows": {
+      "analysis_class": 539,
+      "measurement": 543,
+      "observation_ids": 549,
+      "operation": 538,
+      "relationship": 541
+    },
+    "row_exact": 465,
+    "valid_actions": 581
+  }
+}

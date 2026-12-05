@@ -206,3 +206,15 @@ experiments/a2/full-manifest-v4.json	authority	70488d069b0f478bcffbee92712ea691c
 experiments/a2/full-metrics-v4.json	authority	05520df959aa871f8dc92c8c6a5c24bef365a9137050a3c5e5373e71ed2d240e	RES-833 retained V4 qualification and storage evidence
 experiments/a2/full-scientific-review-v4.json	authority	2bed2f6495c1fb074b20435550c85ea338c280d2709ec00fca79bf544ea6c941	RES-833 retained V4 qualification and storage evidence
 experiments/a2/storage-v4.json	authority	b89e03a283544d6f3d01475c0a6b47cf5b12f06879c93654771fe86b3e57a09e	RES-833 retained V4 qualification and storage evidence
+experiments/a3/spec-v1.json	authority	913675678c10bf0d7b2fa7916f752f1d6de3647f67d77e6095c7d51e435c5238	RES-834 frozen experiment design and custody evidence
+experiments/a3/exposures-v1.json	authority	d91e99d1391daace6cffa03b17b19055917a564ed1dcc75faecf5e0c5a5145a6	RES-834 frozen experiment design and custody evidence
+experiments/a3/model-artifact-verification-v1.json	authority	ab188619f97f6d46f79538eab06d1d3e1c87c2ff04f834a9439f0d4dc319631b	RES-834 frozen experiment design and custody evidence
+docs/research/A3-PREPARATION.md	documentation	-	RES-834 initial training preparation and calibration proposal
+experiments/a3/calibration-proposal-v1.json	authority	2fa10634174c2bf087cd3136e313995675e262a78277b0692b78ce37afaa63af	RES-834 preparation qualification or proposed calibration controls
+experiments/a3/cpu-training-qualification-v1.json	authority	994ac4c596da1719dc0dbd3043f17ebe39c6de2544e5533c741b4d2b292a72cf	RES-834 preparation qualification or proposed calibration controls
+experiments/a3/dev-cpu-baselines-v1.json	authority	c6bba847bb741583e0219ac4c3e225599d62cc9a1d8fe09b9788b66e517005d9	RES-834 preparation qualification or proposed calibration controls
+experiments/a3/calibration-proposal-a100-v1.json	authority	03868eed06a4603f700394cd1fae90b1359f8871cb68f7dd347b31c7dcb7fbbb	RES-834 A100 fallback calibration proposal
+experiments/a3/pilot-proposal-v1.json	authority	4c54d44477e3bcd89e823c08afe6498a1c9494a751f48dcf7f22af9bf5feb307	RES-834 exact M2 feasibility pilot authorization proposal and preregistration binding
+experiments/a3/pilot-eval-proposal-v1.json	authority	c4887ca852a0ca805fec185478d8c7f72078b2c41ef54d4bdde097f04b9b38c1	RES-834 evaluation-only recovery proposal and exact training artifact binding
+docs/research/A3-EVALUATION-RECOVERY.md	documentation	-	RES-834 evaluation-only recovery and settled training summary
+docs/research/A3-FEASIBILITY-REPORT.md	documentation	-	RES-834 completed feasibility replay, comparative errors, and scaling disposition

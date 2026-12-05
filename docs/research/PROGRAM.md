@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Status as of 29 November 2026. Scheduling authority lives in the Linear project
+Status as of 5 December 2026. Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -27,7 +27,7 @@ The program keeps four things apart:
 
 | Track | Status | Linear milestone |
 | --- | --- | --- |
-| A — DynamisLM-Action: scientific action selection and tool learning | Active | Track A — Scientific Action Selection and Tool Learning |
+| A — DynamisLM-Action: scientific action selection and tool learning | Feasibility complete, scaling paused, manuscript prioritized | Track A — Scientific Action Selection and Tool Learning |
 | B — DynamisLM-Science: knowledge and domain adaptation | Proposed and deferred until A completes | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: mathematical and multistep scientific reasoning | Proposed and deferred until A completes | Track C — Scientific and Mathematical Reasoning |
 | D — DynamisLM-Unified: integration | Proposed and deferred until A completes. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
@@ -74,16 +74,17 @@ Lean contributes within the existing Track A issues.
 | A6 | Reproducible artifacts and accurate limitations | Preserve provenance and bind each proof or executable-check claim to its evidence. |
 
 These contributions follow existing acceptance thresholds and owner approvals.
-RES-832 completed the principal factorial, D1 and D5. RES-833 is the next Track A
-mission. Its [A2 specification](#res-833-a2-intervention-specification) keeps dataset construction and
-validation on CPU and retains a separate A3 training gate.
+RES-832 completed the principal factorial, D1 and D5. RES-833 qualified the
+synthetic V4 supervision corpus on CPU. RES-834 completed the frozen DEV
+feasibility experiment and retained the preregistered PAUSE decision. RES-836
+is the next Track A priority and consolidates the completed A0–A3 evidence.
 
 ### Issues and dependencies
 
 ```text
-A0 (done) ─► A1 RES-832 ─► A2 RES-833 ─► A3 RES-834 ─► A4 RES-427 ─► A5 RES-835 ─► A6.3 RES-838
+A0 (done) ─► A1 RES-832 ─► A2 RES-833 ─► full A3 qualification ─► A4 RES-427 ─► A5 RES-835 ─► A6.3 RES-838
                  │              └──────────────────────────────► A6.2 RES-837
-                 └─► A6.1 RES-836 manuscript (starts now; later sections follow results)
+                 └─► A6.1 RES-836 manuscript (current priority, includes A3 feasibility)
 ```
 
 The compute figures below preserve the original planning estimates. A1 requires
@@ -153,6 +154,28 @@ A2 builds and validates synthetic supervision on local CPU. Keep Python for the 
 6. Use the [A2 preregistration](A2-PREREGISTRATION.md) for paired shortcut endpoints, eligibility, fixed controls and numerical acceptance criteria. The RES-833 owner withdrew the universal 25% restricted-input ceiling. Score fields only on eligible paired cases and report the withheld fields and denominators. Preserve RES-833's stop gate after one unsuccessful redesign and keep A1 H2 unevaluable.
 
 The review deliverables are the data card, generation and curation code, private TRAIN/DEV/DEV-OOD artifacts, manifest and leakage receipts, independent adjudication evidence, and Lean and Python correspondence evidence. Any later A3 training compares interventions only after A2's prospective freeze and owner authorization.
+
+### RES-834 A3 feasibility closeout
+
+The [A3 preparation specification](A3-PREPARATION.md) binds the qualified V4 corpus, the untouched and step-510 comparators, both fresh M2 schedules, the CPU controls and DEV-only selection. The separately gated T4 calibration measured the training and resume path.
+
+The [feasibility closeout](A3-FEASIBILITY-REPORT.md) records a successful
+small-scale learning intervention. On 49 frozen synthetic DEV cases in 41
+clusters, the fresh LoRA trained on 513 examples scored 84.15% cluster-weighted
+strict action accuracy. Stronger M0 scored 17.07%. Both conventional retrieval
+controls scored 90.24%. M2 fell short of the preregistered retrieval conditions
+and proposed two new false actions versus stronger M0. The scaling decision is
+**PAUSE**, and the 1,024-example rung remains unstarted.
+
+Separate CPU authorization replay refused both new false actions. A different
+proposal omitted a requested relationship and executed on the reduced request.
+Preservation of scientific claims remains unresolved. The closeout binds the
+frozen statistics, negative findings, private artifacts and five resource
+settlements to their evidence.
+
+Full A3 qualification and the original DEV-OOD progression gate remain
+unevaluated. DEV-OOD remains sealed for model evaluation. A4 and A5 remain
+blocked pending their scientific gates.
 
 ### Superseded or parked issues
 
@@ -270,9 +293,10 @@ isolated causal effect is claimed.
 ## Release requirements
 
 1. **A6.1 manuscript (RES-836).** Working title: *When Valid Tool Calls Are
-   Scientifically Wrong*. Section 4 (A0) can be drafted now. Later sections
-   must separate proposed experiments from completed results. The manuscript is
-   valid even if model recovery fails.
+   Scientifically Wrong*. Consolidate A0, A1, A2 and the A3 feasibility pilot
+   into an internal draft. Include the comparative baselines, negative results,
+   formal verification boundaries and reproducibility evidence. Full A3, A4 and
+   A5 belong in the limitations and progression discussion.
 2. **A6.2 dataset (RES-837).** `DynamisLM-Action-SFT-v1`. Contents: eligible
    synthetic splits, generation code, data card, split manifests, license and
    byte-identical regeneration. Requires an owner license decision and

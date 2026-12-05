@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tarfile
 from collections.abc import Iterator
 from copy import deepcopy
 from pathlib import Path
@@ -175,3 +176,134 @@ def test_batches_preserve_examples_and_reject_oversized_input(setup_training: An
     assert all(sum(len(data[i].ids) - 1 for i in group) <= 16 for group in groups)
     with pytest.raises(ValueError, match="oversized"):
         training.batches([training.TokenExample(list(range(40)), 20, "SYNTHETIC")], spec)
+
+
+def test_post_save_publishes_before_next_update_and_preserves_cpu_parity(
+    setup_training: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from safetensors.torch import load_file, save_file  # type: ignore[import-not-found]
+    from scripts import res834_a3_calibrate as calibration
+
+    base, spec, rows = setup_training
+    rows.append(training.TokenExample(rows[0].ids, rows[0].start, "SYNTHETIC:3"))
+    identity = {"synthetic_source": "post-save parity"}
+    original_loss = training.target_loss
+    cursor_two = tmp_path / "cursor-two.tar"
+    inject = True
+
+    def loss(*args: Any) -> Any:
+        if inject and cursor_two.exists():
+            raise FloatingPointError("update 3")
+        return original_loss(*args)
+
+    monkeypatch.setattr(training, "target_loss", loss)
+
+    def fit(name: str, *, restored: Path | None = None, retain: Path | None = None) -> Any:
+        torch.manual_seed(541)
+        folder = tmp_path / name
+        folder.mkdir()
+        model = training.attach(deepcopy(base), spec, restored)
+
+        def saved(archive: Path, cursor: int, seconds: float) -> None:
+            assert seconds >= 0
+            if cursor == 2 and retain is not None:
+                calibration.publish(archive, retain)
+
+        return training.fit(
+            model,
+            rows,
+            spec,
+            folder,
+            identity,
+            deadline=float("inf"),
+            emit=lambda _: None,
+            resumed=restored,
+            stop_at=4,
+            post_save=saved,
+        )
+
+    with pytest.raises(FloatingPointError, match="update 3"):
+        fit("failed", retain=cursor_two)
+    training.unpack(cursor_two, tmp_path / "failed-cursor")
+    assert json.loads((tmp_path / "failed-cursor/metadata.json").read_bytes())["next_step"] == 2
+
+    inject = False
+    retained = tmp_path / "good-cursor-two.tar"
+    uninterrupted = fit("full", retain=retained)
+    restored = tmp_path / "restore"
+    training.unpack(retained, restored)
+    resumed = fit("resumed", restored=restored)
+    comparison = tmp_path / "comparison"
+    training.unpack(tmp_path / "full/checkpoint.tar", comparison / "reference-final")
+    assert resumed["steps_this_session"] == 2
+    assert (
+        calibration.resume_differences(
+            resumed,
+            uninterrupted,
+            tmp_path / "resumed/checkpoint.tar",
+            comparison,
+            torch,
+        )
+        == {}
+    )
+    altered = tmp_path / "altered"
+    training.unpack(tmp_path / "resumed/checkpoint.tar", altered)
+    adapter_path = altered / "adapter_model.safetensors"
+    weights = load_file(adapter_path)
+    name = min(weights)
+    weights[name] = weights[name] + 1
+    save_file(weights, adapter_path)
+    altered_tar = tmp_path / "altered.tar"
+    with tarfile.open(altered_tar, "w") as archive:
+        for path in sorted(altered.iterdir()):
+            archive.add(path, arcname=path.name)
+    comparison = tmp_path / "altered-comparison"
+    training.unpack(tmp_path / "full/checkpoint.tar", comparison / "reference-final")
+    assert calibration.resume_differences(
+        resumed,
+        uninterrupted,
+        altered_tar,
+        comparison,
+        torch,
+    ) == {"adapter_tensors": [name]}
+
+
+def test_selection_checkpoint_and_nonfinite_gradient_stop(
+    setup_training: Any, tmp_path: Path
+) -> None:
+    base, spec, rows = setup_training
+    spec["checkpoint_interval_steps"] = 10
+    model = training.attach(deepcopy(base), spec)
+    saves: list[int] = []
+    result = training.fit(
+        model,
+        rows,
+        spec,
+        tmp_path,
+        {},
+        deadline=float("inf"),
+        emit=lambda _: None,
+        checkpoint_cursors={2},
+        post_save=lambda _, cursor, seconds: saves.append(cursor),
+    )
+    assert result["completed"]
+    assert saves == [0, 2, 3, 3]
+
+    model = training.attach(base, spec)
+    parameter = next(parameter for parameter in model.parameters() if parameter.requires_grad)
+    parameter.register_hook(lambda gradient: torch.full_like(gradient, float("inf")))
+    output = tmp_path / "nonfinite"
+    output.mkdir()
+    saves.clear()
+    with pytest.raises(FloatingPointError, match="nonfinite training gradient norm"):
+        training.fit(
+            model,
+            rows,
+            spec,
+            output,
+            {},
+            deadline=float("inf"),
+            emit=lambda _: None,
+            post_save=lambda _, cursor, seconds: saves.append(cursor),
+        )
+    assert saves == [0]

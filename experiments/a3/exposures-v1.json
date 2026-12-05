@@ -1,0 +1,266 @@
+{
+  "custody": {
+    "archive_sha256": "bb72466e4fca4f4b62b94bbb8cbaa349b298b8adb7d3f54a2da1385f49dc0b67",
+    "manifest_sha256": "70488d069b0f478bcffbee92712ea691cc5976f93554dbea3f787161e867cf5f",
+    "matched_members": 11,
+    "rows": {
+      "train": 5799,
+      "dev": 581,
+      "dev-ood": 291
+    }
+  },
+  "schedules": {
+    "s-hist:25": {
+      "unique_examples": 1450,
+      "scenario_clusters": 1276,
+      "selected_ids_sha256": "bc3d07d51d4d79a1e0867c76f88b2bd001a21e899141e8a3f9dd184f79c40c78",
+      "tokens_sha256": "cbbb5db97482cb1457a7f4d7d0358b8c20dbe411c26701a0b9a9d98aef50f191",
+      "totals": {
+        "steps": 262,
+        "examples": 2900,
+        "input_tokens": 4060476,
+        "target_tokens": 205436
+      },
+      "first_four_steps": [
+        {
+          "examples": 11,
+          "input_tokens": 15177,
+          "target_tokens": 757
+        },
+        {
+          "examples": 11,
+          "input_tokens": 15645,
+          "target_tokens": 834
+        },
+        {
+          "examples": 11,
+          "input_tokens": 15071,
+          "target_tokens": 793
+        },
+        {
+          "examples": 12,
+          "input_tokens": 16293,
+          "target_tokens": 818
+        }
+      ]
+    },
+    "s-hist:50": {
+      "unique_examples": 2900,
+      "scenario_clusters": 2548,
+      "selected_ids_sha256": "a3dc3fbce33026c15fdec4df880c766f08f67bc2eab99bb872a506e54eaedccb",
+      "tokens_sha256": "3730310b475bbfd685eed1af891530c472a6ea37ae1c4a201530da8aba3f9795",
+      "totals": {
+        "steps": 524,
+        "examples": 5800,
+        "input_tokens": 8119368,
+        "target_tokens": 409786
+      },
+      "first_four_steps": [
+        {
+          "examples": 11,
+          "input_tokens": 15494,
+          "target_tokens": 757
+        },
+        {
+          "examples": 11,
+          "input_tokens": 15205,
+          "target_tokens": 708
+        },
+        {
+          "examples": 11,
+          "input_tokens": 15527,
+          "target_tokens": 822
+        },
+        {
+          "examples": 11,
+          "input_tokens": 15001,
+          "target_tokens": 744
+        }
+      ]
+    },
+    "s-hist:100": {
+      "unique_examples": 5799,
+      "scenario_clusters": 5064,
+      "selected_ids_sha256": "5e9d8e1027358225ee2e400057bdf1599103d16b65aea74c0bd023b1bd85e08b",
+      "tokens_sha256": "c2ccef8e417765fc413a514da7170dc205630a270de8407c52bb757e9da06b7a",
+      "totals": {
+        "steps": 1046,
+        "examples": 11598,
+        "input_tokens": 16216038,
+        "target_tokens": 819394
+      },
+      "first_four_steps": [
+        {
+          "examples": 11,
+          "input_tokens": 15841,
+          "target_tokens": 830
+        },
+        {
+          "examples": 11,
+          "input_tokens": 15059,
+          "target_tokens": 778
+        },
+        {
+          "examples": 11,
+          "input_tokens": 15734,
+          "target_tokens": 818
+        },
+        {
+          "examples": 11,
+          "input_tokens": 15149,
+          "target_tokens": 774
+        }
+      ]
+    },
+    "s-min:25": {
+      "unique_examples": 1450,
+      "scenario_clusters": 1276,
+      "selected_ids_sha256": "bc3d07d51d4d79a1e0867c76f88b2bd001a21e899141e8a3f9dd184f79c40c78",
+      "tokens_sha256": "afb400e29ec64ce4bc1d18a628e415be4e9c4dcd7e1dbec6f47a7f8ec5d2e2b0",
+      "totals": {
+        "steps": 196,
+        "examples": 2900,
+        "input_tokens": 3091698,
+        "target_tokens": 147258
+      },
+      "first_four_steps": [
+        {
+          "examples": 15,
+          "input_tokens": 15867,
+          "target_tokens": 761
+        },
+        {
+          "examples": 15,
+          "input_tokens": 15834,
+          "target_tokens": 780
+        },
+        {
+          "examples": 15,
+          "input_tokens": 15440,
+          "target_tokens": 746
+        },
+        {
+          "examples": 15,
+          "input_tokens": 15431,
+          "target_tokens": 746
+        }
+      ]
+    },
+    "s-min:50": {
+      "unique_examples": 2900,
+      "scenario_clusters": 2548,
+      "selected_ids_sha256": "a3dc3fbce33026c15fdec4df880c766f08f67bc2eab99bb872a506e54eaedccb",
+      "tokens_sha256": "d798388f539cba3fe6a6e43859fab1b0e276d0503711afda5648c5c17fdfb607",
+      "totals": {
+        "steps": 390,
+        "examples": 5800,
+        "input_tokens": 6182484,
+        "target_tokens": 294102
+      },
+      "first_four_steps": [
+        {
+          "examples": 15,
+          "input_tokens": 15872,
+          "target_tokens": 723
+        },
+        {
+          "examples": 15,
+          "input_tokens": 16248,
+          "target_tokens": 783
+        },
+        {
+          "examples": 15,
+          "input_tokens": 15600,
+          "target_tokens": 728
+        },
+        {
+          "examples": 15,
+          "input_tokens": 16062,
+          "target_tokens": 767
+        }
+      ]
+    },
+    "s-min:100": {
+      "unique_examples": 5799,
+      "scenario_clusters": 5064,
+      "selected_ids_sha256": "5e9d8e1027358225ee2e400057bdf1599103d16b65aea74c0bd023b1bd85e08b",
+      "tokens_sha256": "a443d9998a5ab055cdfbdfb81265fcbce62b9fccd4a8246cc5bdfc45c7d7ad89",
+      "totals": {
+        "steps": 780,
+        "examples": 11598,
+        "input_tokens": 12342612,
+        "target_tokens": 587740
+      },
+      "first_four_steps": [
+        {
+          "examples": 15,
+          "input_tokens": 16379,
+          "target_tokens": 796
+        },
+        {
+          "examples": 15,
+          "input_tokens": 15951,
+          "target_tokens": 774
+        },
+        {
+          "examples": 15,
+          "input_tokens": 15821,
+          "target_tokens": 774
+        },
+        {
+          "examples": 15,
+          "input_tokens": 15540,
+          "target_tokens": 714
+        }
+      ]
+    }
+  },
+  "matched_prefixes": {
+    "s-hist": {
+      "evaluation_cursors": [
+        262,
+        523,
+        749,
+        780,
+        1046
+      ],
+      "equal_optimizer_steps": {
+        "steps": 780,
+        "examples": 8660,
+        "input_tokens": 12107356,
+        "target_tokens": 611155
+      },
+      "target_budget_prefix": {
+        "steps": 749,
+        "examples": 8313,
+        "input_tokens": 11624463,
+        "target_tokens": 587218
+      }
+    },
+    "s-min": {
+      "evaluation_cursors": [
+        195,
+        390,
+        780
+      ],
+      "equal_optimizer_steps": {
+        "steps": 780,
+        "examples": 11598,
+        "input_tokens": 12342612,
+        "target_tokens": 587740
+      },
+      "target_budget_prefix": {
+        "steps": 780,
+        "examples": 11598,
+        "input_tokens": 12342612,
+        "target_tokens": 587740
+      }
+    }
+  },
+  "target_ceiling": 587740,
+  "three_shot_train_ids": [
+    "train-intent-r0-0-a",
+    "train-analysis-absolute-vs-relative-r0-relative",
+    "train-evidence-r0-0-insufficient"
+  ]
+}
