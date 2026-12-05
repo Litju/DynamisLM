@@ -5,6 +5,7 @@ RES-933 establishes Action and Reason as project ownership boundaries. This map 
 | Old path | New path | Treatment |
 | --- | --- | --- |
 | `docs/research/A3-EVALUATION-RECOVERY.md` | `projects/action/A3-EVALUATION-RECOVERY.md` | Byte-identical move; relative links to root experiments remain valid. |
+| `scripts/a1_principal_errors.py` | `projects/action/a1_principal_errors.py` | Implementation moved; the original module retains its public research functions and command entrypoint. |
 | — | `projects/action/README.md`, `projects/reason/README.md` | Project indexes. |
 | — | `projects/MIGRATION.md` | Ownership and migration record. |
 
