@@ -4,6 +4,7 @@ RES-933 moves the following paths into Action. Historical artifacts retain their
 
 | Old path | New path |
 | --- | --- |
+| `docs/research/A3-EVALUATION-RECOVERY.md` | `projects/action/docs/A3-EVALUATION-RECOVERY.md` |
 | `docs/operations/ALPHA-ADAPTER-BUNDLE.md` | `projects/action/docs/operations/ALPHA-ADAPTER-BUNDLE.md` |
 | `docs/operations/RES-541-TEST-COVERAGE.md` | `projects/action/docs/operations/RES-541-TEST-COVERAGE.md` |
 | `docs/operations/RES-747-RESEARCH-CLI.md` | `projects/action/docs/operations/RES-747-RESEARCH-CLI.md` |
