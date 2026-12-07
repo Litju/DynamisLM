@@ -163,7 +163,7 @@ def test_colab_archive_prepare_and_work_use_real_bounded_child(tmp_path: Path) -
     assert negative.returncode != 0
     failure = json.loads((negative_root / "a02-v3-status.json").read_text())
     assert failure["error_type"] == "ModuleNotFoundError"
-    assert failure["error_detail"] == "No module named 'scripts'"
+    assert failure["error_detail"] == "No module named 'projects'"
 
     prepare = _run_colab_entrypoint(entrypoint, content_root, stage="prepare", bootstrap_test=True)
     assert prepare.returncode == 0, prepare.stderr

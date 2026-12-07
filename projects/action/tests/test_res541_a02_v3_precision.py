@@ -42,7 +42,7 @@ def test_fp32_disables_tf32_and_rejects_autocast() -> None:
 def test_loaded_precision_and_both_scorers(tmp_path: Any, selected: str) -> None:
     torch = pytest.importorskip("torch")
     transformers = pytest.importorskip("transformers")
-    from projects.action.operations import a02_v3_constrained as constrained
+    from projects.action.inference import a02_v3_constrained as constrained
 
     config = transformers.SmolLM3Config(
         vocab_size=128,

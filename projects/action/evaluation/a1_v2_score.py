@@ -180,7 +180,7 @@ def load_plan() -> dict[str, Any]:
 
 
 def expected_identity(device: str = "cuda") -> dict[str, Any]:
-    from projects.action.operations import a1_backend
+    from projects.action.inference import a1_backend
 
     full = a1_backend.identity(device)
     return {key: full[key] for key in IDENTITY_KEYS} | {
@@ -251,7 +251,7 @@ def _verify_prompt_tokens(
     except (TypeError, ValueError) as exc:
         raise ScoringError(f"{condition['arm']}: pinned tokenizer cannot reproduce prompt") from exc
     recorded = _token_ids(entry.get("prompt_token_ids"), "prompt_token_ids", len(tokenizer))
-    from projects.action.operations.a1_backend import MAX_PROMPT_TOKENS
+    from projects.action.inference.a1_backend import MAX_PROMPT_TOKENS
 
     maximum = identity.get("max_prompt_tokens", MAX_PROMPT_TOKENS)
     if type(maximum) is not int or len(recorded) > maximum:

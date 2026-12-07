@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import subprocess
+import sys
+import tarfile
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -112,7 +115,49 @@ def compatibility_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         check=True,
     )
     monkeypatch.setattr(execution, "ROOT", root)
+    checker_root = tmp_path / "pinned-checker"
+    checker_root.mkdir()
+    revision = "51069b5d0a02dd72b19666fd8abeb4f04325dd62"
+    archive = subprocess.check_output(["git", "archive", revision], cwd=v3.ROOT)
+    with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
+        bundle.extractall(checker_root, filter="data")
+
+    def verify_pinned() -> dict[str, str]:
+        script = (
+            "import json,sys; from pathlib import Path; "
+            "sys.path[:0]=[sys.argv[1],sys.argv[1]+'/src']; "
+            "from scripts import a02_v3_baseline_successor as s, a02_v3_execution as e; "
+            "e.ROOT=Path(sys.argv[2]); print(json.dumps(s.scientific_compatibility()))"
+        )
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", script, str(checker_root), str(root)],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode:
+            raise ValueError(result.stderr)
+        value = json.loads(result.stdout)
+        if not isinstance(value, dict) or not all(
+            isinstance(key, str) and isinstance(item, str) for key, item in value.items()
+        ):
+            raise ValueError("historical compatibility certificate has invalid shape")
+        return cast(dict[str, str], value)
+
+    monkeypatch.setattr(successor, "scientific_compatibility", verify_pinned)
     return root
+
+
+def test_relocated_checkout_does_not_claim_historical_scientific_compatibility(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old_path = tmp_path / "scripts/a02_v3_baseline_successor.py"
+    old_path.parent.mkdir()
+    old_path.write_text("synthetic")
+    monkeypatch.setattr(execution, "ROOT", tmp_path)
+    with pytest.raises(ValueError, match="relocated code is not the historical successor"):
+        successor.scientific_compatibility()
 
 
 def test_scientific_compatibility_admits_exact_ci_head(compatibility_repo: Path) -> None:

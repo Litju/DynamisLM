@@ -21,7 +21,7 @@ tokenizers = pytest.importorskip("tokenizers")
 from projects.action.contracts import a02_v3_contract as v3  # noqa: E402
 from projects.action.contracts import a02_v3_gold as gold  # noqa: E402
 from projects.action.evaluation import a02_v3_score as score  # noqa: E402
-from projects.action.operations import a02_v3_constrained as constrained  # noqa: E402
+from projects.action.inference import a02_v3_constrained as constrained  # noqa: E402
 from projects.action.training import a02_v3_synthetic as synthetic  # noqa: E402
 
 CASES = score._cases()

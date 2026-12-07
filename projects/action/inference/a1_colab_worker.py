@@ -324,7 +324,7 @@ class _ConditionBackend:
 def open_backend(label: str) -> Any:
     """Load the real pinned model with explicit remote path bindings."""
     _use_source()
-    from projects.action.operations import a1_backend
+    from projects.action.inference import a1_backend
 
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"

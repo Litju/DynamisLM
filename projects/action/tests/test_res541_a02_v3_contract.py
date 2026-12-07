@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -32,11 +33,26 @@ def _action(**overrides: Any) -> dict[str, Any]:
 def test_v2_profile_and_contract_files_remain_frozen() -> None:
     profile = v3.load_profile()
     assert profile["predecessor"]["sha256"] == v3.sha256(
-        (v3.ROOT / profile["predecessor"]["profile"]).read_bytes()
+        v3.frozen_input_path(profile["predecessor"]["profile"]).read_bytes()
     )
     a02_dev_protocol.load_profile()
     assert profile["gpu_authorized"] is False and profile["training_authorized"] is False
     assert profile["case_ids"] == a02_dev_protocol.load_profile()["case_ids"]
+
+
+def test_frozen_input_resolution_uses_the_supplied_checkout(tmp_path: Path) -> None:
+    assert v3.frozen_input_path("experiments/a02/cases-v1.json", tmp_path) == (
+        tmp_path / "projects/action/experiments/a0/a02/cases-v1.json"
+    )
+    assert v3.frozen_input_path("src/dynamislm/serialization.py", tmp_path) == (
+        tmp_path / "src/dynamislm/serialization.py"
+    )
+
+
+@pytest.mark.parametrize("path", ["", "/tmp/outside", "experiments/a02/../outside", "a//b", None])
+def test_frozen_input_resolution_rejects_unsafe_paths(path: Any, tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="safe relative path"):
+        v3.frozen_input_path(path, tmp_path)
 
 
 def test_tool_schema_is_mechanically_derived_from_registries() -> None:

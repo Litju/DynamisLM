@@ -21,7 +21,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from projects.action.contracts import a02_v3_contract as v3
-from projects.action.operations import a02_experiment, a02_v3_constrained
+from projects.action.inference import a02_v3_constrained
+from projects.action.operations import a02_experiment
 
 SCHEMA = "RES541_A02_V3_SYNTHETIC_EXAMPLE_V1"
 SPLITS = ("TRAIN", "HELDOUT")

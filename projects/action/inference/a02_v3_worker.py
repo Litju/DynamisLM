@@ -29,7 +29,7 @@ from typing import Any, Protocol
 from projects.action.contracts import a02_v3_contract as v3
 from projects.action.contracts import a02_v3_decision as decision
 from projects.action.evaluation import a02_v3_score as score
-from projects.action.operations import a02_v3_constrained as constrained
+from projects.action.inference import a02_v3_constrained as constrained
 from projects.action.training import a02_v3_synthetic as synthetic
 
 CHECKPOINT_SCHEMA = "RES541_A02_V3_CHECKPOINT_LINE_V1"

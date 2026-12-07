@@ -22,9 +22,9 @@ from projects.action.contracts import a02_v3_contract as v3
 from projects.action.evaluation import res833_a2_audit as a2
 from projects.action.inference import a03_model_core as d0
 from projects.action.inference.a03_token_decoder import TokenMask
-from projects.action.operations import res833_a2_build as a2_render
 from projects.action.operations import res834_a3_data as data
 from projects.action.operations import res834_a3_plan as plan
+from projects.action.training import res833_a2_build as a2_render
 
 FIELDS = ("analysis_class", "operation", "observation_ids", "measurement", "relationship")
 

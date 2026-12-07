@@ -116,7 +116,7 @@ RES-933 moves the following paths into Action. Historical artifacts retain their
 | `scripts/a02_score.py` | `projects/action/evaluation/a02_score.py` |
 | `scripts/a02_v3_automatic.py` | `projects/action/operations/a02_v3_automatic.py` |
 | `scripts/a02_v3_baseline_successor.py` | `projects/action/evaluation/a02_v3_baseline_successor.py` |
-| `scripts/a02_v3_constrained.py` | `projects/action/operations/a02_v3_constrained.py` |
+| `scripts/a02_v3_constrained.py` | `projects/action/inference/a02_v3_constrained.py` |
 | `scripts/a02_v3_contract.py` | `projects/action/contracts/a02_v3_contract.py` |
 | `scripts/a02_v3_cost.py` | `projects/action/operations/a02_v3_cost.py` |
 | `scripts/a02_v3_cpu_rehearsal.py` | `projects/action/evaluation/a02_v3_cpu_rehearsal.py` |
@@ -157,7 +157,7 @@ RES-933 moves the following paths into Action. Historical artifacts retain their
 | `scripts/a0_engine.py` | `projects/action/inference/a0_engine.py` |
 | `scripts/a1_analysis.py` | `projects/action/evaluation/a1_analysis.py` |
 | `scripts/a1_author.py` | `projects/action/operations/a1_author.py` |
-| `scripts/a1_backend.py` | `projects/action/operations/a1_backend.py` |
+| `scripts/a1_backend.py` | `projects/action/inference/a1_backend.py` |
 | `scripts/a1_baselines.py` | `projects/action/evaluation/a1_baselines.py` |
 | `scripts/a1_cases.py` | `projects/action/operations/a1_cases.py` |
 | `scripts/a1_chain.py` | `projects/action/operations/a1_chain.py` |
@@ -182,7 +182,7 @@ RES-933 moves the following paths into Action. Historical artifacts retain their
 | `scripts/res416_training_use.py` | `projects/action/training/res416_training_use.py` |
 | `scripts/res419_tokenizer_probe.py` | `projects/action/evaluation/res419_tokenizer_probe.py` |
 | `scripts/res833_a2_audit.py` | `projects/action/evaluation/res833_a2_audit.py` |
-| `scripts/res833_a2_build.py` | `projects/action/operations/res833_a2_build.py` |
+| `scripts/res833_a2_build.py` | `projects/action/training/res833_a2_build.py` |
 | `scripts/res833_a2_curate.py` | `projects/action/training/res833_a2_curate.py` |
 | `scripts/res833_a2_dataset.py` | `projects/action/training/res833_a2_dataset.py` |
 | `scripts/res833_a2_overlap.py` | `projects/action/evaluation/res833_a2_overlap.py` |

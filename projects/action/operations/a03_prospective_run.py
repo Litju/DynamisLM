@@ -20,6 +20,7 @@ from dynamislm.serialization import canonical_hash, canonical_json, from_canonic
 from projects.action.contracts import a02_v3_contract as v3
 from projects.action.contracts import a02_v3_decision as historical
 from projects.action.contracts import a03_benchmark_seal as sealer
+from projects.action.inference import a02_v3_constrained as c0
 from projects.action.inference import a02_v3_worker as checkpoint
 from projects.action.inference import a03_d0_runtime as d0
 from projects.action.inference.a03_model_runtime import MAX_PROMPT, PinnedModel
@@ -28,7 +29,6 @@ from projects.action.inference.a03_model_runtime import (
     require_file_inventory as require_file_inventory,
 )
 from projects.action.inference.a03_token_decoder import Grammar, TokenMask
-from projects.action.operations import a02_v3_constrained as c0
 from projects.action.operations.a03_d0_sample import tokens_sha256
 from projects.action.operations.a03_d0_static import token_replay
 
@@ -71,7 +71,7 @@ def source_identity(mode: str) -> dict[str, str]:
         raise ValueError("unknown evaluation mode")
     if mode != DEV and _git("status", "--porcelain", "--untracked-files=all"):
         raise ValueError("real-model execution requires an exact clean source checkout")
-    c0_path = ROOT / "projects/action/operations/a02_v3_constrained.py"
+    c0_path = ROOT / "projects/action/inference/a02_v3_constrained.py"
     if Path(c0.__file__).resolve() != c0_path.resolve() or getattr(c0, "v3", None) is not v3:
         raise ValueError("loaded C0 source or contract binding differs")
     if _git("hash-object", str(c0_path)) != C0_BLOB:

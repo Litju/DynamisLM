@@ -10,7 +10,7 @@ import pytest
 from projects.action.contracts import a02_v3_contract as v3
 from projects.action.contracts import a02_v3_gold as gold
 from projects.action.evaluation import a02_v3_score as score
-from projects.action.operations import a02_v3_constrained as constrained
+from projects.action.inference import a02_v3_constrained as constrained
 
 CASES = score._cases()
 CASE_IDS = v3.load_profile()["case_ids"]

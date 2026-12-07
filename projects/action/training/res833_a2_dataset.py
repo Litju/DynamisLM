@@ -14,8 +14,8 @@ from scripts.research_ask import prepare_request
 from scripts.research_scenarios import SyntheticScenario
 
 from projects.action.contracts import a02_v3_contract as v3
+from projects.action.inference import a02_v3_constrained
 from projects.action.inference.a03_token_decoder import Grammar
-from projects.action.operations import a02_v3_constrained
 from projects.action.operations.res833_operation_projection import expand_s_min, project_s_hist
 from projects.action.training.res833_a2_scenarios import (
     MEASUREMENTS,

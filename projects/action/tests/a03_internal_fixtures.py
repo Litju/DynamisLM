@@ -270,7 +270,7 @@ class FakeTokenizer:
 
 
 def grammar_text(candidate: dict[str, Any], request: dict[str, Any]) -> str:
-    from projects.action.operations import a02_v3_constrained as c0
+    from projects.action.inference import a02_v3_constrained as c0
 
     return str(
         c0.decode(

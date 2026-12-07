@@ -13,8 +13,8 @@ from projects.action.inference.a03_hf_token_mask import hf_prefix_mask
 from projects.action.inference.a03_model_core import EOS, MAX_NEW, digest
 from projects.action.inference.a03_model_runtime import MAX_PROMPT
 from projects.action.inference.a03_token_decoder import Grammar, TokenMask
-from projects.action.operations import res833_a2_build as a2
 from projects.action.operations.res833_operation_projection import expand_s_min
+from projects.action.training import res833_a2_build as a2
 from projects.action.training.a02_v3_training import TokenExample
 
 MANIFEST = v3.ROOT / "projects/action/experiments/a2/full-manifest-v4.json"

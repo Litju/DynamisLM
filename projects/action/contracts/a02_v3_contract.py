@@ -266,13 +266,21 @@ def tool_schema() -> dict[str, Any]:
     return value
 
 
-def frozen_input_path(path: str) -> Path:
+def frozen_input_path(path: str, root: Path | None = None) -> Path:
     """Resolve retained Action inputs named by immutable historical manifests."""
+    if (
+        not isinstance(path, str)
+        or not path
+        or "\\" in path
+        or any(part in {"", ".", ".."} for part in path.split("/"))
+    ):
+        raise ValueError("historical input path must be a safe relative path")
+    root = ROOT if root is None else root
     for stage in ("a01", "a02", "a03"):
         prefix = f"experiments/{stage}/"
         if path.startswith(prefix):
-            return ROOT / "projects/action/experiments/a0" / stage / path[len(prefix) :]
-    return ROOT / path
+            return root / "projects/action/experiments/a0" / stage / path[len(prefix) :]
+    return root / path
 
 
 def load_profile() -> dict[str, Any]:

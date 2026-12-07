@@ -43,8 +43,8 @@ from typing import Any, Protocol, cast
 from projects.action.contracts import a02_v3_contract as v3
 from projects.action.contracts import a02_v3_decision as decision
 from projects.action.evaluation import a02_v3_score as score
+from projects.action.inference import a02_v3_constrained as constrained
 from projects.action.inference import a02_v3_worker as worker
-from projects.action.operations import a02_v3_constrained as constrained
 from projects.action.operations import a02_v3_cost as costing
 from projects.action.training import a02_v3_supervision as supervision
 from projects.action.training import a02_v3_training as training

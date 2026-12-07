@@ -28,7 +28,7 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from projects.action.operations import a02_v3_constrained as constrained
+from projects.action.inference import a02_v3_constrained as constrained
 
 SCHEMA = "RES541_A02_V3_NUMERICAL_DIAGNOSTIC_V1"
 EVIDENCE_CLASS = "ENGINEERING_EVIDENCE_NOT_SCIENTIFIC_RESULT"

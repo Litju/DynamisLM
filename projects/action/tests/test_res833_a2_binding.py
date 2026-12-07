@@ -8,7 +8,7 @@ from scripts.research_ask import prepare_request
 
 from projects.action.contracts import a02_v3_contract as v3
 from projects.action.evaluation import res833_a2_overlap as overlap
-from projects.action.operations import res833_a2_build as build
+from projects.action.training import res833_a2_build as build
 from projects.action.training import res833_a2_curate as curate
 from projects.action.training import res833_a2_dataset as dataset
 from projects.action.training.res833_a2_scenarios import Reading, build_scenario

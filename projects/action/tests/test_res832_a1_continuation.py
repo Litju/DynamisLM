@@ -16,6 +16,7 @@ inspection found, so a regression fails deterministically instead of consuming a
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -25,9 +26,8 @@ import pytest
 from projects.action.contracts import a02_v3_contract as v3
 from projects.action.contracts import a1_manifest
 from projects.action.evaluation import a1_rehearsal
-from projects.action.inference import a1_colab, a1_colab_worker
+from projects.action.inference import a1_backend, a1_colab, a1_colab_worker
 from projects.action.operations import (
-    a1_backend,
     a1_cases,
     a1_chain,
     a1_payload,
@@ -393,6 +393,99 @@ def test_payload_rejects_parent_directory_of_forbidden_source(
 ) -> None:
     monkeypatch.setattr(a1_payload, "SOURCE_PATHS", ("projects/action/operations",))
     with pytest.raises(a1_payload.PayloadError, match="contains evaluation material"):
+        a1_payload.source_inventory()
+
+
+def test_payload_inventory_counts_only_committed_source_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "module.py").write_text("# synthetic source\n")
+    (tmp_path / ".gitignore").write_text("__pycache__/\n")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Synthetic",
+            "-c",
+            "user.email=synthetic@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "synthetic source",
+        ],
+        cwd=tmp_path,
+        check=True,
+    )
+    original_revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True
+    ).strip()
+    cache = source / "__pycache__"
+    cache.mkdir()
+    (cache / "ignored.pyc").write_bytes(b"synthetic")
+    monkeypatch.setattr(a1_payload, "ROOT", tmp_path)
+    monkeypatch.setattr(a1_payload, "SOURCE_PATHS", ("source",))
+    monkeypatch.setattr(a1_payload, "FORBIDDEN_SOURCE_PATHS", ("elsewhere/private.py",))
+    assert a1_payload.source_inventory()["files"] == 1
+    tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=tmp_path, text=True)
+    for invalid in ("", tree.strip()):
+        with pytest.raises(a1_payload.PayloadError, match="full Git commit"):
+            a1_payload.source_inventory(invalid)
+    inventory, archive = a1_payload._source_inventory(original_revision)
+    assert inventory["files"] == 1
+    assert archive == subprocess.check_output(
+        ["git", "archive", "--format=tar", original_revision, "--", "source"], cwd=tmp_path
+    )
+    (tmp_path / "untracked.py").write_text("# synthetic\n")
+    monkeypatch.setattr(a1_payload, "SOURCE_PATHS", ("source", "untracked.py"))
+    with pytest.raises(a1_payload.PayloadError, match="not in the committed tree"):
+        a1_payload.source_inventory()
+    (tmp_path / ".gitattributes").write_text("source/module.py export-ignore\n")
+    subprocess.run(["git", "add", ".gitattributes"], cwd=tmp_path, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Synthetic",
+            "-c",
+            "user.email=synthetic@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "synthetic archive rule",
+        ],
+        cwd=tmp_path,
+        check=True,
+    )
+    monkeypatch.setattr(a1_payload, "SOURCE_PATHS", ("source",))
+    assert a1_payload.source_inventory(original_revision)["files"] == 1
+    with pytest.raises(a1_payload.PayloadError, match="Git tree and archive members differ"):
+        a1_payload.source_inventory()
+    (tmp_path / ".gitattributes").write_text("source/module.py export-subst\n")
+    (source / "module.py").write_text("# $Format:%H$\n")
+    subprocess.run(["git", "add", ".gitattributes", "source/module.py"], cwd=tmp_path, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Synthetic",
+            "-c",
+            "user.email=synthetic@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "synthetic archive substitution",
+        ],
+        cwd=tmp_path,
+        check=True,
+    )
+    with pytest.raises(a1_payload.PayloadError, match="archive bytes differ"):
         a1_payload.source_inventory()
 
 

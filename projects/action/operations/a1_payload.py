@@ -22,6 +22,7 @@ again on the remote, so transport corruption fails closed there as well.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import shutil
 import subprocess
@@ -75,7 +76,7 @@ SOURCE_PATHS = (
     "projects/action/inference/a03_hf_token_mask.py",
     "projects/action/inference/a03_model_core.py",
     "projects/action/inference/a03_token_decoder.py",
-    "projects/action/operations/a1_backend.py",
+    "projects/action/inference/a1_backend.py",
     "projects/action/operations/a1_chain.py",
     "projects/action/operations/a1_run.py",
     "projects/action/operations/a1_work_order.py",
@@ -281,8 +282,17 @@ def verify_work_order(value: dict[str, Any]) -> dict[str, Any]:
     return a1_work_order.verify(value)
 
 
-def source_inventory() -> dict[str, Any]:
+def _source_inventory(revision: str | None = None) -> tuple[dict[str, Any], bytes]:
     """Assert the upload source set cannot reach the authored cohort, gold or the seal."""
+    if revision is None:
+        revision = _git("rev-parse", "HEAD")
+    if len(revision) != 40 or any(character not in "0123456789abcdef" for character in revision):
+        raise PayloadError("payload source revision must be a full Git commit")
+    kind = subprocess.run(
+        ["git", "cat-file", "-t", revision], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    if kind.returncode or kind.stdout.strip() != "commit":
+        raise PayloadError("payload source revision must be a full Git commit")
     overlap = sorted(
         allowed
         for allowed in SOURCE_PATHS
@@ -297,16 +307,52 @@ def source_inventory() -> dict[str, Any]:
     missing = [path for path in SOURCE_PATHS if not (ROOT / path).exists()]
     if missing:
         raise PayloadError(f"payload source set is missing committed paths: {missing}")
+    archived = (
+        subprocess.check_output(
+            ["git", "ls-tree", "-r", "--name-only", "-z", revision, "--", *SOURCE_PATHS], cwd=ROOT
+        )
+        .decode()
+        .split("\0")
+    )
+    tracked = [path for path in archived if path]
+    untracked = [
+        path
+        for path in SOURCE_PATHS
+        if not any(item == path or item.startswith(path + "/") for item in tracked)
+    ]
+    if untracked:
+        raise PayloadError(f"payload source set is not in the committed tree: {untracked}")
+    data = subprocess.check_output(
+        ["git", "archive", "--format=tar", revision, "--", *SOURCE_PATHS], cwd=ROOT
+    )
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+        members = archive.getmembers()
+        if any(not (member.isfile() or member.isdir()) for member in members):
+            raise PayloadError("payload source archive contains a non-regular member")
+        files = [member.name for member in members if member.isfile()]
+        for member in members:
+            if member.isfile():
+                content = archive.extractfile(member)
+                if content is None:
+                    raise PayloadError(
+                        f"payload source archive member is unreadable: {member.name}"
+                    )
+                committed = subprocess.check_output(
+                    ["git", "show", f"{revision}:{member.name}"], cwd=ROOT
+                )
+                if content.read() != committed:
+                    raise PayloadError(f"payload source archive bytes differ: {member.name}")
+    if len(files) != len(set(files)) or set(files) != set(tracked):
+        raise PayloadError("payload source Git tree and archive members differ")
     return {
         "paths": len(SOURCE_PATHS),
-        "files": sum(
-            1
-            for path in SOURCE_PATHS
-            for _ in ([(ROOT / path)] if (ROOT / path).is_file() else (ROOT / path).rglob("*"))
-            if _.is_file()
-        ),
+        "files": len(files),
         "forbidden_absent": list(FORBIDDEN_SOURCE_PATHS),
-    }
+    }, data
+
+
+def source_inventory(revision: str | None = None) -> dict[str, Any]:
+    return _source_inventory(revision)[0]
 
 
 def _git(*args: str) -> str:
@@ -326,24 +372,12 @@ def build(
     if _git("status", "--porcelain", "--untracked-files=no"):
         raise PayloadError("A1 payload requires the exact clean committed source")
     head = _git("rev-parse", "HEAD")
-    inventory = source_inventory()
+    inventory, source_bytes = _source_inventory(head)
     directory.mkdir(parents=True, exist_ok=True)
     order = (order_builder or work_order)(head)
     source = directory / "source.tar"
     source.unlink(missing_ok=True)
-    subprocess.run(
-        [
-            "git",
-            "archive",
-            "--format=tar",
-            f"--output={source}",
-            head,
-            "--",
-            *SOURCE_PATHS,
-        ],
-        cwd=ROOT,
-        check=True,
-    )
+    source.write_bytes(source_bytes)
     order_path = directory / "work-order.json"
     order_path.write_text(v3.canonical(order) + "\n", encoding="utf-8")
     bundle_source = Path(

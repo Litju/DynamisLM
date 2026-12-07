@@ -107,7 +107,7 @@ def load_profile() -> dict[str, Any]:
         ("final_prompt", FINAL_PROMPT_PATH),
         ("tool_schema", TOOL_SCHEMA_PATH),
     ):
-        path = v3.frozen_input_path(inputs.get(key, ""))
+        path = v3.frozen_input_path(inputs.get(key, ""), ROOT)
         expected_path = default_path.resolve()
         if path.resolve() != expected_path or sha256(path.read_bytes()) != inputs.get(
             f"{key}_sha256"

@@ -8,9 +8,9 @@ from scripts import a03_scientific_admission as admission
 
 from dynamislm.serialization import canonical_json
 from projects.action.contracts import a02_v3_contract as v3
+from projects.action.inference import a02_v3_constrained as c0
 from projects.action.inference.a03_d0_runtime import EOS
 from projects.action.inference.a03_token_decoder import TokenMask, Vocabulary
-from projects.action.operations import a02_v3_constrained as c0
 from projects.action.operations import a03_prospective_run as runner
 
 ABSTAIN: dict[str, Any] = {
@@ -30,7 +30,7 @@ def test_source_identity_rejects_wrong_loaded_contract(monkeypatch: pytest.Monke
 def test_source_identity_rejects_modified_loaded_c0(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = tmp_path / "projects/action/operations/a02_v3_constrained.py"
+    path = tmp_path / "projects/action/inference/a02_v3_constrained.py"
     path.parent.mkdir(parents=True)
     path.write_text("# synthetic altered C0\n")
     monkeypatch.setattr(runner, "ROOT", tmp_path)

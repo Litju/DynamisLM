@@ -17,7 +17,7 @@ from typing import Any
 from projects.action.contracts import a02_v3_contract as v3
 from projects.action.contracts import a02_v3_gold as gold
 from projects.action.evaluation import a02_v3_score as score
-from projects.action.operations import a02_v3_constrained as constrained
+from projects.action.inference import a02_v3_constrained as constrained
 
 E_ROOT = Path("/mnt/e/DynamisLM-A0").resolve()
 TOKENIZER_DIR = E_ROOT / "a01/tokenizer"

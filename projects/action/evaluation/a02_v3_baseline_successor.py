@@ -7,13 +7,11 @@ Original failed grants, ledgers, costs and checkpoints are never modified or rea
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import json
 import math
 import os
 import re
-import subprocess
 from collections import Counter
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
@@ -74,118 +72,10 @@ def verify_manifest(root: Path, expected: str) -> dict[str, str]:
 
 
 def scientific_compatibility() -> dict[str, str]:
-    # Admit the reviewed CI/harness bytes, not arbitrary future changes to these paths.
-    allowed = {
-        *CI_COMPATIBILITY_PATHS,
-        "scripts/a02_v3_execution.py",
-        "scripts/a02_v3_automatic.py",
-        # Session supervision, cost accounting and provider-inventory typing: orchestration
-        # only, containing no scientific, scoring, prompt, decoding or dependency logic.
-        "scripts/a02_v3_supervision.py",
-        "scripts/a02_v3_cost.py",
-        "scripts/a02_dev_execution.py",
-        "scripts/a02_v3_remote.py",
-        "scripts/a02_v3_baseline_successor.py",
-        "experiments/a02/preparation-successor-v1.md",
-        ".repo-policy/noncode-inventory.tsv",
-    }
-    changed = subprocess.check_output(
-        ["git", "diff", "--name-only", PREDECESSOR_HEAD, "HEAD"], cwd=execution.ROOT, text=True
-    ).splitlines()
-    if any(name not in allowed and not name.startswith("tests/") for name in changed):
-        raise ValueError("successor changes scientific or dependency sources")
-    for name in CI_COMPATIBILITY_PATHS:
-        approved = subprocess.check_output(
-            ["git", "show", f"{CI_COMPATIBILITY_HEAD}:{name}"], cwd=execution.ROOT
-        )
-        if (execution.ROOT / name).read_bytes() != approved:
-            raise ValueError(f"successor changed approved CI/harness bytes: {name}")
-    # Only the baseline campaign orchestration may differ in the automatic pipeline.
-    automatic_path = "scripts/a02_v3_automatic.py"
-    old_automatic = subprocess.check_output(
-        ["git", "show", f"{PREDECESSOR_HEAD}:{automatic_path}"], cwd=execution.ROOT, text=True
+    raise ValueError(
+        "The relocated code is not the historical successor source closure; "
+        "reproduce from pinned commit 2ecc8e5a4d3f002bb00e15cdf51a62abf8ee76b1"
     )
-
-    def without_campaign(source: str) -> str:
-        tree = ast.parse(source)
-        tree.body = [
-            node
-            for node in tree.body
-            if not (isinstance(node, ast.FunctionDef) and node.name == "run")
-        ]
-        return ast.dump(tree, include_attributes=False)
-
-    if without_campaign(old_automatic) != without_campaign(
-        (execution.ROOT / automatic_path).read_text()
-    ):
-        raise ValueError("automatic pipeline changed beyond campaign orchestration")
-    inventory = ".repo-policy/noncode-inventory.tsv"
-    old_rows = subprocess.check_output(
-        ["git", "show", f"{PREDECESSOR_HEAD}:{inventory}"], cwd=execution.ROOT, text=True
-    ).splitlines()
-    new_rows = (execution.ROOT / inventory).read_text().splitlines()
-    # The entire inventory is byte-pinned above; remove only its approved coverage row
-    # before applying the unchanged predecessor-prefix and recovery-note checks.
-    new_rows = [
-        row for row in new_rows if not row.startswith("docs/operations/RES-541-TEST-COVERAGE.md\t")
-    ]
-    if (
-        new_rows[: len(old_rows)] != old_rows
-        or len(new_rows) != len(old_rows) + 1
-        or (
-            new_rows[-1].split("\t")[:3]
-            != [
-                "experiments/a02/preparation-successor-v1.md",
-                "documentation",
-                digest(
-                    execution.ROOT
-                    / "projects/action/experiments/a0/a02/preparation-successor-v1.md"
-                ),
-            ]
-        )
-    ):
-        raise ValueError("successor changed predecessor inventory authority")
-    previous = subprocess.check_output(
-        ["git", "show", f"{PREDECESSOR_HEAD}:scripts/a02_v3_remote.py"], cwd=execution.ROOT
-    ).decode()
-
-    def child_ast(source: str) -> str:
-        tree = ast.parse(source)
-        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "child")
-        for item in ast.walk(node):
-            if isinstance(item, ast.Dict):
-                pairs = [
-                    (k, v)
-                    for k, v in zip(item.keys, item.values, strict=True)
-                    if not (isinstance(k, ast.Constant) and k.value == "prepare_phase")
-                ]
-                item.keys = [k for k, v in pairs]
-                item.values = [v for k, v in pairs]
-        return ast.dump(node, include_attributes=False)
-
-    if child_ast(previous) != child_ast(
-        (execution.ROOT / "projects/action/inference/a02_v3_remote.py").read_text()
-    ):
-        raise ValueError("remote model/scoring child changed beyond progress metadata")
-    paths = [
-        "scripts/a02_v3_worker.py",
-        "scripts/a02_v3_constrained.py",
-        "scripts/a02_v3_numerics.py",
-        "scripts/a02_v3_precision.py",
-        "scripts/a02_v3_decision.py",
-        "scripts/a02_v3_score.py",
-        "scripts/a02_v3_contract.py",
-        "scripts/a02_remote.py",
-        "experiments/a02/model-comparison-protocol-v3.json",
-        "experiments/a02/development-profile-v3.json",
-        "experiments/a02/numerical-amendment-a1.md",
-        "uv.lock",
-        "pyproject.toml",
-    ]
-    return {
-        **{name: digest(execution.ROOT / name) for name in paths},
-        "unchanged_remote_child_ast": v3.sha256(child_ast(previous).encode()),
-    }
 
 
 def verify_predecessor(root: Path = PREDECESSOR) -> dict[str, Any]:

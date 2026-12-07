@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from projects.action.contracts import a02_v3_contract as v3
-from projects.action.operations.res833_a2_build import FULL_COUNTS, PILOT_COUNTS, source_digests
+from projects.action.training.res833_a2_build import FULL_COUNTS, PILOT_COUNTS, source_digests
 
 
 def exclusions(rows: Iterable[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:

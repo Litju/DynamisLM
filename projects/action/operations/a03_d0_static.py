@@ -11,9 +11,9 @@ from typing import Any
 
 from projects.action.contracts import a02_v3_contract as v3
 from projects.action.contracts import a02_v3_decision as decision
+from projects.action.inference import a02_v3_constrained as old
 from projects.action.inference import a02_v3_worker as worker
 from projects.action.inference.a03_token_decoder import Grammar, TokenMask, Vocabulary
-from projects.action.operations import a02_v3_constrained as old
 from projects.action.operations.a02_v3_preflight import TOKENIZER_DIR, load_pinned_tokenizer
 from projects.action.training import a02_v3_synthetic as synthetic
 from projects.action.training import a02_v3_training as training
