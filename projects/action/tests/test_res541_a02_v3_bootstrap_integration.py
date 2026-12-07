@@ -63,7 +63,9 @@ def _run_colab_entrypoint(
 
 def _binding(archive: Path, commit: str, tree: str) -> dict[str, Any]:
     with tarfile.open(archive) as source:
-        protocol = source.extractfile("experiments/a02/model-comparison-protocol-v3.json")
+        protocol = source.extractfile(
+            "projects/action/experiments/a0/a02/model-comparison-protocol-v3.json"
+        )
         assert protocol is not None
         protocol_sha256 = hashlib.sha256(protocol.read()).hexdigest()
     return {
@@ -121,7 +123,7 @@ def test_colab_archive_prepare_and_work_use_real_bounded_child(tmp_path: Path) -
         check=True,
     )
     with tarfile.open(archive) as source:
-        entrypoint_member = source.extractfile("scripts/a02_v3_remote.py")
+        entrypoint_member = source.extractfile("projects/action/inference/a02_v3_remote.py")
         assert entrypoint_member is not None
         entrypoint = tmp_path / "uploaded-a02-v3-remote.py"
         entrypoint.write_bytes(entrypoint_member.read())
@@ -170,8 +172,10 @@ def test_colab_archive_prepare_and_work_use_real_bounded_child(tmp_path: Path) -
     assert prepared["status"] == "BOOTSTRAP_TEST_READY"
     extracted = content_root / "a02/v3-source"
     _assert_stage(prepared, binding, "prepare", extracted)
-    assert (extracted / "scripts/__init__.py").is_file()
-    assert (extracted / "scripts/a02_v3_remote.py").read_bytes() == entrypoint.read_bytes()
+    assert (extracted / "projects/__init__.py").is_file()
+    assert (
+        extracted / "projects/action/inference/a02_v3_remote.py"
+    ).read_bytes() == entrypoint.read_bytes()
 
     work = _run_colab_entrypoint(entrypoint, content_root, stage="work", bootstrap_test=True)
     assert work.returncode == 0, work.stderr

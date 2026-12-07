@@ -190,11 +190,13 @@ blocked pending their scientific gates.
 
 ## A0 — historical study (complete, negative)
 
+Historical source paths in this section identify the pinned execution commits, not current checkout paths.
+
 ### Artifact
 
 | Item | Value | Source |
 | --- | --- | --- |
-| Base | `HuggingFaceTB/SmolLM3-3B@a07cc9a04f16550a088caea529712d1d335b0ac1` | `docs/release/ALPHA-0.1-MODEL-CARD.md` |
+| Base | `HuggingFaceTB/SmolLM3-3B@a07cc9a04f16550a088caea529712d1d335b0ac1` | `projects/action/docs/release/ALPHA-0.1-MODEL-CARD.md` |
 | Adapter | Frozen step-510 LoRA: r16, α32, dropout 0.05, q/k/v/o; 7,667,712 trainable parameters | Model card; private adapter metadata |
 | Adapter weights | `7bda8c60c2e27206d60a41f7f454ecce721e46704e731b4f6c268d042572a6e7` | Model card |
 | Training data | 2,800 synthetic A0.2 TRAIN rows (200 per family × 14), manifest `746cad1b…2569` | `experiments/a02/model-comparison-protocol-v3.json` |
@@ -250,7 +252,7 @@ with greedy decoding.
 | Latency | Mean 7.879 s (N) and 7.858 s (C1) per call |
 | Session | 1,806.9 s; 0.8274 CU modelled |
 | Verdict | `INTERNAL_NO_GO` |
-| Publication | `NO_GO` (`docs/release/ALPHA-0.1-RELEASE-DECISION.json`) |
+| Publication | `NO_GO` (`projects/action/docs/release/ALPHA-0.1-RELEASE-DECISION.json`) |
 
 ### Representation difference (descriptive)
 

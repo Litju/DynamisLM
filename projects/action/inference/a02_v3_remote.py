@@ -237,7 +237,10 @@ def outer(stage: str, timeout: int, helpers: Any = None) -> int:
                         "--no-deps",
                         "--only-binary=:all:",
                         "-r",
-                        str(SOURCE_DIR / "experiments/a02/training-requirements-v1.txt"),
+                        str(
+                            SOURCE_DIR
+                            / "projects/action/experiments/a0/a02/training-requirements-v1.txt"
+                        ),
                     ],
                     cwd=SOURCE_DIR,
                     stage="PINNED_PEFT_INSTALL",
@@ -249,7 +252,10 @@ def outer(stage: str, timeout: int, helpers: Any = None) -> int:
     child_env = _child_env(SOURCE_DIR, stage)
     child_env["A02_V3_REMOTE_STAGE_TIMEOUT"] = str(child_seconds)
     result = helpers.child(
-        [str(WORK / "inference-venv/bin/python"), str(SOURCE_DIR / "scripts/a02_v3_remote.py")],
+        [
+            str(WORK / "inference-venv/bin/python"),
+            str(SOURCE_DIR / "projects/action/inference/a02_v3_remote.py"),
+        ],
         cwd=SOURCE_DIR,
         env=child_env,
         timeout=child_seconds,

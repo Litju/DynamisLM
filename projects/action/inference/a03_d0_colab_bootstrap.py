@@ -62,7 +62,7 @@ def main() -> None:
                 "--no-deps",
                 "--only-binary=:all:",
                 "-r",
-                "experiments/a02/training-requirements-v1.txt",
+                "projects/action/experiments/a0/a02/training-requirements-v1.txt",
             ],
             cwd=source,
             env=env,

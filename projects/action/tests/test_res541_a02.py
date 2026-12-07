@@ -1741,9 +1741,11 @@ def test_remote_bootstrap_failure_retains_report_without_drive(
     data = json.dumps(protocol).encode()
 
     def extract(*args: Any) -> None:
-        (source / "experiments/a02").mkdir(parents=True)
-        (source / "experiments/a02/protocol-v1.json").write_bytes(data)
-        (source / "experiments/a02/prompt-conformance-v1.json").write_bytes(prompt_fixture)
+        (source / "projects/action/experiments/a0/a02").mkdir(parents=True)
+        (source / "projects/action/experiments/a0/a02/protocol-v1.json").write_bytes(data)
+        (source / "projects/action/experiments/a0/a02/prompt-conformance-v1.json").write_bytes(
+            prompt_fixture
+        )
 
     archive = tmp_path / "source.tar"
     archive.write_bytes(b"synthetic archive")

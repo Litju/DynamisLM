@@ -72,7 +72,7 @@ def source_identity(mode: str) -> dict[str, str]:
     if mode != DEV and _git("status", "--porcelain", "--untracked-files=all"):
         raise ValueError("real-model execution requires an exact clean source checkout")
     c0_path = ROOT / "projects/action/operations/a02_v3_constrained.py"
-    if Path(c0.__file__).resolve() != c0_path.resolve() or c0.v3 is not v3:
+    if Path(c0.__file__).resolve() != c0_path.resolve() or getattr(c0, "v3", None) is not v3:
         raise ValueError("loaded C0 source or contract binding differs")
     if _git("hash-object", str(c0_path)) != C0_BLOB:
         raise ValueError("frozen C0 source differs")

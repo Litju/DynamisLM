@@ -1004,7 +1004,9 @@ def run() -> int:
             "protocol_sha256": binding["protocol_sha256"],
             "preflight_sha256": binding["preflight_sha256"],
         }
-        protocol_bytes = (source / "experiments/a02/protocol-v1.json").read_bytes()
+        protocol_bytes = (
+            source / "projects/action/experiments/a0/a02/protocol-v1.json"
+        ).read_bytes()
         if _sha(protocol_bytes) != binding["protocol_sha256"]:
             raise ValueError("uploaded A02 protocol hash differs from the owner-confirmed binding")
         protocol = json.loads(protocol_bytes)
@@ -1014,7 +1016,7 @@ def run() -> int:
         ):
             raise ValueError("A02 protocol is not frozen")
         prompt_fixture = json.loads(
-            (source / "experiments/a02/prompt-conformance-v1.json").read_bytes()
+            (source / "projects/action/experiments/a0/a02/prompt-conformance-v1.json").read_bytes()
         )
         if (
             prompt_fixture.get("source_preflight_sha256")
@@ -1135,7 +1137,7 @@ def run() -> int:
             raise ValueError("loaded inference package inventory changed before model loading")
 
         tokenizer_manifest = json.loads(
-            (source / "experiments/a02/tokenizer-files-v1.json").read_text()
+            (source / "projects/action/experiments/a0/a02/tokenizer-files-v1.json").read_text()
         )
         if (
             tokenizer_manifest.get("model_revision") != MODEL_REVISION
@@ -1161,10 +1163,12 @@ def run() -> int:
             raise ValueError("loaded tokenizer template differs from pinned Jinja bytes")
         if a02_prompt.ACTION_TEMPLATE_DATE != A02_DATE:
             raise ValueError("shared A0.2 action template date differs from the remote runner")
-        historical = json.loads((source / "experiments/a02/historical-inputs-v1.json").read_text())[
-            "cases"
-        ]
-        new_cases = json.loads((source / "experiments/a02/cases-v1.json").read_text())["cases"]
+        historical = json.loads(
+            (source / "projects/action/experiments/a0/a02/historical-inputs-v1.json").read_text()
+        )["cases"]
+        new_cases = json.loads(
+            (source / "projects/action/experiments/a0/a02/cases-v1.json").read_text()
+        )["cases"]
         historical_frozen = {row["case_id"]: row for row in prompt_fixture["historical_cases"]}
         new_frozen = {row["case_id"]: row for row in prompt_fixture["new_action_cases"]}
         if set(historical_frozen) != {row["case_id"] for row in historical} or set(new_frozen) != {
@@ -1172,8 +1176,16 @@ def run() -> int:
         }:
             raise ValueError("tokenizer preflight does not bind the exact 16+10 case set")
         action_inputs: dict[str, tuple[list[dict[str, str]], dict[str, Any]]] = {}
-        old_system = (source / "experiments/a01/system-prompt-v1.txt").read_text().rstrip("\n")
-        new_system = (source / "experiments/a02/system-action-v1.txt").read_text().rstrip("\n")
+        old_system = (
+            (source / "projects/action/experiments/a0/a01/system-prompt-v1.txt")
+            .read_text()
+            .rstrip("\n")
+        )
+        new_system = (
+            (source / "projects/action/experiments/a0/a02/system-action-v1.txt")
+            .read_text()
+            .rstrip("\n")
+        )
         for row in historical:
             frozen = historical_frozen[row["case_id"]]
             if frozen["user_message_sha256"] != row["user_message_sha256"]:
@@ -1248,7 +1260,11 @@ def run() -> int:
             bufsize=1,
             env=engine_env,
         )
-        final_system = (source / "experiments/a02/system-final-v1.txt").read_text().rstrip("\n")
+        final_system = (
+            (source / "projects/action/experiments/a0/a02/system-final-v1.txt")
+            .read_text()
+            .rstrip("\n")
+        )
         prompt_started = time.perf_counter()
 
         def process_case(

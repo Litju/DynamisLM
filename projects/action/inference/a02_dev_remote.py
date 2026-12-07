@@ -475,7 +475,9 @@ def _run_inference_process(stage: str) -> int:
 
         a02_dev_runtime.validate_binding(binding)
 
-        profile_bytes = (source / "experiments/a02/development-profile-v2.json").read_bytes()
+        profile_bytes = (
+            source / "projects/action/experiments/a0/a02/development-profile-v2.json"
+        ).read_bytes()
         if hashlib.sha256(profile_bytes).hexdigest() != binding["development_profile_sha256"]:
             raise ValueError("V2 profile hash differs from its run binding")
         profile = a02_dev_protocol.load_profile()
@@ -491,7 +493,9 @@ def _run_inference_process(stage: str) -> int:
             or preflight.get("case_manifest_sha256") != profile["inputs"]["case_manifest_sha256"]
         ):
             raise ValueError("V2 preflight does not bind the owner-approved source and profile")
-        protocol_bytes = (source / "experiments/a02/protocol-v1.json").read_bytes()
+        protocol_bytes = (
+            source / "projects/action/experiments/a0/a02/protocol-v1.json"
+        ).read_bytes()
         if hashlib.sha256(protocol_bytes).hexdigest() != binding["protocol_sha256"]:
             raise ValueError("frozen A02 authority protocol hash differs")
         protocol = json.loads(protocol_bytes)
@@ -532,7 +536,9 @@ def _run_inference_process(stage: str) -> int:
             sys.path.insert(0, inference_site)
         expected_packages = {
             line.split("==", 1)[0]: line.split("==", 1)[1]
-            for line in (source / "experiments/a0/requirements-colab.txt").read_text().splitlines()
+            for line in (source / "projects/action/experiments/a0/requirements-colab.txt")
+            .read_text()
+            .splitlines()
             if line and not line.startswith("#")
         }
         packages = a02_remote._package_versions(expected_packages, Path(inference_site))
@@ -592,7 +598,7 @@ def _run_inference_process(stage: str) -> int:
         )
 
         tokenizer_manifest = json.loads(
-            (source / "experiments/a02/tokenizer-files-v1.json").read_text()
+            (source / "projects/action/experiments/a0/a02/tokenizer-files-v1.json").read_text()
         )
         freeze_files = tokenizer_manifest["files"]
         if freeze_files != profile["tokenizer"]["files"]:
