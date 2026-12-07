@@ -20,7 +20,7 @@ tracked files. `./scripts/ci-shard.sh fast|controller|integration` runs one
 hosted shard with the same checks; static checks run in the fast shard. `scripts/test_shards.py`
 assigns every test module to exactly one shard and every shard re-checks that
 partition. The invariant-to-test inventory is
-[RES-541-TEST-COVERAGE.md](RES-541-TEST-COVERAGE.md).
+[RES-541-TEST-COVERAGE.md](../../projects/action/docs/operations/RES-541-TEST-COVERAGE.md).
 Stage reviewed changes before full QA: policy compares index and working bytes.
 Ignored local data are never scanned or imported by these gates.
 

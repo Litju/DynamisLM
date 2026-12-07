@@ -12,9 +12,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts import a02_v3_contract as v3  # noqa: E402
+from projects.action.contracts import a02_v3_contract as v3  # noqa: E402
+from projects.action.operations import res833_operation_projection as projection  # noqa: E402
 from scripts import a03_scientific_admission as admission  # noqa: E402
-from scripts import res833_operation_projection as projection  # noqa: E402
 
 BIN = ROOT / "formal/.lake/build/bin"
 ABSOLUTE = "SCALAR_ABSOLUTE_CHANGE"

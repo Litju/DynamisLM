@@ -81,3 +81,9 @@ experiments/a1/.campaign/
 experiments/a1/.runs/
 experiments/a1/.runs-v2/
 experiments/a1/.rehearsal/
+
+# Relocated A1 campaign working directories and raw generations
+projects/action/experiments/a1/.campaign/
+projects/action/experiments/a1/.runs/
+projects/action/experiments/a1/.runs-v2/
+projects/action/experiments/a1/.rehearsal/

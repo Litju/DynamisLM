@@ -13,13 +13,17 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Protocol
 
+from projects.action.contracts import a02_v3_contract as v3
+from projects.action.inference import alpha_adapter_bundle as bundle
+from projects.action.inference.a03_model_core import EOS, MAX_NEW, verify_files
+from projects.action.inference.a03_model_runtime import MAX_PROMPT, Generation, PinnedModel
+from projects.action.inference.a03_token_decoder import Grammar
+
 import dynamislm as d
-from scripts import a02_v3_contract as v3
-from scripts import alpha_adapter_bundle as bundle
-from scripts.a03_model_core import EOS, MAX_NEW, verify_files
-from scripts.a03_model_runtime import MAX_PROMPT, Generation, PinnedModel
-from scripts.a03_scientific_admission import BoundRequest, submit_scientific_action_v3
-from scripts.a03_token_decoder import Grammar
+from scripts.a03_scientific_admission import (
+    BoundRequest,
+    submit_scientific_action_v3,
+)
 from scripts.research_scenarios import SyntheticScenario, validate_scenario
 
 SCHEMA = "DYNAMISLM_RESEARCH_ASK_RECEIPT_V1"

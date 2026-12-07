@@ -5,9 +5,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
+from projects.action.contracts.a02_v3_contract import MAX_OBSERVATIONS
+
 import dynamislm as d
 from dynamislm.training_data.synthetic_science import make_support, reference
-from scripts.a02_v3_contract import MAX_OBSERVATIONS
 
 SCENARIO_SCHEMA = "DYNAMISLM_RESEARCH_SYNTHETIC_SCENARIO_V1"
 CATALOGUE = (

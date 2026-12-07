@@ -37,8 +37,8 @@ tokenizer-check = [
 packages = ["src/dynamislm"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
+testpaths = ["tests", "projects/action/tests"]
+pythonpath = [".", "tests", "projects/action/tests"]
 addopts = ["--strict-config", "--strict-markers"]
 
 [tool.ruff]

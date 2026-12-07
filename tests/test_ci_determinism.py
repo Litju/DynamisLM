@@ -112,3 +112,14 @@ def test_required_ci_shards_partition_every_test_module_exactly_once(
     monkeypatch.setitem(test_shards.SHARDS, "controller", (*test_shards.CONTROLLER, shared))
     with pytest.raises(ValueError, match="duplicated"):
         test_shards.partition()  # one module in two jobs would hide nothing but is ambiguous
+
+
+def test_shards_reject_duplicate_module_names_across_test_roots(tmp_path: Path) -> None:
+    import pytest
+    from scripts import test_shards
+
+    for directory in (tmp_path / "tests", tmp_path / "projects/action/tests"):
+        directory.mkdir(parents=True)
+        (directory / "test_duplicate.py").touch()
+    with pytest.raises(ValueError, match="duplicate test module basename"):
+        test_shards.modules(tmp_path)

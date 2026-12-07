@@ -48,7 +48,7 @@ releases are separated by track, and shared code is reused.
 - **H4.** Removing redundant, deterministically derivable output fields
   improves semantic prediction. `operation` is determined by
   `operation_for(analysis_class, len(observation_ids))` in
-  `scripts/a02_v3_contract.py`.
+  `projects/action/contracts/a02_v3_contract.py`.
 - **H5.** Constrained decoding improves structural validity but not
   necessarily semantic correctness.
 - **H6.** Scientific domain adaptation (Track B) may help action selection.
@@ -115,14 +115,14 @@ of results. A v2 GPU run needs review of the amendment and a fresh owner authori
 **Historical principal proposal (29 November 2026).** The first inference stage selects four
 development smoke generations and 384 principal calls. It requires a fresh owner
 authorization. H2 requires a separately reviewed counterfactual design.
-[Prospective principal stage](A1-REPORT.md#05-prospective-principal-stage-v1)
+[Prospective principal stage](../../projects/action/docs/A1-REPORT.md#05-prospective-principal-stage-v1)
 
 **A1 closeout (1 December 2026).** The 576 verified scientific generations preserve
 384 principal and 96 D1 observations and add 96 D5 observations. The frozen H1
 decision is directional and below the substantive threshold. H2 remains unevaluable
 on the frozen swaps. D5 favored the untouched base over step-510 under identical
 three-shot inputs, with cross-session zero-shot comparisons kept descriptive.
-[A1 execution and diagnostic dispositions](A1-REPORT.md).
+[A1 execution and diagnostic dispositions](../../projects/action/docs/A1-REPORT.md).
 
 Each GPU campaign needs one measured envelope and one owner approval. It then
 runs autonomously within that envelope. A failed primary training campaign is
@@ -130,7 +130,7 @@ reported, not retried indefinitely.
 
 ### RES-833 A2 intervention specification
 
-A2 builds and validates synthetic supervision on local CPU. Keep Python for the generator, training, inference, scoring and scientific authorization. A2 delivers corpora and evidence for an A3 decision. Model training requires its own A3 gate. The [A1 closeout](A1-REPORT.md) supplies the intervention priorities. D5 favored the untouched base under the frozen three-shot regime. If A3 is later authorized, use the untouched base as the primary training initialization and retain an untrained three-shot comparator where the context allows.
+A2 builds and validates synthetic supervision on local CPU. Keep Python for the generator, training, inference, scoring and scientific authorization. A2 delivers corpora and evidence for an A3 decision. Model training requires its own A3 gate. The [A1 closeout](../../projects/action/docs/A1-REPORT.md) supplies the intervention priorities. D5 favored the untouched base under the frozen three-shot regime. If A3 is later authorized, use the untouched base as the primary training initialization and retain an untrained three-shot comparator where the context allows.
 
 #### Supervision contract
 
@@ -151,15 +151,15 @@ A2 builds and validates synthetic supervision on local CPU. Keep Python for the 
 3. Produce exact expanded V3 actions and a minimal research projection from the same admitted scenarios for H4. For every eligible example, round-trip the projection with the registered operation and compare normalized expanded gold and applicable Python behavior. Keep unavailable and refusal cases explicit. The proof starts after the host decodes JSON and provides the ordered source. Alias correctness and derivability leave scientific meaning, support applicability, units, authorization and final-answer correctness to their independent checks. Report precisely which modeled guarantees are verified and where the Python correspondence is finite.
 4. Require byte-identical regeneration, rowwise schema/ID/gold correspondence, independent semantic adjudication receipts and held-out split validation. Report distributions and independent cluster counts by split and stratum, target action diversity and entropy, paraphrase and structural diversity, and the designated hard-negative and abstention coverage. Artifact locations and exact counts are part of the prospective A2 seal.
 5. Before model evaluation, freeze strict normalized full-action exact as the primary endpoint, with parse validity, complete abstention, each field, joint claims, contrastive pair success and subset/date diagnostics as secondary endpoints. Use scenario-cluster uncertainty and explicit denominators. Keep refusal, admitted execution, numerical correctness and grounded output separate from raw proposal semantics.
-6. Use the [A2 preregistration](A2-PREREGISTRATION.md) for paired shortcut endpoints, eligibility, fixed controls and numerical acceptance criteria. The RES-833 owner withdrew the universal 25% restricted-input ceiling. Score fields only on eligible paired cases and report the withheld fields and denominators. Preserve RES-833's stop gate after one unsuccessful redesign and keep A1 H2 unevaluable.
+6. Use the [A2 preregistration](../../projects/action/docs/A2-PREREGISTRATION.md) for paired shortcut endpoints, eligibility, fixed controls and numerical acceptance criteria. The RES-833 owner withdrew the universal 25% restricted-input ceiling. Score fields only on eligible paired cases and report the withheld fields and denominators. Preserve RES-833's stop gate after one unsuccessful redesign and keep A1 H2 unevaluable.
 
 The review deliverables are the data card, generation and curation code, private TRAIN/DEV/DEV-OOD artifacts, manifest and leakage receipts, independent adjudication evidence, and Lean and Python correspondence evidence. Any later A3 training compares interventions only after A2's prospective freeze and owner authorization.
 
 ### RES-834 A3 feasibility closeout
 
-The [A3 preparation specification](A3-PREPARATION.md) binds the qualified V4 corpus, the untouched and step-510 comparators, both fresh M2 schedules, the CPU controls and DEV-only selection. The separately gated T4 calibration measured the training and resume path.
+The [A3 preparation specification](../../projects/action/docs/A3-PREPARATION.md) binds the qualified V4 corpus, the untouched and step-510 comparators, both fresh M2 schedules, the CPU controls and DEV-only selection. The separately gated T4 calibration measured the training and resume path.
 
-The [feasibility closeout](A3-FEASIBILITY-REPORT.md) records a successful
+The [feasibility closeout](../../projects/action/docs/A3-FEASIBILITY-REPORT.md) records a successful
 small-scale learning intervention. On 49 frozen synthetic DEV cases in 41
 clusters, the fresh LoRA trained on 513 examples scored 84.15% cluster-weighted
 strict action accuracy. Stronger M0 scored 17.07%. Both conventional retrieval

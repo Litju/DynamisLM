@@ -198,7 +198,15 @@ def is_noncode(path: str) -> bool:
 
 def is_evidence(path: str) -> bool:
     return path.startswith(
-        ("docs/architecture/", "docs/decisions/", "docs/qualification/", "reports/", "registries/")
+        (
+            "docs/architecture/",
+            "docs/decisions/",
+            "docs/qualification/",
+            "reports/",
+            "registries/",
+            "projects/action/reports/",
+            "projects/action/docs/qualification/",
+        )
     ) and not path.endswith("README.md")
 
 
