@@ -23,6 +23,7 @@ _CASES = (
         "Convert the given distance if the value is admissible; otherwise state the refusal.",
     ),
 )
+TASK_SCHEMA = "RES426_REASON_DEVELOPMENT_TASK_V1"
 
 
 def development_tasks() -> tuple[dict[str, Any], ...]:
@@ -31,6 +32,7 @@ def development_tasks() -> tuple[dict[str, Any], ...]:
     by_id = {item.case.case_id: item for item in generated}
     return tuple(
         {
+            "schema": TASK_SCHEMA,
             "task_id": f"dev-{index:02d}",
             "question": question,
             "synthetic": True,

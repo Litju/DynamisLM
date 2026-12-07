@@ -18,7 +18,7 @@ from dynamislm.external_load.registry import (
 from dynamislm.qualification.contracts import ReferenceCaseStatus, ReferenceValue
 from dynamislm.qualification.references import RES71_SEALED_REFERENCE_DIGEST
 from dynamislm.serialization import canonical_json
-from projects.reason.pilot import development_tasks, verify_development_outcome
+from projects.reason.pilot import TASK_SCHEMA, development_tasks, verify_development_outcome
 from projects.reason.verifier import ReferenceOutcome
 
 
@@ -26,10 +26,12 @@ def test_development_tasks_expose_inputs_without_reference_outcomes() -> None:
     tasks = development_tasks()
     assert tasks == development_tasks()
     assert [task["task_id"] for task in tasks] == ["dev-01", "dev-02", "dev-03"]
+    assert all(task["schema"] == TASK_SCHEMA for task in tasks)
     assert all(task["synthetic"] is True for task in tasks)
     assert all(task["source_digest"] == RES71_SEALED_REFERENCE_DIGEST for task in tasks)
     assert all(
-        set(task) == {"task_id", "question", "synthetic", "source_digest", "operation_id", "inputs"}
+        set(task)
+        == {"schema", "task_id", "question", "synthetic", "source_digest", "operation_id", "inputs"}
         for task in tasks
     )
     assert all(
