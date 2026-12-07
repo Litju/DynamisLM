@@ -58,7 +58,14 @@ SHARDS = {"integration": INTEGRATION, "controller": CONTROLLER}
 
 
 def modules(root: Path = ROOT) -> list[str]:
-    return sorted(path.name for path in (root / "tests").glob("test_*.py"))
+    paths = [
+        *root.joinpath("tests").glob("test_*.py"),
+        *root.joinpath("projects/action/tests").glob("test_*.py"),
+    ]
+    names = [path.name for path in paths]
+    if len(names) != len(set(names)):
+        raise ValueError("TEST_SHARDS: duplicate test module basename")
+    return sorted(names)
 
 
 def partition(root: Path = ROOT) -> dict[str, list[str]]:
@@ -87,7 +94,14 @@ def main(argv: list[str] | None = None) -> int:
         sizes = " ".join(f"{name}={len(files)}" for name, files in sorted(shards.items()))
         print(f"TEST_SHARDS=PASS {sizes} modules={len(modules())}")
         return 0
-    print("\n".join(f"tests/{name}" for name in shards[args.shard]))
+    print(
+        "\n".join(
+            f"tests/{name}"
+            if (ROOT / "tests" / name).is_file()
+            else f"projects/action/tests/{name}"
+            for name in shards[args.shard]
+        )
+    )
     return 0
 
 

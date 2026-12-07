@@ -1,4 +1,10 @@
-# DynamisLM
+# DynamisLM research program
+
+DynamisLM is a research program for scientific language models grounded in a shared deterministic scientific foundation. [DynamisLM-Action](projects/action/README.md) studies scientific action selection and tool use; [DynamisLM-Reason](projects/reason/README.md) studies mathematical and multistep scientific reasoning. Science and Unified are future tracks described in the [program roadmap](docs/research/PROGRAM.md). The [migration map](projects/MIGRATION.md) records project ownership and preserved historical paths.
+
+The shared scientific package is `src/dynamislm/`. Python retains authority for registered numerical operations, scientific identity, comparability and claims. Lean is an optional formal workspace with a separately stated proof and correspondence boundary. Research experiments and their evidence have their own gates; the A3 feasibility decision is PAUSE and full A3 qualification has not been evaluated.
+
+## Shared scientific foundation
 
 DynamisLM is a compact specialized reasoning-LM research project for elite men's senior first-team top-division professional association-football performance science, backed by deterministic Python scientific authority.
 

@@ -244,6 +244,26 @@ def test_authority_cannot_be_downgraded_in_inventory(policy_repo: Path) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "projects/action/reports/a1/synthetic.json",
+        "projects/action/docs/qualification/synthetic.md",
+    ],
+)
+def test_action_evidence_cannot_be_admitted_without_authority_digest(
+    policy_repo: Path, path: str
+) -> None:
+    target = policy_repo / path
+    target.parent.mkdir(parents=True)
+    target.write_text('{"synthetic": true}\n')
+    inventory = policy_repo / policy.INVENTORY
+    with inventory.open("a") as file:
+        file.write(f"{path}\tdocumentation\t-\tSynthetic report\n")
+    _stage(policy_repo, ".")
+    assert f"UNCLASSIFIED_OR_UNPINNED_AUTHORITY={path}" in policy.repository_failures(policy_repo)
+
+
 def test_registry_exception_cannot_admit_nested_cache_or_dataset_paths() -> None:
     for path in ("registries/datasets/.cache/file.json", "registries/datasets/data/rows.json"):
         assert evaluate_paths(((path, 1),)) == (f"FORBIDDEN_PATH={path}",)

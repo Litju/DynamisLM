@@ -7,6 +7,8 @@ from dataclasses import dataclass, replace
 from itertools import combinations
 from typing import Any, Literal
 
+from projects.action.contracts import a02_v3_contract as v3
+
 from dynamislm.analysis.authority import authorize_analysis
 from dynamislm.analysis.models import (
     AnalysisAuthorization,
@@ -63,7 +65,6 @@ from dynamislm.measurement.result import ScalarValue
 from dynamislm.qualification import OperationDisposition
 from dynamislm.qualification.inventory import _metadata, _metadata_for_id
 from dynamislm.refusal import RefusalResult
-from scripts import a02_v3_contract as v3
 
 
 class ProposalError(ValueError):

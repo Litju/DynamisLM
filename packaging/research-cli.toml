@@ -30,7 +30,7 @@ model = [
 ]
 
 [project.scripts]
-dynamislm-research = "scripts.research_cli:main"
+dynamislm-research = "projects.action.inference.research_cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/dynamislm", "scripts", "experiments"]
+packages = ["src/dynamislm", "scripts", "projects"]

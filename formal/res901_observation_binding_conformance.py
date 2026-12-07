@@ -17,9 +17,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
-from scripts import a02_v3_contract as v3  # noqa: E402
+from projects.action.contracts import a02_v3_contract as v3  # noqa: E402
+from projects.action.operations import a1_cases, a1_representation  # noqa: E402
 from scripts import a03_scientific_admission as admission  # noqa: E402
-from scripts import a1_cases, a1_representation  # noqa: E402
 
 fixtures = importlib.import_module("test_longitudinal_statistics")
 
