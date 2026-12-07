@@ -29,7 +29,7 @@ The program keeps four things apart:
 | --- | --- | --- |
 | A — DynamisLM-Action: scientific action selection and tool learning | Feasibility complete, scaling paused, manuscript prioritized | Track A — Scientific Action Selection and Tool Learning |
 | B — DynamisLM-Science: knowledge and domain adaptation | Proposed and deferred until A completes | Track B — Scientific Knowledge and Domain Adaptation |
-| C — DynamisLM-Reason: mathematical and multistep scientific reasoning | Proposed and deferred until A completes | Track C — Scientific and Mathematical Reasoning |
+| C — DynamisLM-Reason: mathematical and multistep scientific reasoning | CPU-only development pilot active independently of Action | Track C — Scientific and Mathematical Reasoning |
 | D — DynamisLM-Unified: integration | Proposed and deferred until A completes. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
 
 The tracks are capability programs. They do not assume separate architectures
@@ -54,7 +54,13 @@ releases are separated by track, and shared code is reused.
 - **H6.** Scientific domain adaptation (Track B) may help action selection.
   This is optional and not a prerequisite.
 
-### Owner sequencing decision (29 November 2026)
+### Owner sequencing decision (7 December 2026)
+
+Begin the bounded DynamisLM-Reason development pilot independently of Action. Action scaling remains paused after A3 feasibility; full A3 qualification remains unevaluated. Reason development is CPU-only: no model training or GPU allocation is authorized by this directive. Existing scientific, provenance and protected-evaluation gates remain in force; RES-426 development does not close its RES-412 dependency. Tracks B and D remain deferred.
+
+### Historical owner sequencing decision (29 November 2026)
+
+The following scheduling is superseded for the bounded Reason development pilot by the 7 December directive; other restrictions remain in force.
 
 Finish Action Track A through A6 before starting Tracks B, C or D or considering
 Rust/C++ migrations. Python remains primary for training, inference and
@@ -186,7 +192,7 @@ blocked pending their scientific gates.
   prerequisite.
 - **RES-420, RES-421, RES-424, RES-415 and RES-425** keep their formal-program
   scope. Each carries a note that it does not gate Track A.
-- **RES-423, RES-426 and RES-429** are parked under Tracks B, C and D.
+- **RES-423 and RES-429** remain parked under Tracks B and D. **RES-426** is active for CPU-only Reason development; its formal RES-412 dependency remains open.
 
 ## A0 — historical study (complete, negative)
 
