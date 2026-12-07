@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 _HASH_SEED_HELPER = """
 from dynamislm import (
     RegistryReference,
@@ -114,11 +116,13 @@ def test_required_ci_shards_partition_every_test_module_exactly_once(
         test_shards.partition()  # one module in two jobs would hide nothing but is ambiguous
 
 
-def test_shards_reject_duplicate_module_names_across_test_roots(tmp_path: Path) -> None:
-    import pytest
+@pytest.mark.parametrize("project", ["action", "reason"])
+def test_shards_reject_duplicate_module_names_across_test_roots(
+    tmp_path: Path, project: str
+) -> None:
     from scripts import test_shards
 
-    for directory in (tmp_path / "tests", tmp_path / "projects/action/tests"):
+    for directory in (tmp_path / "tests", tmp_path / "projects" / project / "tests"):
         directory.mkdir(parents=True)
         (directory / "test_duplicate.py").touch()
     with pytest.raises(ValueError, match="duplicate test module basename"):

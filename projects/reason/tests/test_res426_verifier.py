@@ -4,11 +4,6 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from scripts.res426_verifier import (
-    ReferenceOutcome,
-    generate_verifier_cases,
-    verify_reference_outcome,
-)
 
 from dynamislm.external_load.metrics import (
     convert_external_load_value,
@@ -22,6 +17,11 @@ from dynamislm.external_load.registry import (
 )
 from dynamislm.qualification.contracts import ReferenceCase, ReferenceValue
 from dynamislm.serialization import canonical_json
+from projects.reason.verifier import (
+    ReferenceOutcome,
+    generate_verifier_cases,
+    verify_reference_outcome,
+)
 
 
 def _outcome(case: ReferenceCase, **changes: object) -> ReferenceOutcome:

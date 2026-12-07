@@ -219,5 +219,5 @@ projects/action/experiments/a3/pilot-eval-proposal-v1.json	authority	c4887ca852a
 projects/action/docs/A3-EVALUATION-RECOVERY.md	documentation	-	RES-834 evaluation-only recovery and settled training summary
 projects/action/docs/A3-FEASIBILITY-REPORT.md	documentation	-	RES-834 completed feasibility replay, comparative errors, and scaling disposition
 projects/action/README.md	documentation	-	RES-933 research project ownership and migration documentation
-projects/reason/README.md	documentation	-	RES-933 research project ownership and migration documentation
+projects/reason/README.md	documentation	-	RES-426 CPU-only Reason development scope and scientific limitations
 projects/MIGRATION.md	documentation	-	RES-933 research project ownership and migration documentation

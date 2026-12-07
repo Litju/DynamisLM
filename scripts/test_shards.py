@@ -61,6 +61,7 @@ def modules(root: Path = ROOT) -> list[str]:
     paths = [
         *root.joinpath("tests").glob("test_*.py"),
         *root.joinpath("projects/action/tests").glob("test_*.py"),
+        *root.joinpath("projects/reason/tests").glob("test_*.py"),
     ]
     names = [path.name for path in paths]
     if len(names) != len(set(names)):
@@ -96,9 +97,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     print(
         "\n".join(
-            f"tests/{name}"
-            if (ROOT / "tests" / name).is_file()
-            else f"projects/action/tests/{name}"
+            str(
+                next(
+                    path.relative_to(ROOT)
+                    for path in (
+                        ROOT / "tests" / name,
+                        ROOT / "projects/action/tests" / name,
+                        ROOT / "projects/reason/tests" / name,
+                    )
+                    if path.is_file()
+                )
+            )
             for name in shards[args.shard]
         )
     )
