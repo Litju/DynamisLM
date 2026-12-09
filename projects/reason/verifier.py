@@ -31,7 +31,7 @@ from projects.reason.contracts import (
     ValidationReceipt,
     WorkedSolution,
 )
-from projects.reason.environments import CALCULATION, Environment, environments
+from projects.reason.environments import Environment, environments
 from projects.reason.scientific_policy import Calculation, Interpretation, Law, scientific_policy
 from projects.reason.validation import validate_solution
 
@@ -263,8 +263,6 @@ def verify_environment(case: Environment, candidate: WorkedSolution) -> Validati
         if isinstance(step.result, Quantity):
             _fraction(step.result.magnitude)
     for item in case.reference.endpoints:
-        if item.source.reference != CALCULATION:
-            raise ValueError("unrecognized independent reference source")
         if isinstance(item.expected, Relation):
             check_expression_size(item.expected.left)
             check_expression_size(item.expected.right)
@@ -280,6 +278,10 @@ def verify_environment(case: Environment, candidate: WorkedSolution) -> Validati
         or canonical_hash(case.task) != canonical_hash(reviewed.task)
     ):
         raise ValueError("environment does not bind a reviewed C02 task")
+    actual_sources = {item.id: item.source for item in case.reference.endpoints}
+    reviewed_sources = {item.id: item.source for item in reviewed.reference.endpoints}
+    if actual_sources != reviewed_sources:
+        raise ValueError("independent endpoint provenance differs from the reviewed case")
     authority = _Verifier(case)
     return validate_solution(
         case.task, candidate, case.reference, authority, endpoint_policy=authority.check_endpoint

@@ -81,7 +81,8 @@ Run `uv run pytest -q tests/test_res937_reason_environments.py`.
 `verify_environment(case, candidate)` validates a submitted C01 solution
 against the reviewed C02 task and its separate endpoint references. It
 reconstructs the visible task from the versioned scenario identity and reads
-no authored solution content. It checks the submitted dependency graph in
+no authored solution content. It binds endpoint provenance to the reviewed
+reference sources and independently recomputes their answers. It checks the submitted dependency graph in
 topological order, recomputes each numeric step with exact fractions, and
 expands the actual operands of each numeric endpoint back to case inputs.
 Equivalent arithmetic is allowed with different step IDs and graph shapes.

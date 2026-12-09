@@ -302,3 +302,28 @@ def test_symbolic_budget_numerics_and_required_units() -> None:
         verify_environment(case, _edit(case, "mass-answer", result=Quantity(90, METER)))
     with pytest.raises(ValueError, match="finite"):
         Quantity(float("nan"), KILOGRAM)
+
+
+def test_reference_receipt_cannot_bind_unreviewed_applicability_notes() -> None:
+    case = environments()[0]
+    endpoint, *rest = case.reference.endpoints
+    source = replace(endpoint.source, applicability_note="Applies to every athletic population.")
+    reference = replace(case.reference, endpoints=(replace(endpoint, source=source), *rest))
+    with pytest.raises(ValueError, match="endpoint provenance differs"):
+        verify_environment(replace(case, reference=reference), case.worked_solutions[0])
+
+
+def test_division_checks_domain_before_canceling_zero_numerator() -> None:
+    case = environments()[1]
+    solution = case.worked_solutions[0]
+    zero = op(Operator.SUBTRACT, "impulse", "impulse")
+    denominator = op(Operator.SUBTRACT, "speed", "speed")
+    hidden = Step(
+        "hidden-undefined-step",
+        StepKind.COMPUTATION,
+        Quantity(0, KILOGRAM),
+        ("impulse", "speed"),
+        expression=op(Operator.DIVIDE, zero, denominator),
+    )
+    with pytest.raises(ValueError, match="provably nonzero monomial"):
+        verify_environment(case, replace(solution, steps=(*solution.steps, hidden)))
