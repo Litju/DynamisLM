@@ -263,11 +263,14 @@ def verify_environment(case: Environment, candidate: WorkedSolution) -> Validati
     The visible task is bound to the reviewed C02 generator. Authored worked solutions
     never enter the verifier. Every accepted endpoint is independently recomputed.
     """
-    reviewed = next(
+    return _verify(case, candidate, _reviewed_environment(case), scientific_policy, VERIFIER)
+
+
+def _reviewed_environment(case: Environment) -> Environment | None:
+    return next(
         (item for item in environments(case.scenario.seed) if item.scenario == case.scenario),
         None,
     )
-    return _verify(case, candidate, reviewed, scientific_policy, VERIFIER)
 
 
 def _verify(
@@ -292,6 +295,14 @@ def _verify(
             check_expression_size(item.expected.left)
             check_expression_size(item.expected.right)
 
+    _require_reviewed_case(case, reviewed)
+    authority = _Verifier(case, policy, identity)
+    return validate_solution(
+        case.task, candidate, case.reference, authority, endpoint_policy=authority.check_endpoint
+    )
+
+
+def _require_reviewed_case(case: Environment, reviewed: Environment | None) -> None:
     if (
         reviewed is None
         or case.task != reviewed.task
@@ -303,7 +314,3 @@ def _verify(
     reviewed_sources = {item.id: item.source for item in reviewed.reference.endpoints}
     if actual_sources != reviewed_sources:
         raise ValueError("independent endpoint provenance differs from the reviewed case")
-    authority = _Verifier(case, policy, identity)
-    return validate_solution(
-        case.task, candidate, case.reference, authority, endpoint_policy=authority.check_endpoint
-    )

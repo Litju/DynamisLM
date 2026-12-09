@@ -12,6 +12,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -140,6 +141,10 @@ def _verify_file(path: Path, expected: str) -> None:
         raise ValueError(f"pinned GGUF runtime artifact drift: {path.name}")
 
 
+class ContextTruncatedError(ValueError):
+    """The server reported truncation despite the pinned context settings."""
+
+
 @dataclass(frozen=True)
 class LocalGguf:
     profile: GgufProfile
@@ -148,11 +153,17 @@ class LocalGguf:
     pid: int
     load_seconds: float
 
-    def generate(self, prompt: str, *, max_new_tokens: int | None = None) -> dict[str, Any]:
+    def generate(
+        self,
+        prompt: str,
+        *,
+        max_new_tokens: int | None = None,
+        timeout_seconds: float | None = None,
+    ) -> dict[str, Any]:
         native = self.profile.native
         ids = encode_prompt(self.tokenizer, native, prompt)
         cap = native.generation_limit if max_new_tokens is None else max_new_tokens
-        return self._complete(ids, cap)
+        return self._complete(ids, cap, timeout_seconds=timeout_seconds)
 
     def _complete(
         self,
@@ -160,6 +171,7 @@ class LocalGguf:
         cap: int,
         *,
         engineering_length_probe: bool = False,
+        timeout_seconds: float | None = None,
     ) -> dict[str, Any]:
         native = self.profile.native
         if (
@@ -168,16 +180,23 @@ class LocalGguf:
             or len(ids) + cap > native.context_limit
         ):
             raise ValueError("GGUF request exceeds the frozen context or generation budget")
+        timeout = native.timeout_seconds if timeout_seconds is None else timeout_seconds
+        if not isfinite(timeout) or timeout <= 0:
+            raise ValueError("GGUF request requires a positive finite timeout")
         started = time.monotonic()
         result = _request(
             self.socket_path,
             "/completion",
             {**DECODE, "prompt": ids, "n_predict": cap, "ignore_eos": engineering_length_probe},
-            native.timeout_seconds,
+            min(timeout, native.timeout_seconds),
         )
         tokens = result.get("tokens")
         stop = result.get("stop_type")
         predicted = result.get("tokens_predicted")
+        if result.get("truncated") is True:
+            raise ContextTruncatedError(
+                "GGUF response does not preserve the prompt and stopping contract"
+            )
         if (
             result.get("truncated") is not False
             or result.get("tokens_evaluated") != len(ids)

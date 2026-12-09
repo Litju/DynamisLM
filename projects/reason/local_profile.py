@@ -192,10 +192,14 @@ def _encode(tokenizer: Any, text: str) -> list[int]:
     return ids
 
 
+class PromptBudgetError(ValueError):
+    """The rendered prompt exceeds the pinned tokenizer budget."""
+
+
 def encode_prompt(tokenizer: Any, profile: Profile, prompt: str) -> list[int]:
     ids = _encode(tokenizer, render_prompt(tokenizer, profile, prompt))
     if not ids or len(ids) > profile.prompt_limit:
-        raise ValueError("formatted prompt exceeds the profile budget")
+        raise PromptBudgetError("formatted prompt exceeds the profile budget")
     return ids
 
 

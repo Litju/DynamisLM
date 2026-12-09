@@ -16,6 +16,7 @@ from dynamislm.measurement.cmj.registry import (
     SECOND,
 )
 from dynamislm.measurement.identity import RegistryReference, ScientificIdentifier
+from dynamislm.serialization import canonical_hash
 from projects.reason.contracts import (
     Assumption,
     ClaimRequest,
@@ -53,7 +54,13 @@ from projects.reason.scientific_policy import (
     _law,
     op,
 )
-from projects.reason.verifier import NUMERIC_POLICY_VERSION, _verify, verify_environment
+from projects.reason.verifier import (
+    NUMERIC_POLICY_VERSION,
+    _require_reviewed_case,
+    _reviewed_environment,
+    _verify,
+    verify_environment,
+)
 
 VERSION = "reason-c04-structures/1.0.0"
 VERIFIER = RegistryReference(
@@ -441,7 +448,25 @@ def _policy(case: Environment, values: dict[str, Fraction]) -> ScientificPolicy:
 def verify_case(case: Environment, solution: WorkedSolution) -> ValidationReceipt:
     if case.scenario.version != VERSION:
         return verify_environment(case, solution)
+    return _verify(case, solution, _reviewed_structure(case), _policy, VERIFIER)
+
+
+def _reviewed_structure(case: Environment) -> Environment | None:
     seed = case.scenario.seed
     choices = (_asymmetric(), *development_cases()) if seed is None else qualification_cases(seed)
-    reviewed = next((item for item in choices if item.scenario == case.scenario), None)
-    return _verify(case, solution, reviewed, _policy, VERIFIER)
+    return next((item for item in choices if item.scenario == case.scenario), None)
+
+
+def require_public_case(case: Environment) -> None:
+    """Bind a solver task to the public C02/C04 sources without opening reserve cases."""
+    if case.scenario.version == VERSION:
+        if case.scenario.seed is not None:
+            raise ValueError("Reason inference requires a public engineering case")
+        reviewed = _reviewed_structure(case)
+    else:
+        reviewed = _reviewed_environment(case)
+    _require_reviewed_case(case, reviewed)
+    if case.reference.task_hash != canonical_hash(case.task) or len(
+        case.reference.endpoints
+    ) != len(case.task.endpoint_ids):
+        raise ValueError("independent references do not bind the exact public task")
