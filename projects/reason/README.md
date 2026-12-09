@@ -32,3 +32,46 @@ The synthetic C01 fixtures exercise inverse CMJ mechanics, sensitivity at fixed
 speed, and nonidentifiability at zero speed. A longitudinal case distinguishes
 signed change, a case-specific error bound, practical meaning, and causal
 identification. Run `uv run pytest -q tests/test_res936_reason_contracts.py`.
+
+## C02 synthetic problem environments
+
+`environments()` returns seven reviewed, synthetic anchor cases.
+`environments(seed)` returns one numerical variant per case for an unsigned
+64-bit integer seed. The version, parameter label, and seed determine each
+draw by SHA-256. These draws are discrete scenario inputs and carry no
+population distribution. A receipt binds the version, scenario family,
+archetype, cluster, seed, provenance, task, references, and authored solutions.
+Variants and matched counterfactuals stay in the same cluster. Numerical
+substitutions within an archetype do not constitute structural transfer.
+
+| Cluster | Anchors and reasoning |
+| --- | --- |
+| `cmj-forward` | Combine signed net impulses of −45 and +225 N·s from rest for a 75 kg system. The resulting 2.4 m/s gives 32/109 m of ballistic apex rise at stipulated 9.81 m/s². The worked paths use either the intermediate velocity or direct substitution. The independent symbolic reference cross-multiplies to `2*g*m²*h = J²`. |
+| `cmj-inverse` | Positive final velocity identifies 90 kg from 180 N·s and 2 m/s. Another 12 N·s at fixed velocity implies 6 kg more in the inverse estimate. The matched zero-excitation case changes only the impulse and velocity together. At zero, two distinct positive masses satisfy the equation and a nonzero perturbation has no finite solution at fixed zero velocity. |
+| `longitudinal-cmj-pair` | The synthetic 282 and 318 mm estimates differ by +36 mm. Matched methods and stipulated ±10 mm bounds per session give a worst-case difference interval of [16, 56] mm. Switching the estimator removes comparability without changing the numbers. Withholding the follow-up bound retains comparability and leaves detectability unresolved. No branch establishes practical importance or causation. |
+| `cmj-longitudinal` | In two matched from-rest trials, 144 and 162 N·s for a 72 kg system give modeled rises of 200/981 m and 225/872 m. The independent difference-of-squares reference gives +425/7848 m. A specific measurement-error model and a practical criterion would be needed for a stronger claim. |
+
+Only `case.task` is visible to a solver. `case.reference` and
+`case.worked_solutions` supply C03 and C04 with separate endpoint and claim
+material. Synthetic scalar givens do not by themselves satisfy the input
+conditions of the qualified scientific engine. The tests use qualified
+fixtures to compare with the existing RES-69 absolute-change operation and the
+CMJ estimator comparability route. The reference calculations use exact
+arithmetic and are independent of those engine outputs. The same tests replay
+the authored traces through the C01 contract. That replay does not extend
+scientific authority to unreviewed derivations.
+
+The mechanics use the supported-system vertical impulse convention and
+ballistic rise relative to take-off. Flight-time height requires its own
+assumptions about take-off and landing. The longitudinal bounds are stipulated
+for one hypothetical protocol and athlete. Adding absolute error bounds
+gives a worst-case interval without probabilistic assumptions. The sources
+inform method and evidence scope. They supply no case thresholds or
+population claims.
+
+- Linthorne, *Analysis of standing vertical jumps using a force platform* (2001). [Primary paper](https://doi.org/10.1119/1.1397460)
+- McMahon et al., *Understanding the Key Phases of the Countermovement Jump Force-Time Curve* (2018). [Institutional copy](https://salford-repository.worktribe.com/output/1382616)
+- Hopkins, *Measures of reliability in sports medicine and science* (2000). [Paper record](https://pubmed.ncbi.nlm.nih.gov/10907753/)
+- Bland and Altman, *Statistical methods for assessing agreement between two methods of clinical measurement* (1986). [Primary paper](https://pubmed.ncbi.nlm.nih.gov/2868172/)
+
+Run `uv run pytest -q tests/test_res937_reason_environments.py`.
