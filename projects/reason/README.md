@@ -17,7 +17,9 @@ symbolic, computational, or interpretive step.
 
 `validation.py` checks dependency closure, coherence of dimensions for the
 initial SI units, exact task and reference bindings, and coverage of every
-endpoint and claim. Independent endpoint answers travel separately from the
+endpoint and claim. Supported claims must trace to their requested inputs.
+Numeric expressions contribute the operands actually used. Independent
+endpoint answers travel separately from the
 visible task. Numeric and textual endpoints use exact matching in this
 contract. A trusted verifier checks each step's mathematics and applicability,
 determines equivalence of different symbolic answers within the case domain,

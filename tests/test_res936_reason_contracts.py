@@ -636,3 +636,42 @@ def test_c01_rejects_schema_drift() -> None:
     task, _, _, _ = _cmj()
     with pytest.raises(ValueError, match="unknown Reason contract version"):
         replace(task, schema="dynamislm-reason/2.0.0")
+
+
+def test_c01_claim_cannot_use_equal_result_from_an_unrelated_input() -> None:
+    task, solution, references = _longitudinal()
+    task = replace(task, inputs=(*task.inputs, Input("decoy", Quantity(0.0625, METER))))
+    forged = Step(
+        "same-number",
+        StepKind.COMPUTATION,
+        Quantity(0.0625, METER),
+        ("baseline", "followup", "decoy"),
+        ("change",),
+        expression="decoy",
+    )
+    response = replace(solution.claims[0], support_ids=(forged.id,))
+    mutated = replace(
+        solution,
+        task_hash=canonical_hash(task),
+        steps=(*solution.steps, forged),
+        claims=(response, *solution.claims[1:]),
+    )
+    authority = SyntheticAuthority()
+    assert authority.check_step(task, forged, (solution.steps[0],))
+    assert authority.check_claim(task, task.claims[0], response, (forged,))
+    with pytest.raises(ValueError, match="claim support does not bind requested inputs: change"):
+        validate_solution(
+            task, mutated, replace(references, task_hash=canonical_hash(task)), authority
+        )
+
+
+def test_c01_full_claim_requires_all_requested_inputs() -> None:
+    task, solution, references = _longitudinal()
+    response = replace(solution.claims[0], support_ids=("baseline",))
+    with pytest.raises(ValueError, match="claim support does not bind requested inputs: change"):
+        validate_solution(
+            task,
+            replace(solution, claims=(response, *solution.claims[1:])),
+            references,
+            SyntheticAuthority(),
+        )

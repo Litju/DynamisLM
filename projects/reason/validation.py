@@ -109,11 +109,16 @@ def _unit_dimension(unit: UnitReference | None) -> Dimension:
 
 
 def _expression_dimension(
-    term: Expression | str, symbols: Mapping[str, Symbol], *, numerical: bool
+    term: Expression | str,
+    symbols: Mapping[str, Symbol],
+    *,
+    numerical: bool,
+    used: set[str],
 ) -> Dimension:
     if isinstance(term, str):
         if term not in symbols:
             raise ValueError(f"unbound expression reference: {term}")
+        used.add(term)
         value = symbols[term]
         if isinstance(value, UnitReference):
             if numerical:
@@ -131,7 +136,8 @@ def _expression_dimension(
         return _unit_dimension(value.unit)
 
     dimensions = tuple(
-        _expression_dimension(operand, symbols, numerical=numerical) for operand in term.operands
+        _expression_dimension(operand, symbols, numerical=numerical, used=used)
+        for operand in term.operands
     )
     mass, length, time = dimensions[0]
     match term.operator:
@@ -151,10 +157,10 @@ def _expression_dimension(
             return mass - other_mass, length - other_length, time - other_time
 
 
-def _check_relation(relation: Relation, symbols: Mapping[str, Symbol]) -> None:
-    if _expression_dimension(relation.left, symbols, numerical=False) != _expression_dimension(
-        relation.right, symbols, numerical=False
-    ):
+def _check_relation(relation: Relation, symbols: Mapping[str, Symbol], used: set[str]) -> None:
+    left = _expression_dimension(relation.left, symbols, numerical=False, used=used)
+    right = _expression_dimension(relation.right, symbols, numerical=False, used=used)
+    if left != right:
         raise ValueError("dimensions differ across symbolic relation")
 
 
@@ -265,30 +271,38 @@ def validate_solution(
     except CycleError as exc:
         raise ValueError("cyclic step dependency") from exc
 
+    ancestry = {name: {name} for name in inputs}
     for step_id in order:
         step = steps[step_id]
         dependencies = tuple(steps[item] for item in step.dependencies)
         symbols = _step_symbols(step, inputs, dependencies)
+        used = set(step.input_ids) | set(step.dependencies)
         if isinstance(step.result, Relation):
-            _check_relation(step.result, symbols)
+            used = set(step.dependencies)
+            _check_relation(step.result, symbols, used)
         if step.kind is StepKind.EQUIVALENCE and not any(
             isinstance(item.result, Relation) for item in dependencies
         ):
             raise ValueError(f"equivalence requires a prior relation: {step.id}")
         if isinstance(step.result, Quantity):
             target = _unit_dimension(step.result.unit)
-            if step.expression is not None and target != _expression_dimension(
-                step.expression, symbols, numerical=True
-            ):
-                raise ValueError(f"computed result has inconsistent dimension: {step.id}")
+            if step.expression is not None:
+                # Unused bindings or prior results cannot supply numerical evidence.
+                used = set()
+                dimension = _expression_dimension(
+                    step.expression, symbols, numerical=True, used=used
+                )
+                if target != dimension:
+                    raise ValueError(f"computed result has inconsistent dimension: {step.id}")
         if authority.check_step(task, step, dependencies) is not True:
             raise ValueError(f"independent step verification failed: {step.id}")
+        ancestry[step_id] = set().union(*(ancestry[name] for name in used))
 
     for endpoint_id, answer in endpoints.items():
         step = steps[answer.step_id]
         expected = gold[endpoint_id].expected
         if isinstance(expected, Relation):
-            _check_relation(expected, task_symbols)
+            _check_relation(expected, task_symbols, set())
         if step.result == expected:
             continue
         if not (
@@ -304,6 +318,13 @@ def validate_solution(
     bound_support: dict[str, Input | Step] = {**inputs, **steps}
     for request in task.claims:
         response = responses[request.id]
+        required = set(request.input_ids)
+        if response.supported_level is not None and required:
+            sources = tuple(ancestry[item] for item in response.support_ids)
+            if any(not (source & required) for source in sources) or (
+                response.supported_level is request.level and not required <= set().union(*sources)
+            ):
+                raise ValueError(f"claim support does not bind requested inputs: {request.id}")
         if (
             authority.check_claim(
                 task, request, response, tuple(bound_support[item] for item in response.support_ids)
