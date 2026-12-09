@@ -75,3 +75,50 @@ population claims.
 - Bland and Altman, *Statistical methods for assessing agreement between two methods of clinical measurement* (1986). [Primary paper](https://pubmed.ncbi.nlm.nih.gov/2868172/)
 
 Run `uv run pytest -q tests/test_res937_reason_environments.py`.
+
+## C03 independent verification
+
+`verify_environment(case, candidate)` validates a submitted C01 solution
+against the reviewed C02 task and its separate endpoint references. It
+reconstructs the visible task from the versioned scenario identity and reads
+no authored solution content. It checks the submitted dependency graph in
+topological order, recomputes each numeric step with exact fractions, and
+expands the actual operands of each numeric endpoint back to case inputs.
+Equivalent arithmetic is allowed with different step IDs and graph shapes.
+A correct final number cannot hide an incorrect intermediate or a
+numerically coincident substitution of different operands.
+
+Symbolic equalities use bounded sparse Laurent polynomials with exact
+coefficients. Division and cancellation require monomial factors whose
+inputs are known nonzero in that C02 instance. A variable without a
+numeric binding remains unconstrained for that purpose. This preserves
+domain restrictions even when a later simplification would erase them.
+Paired momentum and ballistic laws can justify elimination. Arbitrary
+inequalities, general rational divisors, and unrestricted algebra are
+outside the supported language. The caps are 64 steps, 128 nodes and depth
+16 per expression, 64 polynomial terms, degree 16, and 512-bit exact
+numerators and denominators.
+
+The `reason-si-roundoff/1.0.0` endpoint policy allows a display difference
+of at most `10^-14 * max(1, abs(exact value))` in the stipulated coherent
+units, with an exact-zero and same-sign requirement. This is a float
+transport allowance for the C02 scales and composed arithmetic. It is
+many orders of magnitude smaller than C02's millimetre-scale case
+distinctions. Domain, threshold, and scientific decisions use exact
+arithmetic. C01 callers retain the original exact endpoint behavior
+unless they explicitly supply an endpoint policy. The receipt binds the
+versioned verifier and numerical policy, task, reference, and candidate
+without changing historical V3 serialization.
+
+The scientific policy re-evaluates the stated method, error bounds, and
+identifiability witnesses. It uses bounded wording for C01's textual
+findings and refusal fields. This gives deterministic interpretation
+of the C02 statements and avoids treating arbitrary prose as
+verified science. The registered claim engine independently refuses the
+causal request on scalar-only inputs. C02's registered absolute-change
+and estimator-comparability controls remain the qualified route for
+typed engine inputs. The scalar scenarios supply no runtime authority
+to invoke those operations. C03 uses standard-library exact arithmetic
+and is independent of the separate formal RES-426 branch.
+
+Run `uv run pytest -q tests/test_res938_reason_verifier.py`.
