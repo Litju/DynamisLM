@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from graphlib import CycleError, TopologicalSorter
 from typing import Protocol
 
@@ -34,6 +34,7 @@ from projects.reason.contracts import (
     Relation,
     Step,
     StepKind,
+    StepResult,
     ValidationReceipt,
     WorkedSolution,
 )
@@ -217,6 +218,8 @@ def validate_solution(
     solution: WorkedSolution,
     references: ReferenceSet,
     authority: ReasonAuthority,
+    *,
+    endpoint_policy: Callable[[str, Step, StepResult], bool] | None = None,
 ) -> ValidationReceipt:
     """Issue a receipt only after every step, endpoint and requested claim is checked."""
     task_hash = canonical_hash(task)
@@ -303,6 +306,10 @@ def validate_solution(
         expected = gold[endpoint_id].expected
         if isinstance(expected, Relation):
             _check_relation(expected, task_symbols, set())
+        if endpoint_policy is not None:
+            if endpoint_policy(endpoint_id, step, expected) is not True:
+                raise ValueError(f"independent endpoint validation failed: {endpoint_id}")
+            continue
         if step.result == expected:
             continue
         if not (
