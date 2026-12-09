@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -32,7 +33,13 @@ from projects.reason.contracts import (
     WorkedSolution,
 )
 from projects.reason.environments import Environment, environments
-from projects.reason.scientific_policy import Calculation, Interpretation, Law, scientific_policy
+from projects.reason.scientific_policy import (
+    Calculation,
+    Interpretation,
+    Law,
+    ScientificPolicy,
+    scientific_policy,
+)
 from projects.reason.validation import validate_solution
 
 NUMERIC_POLICY_VERSION = "reason-si-roundoff/1.0.0"
@@ -70,9 +77,13 @@ class CheckedStep:
 
 
 class _Verifier:
-    identity = VERIFIER
-
-    def __init__(self, case: Environment) -> None:
+    def __init__(
+        self,
+        case: Environment,
+        policy: Callable[[Environment, dict[str, Fraction]], ScientificPolicy],
+        identity: RegistryReference,
+    ) -> None:
+        self.identity = identity
         self.task = case.task
         self.values = {
             item.id: _fraction(item.value.magnitude)
@@ -83,7 +94,7 @@ class _Verifier:
             item.id: {((item.id, 1),): Fraction(1)} for item in self.task.inputs
         }
         self.nonzero = frozenset(key for key, value in self.values.items() if value)
-        self.policy = scientific_policy(case, self.values)
+        self.policy = policy(case, self.values)
         self.checked: dict[str, CheckedStep] = {}
         self.laws = tuple((self._equation(rule.relation), rule) for rule in self.policy.laws)
 
@@ -252,6 +263,20 @@ def verify_environment(case: Environment, candidate: WorkedSolution) -> Validati
     The visible task is bound to the reviewed C02 generator. Authored worked solutions
     never enter the verifier. Every accepted endpoint is independently recomputed.
     """
+    reviewed = next(
+        (item for item in environments(case.scenario.seed) if item.scenario == case.scenario),
+        None,
+    )
+    return _verify(case, candidate, reviewed, scientific_policy, VERIFIER)
+
+
+def _verify(
+    case: Environment,
+    candidate: WorkedSolution,
+    reviewed: Environment | None,
+    policy: Callable[[Environment, dict[str, Fraction]], ScientificPolicy],
+    identity: RegistryReference,
+) -> ValidationReceipt:
     if len(candidate.steps) > 64:
         raise ValueError("worked-solution step budget exceeded")
     for step in candidate.steps:
@@ -267,10 +292,6 @@ def verify_environment(case: Environment, candidate: WorkedSolution) -> Validati
             check_expression_size(item.expected.left)
             check_expression_size(item.expected.right)
 
-    reviewed = next(
-        (item for item in environments(case.scenario.seed) if item.scenario == case.scenario),
-        None,
-    )
     if (
         reviewed is None
         or case.task != reviewed.task
@@ -282,7 +303,7 @@ def verify_environment(case: Environment, candidate: WorkedSolution) -> Validati
     reviewed_sources = {item.id: item.source for item in reviewed.reference.endpoints}
     if actual_sources != reviewed_sources:
         raise ValueError("independent endpoint provenance differs from the reviewed case")
-    authority = _Verifier(case)
+    authority = _Verifier(case, policy, identity)
     return validate_solution(
         case.task, candidate, case.reference, authority, endpoint_policy=authority.check_endpoint
     )
