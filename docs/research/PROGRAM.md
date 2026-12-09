@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Status as of 5 December 2026. Scheduling authority lives in the Linear project
+Sequencing updated 8 December 2026. Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -25,12 +25,16 @@ The program keeps four things apart:
 
 ## Tracks
 
+The research sequence is **Action → Reason → Science → Unified**. Reason develops
+learned mathematical, scientific and computational reasoning before specialized
+knowledge adaptation in Science.
+
 | Track | Status | Linear milestone |
 | --- | --- | --- |
 | A — DynamisLM-Action: scientific action selection and tool learning | Feasibility complete, scaling paused, manuscript prioritized | Track A — Scientific Action Selection and Tool Learning |
-| B — DynamisLM-Science: knowledge and domain adaptation | Proposed and deferred until A completes | Track B — Scientific Knowledge and Domain Adaptation |
-| C — DynamisLM-Reason: mathematical and multistep scientific reasoning | Proposed and deferred until A completes | Track C — Scientific and Mathematical Reasoning |
-| D — DynamisLM-Unified: integration | Proposed and deferred until A completes. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
+| B — DynamisLM-Science: knowledge and domain adaptation | Deferred until after Reason | Track B — Scientific Knowledge and Domain Adaptation |
+| C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Roadmap approved | Track C — Scientific and Mathematical Reasoning |
+| D — DynamisLM-Unified: integration | Deferred until after Science. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
 
 The tracks are capability programs. They do not assume separate architectures
 or permanently separate checkpoints. Experiments, datasets, checkpoints and
@@ -54,7 +58,20 @@ releases are separated by track, and shared code is reused.
 - **H6.** Scientific domain adaptation (Track B) may help action selection.
   This is optional and not a prerequisite.
 
-### Owner sequencing decision (29 November 2026)
+### Owner sequencing decision (8 December 2026)
+
+[RES-935](https://linear.app/alignerr-cmj/issue/RES-935) approves independent Reason
+engineering after Action's completed A3 feasibility work and PAUSE decision.
+Full Action A3 qualification remains unevaluated. Action A4/A5 and release keep
+their existing gates. Science and Unified remain deferred. Reason starts with
+CMJ and longitudinal monitoring and reuses the deterministic Python engine and
+optional Lean workspace. Planning approval covers roadmap materialization and
+sequencing. Scientific inference, training, GPU allocation, protected benchmark
+access and publication each retain their existing authorization requirements.
+
+### Historical Action sequencing decision (29 November 2026)
+
+Superseded for the approved independent Reason path by the 8 December decision.
 
 Finish Action Track A through A6 before starting Tracks B, C or D or considering
 Rust/C++ migrations. Python remains primary for training, inference and
@@ -186,7 +203,36 @@ blocked pending their scientific gates.
   prerequisite.
 - **RES-420, RES-421, RES-424, RES-415 and RES-425** keep their formal-program
   scope. Each carries a note that it does not gate Track A.
-- **RES-423, RES-426 and RES-429** are parked under Tracks B, C and D.
+- **RES-423 and RES-429** are parked under Tracks B and D. **RES-426** retains
+  its Track C formal verifier scope and RES-412 dependency.
+
+## Track C — DynamisLM-Reason
+
+Reason V1 measures symbolic and algebraic derivation, inverse problems,
+identifiability, sensitivity, physical assumptions, counterexamples and
+compositional generalization within CMJ and longitudinal monitoring. Verify
+dependencies and intermediate steps, allow mathematically equivalent valid
+derivations under declared assumptions, and independently check endpoints and
+every requested claim. Keep direct inference, autonomous computation,
+conventional computation and oracle assistance separate.
+
+Qualify the end-to-end implementation before
+[RES-934](https://linear.app/alignerr-cmj/issue/RES-934). That independent
+development pilot requires its own run approval and preserves its ceiling of
+two CPU hours and 96 model generations, including iterative tool turns. Freeze
+complete paired scenario clusters using representative throughput, within the
+pilot's limit of 48 synthetic cases in 12 clusters. Reserve
+untouched qualification material before developing candidates. Verified
+worked-solution training, final qualification and publication have separate
+gates. Distillation, process supervision, inference-time scaling, learned
+theorem proving and RLVR/GRPO remain conditional. Quantization is an option for
+the local inference profile.
+
+[RES-426](https://linear.app/alignerr-cmj/issue/RES-426) and
+[PR #59](https://github.com/Litju/DynamisLM/pull/59) retain the formal
+[RES-412](https://linear.app/alignerr-cmj/issue/RES-412) dependency. The
+independent Reason path uses the accepted shared engines and has its own
+implementation-readiness gate.
 
 ## A0 — historical study (complete, negative)
 
