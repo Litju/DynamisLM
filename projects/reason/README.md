@@ -4,7 +4,7 @@ Reason is the research project for mathematical and multistep scientific reasoni
 
 The research direction includes reviewed theorem tasks, fixed statements and provenance, held-out theorem families, and kernel checking of proof candidates. A proof of a formal model does not establish empirical scientific validity or correctness of the full Python implementation. See the [formal pilot and adoption boundary](../../formal/README.md#adoption-and-cost) and [program roadmap](../../docs/research/PROGRAM.md).
 
-No Reason experiment, dataset, model result or qualification is claimed here. The roadmap's sequencing and individual mission gates govern any later experiment. Run `./scripts/ci.sh` for shared repository QA and use the commands in the formal workspace for the optional build and finite correspondence checks; neither constitutes a Reason evaluation.
+The artifacts below cover synthetic development and local engineering. Scientific model evaluations follow the roadmap's separate gates. Run `./scripts/ci.sh` for shared repository QA and use the formal workspace commands for the optional build and finite correspondence checks.
 
 ## Reason V1 contracts
 
@@ -253,3 +253,141 @@ uv run --group tokenizer-check python -m projects.reason.supervision \
 Run `uv run pytest -q tests/test_res939_reason_supervision.py` using the
 public QA seeds. The actual corpus bytes and reserve references live
 outside Git.
+
+## C05 local inference profile
+
+The primary C05 serving profile is `reason-local-gguf/1.0.0`, Qwen3-1.7B
+with the official Q8_0 GGUF and pinned llama.cpp Linux CPU server.
+`projects.reason.gguf_profile.PRIMARY_PROFILE` binds the native tokenizer
+and model revision, serving artifact, executable, context, decode
+settings, and thread count. The profile identity is
+`sha256:d51e18a8df132c470eab739463fbffced394a1692139e2a2d4b820e5686a6192`.
+
+### Artifacts and execution
+
+| Role | Pinned identity |
+| --- | --- |
+| Native initialization and tokenizer | `Qwen/Qwen3-1.7B@70d244cc86ccca08cf5af4e1e306ecf908b1ad5e` |
+| Serving weights | `Qwen/Qwen3-1.7B-GGUF@90862c4b9d2787eaed51d12237eafdfe7c5f6077`, `Qwen3-1.7B-Q8_0.gguf`, SHA-256 `061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a` |
+| Serving executable | llama.cpp `0a59041a37667478c8dd35f5b37ed264455372ef`, local `llama-server` SHA-256 `2ebf8f5541a5ba931e5c45cfac1ffc81b992bf98a8af556b4a259a98979a7941` |
+| Continuity and compact screens | `HuggingFaceTB/SmolLM3-3B@a07cc9a04f16550a088caea529712d1d335b0ac1` and `Qwen/Qwen3-0.6B@c1899de289a04d12100db370d81485cdf75e47ca` |
+
+Weight, config, generation-config and tokenizer pins are in
+[`local_profile.py`](local_profile.py). The native snapshots and separate
+GGUF bytes live outside Git. The native Qwen snapshot retains BF16
+safetensors and 28 instances each of `q_proj`, `k_proj`, `v_proj` and
+`o_proj` for later PEFT work. The publisher's GGUF is an independently
+pinned serving artifact. Structural and tokenizer checks do not establish
+weight equivalence or adapter parity. Any future LoRA uses the separately
+pinned native initialization, subject to its own authorization.
+[Native Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B/tree/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e) ·
+[Qwen3-1.7B GGUF](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/tree/90862c4b9d2787eaed51d12237eafdfe7c5f6077) ·
+[Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca) ·
+[SmolLM3](https://huggingface.co/HuggingFaceTB/SmolLM3-3B/tree/a07cc9a04f16550a088caea529712d1d335b0ac1)
+
+The observed host is Linux x86-64 on an AVX2 Ryzen 5 5600G with 19 GiB
+usable RAM and eight logical CPUs. The renderer uses CPython 3.13.13,
+Transformers 4.53.0, Tokenizers 0.21.1, and the separately pinned
+RES-746 CPU runtime, including PyTorch 2.14.1+cpu and PEFT 0.16.0.
+The server was built with GNU 13.3.0 and CMake 3.28.3, using native CPU
+instructions, OpenMP, and static llama/ggml libraries. CUDA, HIP, Metal,
+Vulkan, SYCL, OpenSSL, and the bundled UI were disabled. The host glibc
+is 2.39. Run flags disable device and op offload and bind an owner-only
+Unix socket in offline mode. The server receives the checked prefix token
+array with caching disabled. It never reapplies a chat template. A
+timed-out transport raises, with server disposal on context exit.
+[Pinned llama.cpp server interface](https://github.com/ggml-org/llama.cpp/blob/0a59041a37667478c8dd35f5b37ed264455372ef/tools/server/README.md)
+
+### C04 formatting and budgets
+
+The C04 serialization report reached 1,002 prompt tokens and 1,161
+worked-target tokens before template overhead. Retokenizing only the 10
+matched train/development pairs with the Qwen template and EOS gives
+the following counts.
+
+| Split | Formatted prompt min–max | Answer-only including EOS | Worked including EOS |
+| --- | ---: | ---: | ---: |
+| Train | 522–1,070 | 74–400 | 375–1,184 |
+| Development | 731–731 | 295–296 | 793–794 |
+
+The frozen limits are 2,048 prompt tokens, 1,792 new tokens and a 4,096
+token context. The prompt allowance covers the measured template overhead
+and leaves room for longer future prompt assembly. The new-token
+allowance leaves 608 tokens above the longest observed worked target.
+Oversized input is rejected without truncation. The profile serves with
+thinking mode disabled and retains the model's empty thinking scaffold.
+The visible worked target follows that exact prefix and a single
+supervised EOS. The independent encoded target must reproduce the serving
+prefix and round-trip byte-for-byte. The same pinned data showed SmolLM3
+maxima of 1,034 prompt and 1,162 worked-target tokens including EOS.
+The continuity tokenizer's pad ID is 128012, equal to EOS, despite the
+checkpoint's generation-config pad default of 128004.
+
+The census reads only exact C04 train/development manifests and verifies
+each paired input digest. It performs tokenization only. The qualification
+reserve and its seed were never accessed. The live RES-416 training-use
+gate remains unchanged. No C04 data was used for inference.
+
+### Comparative engineering smoke
+
+These are CPU engineering measurements with fictional transport and
+parcel-label prompts. Outputs were used only to classify stopping and
+record token-ID digests. The native comparison probes ran on a loaded
+development host, including concurrent low-priority build activity for
+part of the comparison. Rates characterize the observed runs.
+
+| Configuration | Long prompt / new tokens | Decode tok/s | Peak RSS | Result |
+| --- | ---: | ---: | ---: | --- |
+| Qwen3-0.6B native FP32 | 1,464 / 192 | 0.98 | 4.60 GiB | EOS and length observed |
+| Qwen3-1.7B native FP32 | 1,464 / 192 | 0.61 | 10.02 GiB | EOS and length observed |
+| Qwen3-1.7B FBGEMM dynamic int8 | 1,464 / 192 | 1.42 | 10.02 GiB incl. conversion | Length observed |
+| SmolLM3-3B native FP32 | Bounded probe | — | 14.29 GiB observed | 480 s timeout after checkpoint load, swap observed |
+| Qwen3-1.7B Q8_0 CPU | 1,464 / 192 | 7.22 | 2.23 GiB server, 0.44 GiB renderer | EOS and length observed |
+
+Q8_0 loaded and verified in 24.10 s on the observed run. The long probe
+used 19.79 s of prompt processing and 46.24 s total. All three raw-engine
+tokenizer probes matched HF IDs, including the Unicode unit/reference
+fixture and long fixture. The primary combines this operational headroom
+with the 1.7B architecture, exact C04 prompt/target parity, and a separate
+native PEFT-compatible initialization. None of these observations
+establish scientific answer quality or checkpoint superiority.
+
+**Capacity decision: GO for local engineering.** The full-budget fixture
+processed 2,024 prompt tokens and generated the full 1,792-token cap
+without context shifting. Prompt processing took 28.09 s, decoding
+sustained 6.31 tok/s, and the call took 312.06 s against a 600 s deadline.
+Offline artifact verification and engine readiness took 15.03 s on that
+run. Server and renderer peak RSS were 2.23 and 0.44 GiB respectively,
+measured separately. The length probe suppresses EOS to exercise the
+cap. The regular short probe stopped on EOS. The runtime rejects an
+early EOS reported by a length probe. A separate confirmation run passed
+this check and reproduced both short and 192-token output ID digests. The selected checkpoint uses a
+4,096-token context with 3,840 tokens allocated across the separate
+prompt and generation limits.
+
+The dynamic-int8 comparator derives 197 qint8 linear modules in memory
+from the native snapshot. The observed integer weight signature is
+`a959b1704111ad356a751b30dc7cae39bb29259929169ae08c21839e6c95c357`.
+The frozen serving weights are the separately identified Q8_0 bytes.
+Early startup failures and interrupted sampling-default probes are
+excluded. All tabulated native measurements explicitly disable
+Transformers pretrained sampling defaults.
+
+Reproduce from the checkout with the pinned local interpreter,
+`PYTHONPATH` including the checkout's `src`, and exact artifacts:
+
+```text
+python -m projects.reason.profile_smoke --candidate qwen17 \
+  --model-directory /private/native-qwen17 \
+  --gguf-weights /private/Qwen3-1.7B-Q8_0.gguf \
+  --llama-binary /private/llama-server --smoke
+```
+
+Add `--capacity` for the bounded full-generation-budget engineering probe.
+Use `--count-c04` with the verified C04 build root for tokenizer-only
+diagnostics. This command rejects linked files and any change to the
+two accepted manifests. It has no model-loading or model-generation path.
+Enter `open_gguf(native_directory, weights, binary)` to obtain a local
+engine with `generate(text)`. Use
+`aligned_target` for the corresponding serving prefix and supervised
+target tokens. These interfaces supply C06 and C07 with a profile.
