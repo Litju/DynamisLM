@@ -123,3 +123,133 @@ to invoke those operations. C03 uses standard-library exact arithmetic
 and is independent of the separate formal RES-426 branch.
 
 Run `uv run pytest -q tests/test_res938_reason_verifier.py`.
+
+## C04 supervision data card
+
+**Version and purpose.** `reason-c04-corpus/1.0.0` is an intentionally small,
+original synthetic Reason corpus for development, verification, and preparation
+of the future C12 comparison. Each admitted train or development problem contributes exactly one
+row to each supervision arm. Both arms share the same prompt and final answer.
+The worked arm adds the verified steps and their endpoint and claim bindings.
+Other verified derivations are available in a separate private audit file.
+They do not add exposures to either arm. The corpus is reproducible for a
+given private seed and exact implementation.
+
+### Structure and split assignment
+
+| Split | Problems | Scientific archetypes | Families and clusters | Verified derivations |
+| --- | ---: | ---: | ---: | ---: |
+| Train | 8 | 8 | 5 | 10 |
+| Development | 2 | 1 | 1 | 2 |
+| Qualification reserve | 2 | 2 | 2 | 2 |
+| Total | 12 | 11 | 8 | 14 |
+
+Train uses the seven C02 anchors once and adds asymmetric-flight inversion.
+The latter derives take-off velocity from a landing displacement and then
+computes apex rise. Its alternate derivation uses mean velocity plus the
+half-interval change. Development cancels a shared additive calibration offset
+symbolically, then propagates only the residual bounds. Its matched pair
+changes the follow-up residual bound while preserving the prompt, estimator,
+and underlying readings. The reserve contains separate families for inverting
+a linear force ramp and tracking direction from nonzero initial velocity.
+Numerical parameter choices within a family do not add structures or clusters.
+Holding out these shallow families is a development control. The reserve is
+too small for estimates of population or model performance.
+
+Assignment is closed over the reviewed generators and their provenance.
+Membership is disjoint by declared family, scientific archetype, and source
+cluster, including descendants of each paired template. The audit also checks
+normalized prompt templates and independently verified derivation graphs across
+splits, and rejects duplicate visible problems and paraphrases with identical
+structured givens and requests. Method citations are shared scientific
+background and are not source-example lineages. Only committed exact protected
+digest metadata is checked. Its current list is empty. No protected sources
+or examples from Action or PSE were read or used. These checks cannot establish
+universal independence from external corpora.
+
+The original C02 generator, references, and C03 authority version remain in
+place. The four added families have a separate verifier identity. Exact
+reference calculations are independent of the submitted trace. The new
+methods use the same Linthorne mechanics and Hopkins/Bland–Altman
+measurement context cited above. They stipulate synthetic hypotheses and
+bounds, with no empirical or third-party text used as supervision. Tests
+challenge each family with incorrect numerics or claims and verify alternate
+paths where supplied.
+
+### Difficulty, token distributions, and coverage
+
+Difficulty uses the longest verified dependency path of the primary trace and
+the reasoning involved. A path of at least three steps or three requested
+claims is deep. A two-step path, interpreted finding, or claim is composed.
+Remaining cases are direct. Training has three composed and five deep cases.
+Both development cases are composed. Private manifests retain per-instance
+depth and difficulty, including the reserve.
+
+| Split | Prompt tokens min/median/max | Answer-only target | Worked target |
+| --- | --- | --- | --- |
+| Train | 488 / 841.5 / 1002 | 71 / 319.5 / 397 | 370 / 767.5 / 1161 |
+| Development | 692 / 692 / 692 | 290 / 290.5 / 291 | 784 / 784.5 / 785 |
+
+Counts measure serialized UTF-8 JSON segments separately, with no added
+chat-template or special tokens, using the pinned SmolLM3 tokenizer revision
+`a07cc9a04f16550a088caea529712d1d335b0ac1` and Tokenizers 0.21.1. No model was
+loaded. Qualification token distributions remain in its private manifest.
+Token counts are diagnostic and do not prescribe the future C12 template
+or budget. [Pinned tokenizer files](../action/experiments/a0/a02/tokenizer-files-v1.json)
+
+Every admitted problem and all 14 authored derivations pass independent
+verification. Train has nine distinct verified derivation graph shapes, with
+two separate derivations each for the forward CMJ and asymmetric-flight
+problems. Development has one graph shape across its matched pair. Graph
+shapes and scientific archetypes are reported separately. Train has three
+supported claims, four partial refusals, and six full refusals across four
+claim-bearing problems. Development has two supported uncertainty
+interpretations, including a verdict that positive change is unestablished.
+The reserve asks for quantities and a direction finding. There is no
+empirical verification or inference result.
+
+The shortcut audit found three groups with identical questions and different
+final targets, and one group with identical numeric inputs and different
+targets. The projection excludes scenario and task IDs, private references,
+receipts, and duplicate adjudication notes. The tests also check for directly
+copied final conclusions in the solver-visible prompt. These collision
+checks expose specific shortcuts and leave other shortcut risks unmeasured.
+
+### Rights, exposure, and private replay
+
+Only original synthetic instructions, numbers, and worked reasoning are
+rendered. Source and methodological citations are recorded as provenance.
+The RES-416 exact-byte diagnostics return `EVIDENCE_REQUIRED` for every
+export. Internal corpus construction supplies no production training grant
+or independent rights clearance. Future use requires the existing live
+admission gate. [RES-416 policy](../../docs/operations/TRAINING_ADMISSION.md)
+
+C02 anchors already had repository exposure. The extension generator and
+QA examples are reviewable in Git. The reserved production instances use a
+separate private seed. The generator and independent verifier mechanically
+process them at construction. Candidate access, human review, and independent
+custody have not been established. The reserve is a local private holdout
+with known family designs. Anyone with access to its seed or artifacts can
+reconstruct or inspect it. The reserve is held for future qualification.
+
+Build into a new directory outside all Git worktrees. Supply the pinned
+local tokenizer JSON. Train and development can be rebuilt byte-for-byte
+without any reserve access. Add a private unsigned 64-bit seed file only
+when constructing or replaying a reserve. The build
+writes owner-only files and directories. `report.json` is the completion
+marker. Each partition has its own exact-byte manifest, rights and exposure
+entries, and separate reference file. The qualification subdirectory,
+contains prompt-only tasks and a private reference sidecar. It has no
+answer-only or worked training rows. Keep that directory and
+seed away from candidate developers and training consumers.
+
+```text
+uv run --group tokenizer-check python -m projects.reason.supervision \
+  --output /private/new-c04-build \
+  --qualification-seed-file /private/qualification-seed \
+  --tokenizer /private/pinned-tokenizer.json
+```
+
+Run `uv run pytest -q tests/test_res939_reason_supervision.py` using the
+public QA seeds. The actual corpus bytes and reserve references live
+outside Git.
