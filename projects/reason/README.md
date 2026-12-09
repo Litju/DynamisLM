@@ -391,3 +391,46 @@ Enter `open_gguf(native_directory, weights, binary)` to obtain a local
 engine with `generate(text)`. Use
 `aligned_target` for the corresponding serving prefix and supervised
 target tokens. These interfaces supply C06 and C07 with a profile.
+
+## C06 bounded inference
+
+`projects.reason.inference.run_reason(engine, case)` runs a public C02 or
+C04 engineering case with the pinned engine from `open_gguf`. The direct
+arm uses the exact C04 task projection. A final response in any arm uses the
+C04 worked target with `answer`, `steps`, `endpoint_bindings`, and
+`claim_bindings`. The parser reconstructs the C01 types and binds the
+candidate to the request before the independent verifier checks each step,
+endpoint and requested claim. An accepted partial or full scientific
+refusal has its own outcome and a verification receipt.
+
+The autonomous arm advertises a finite tool catalog. A tool turn is one
+JSON object with a `tool` member that names an operation and specifies
+visible `input_ids`. The `calculate` operation also takes a C04 expression
+tree. Tool feedback comes only from the dispatcher. The oracle arm accepts
+an explicit caller-authored sequence of requests and labels its results as
+oracle assistance. The direct and autonomous prompts use task givens and
+contain no independent answers, authored derivations, or oracle selections.
+
+Scalar arithmetic uses the bounded exact Reason algebra and coherent
+units. Later tool turns can compose new expressions over the visible scalar
+inputs. A registered scientific operation requires task-bound typed
+observations and separately supplied analysis context. The RES-69 absolute
+change route verifies RES-70 authorization and dispatches the registered
+operation on the qualifying longitudinal support. To verify a typed task's
+final solution, `run_typed_reason` also requires separate C01 endpoint
+references and a trusted C01 verification authority. The scalar runner
+always uses its fixed C03 or C04 verifier.
+
+Each generation records its rendered prefix digest, output token digest
+and stop state. Each tool turn binds its source arm, request, operands and
+outcome. Context use sums the rendered prefix and generated tokens across
+all calls, including repeated prefixes. If the backend cannot report how
+many tokens it decoded, the receipt charges the reserved output limit.
+An autonomous request denied by the tool budget is recorded without
+dispatch. Effective per-call caps also respect the C05 prompt, context,
+generation and timeout limits.
+
+Run `uv run pytest -q tests/test_res941_reason*_inference.py` for scripted
+CPU transport and synthetic engineering replay. Representative checkpoint
+smoke, protected qualification and scientific model evaluation are outside
+this engineering replay.
