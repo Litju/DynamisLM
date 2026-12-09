@@ -247,7 +247,12 @@ def _rights(content: bytes, split: Split, name: str, repository: Path) -> Record
     diagnostic = admit_sources(
         (
             (
-                Request(source, purpose, ("serialize original authored synthetic work",)),
+                Request(
+                    source,
+                    purpose,
+                    ("serialize original authored synthetic work",),
+                    partition=split.upper(),
+                ),
                 content,
                 b"{}",
             ),
@@ -265,6 +270,7 @@ def _rights(content: bytes, split: Split, name: str, repository: Path) -> Record
         "origin": "original synthetic repository authorship",
         "third_party_content": "method citations and pinned tokenizer for counting only",
         "production_training": str(row["code"]),
+        "partition_training_eligible": split == "train",
         "authorized_use": "internal corpus engineering and review",
         "independent_rights_clearance": False,
         "trust_sha256": diagnostic["trust_sha256"],
@@ -407,20 +413,22 @@ def _partition_files(
 
 
 def build(
-    seed: int,
+    seed: int | None,
     count: Callable[[str], int],
     profile: Record,
     repository: Path,
 ) -> tuple[dict[str, bytes], Record]:
     train = Partition("train", training_cases())
     dev = Partition("development", development_cases())
-    reserve = Partition("qualification", qualification_cases(seed))
-    audit_isolation((train, dev, reserve))
+    partitions: tuple[Partition, ...] = (train, dev)
+    if seed is not None:
+        partitions = (*partitions, Partition("qualification", qualification_cases(seed)))
+    audit_isolation(partitions)
     audit = _audit_shortcuts((*train.cases, *dev.cases))
     files: dict[str, bytes] = {}
     report: Record = {"version": VERSION, "shortcut_audit": audit, "tokenizer": profile}
     prior_shapes: set[str] = set()
-    for partition in (train, dev, reserve):
+    for partition in partitions:
         bundle, stats, shapes = _partition_files(partition, count, profile, repository)
         if prior_shapes & shapes:
             raise ValueError("verified derivation shape overlaps across partitions")
@@ -486,7 +494,11 @@ def write_bundle(output: Path, files: dict[str, bytes], report: Record, reposito
         f"{split}/{name}"
         for split in ("train", "development")
         for name in ("answer-only.jsonl", "worked.jsonl", "references.jsonl", "manifest.json")
-    } | {f"qualification/{name}" for name in ("tasks.jsonl", "references.jsonl", "manifest.json")}
+    }
+    if "qualification" in report:
+        expected.update(
+            f"qualification/{name}" for name in ("tasks.jsonl", "references.jsonl", "manifest.json")
+        )
     if set(files) != expected:
         raise ValueError("corpus file inventory differs from the fixed private layout")
     # A fresh private directory is the publication boundary. Completion requires report.json.
@@ -522,15 +534,17 @@ def _tokenizer(path: Path) -> tuple[Callable[[str], int], Record]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--qualification-seed-file", type=Path, required=True)
+    parser.add_argument("--qualification-seed-file", type=Path)
     parser.add_argument("--tokenizer", type=Path, required=True)
     args = parser.parse_args()
     repository = Path(__file__).resolve().parents[2]
     _outside_repository(args.output, repository)
-    _outside_repository(args.qualification_seed_file, repository)
-    if args.qualification_seed_file.stat().st_mode & 0o077:
-        raise ValueError("qualification seed file must be private")
-    seed = int(args.qualification_seed_file.read_text().strip())
+    seed = None
+    if args.qualification_seed_file is not None:
+        _outside_repository(args.qualification_seed_file, repository)
+        if args.qualification_seed_file.stat().st_mode & 0o077:
+            raise ValueError("qualification seed file must be private")
+        seed = int(args.qualification_seed_file.read_text().strip())
     count, profile = _tokenizer(args.tokenizer)
     files, report = build(seed, count, profile, repository)
     write_bundle(args.output, files, report, repository)

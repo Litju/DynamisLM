@@ -232,8 +232,10 @@ custody have not been established. The reserve is a local private holdout
 with known family designs. Anyone with access to its seed or artifacts can
 reconstruct or inspect it. The reserve is held for future qualification.
 
-Build into a new directory outside all Git worktrees. Supply a private
-unsigned 64-bit seed file and the pinned local tokenizer JSON. The build
+Build into a new directory outside all Git worktrees. Supply the pinned
+local tokenizer JSON. Train and development can be rebuilt byte-for-byte
+without any reserve access. Add a private unsigned 64-bit seed file only
+when constructing or replaying a reserve. The build
 writes owner-only files and directories. `report.json` is the completion
 marker. Each partition has its own exact-byte manifest, rights and exposure
 entries, and separate reference file. The qualification subdirectory,

@@ -33,7 +33,7 @@ def _demo_count(text: str) -> int:
     return len(text.encode())
 
 
-def _demo(seed: int = 4242) -> tuple[dict[str, bytes], dict[str, Any]]:
+def _demo(seed: int | None = 4242) -> tuple[dict[str, bytes], dict[str, Any]]:
     return build(seed, _demo_count, {"counter": "test UTF-8 bytes"}, REPOSITORY)
 
 
@@ -47,6 +47,11 @@ def test_determinism_matched_exposure_and_quarantined_reserve() -> None:
     assert changed["qualification/manifest.json"] != files["qualification/manifest.json"]
     assert report["train"] == changed_report["train"]
     assert report["development"] == changed_report["development"]
+    public_files, public_report = _demo(None)
+    assert "qualification" not in public_report
+    assert public_files == {
+        key: value for key, value in files.items() if not key.startswith("qualification/")
+    }
     assert "case_index" not in report["qualification"]
     assert "token_counts_sorted" not in report["qualification"]
     assert report["qualification"]["independent_custody"] is False
