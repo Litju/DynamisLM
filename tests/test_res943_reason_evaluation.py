@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from typing import cast
 
 import pytest
 from projects.reason.contracts import Comparison, Expression, Operator, Quantity, Relation
@@ -16,7 +17,7 @@ from projects.reason.evaluation import (
     evaluate_receipt,
     public_cases,
 )
-from projects.reason.inference import InferenceBudget, InferenceStatus
+from projects.reason.inference import GenerationReceipt, InferenceBudget, InferenceStatus
 from projects.reason.inference_protocol import InferenceArm, build_prompt
 from projects.reason.inference_tools import ToolRequest
 from projects.reason.sft import SupervisionArm
@@ -246,3 +247,65 @@ def test_offline_lora_targets_share_final_endpoints_even_when_worked_trace_is_wr
     assert dict(report.metrics)["final_answer_joint_correctness"].paired_cluster_difference == 0
     assert report.joint_scientific_correctness_control.denominator == 0
     assert report.joint_scientific_correctness_treatment.denominator == 1
+
+
+def test_empty_and_wrongly_typed_ledgers_fail_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    case = environments()[0]
+    engine, _ = scripted_engine(monkeypatch, [_wire(case)])
+    genuine = evaluate_model(engine, case).inference
+    assert genuine is not None
+    empty = replace(
+        genuine,
+        status=InferenceStatus.REJECTED,
+        reason="synthetic fabricated rejection",
+        generations=(),
+        generation_evidence=(),
+        elapsed_seconds=0.01,
+        solution=None,
+        verification=None,
+    )
+    wrong_type = replace(genuine, generations=(cast(GenerationReceipt, object()),))
+    wrong_ids = replace(
+        genuine,
+        generation_evidence=(
+            replace(genuine.generation_evidence[0], output_token_ids=(cast(int, "bad-id"),)),
+        ),
+    )
+    for mutated, stage in (
+        (empty, "run-status"),
+        (wrong_type, "generation-evidence"),
+        (wrong_ids, "generation-evidence"),
+    ):
+        result = evaluate_receipt(case, mutated, engine.tokenizer, arm=EvaluationArm.DIRECT)
+        assert result.receipt_audit is not None and result.receipt_audit.failure_stage == stage
+        assert result.score.dimensions["receipt_integrity"].numerator == 0
+
+    constrained = InferenceBudget(max_context_tokens=1)
+    no_generation = evaluate_model(engine, case, budget=constrained)
+    assert no_generation.inference is not None and not no_generation.inference.generations
+    assert (
+        no_generation.receipt_audit is not None and no_generation.receipt_audit.status == "audited"
+    )
+
+
+def test_runtime_comparison_never_counts_unbound_scores(monkeypatch: pytest.MonkeyPatch) -> None:
+    case = environments()[0]
+    offline = evaluate_prediction(case, _wire(case), target=SupervisionArm.WORKED)
+    forged = replace(offline, arm=EvaluationArm.DIRECT)
+    control = Treatment("offline", EvaluationArm.OFFLINE)
+    direct = Treatment("direct", EvaluationArm.DIRECT)
+    report = compare_treatments(
+        (case,), control, {case.task.id: offline}, direct, {case.task.id: forged}
+    )
+    assert report.treatments == (control, direct)
+    score = report.scores.joint_scientific_correctness_treatment
+    assert (score.successes, score.denominator) == (0, 1)
+    assert dict(report.resources)["direct"].audited_runs == 0
+
+    engine, _ = scripted_engine(monkeypatch, [_wire(case)])
+    genuine = evaluate_model(engine, case)
+    stale = replace(
+        genuine, score=replace(genuine.score, principal_joint_scientific_correctness=False)
+    )
+    with pytest.raises(ValueError, match="does not bind its audited run"):
+        compare_treatments((case,), control, {case.task.id: offline}, direct, {case.task.id: stale})

@@ -18,6 +18,7 @@ from projects.reason.gguf_profile import PRIMARY_PROFILE
 from projects.reason.inference import (
     INFERENCE_VERSION,
     GenerationEvidence,
+    GenerationReceipt,
     InferenceBudget,
     InferenceResult,
     InferenceStatus,
@@ -25,7 +26,7 @@ from projects.reason.inference import (
 )
 from projects.reason.inference_protocol import InferenceArm, build_prompt, parse_response
 from projects.reason.inference_tools import ToolReceipt, ToolRequest, execute_tool
-from projects.reason.local_profile import _content, encode_prompt
+from projects.reason.local_profile import PromptBudgetError, _content, encode_prompt
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +73,7 @@ def audit_inference_receipt(
     tools: list[ToolReceipt] = []
 
     def fail(stage: str, reason: str, turns: tuple[ToolTurnAudit, ...] = ()) -> ReceiptAudit:
+        elapsed = getattr(result, "elapsed_seconds", None)
         return ReceiptAudit(
             "rejected",
             stage,
@@ -81,7 +83,9 @@ def audit_inference_receipt(
             0,
             0,
             0,
-            float(result.elapsed_seconds) if _finite_nonnegative(result.elapsed_seconds) else 0.0,
+            float(elapsed)
+            if isinstance(elapsed, int | float) and _finite_nonnegative(elapsed)
+            else 0.0,
             None,
             False,
             tuple(tools),
@@ -101,6 +105,19 @@ def audit_inference_receipt(
         return fail("identity", "unknown inference status or receipt version")
     if not isinstance(result.budget, InferenceBudget):
         return fail("resource-accounting", "inference budget has an unexpected type")
+    if (
+        not isinstance(result.generations, tuple)
+        or not isinstance(result.generation_evidence, tuple)
+        or not all(isinstance(receipt, GenerationReceipt) for receipt in result.generations)
+        or not all(_valid_evidence(evidence) for evidence in result.generation_evidence)
+    ):
+        return fail("generation-evidence", "inference generation ledger has an unexpected shape")
+    if (
+        not isinstance(result.tools, tuple)
+        or not all(isinstance(receipt, ToolReceipt) for receipt in result.tools)
+        or not all(isinstance(request, ToolRequest) for request in oracle_requests)
+    ):
+        return fail("tool-request", "inference tool ledger or oracle plan has an unexpected shape")
     if result.arm is not InferenceArm.ORACLE and oracle_requests:
         return fail("identity", "oracle requests supplied for a non-oracle arm")
     if result.arm is InferenceArm.ORACLE and not oracle_requests:
@@ -214,12 +231,8 @@ def audit_inference_receipt(
                 "generation-evidence", f"turn {i}: invalid prompt token IDs", tuple(turn_audits)
             )
         try:
-            expected_prompt = (
-                prompt_builder(
-                    task, result.arm, tuple(tools), authorization_request=authorization_request
-                )
-                if prompt_builder is build_prompt
-                else prompt_builder(task, result.arm, tuple(tools))
+            expected_prompt = _replay_prompt(
+                prompt_builder, task, result.arm, tuple(tools), authorization_request
             )
             if evidence.prompt != expected_prompt:
                 return fail(
@@ -228,7 +241,7 @@ def audit_inference_receipt(
                     tuple(turn_audits),
                 )
             expected_ids = tuple(encode_prompt(tokenizer, PRIMARY_PROFILE.native, expected_prompt))
-        except (TypeError, ValueError, RuntimeError, KeyError) as exc:
+        except (TypeError, ValueError, RuntimeError, KeyError, AttributeError) as exc:
             return fail("prompt-replay", f"turn {i}: {type(exc).__name__}", tuple(turn_audits))
         if evidence.prompt_token_ids != expected_ids or tuple(evidence.prompt_token_ids) != tuple(
             expected_ids
@@ -500,6 +513,20 @@ def audit_inference_receipt(
             )
     if len(tools) != len(result.tools):
         return fail("tool-replay", "unmatched extra tool receipts", tuple(turn_audits))
+    if not result.generations and not _valid_empty_run(
+        task,
+        result,
+        tokenizer,
+        tuple(tools),
+        oracle_requests,
+        prompt_builder,
+        authorization_request,
+    ):
+        return fail(
+            "run-status",
+            "empty generation ledger has no reproducible stopping condition",
+            tuple(turn_audits),
+        )
     if cumulative_seconds > result.elapsed_seconds + 1e-6:
         return fail(
             "resource-accounting",
@@ -541,23 +568,26 @@ def audit_inference_receipt(
                 f"outcome {last}",
                 tuple(turn_audits),
             )
-    identity = canonical_hash(
-        (
-            task_hash,
-            result.arm,
-            result.profile_hash,
-            result.budget,
-            result.status,
-            result.reason,
-            result.generations,
-            result.generation_evidence,
-            result.tools,
-            tuple(request.payload for request in oracle_requests),
-            authorization_request,
-            result.version,
-            result.elapsed_seconds,
+    try:
+        identity = canonical_hash(
+            (
+                task_hash,
+                result.arm,
+                result.profile_hash,
+                result.budget,
+                result.status,
+                result.reason,
+                result.generations,
+                result.generation_evidence,
+                result.tools,
+                tuple(request.payload for request in oracle_requests),
+                authorization_request,
+                result.version,
+                result.elapsed_seconds,
+            )
         )
-    )
+    except (ValueError, TypeError, RecursionError):
+        return fail("identity", "inference ledger has no canonical identity", tuple(turn_audits))
     return ReceiptAudit(
         "audited",
         None,
@@ -572,6 +602,71 @@ def audit_inference_receipt(
         False,
         tuple(tools),
         tuple(candidate_outcomes),
+    )
+
+
+def _replay_prompt(
+    builder: Callable[..., str],
+    task: ReasonTask,
+    arm: InferenceArm,
+    tools: tuple[ToolReceipt, ...],
+    authorization_request: AnalysisAuthorizationRequest | None,
+) -> str:
+    if builder is build_prompt:
+        return builder(task, arm, tools, authorization_request=authorization_request)
+    return builder(task, arm, tools)
+
+
+def _valid_empty_run(
+    task: ReasonTask,
+    result: RecordedInferenceResult,
+    tokenizer: Any,
+    tools: tuple[ToolReceipt, ...],
+    oracle: tuple[ToolRequest, ...],
+    prompt_builder: Callable[..., str],
+    authorization_request: AnalysisAuthorizationRequest | None,
+) -> bool:
+    """Reproduce a terminal state reached before the first generation call."""
+    if result.solution is not None or result.verification is not None:
+        return False
+    if result.elapsed_seconds >= result.budget.max_seconds:
+        return result.status is InferenceStatus.BUDGET_EXHAUSTED
+    if tools and tools[-1].status != "executed":
+        return result.status is InferenceStatus.REJECTED
+    if len(tools) < len(oracle):
+        return (
+            result.status is InferenceStatus.BUDGET_EXHAUSTED
+            and len(tools) == result.budget.max_tool_turns
+        )
+    try:
+        prompt = _replay_prompt(prompt_builder, task, result.arm, tools, authorization_request)
+    except (ValueError, TypeError, RuntimeError, KeyError, RecursionError):
+        return False
+    try:
+        prefix = encode_prompt(tokenizer, PRIMARY_PROFILE.native, prompt)
+    except PromptBudgetError:
+        return result.status is InferenceStatus.BUDGET_EXHAUSTED
+    except ValueError:
+        return result.status is InferenceStatus.REJECTED
+    except (TypeError, RuntimeError, KeyError, AttributeError):
+        return False
+    return result.status is InferenceStatus.BUDGET_EXHAUSTED and len(prefix) >= min(
+        result.budget.max_context_tokens, PRIMARY_PROFILE.native.context_limit
+    )
+
+
+def _valid_evidence(evidence: object) -> bool:
+    if not isinstance(evidence, GenerationEvidence):
+        return False
+    for ids in (evidence.prompt_token_ids, evidence.output_token_ids):
+        if ids is not None and (
+            not isinstance(ids, tuple) or any(type(token) is not int or token < 0 for token in ids)
+        ):
+            return False
+    return (
+        isinstance(evidence.prompt, str)
+        and isinstance(evidence.prompt_token_ids, tuple)
+        and (evidence.response_text is None or isinstance(evidence.response_text, str))
     )
 
 

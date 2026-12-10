@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 from types import SimpleNamespace
 
+import pytest
 from projects.reason.contracts import ReasonTask
 from projects.reason.environments import environments
 from projects.reason.evaluation_receipts import audit_inference_receipt
@@ -14,12 +15,16 @@ from projects.reason.inference import (
     InferenceResult,
     InferenceStatus,
     RecordedInferenceResult,
+    run_reason,
+    run_typed_reason,
 )
 from projects.reason.inference_protocol import InferenceArm, build_prompt
 from projects.reason.inference_tools import ToolRequest, execute_tool
 from projects.reason.local_profile import encode_prompt
 
 from dynamislm.serialization import canonical_hash
+from test_res941_reason_inference import scripted_engine
+from test_res941_reason_typed_inference import SyntheticChangeVerifier
 from test_res941_reason_typed_inference import typed_case as _typed_case_fixture
 
 
@@ -50,8 +55,11 @@ class SyntheticTokenizer:
         return "".join(chr(token) for token in ids if token != self.eos_token_id)
 
 
-def test_oracle_tool_receipt_is_replayed_and_exposes_computation_without_credit() -> None:
-    task = environments()[0].task
+def test_oracle_tool_receipt_is_replayed_and_exposes_computation_without_credit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    case = environments()[0]
+    task = case.task
     request = ToolRequest(
         {
             "operation": "calculate",
@@ -60,22 +68,18 @@ def test_oracle_tool_receipt_is_replayed_and_exposes_computation_without_credit(
         }
     )
     receipt = execute_tool(task, request, arm="oracle")
-    result = RecordedInferenceResult(
-        InferenceArm.ORACLE,
-        canonical_hash(task),
-        PRIMARY_PROFILE.identity,
-        InferenceBudget(),
-        InferenceStatus.BUDGET_EXHAUSTED,
-        "synthetic scripted stop",
-        None,
-        None,
-        (),
-        (receipt,),
-        0.01,
-        generation_evidence=(),
+    engine, calls = scripted_engine(monkeypatch, [])
+    result = run_reason(
+        engine,
+        case,
+        arm=InferenceArm.ORACLE,
+        oracle=(request,),
+        budget=InferenceBudget(max_context_tokens=1),
+        record_evidence=True,
     )
+    assert not calls and result.status is InferenceStatus.BUDGET_EXHAUSTED
 
-    audited = audit_inference_receipt(task, result, SimpleNamespace(), oracle_requests=(request,))
+    audited = audit_inference_receipt(task, result, engine.tokenizer, oracle_requests=(request,))
 
     assert audited.status == "audited"
     assert audited.tool_turns[0].outcome == "executed-replayed"
@@ -212,10 +216,12 @@ def test_malformed_model_candidate_remains_auditable_evidence() -> None:
     assert audited.earned_tool_credit is False
 
 
-def test_registered_absolute_change_request_replays_exact_authorization_provenance() -> None:
+def test_registered_absolute_change_request_replays_exact_authorization_provenance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from dynamislm.longitudinal.statistics.registry import RES69_ABSOLUTE_CHANGE_OPERATION
 
-    task, authorization, _, _ = _typed_case_fixture.__wrapped__()  # type: ignore[attr-defined]
+    task, authorization, refs, _ = _typed_case_fixture.__wrapped__()  # type: ignore[attr-defined]
     assert isinstance(task, ReasonTask)
     request = ToolRequest(
         {
@@ -229,25 +235,24 @@ def test_registered_absolute_change_request_replays_exact_authorization_provenan
         arm="oracle",
         authorization_request=authorization,
     )
-    result = RecordedInferenceResult(
-        InferenceArm.ORACLE,
-        canonical_hash(task),
-        PRIMARY_PROFILE.identity,
-        InferenceBudget(),
-        InferenceStatus.BUDGET_EXHAUSTED,
-        "synthetic scripted stop",
-        None,
-        None,
-        (),
-        (receipt,),
-        0.01,
-        generation_evidence=(),
+    engine, calls = scripted_engine(monkeypatch, [])
+    result = run_typed_reason(
+        engine,
+        task,
+        refs,
+        SyntheticChangeVerifier(),
+        arm=InferenceArm.ORACLE,
+        oracle=(request,),
+        budget=InferenceBudget(max_context_tokens=1),
+        authorization_request=authorization,
+        record_evidence=True,
     )
+    assert not calls and result.status is InferenceStatus.BUDGET_EXHAUSTED
 
     audited = audit_inference_receipt(
         task,
         result,
-        SimpleNamespace(),
+        engine.tokenizer,
         oracle_requests=(request,),
         authorization_request=authorization,
     )

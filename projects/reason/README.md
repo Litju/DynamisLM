@@ -537,6 +537,8 @@ time come from the recorder.
 `compare_treatments` and index each arm's results by task ID. An absent run
 becomes an incomplete attempt. Malformed, truncated, incomplete, refused,
 and incorrect outputs remain in the requested-outcome denominators.
+The comparison binds the planned case inventory and treatment declarations.
+Runtime results need their audited evidence to contribute positive scores.
 Unobserved trace diagnostics retain their own counts. Comparison summaries
 report case counts, observed pairs, and independent clusters. Each paired
 effect averages within a cluster before weighting clusters equally. The

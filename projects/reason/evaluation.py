@@ -89,6 +89,7 @@ class EvaluationResult:
     receipt_audit: ReceiptAudit | None = None
     inference: RecordedInferenceResult | None = None
     retrieval_id: str | None = None
+    declared_budget: InferenceBudget | None = None
     recorded_run_hash: str | None = None
     version: str = EVALUATION_VERSION
 
@@ -128,6 +129,8 @@ class ResourceSummary:
 
 @dataclass(frozen=True, slots=True)
 class EvaluationComparison:
+    treatments: tuple[Treatment, Treatment]
+    panel_hash: str
     scores: EvaluationSummary
     resources: tuple[tuple[str, ResourceSummary], ...]
 
@@ -329,8 +332,10 @@ def evaluate_receipt(
     )
     scored = dict(score.dimensions)
     scored["receipt_integrity"] = DimensionScore(int(audit.status == "audited"), 1)
-    scored["autonomous_computational_reasoning"] = _autonomous_dimension(case, score, result, audit)
-    return EvaluationResult(
+    scored["autonomous_computational_reasoning"] = _autonomous_dimension(
+        case, score, runtime_arm, audit
+    )
+    evaluated = EvaluationResult(
         _case_hash(case),
         arm,
         target,
@@ -338,7 +343,26 @@ def evaluate_receipt(
         audit,
         result,
         card_id,
-        canonical_hash(result) if audit.status == "audited" else None,
+        budget,
+    )
+    if audit.status == "audited":
+        evaluated = replace(evaluated, recorded_run_hash=_record_hash(evaluated))
+    return evaluated
+
+
+def _record_hash(result: EvaluationResult) -> str:
+    return canonical_hash(
+        (
+            result.case_hash,
+            result.arm,
+            result.target,
+            result.score,
+            result.receipt_audit,
+            result.inference,
+            result.retrieval_id,
+            result.declared_budget,
+            result.version,
+        )
     )
 
 
@@ -352,7 +376,9 @@ def _verification_is_bound(
         InferenceStatus.REFUSAL,
         InferenceStatus.REJECTED,
     }:
-        return result.verification is None
+        return result.verification is None and (
+            result.solution is None or result.status is InferenceStatus.BUDGET_EXHAUSTED
+        )
     evidence = result.generation_evidence[-1] if result.generation_evidence else None
     if evidence is None or evidence.response_text is None:
         return (
@@ -379,10 +405,10 @@ def _verification_is_bound(
 
 
 def _autonomous_dimension(
-    case: Environment, score: CaseScore, result: RecordedInferenceResult, audit: ReceiptAudit
+    case: Environment, score: CaseScore, runtime_arm: InferenceArm, audit: ReceiptAudit
 ) -> DimensionScore:
     if (
-        result.arm is not InferenceArm.AUTONOMOUS
+        runtime_arm is not InferenceArm.AUTONOMOUS
         or score.answer_only
         or not any(isinstance(endpoint.expected, Quantity) for endpoint in case.reference.endpoints)
     ):
@@ -425,14 +451,20 @@ def evaluation_row(case: Environment, result: EvaluationResult, *, label: str) -
     require_public_case(case)
     if result.case_hash != _case_hash(case):
         raise ValueError("evaluation result does not bind the supplied case")
-    if result.receipt_audit is not None and result.receipt_audit.status == "audited":
+    score = result.score
+    if result.arm in _RUNTIME_ARMS and (
+        result.receipt_audit is None or result.receipt_audit.status != "audited"
+    ):
+        score = _runtime_failure(case, result.arm, result.target)
+    elif result.receipt_audit is not None and result.receipt_audit.status == "audited":
         inference = result.inference
         if (
             inference is None
             or inference.arm is not _RUNTIME_ARMS.get(result.arm)
             or inference.task_hash != canonical_hash(case.task)
             or inference.profile_hash != PRIMARY_PROFILE.identity
-            or result.recorded_run_hash != canonical_hash(inference)
+            or result.declared_budget != inference.budget
+            or result.recorded_run_hash != _record_hash(result)
         ):
             raise ValueError("evaluation score does not bind its audited run")
     scenario = case.scenario
@@ -458,14 +490,14 @@ def evaluation_row(case: Environment, result: EvaluationResult, *, label: str) -
         ),
         ("structure", "public-transfer" if scenario.version == VERSION else "c02"),
     )
-    dimensions = dict(result.score.dimensions)
+    dimensions = dict(score.dimensions)
     dimensions.setdefault("autonomous_computational_reasoning", DimensionScore(0, 0))
     dimensions.setdefault("receipt_integrity", DimensionScore(0, 0))
     outcomes = {
         key: (item.numerator, item.denominator) if item.denominator else None
         for key, item in dimensions.items()
     }
-    joint = result.score.principal_joint_scientific_correctness
+    joint = score.principal_joint_scientific_correctness
     outcomes["joint_scientific_correctness"] = None if joint is None else (int(joint), 1)
     counterfactual_size = {"cmj-inverse": 2, "longitudinal": 3, "shared-calibration": 2}.get(
         scenario.family, 1
@@ -476,14 +508,18 @@ def evaluation_row(case: Environment, result: EvaluationResult, *, label: str) -
     numeric_ids = {
         item.id for item in case.reference.endpoints if isinstance(item.expected, Quantity)
     }
-    endpoint_checks = set(result.score.dimensions["endpoint_correctness"].observations)
-    final = result.score.dimensions["final_answer_joint_correctness"]
-    transport = result.inference.status.value if result.inference is not None else None
+    endpoint_checks = set(score.dimensions["endpoint_correctness"].observations)
+    final = score.dimensions["final_answer_joint_correctness"]
+    transport = (
+        result.inference.status.value
+        if result.inference is not None and isinstance(result.inference.status, InferenceStatus)
+        else None
+    )
     status = (
         "invalid-receipt"
         if result.receipt_audit is not None and result.receipt_audit.status != "audited"
-        else result.score.response_status
-        if result.score.response_status != "complete"
+        else score.response_status
+        if score.response_status != "complete"
         else transport or "complete"
     )
     return EvaluationRow(
@@ -496,11 +532,11 @@ def evaluation_row(case: Environment, result: EvaluationResult, *, label: str) -
         expected_group_members=counterfactual_size,
         outcomes=tuple(sorted(outcomes.items())),
         outcome_status=status,
-        completed=result.score.response_status == "complete",
+        completed=score.response_status == "complete",
         transport_status=transport,
         receipt_failure_stage=result.receipt_audit.failure_stage if result.receipt_audit else None,
         counterfactual_pass=bool(final.numerator)
-        if counterfactual_size > 1 and result.score.response_status == "complete"
+        if counterfactual_size > 1 and score.response_status == "complete"
         else None,
         numeric_group=f"{scenario.family}/{scenario.archetype}"
         if is_numeric_variant and numeric_ids
@@ -509,9 +545,7 @@ def evaluation_row(case: Environment, result: EvaluationResult, *, label: str) -
         if is_numeric_variant and numeric_ids
         else 0,
         numeric_pass=all(f"endpoint:{key}" in endpoint_checks for key in numeric_ids)
-        if is_numeric_variant
-        and numeric_ids
-        and numeric_ids <= result.score.answer_endpoints.keys()
+        if is_numeric_variant and numeric_ids and numeric_ids <= score.answer_endpoints.keys()
         else None,
     )
 
@@ -547,33 +581,36 @@ def compare_treatments(
                     answer_only=target is SupervisionArm.ANSWER_ONLY,
                     response_status="incomplete",
                 )
-                if arm.arm in _RUNTIME_ARMS:
-                    dimensions = dict(score.dimensions)
-                    dimensions["receipt_integrity"] = DimensionScore(0, 1)
-                    if (
-                        arm.arm is EvaluationArm.AUTONOMOUS
-                        and target is SupervisionArm.WORKED
-                        and any(
-                            isinstance(item.expected, Quantity) for item in case.reference.endpoints
-                        )
-                    ):
-                        dimensions["autonomous_computational_reasoning"] = DimensionScore(0, 1)
-                    score = replace(score, dimensions=dimensions)
                 result = EvaluationResult(_case_hash(case), arm.arm, target, score)
             elif (
                 result.arm is not arm.arm
                 or result.target is not target
-                or (result.inference is not None and result.inference.budget != arm.budget)
+                or (result.declared_budget is not None and result.declared_budget != arm.budget)
             ):
                 raise ValueError("result does not match the declared treatment")
             rows.append(evaluation_row(case, result, label=arm.label))
     return EvaluationComparison(
+        (control, treatment),
+        canonical_hash(tuple(sorted((case.task.id, _case_hash(case)) for case in cases))),
         summarize_paired(rows, control_arm=control.label, treatment_arm=treatment.label),
         (
             (control.label, _resources(control, control_results, len(cases))),
             (treatment.label, _resources(treatment, treatment_results, len(cases))),
         ),
     )
+
+
+def _runtime_failure(case: Environment, arm: EvaluationArm, target: SupervisionArm) -> CaseScore:
+    score = score_case(case, None, answer_only=target is SupervisionArm.ANSWER_ONLY)
+    dimensions = dict(score.dimensions)
+    dimensions["receipt_integrity"] = DimensionScore(0, 1)
+    if (
+        arm is EvaluationArm.AUTONOMOUS
+        and target is SupervisionArm.WORKED
+        and any(isinstance(item.expected, Quantity) for item in case.reference.endpoints)
+    ):
+        dimensions["autonomous_computational_reasoning"] = DimensionScore(0, 1)
+    return replace(score, dimensions=dimensions)
 
 
 def _resources(
