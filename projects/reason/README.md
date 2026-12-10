@@ -434,3 +434,56 @@ Run `uv run pytest -q tests/test_res941_reason*_inference.py` for scripted
 CPU transport and synthetic engineering replay. Representative checkpoint
 smoke, protected qualification and scientific model evaluation are outside
 this engineering replay.
+
+## C07 target-only supervised fine-tuning
+
+`projects.reason.sft.train` accepts one C04 `SupervisionArm`, the C04 bundle
+root, exact RES-416 grant bytes, the pinned native Qwen3-1.7B snapshot, and
+a new private output directory outside Git. It reconstructs the public TRAIN
+pairs, independently verifies each primary worked solution, and gates the
+selected shard's exact bytes with live RES-416 admission. The two arms use
+the same question bytes, problem keys, and final answers. The loader opens
+only the selected regular file under `train/`. Current production trust
+grants no access, so a normal invocation stops before model initialization.
+The qualification reserve and development split are outside the loader's
+admitted scope.
+
+Reason tokenizes the task through the same direct prompt and non-thinking
+chat prefix as C05/C06. Each example has an explicit first supervised
+token and ends with one tokenizer EOS. Answer-only data supplies the C04
+answer projection. Worked data supplies the verified C04 worked projection.
+The loader admits neither tool history nor tool observations into either
+target. Shared Action mechanics run one unpadded sequence per forward pass
+and compute summed cross-entropy over the shifted target suffix only.
+The optimizer normalizes the accumulated loss by supervised tokens in
+each deterministic token-budget batch. The frozen Action source and
+training contract stay unchanged.
+
+The Reason configuration owns the shuffle seed, epochs, forward-token
+budget and learning rate. LoRA starts on native `q_proj` and `v_proj`
+with rank 4, alpha 8 and dropout 0.05. Only FP32 adapter parameters are
+optimized. The checkpoint contains safetensors adapter weights and the
+optimizer, schedule and RNG state. Resume takes a `ResumeCheckpoint`
+containing the archive path and previously retained SHA-256. It binds the
+exact native initialization, arm, grant, token data, training configuration,
+and runtime before continuing the original schedule.
+
+`metrics.json` reports cumulative and per-session example exposures,
+forward input tokens, supervised tokens and optimizer updates. Forward
+input tokens count the IDs actually passed to the model, including the
+prompt and target prefix up to the token before EOS. Supervised tokens
+include EOS. Exposure counts repeat visits to an example independently
+of distinct problem identity and optimizer updates.
+
+Use `tests/test_res942_reason_sft.py` for the engineering checks. The two
+optimizer cases require an environment with CPU-only PyTorch, Transformers
+and PEFT. They initialize a tiny random Qwen3, compare loss to a padded
+reference with prompt and padding labels masked, and compare uninterrupted
+and resumed adapter, optimizer, scheduler and RNG state exactly.
+
+C07 checkpoints are native PEFT artifacts. C05's pinned Q8_0 GGUF and
+`LocalGguf` are inference artifacts. A future adapter-serving gate must bind
+the adapter to the exact native base and tokenizer, validate its loading or
+conversion on the selected serving runtime, and qualify any new numerical
+or behavioral claims separately. This training integration establishes
+token-boundary and optimizer mechanics on engineering fixtures.
