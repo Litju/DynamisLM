@@ -487,3 +487,72 @@ the adapter to the exact native base and tokenizer, validate its loading or
 conversion on the selected serving runtime, and qualify any new numerical
 or behavioral claims separately. This training integration establishes
 token-boundary and optimizer mechanics on engineering fixtures.
+
+## C08 independent reasoning evaluation
+
+`projects.reason.evaluation` exposes `public_cases()`, `evaluate_control`,
+`evaluate_model`, `evaluate_receipt`, `evaluate_prediction`, and
+`compare_treatments`. The public
+panel uses the C02 anchors, two fixed numerical substitutions per C02
+archetype, and the public C04 structures. The cases retain their original
+cluster assignments. The C04 transfer stratum introduces structures beyond
+C02 and has public engineering exposure.
+
+**Principal outcome.** Joint scientific correctness is one outcome per
+worked-response attempt. It requires the independent C03/C04 verification
+of the complete worked response and preservation of the independently
+scored final scientific answer. Case reports retain separate mathematical
+validity, intermediate steps, assumptions, applicability, operand
+grounding, autonomous computation, endpoints, claims, and refusal.
+Use final-answer joint correctness, endpoint correctness, and claim
+preservation to compare the C04 answer-only and worked targets. Answer-only
+results have unobserved worked reasoning and no principal worked outcome.
+The direct prompt is the same C04 projection for both targets. Use
+`evaluate_prediction` for an existing C04 output. It carries the
+offline-prediction label and has no inference or tool attribution.
+
+**Comparators.** The conventional control executes the scalar calculations
+in the accepted scientific policy over the visible givens. It leaves
+non-computational endpoints and claims unfilled. The fixed always-answer
+control attempts every endpoint and asserts every requested level. The
+always-refuse control withholds endpoints and refuses every claim. The
+matched retrieval arm adds one version-bound public method card to the
+direct task and uses the same target format and budget as its direct
+partner. The autonomous arm accepts requests emitted by the solver. The
+oracle arm receives an explicit caller-authored plan and has its own
+label and resource counts.
+
+**Receipts.** The audit retokenizes each reconstructed prompt, checks
+response IDs and stopping, and independently replays the exact request
+from the model's text or the oracle plan. It checks the recorded tool
+result, attribution, inputs, provenance and cumulative resource use.
+The terminal worked candidate and verification receipt are bound by
+independent replay. Autonomous computation credit requires an audited
+autonomous call whose operands and units match a relevant, grounded
+computation in the candidate trace. Receipt replay establishes reproducible
+consistency with a trusted recorder and tokenizer. Measurements of elapsed
+time come from the recorder.
+
+**Denominators.** Supply the entire planned case tuple to
+`compare_treatments` and index each arm's results by task ID. An absent run
+becomes an incomplete attempt. Malformed, truncated, incomplete, refused,
+and incorrect outputs remain in the requested-outcome denominators.
+The comparison binds the planned case inventory and treatment declarations.
+Runtime results need their audited evidence to contribute positive scores.
+Unobserved trace diagnostics retain their own counts. Comparison summaries
+report case counts, observed pairs, and independent clusters. Each paired
+effect averages within a cluster before weighting clusters equally. The
+seeded percentile bootstrap resamples whole clusters and omits intervals
+with fewer than two observed clusters. Intervals describe this synthetic
+panel. Difficulty uses the C04 rule on the verified primary reference
+trace. Counterfactual groups require the corresponding final answers
+across the matched evidence or excitation conditions. Numerical robustness
+requires the numerical endpoints across the predeclared same-archetype
+substitutions and anchor. The report also stratifies public structural
+transfer and summarizes audited generation, tool, token, and time costs.
+
+Run `uv run pytest -q tests/test_res943_reason*.py` for scripted predictions,
+receipt tampering, scientific counterexamples, and paired replay. All C08
+fixtures are public synthetic engineering cases. Private qualification
+material and any future model or adapter campaign remain subject to their
+existing gates.

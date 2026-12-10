@@ -33,6 +33,7 @@ class InferenceStatus(StrEnum):
     BUDGET_EXHAUSTED = "budget-exhausted"
     REJECTED = "rejected"
     RUNTIME_ERROR = "runtime-error"
+    ANSWER_ONLY = "answer-only"
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +81,16 @@ class GenerationReceipt:
 
 
 @dataclass(frozen=True, slots=True)
+class GenerationEvidence:
+    """Exact deterministic inputs and outputs needed to audit a generation receipt."""
+
+    prompt: str
+    prompt_token_ids: tuple[int, ...]
+    response_text: str | None
+    output_token_ids: tuple[int, ...] | None
+
+
+@dataclass(frozen=True, slots=True)
 class InferenceResult:
     arm: InferenceArm
     task_hash: str
@@ -107,6 +118,13 @@ class InferenceResult:
         return self.prompt_tokens + self.output_tokens
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RecordedInferenceResult(InferenceResult):
+    """Opt-in C08 evidence, leaving ordinary C06 results in their original shape."""
+
+    generation_evidence: tuple[GenerationEvidence, ...]
+
+
 def run_reason(
     engine: LocalGguf,
     case: Environment,
@@ -114,11 +132,18 @@ def run_reason(
     arm: InferenceArm = InferenceArm.DIRECT,
     budget: InferenceBudget = DEFAULT_BUDGET,
     oracle: tuple[ToolRequest, ...] = (),
+    record_evidence: bool = False,
 ) -> InferenceResult:
     """Run a public C02 or C04 engineering case through its fixed verifier."""
     require_public_case(case)
     return _run(
-        engine, case.task, lambda solution: verify_case(case, solution), arm, budget, oracle
+        engine,
+        case.task,
+        lambda solution: verify_case(case, solution),
+        arm,
+        budget,
+        oracle,
+        record_evidence=record_evidence,
     )
 
 
@@ -132,6 +157,7 @@ def run_typed_reason(
     budget: InferenceBudget = DEFAULT_BUDGET,
     oracle: tuple[ToolRequest, ...] = (),
     authorization_request: AnalysisAuthorizationRequest | None = None,
+    record_evidence: bool = False,
 ) -> InferenceResult:
     """Run a typed task with independently supplied C01 references and verification authority."""
     if not any(
@@ -146,6 +172,7 @@ def run_typed_reason(
         budget,
         oracle,
         authorization_request,
+        record_evidence=record_evidence,
     )
 
 
@@ -157,6 +184,13 @@ def _run(
     budget: InferenceBudget,
     oracle: tuple[ToolRequest, ...],
     authorization_request: AnalysisAuthorizationRequest | None = None,
+    *,
+    record_evidence: bool = False,
+    prompt_builder: Callable[[ReasonTask, InferenceArm, tuple[ToolReceipt, ...]], str]
+    | None = None,
+    response_parser: Callable[
+        [ReasonTask, InferenceArm, str], WorkedSolution | ToolRequest | None
+    ] = parse_response,
 ) -> InferenceResult:
     if engine.profile != PRIMARY_PROFILE:
         raise ValueError("Reason inference requires the pinned C05 primary profile")
@@ -168,6 +202,7 @@ def _run(
     profile_hash = engine.profile.identity
     task_hash = canonical_hash(task)
     generations: list[GenerationReceipt] = []
+    generation_evidence: list[GenerationEvidence] = []
     tools: list[ToolReceipt] = []
 
     def remaining() -> float:
@@ -183,7 +218,7 @@ def _run(
         if elapsed >= budget.max_seconds:
             status, reason = InferenceStatus.BUDGET_EXHAUSTED, "elapsed time limit reached"
             verification = None
-        return InferenceResult(
+        summary = (
             arm,
             task_hash,
             profile_hash,
@@ -196,6 +231,9 @@ def _run(
             tuple(tools),
             elapsed,
         )
+        if record_evidence:
+            return RecordedInferenceResult(*summary, generation_evidence=tuple(generation_evidence))
+        return InferenceResult(*summary)
 
     for request in oracle:
         if remaining() <= 0 or len(tools) >= budget.max_tool_turns:
@@ -215,7 +253,11 @@ def _run(
     for turn in range(1, budget.max_generations + 1):
         if remaining() <= 0 or output_tokens >= budget.max_output_tokens:
             return finish(InferenceStatus.BUDGET_EXHAUSTED, "generation budget exhausted")
-        prompt = build_prompt(task, arm, tuple(tools), authorization_request=authorization_request)
+        prompt = (
+            build_prompt(task, arm, tuple(tools), authorization_request=authorization_request)
+            if prompt_builder is None
+            else prompt_builder(task, arm, tuple(tools))
+        )
         try:
             prefix = encode_prompt(engine.tokenizer, native, prompt)
         except PromptBudgetError:
@@ -258,6 +300,8 @@ def _run(
                     monotonic() - turn_start,
                 )
             )
+            if record_evidence:
+                generation_evidence.append(GenerationEvidence(prompt, tuple(prefix), None, None))
             return finish(status, "local GGUF completion failed")
         tokens = result["token_ids"]
         text = result["text"]
@@ -278,6 +322,10 @@ def _run(
                 monotonic() - turn_start,
             )
         )
+        if record_evidence:
+            generation_evidence.append(
+                GenerationEvidence(prompt, tuple(prefix), text, tuple(tokens))
+            )
         prompt_tokens += len(prefix)
         output_tokens += generated
         if remaining() <= 0:
@@ -294,7 +342,7 @@ def _run(
             return finish(InferenceStatus.MALFORMED, "generated response contains control tokens")
         try:
             _content(engine.tokenizer, text)
-            response = parse_response(task, arm, text)
+            response = response_parser(task, arm, text)
         except (ValueError, RecursionError):
             return finish(InferenceStatus.MALFORMED, "response does not conform to the protocol")
         if isinstance(response, ToolRequest):
@@ -312,6 +360,8 @@ def _run(
             if not allowed:
                 return finish(InferenceStatus.BUDGET_EXHAUSTED, "tool turn limit reached")
             continue
+        if response is None:
+            return finish(InferenceStatus.ANSWER_ONLY, "final answer received")
         if remaining() <= 0:
             return finish(InferenceStatus.BUDGET_EXHAUSTED, "elapsed time limit reached", response)
         try:
