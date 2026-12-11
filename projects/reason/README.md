@@ -594,7 +594,8 @@ of an unclean session and retains the unknown-completion count. After an
 unclean real-weight exit, establish that the prior offline runtime has stopped,
 record the incident in the pilot timing ledger, and include
 `--prior-runtime-stopped` with the resumed generation command. Verify seals the
-completed matrix. Score and replay use the evaluator's original treatment and
+completed matrix. An overrun remains in verification evidence and blocks score
+publication. Score and replay use the evaluator's original treatment and
 trace distinctions. The replay commands require only the pinned native tokenizer
 snapshot for real-weight records. The fixture uses its own deterministic tokenizer.
 

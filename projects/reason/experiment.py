@@ -326,6 +326,8 @@ def generate(
         pending = [index for index in range(len(slots)) if index not in prior][:limit]
         if not pending:
             return {"planned": len(slots), "terminal": len(prior), **resource_use(db)}
+        if not _session_ceiling_met(db):
+            raise ValueError("a prior run exceeded its frozen session reservation")
         charged = resource_use(db)["wall_seconds_charged"]
         if charged + session_seconds > plan.max_seconds:
             raise ValueError("session reservation exceeds the remaining experiment time ceiling")
@@ -480,11 +482,16 @@ def _review(
                     "output_tokens_charged": charged_tokens,
                 },
                 "wall_ceiling_met": resources["wall_seconds_charged"] <= plan.max_seconds,
+                "session_ceiling_met": _session_ceiling_met(db),
             }
         )
         + b"\n"
     )
     return receipt, plan.cases(), results
+
+
+def _session_ceiling_met(db: Connection) -> bool:
+    return db.execute("SELECT id FROM sessions WHERE charged > reserved LIMIT 1").fetchone() is None
 
 
 def _review_partial(
@@ -565,6 +572,10 @@ def finish(root: Path, expected: str, *, stage: str, assets: Assets = NO_ASSETS)
             return _digest(proof)
         if read_bytes(proof_path) != proof:
             raise ValueError("verification receipt drifted")
+        if resource_use(db)["wall_seconds_charged"] > plan.max_seconds:
+            raise ValueError("experiment exceeded the frozen wall-time ceiling")
+        if not _session_ceiling_met(db):
+            raise ValueError("experiment exceeded a frozen session reservation")
         treatments = {entry.treatment.label: entry.treatment for entry in plan.entries}
         proof_hash = _digest(proof)
         scores = canonical_bytes(

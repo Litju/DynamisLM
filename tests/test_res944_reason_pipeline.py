@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from projects.reason import experiment_plan, sft, supervision
+from projects.reason import experiment, experiment_plan, sft, supervision
 from projects.reason.__main__ import main
 from projects.reason.evaluation import public_cases
 from projects.reason.experiment import Assets, finish, generate
-from projects.reason.experiment_ledger import init, open_ledger
+from projects.reason.experiment_ledger import close_session, init, open_ledger
 from projects.reason.experiment_plan import PINNED, ROOT, prepare_plan
 from projects.reason.gguf_profile import PRIMARY_PROFILE
 from scripts.test_shards import ROOT as SHARD_ROOT
@@ -178,6 +178,29 @@ def test_dispatch_tampering_and_concurrent_writer_fail_closed(tmp_path: Path) ->
         )
     with pytest.raises(ValueError, match="differs from its durable dispatch"):
         finish(root, identity, stage="verify")
+
+
+def test_measured_overrun_preserves_verification_and_blocks_score(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "run"
+    plan = prepare_plan(None)
+    identity = init(root, plan)
+    monkeypatch.setattr(
+        experiment,
+        "close_session",
+        lambda directory, db, manifest, session, _measured: close_session(
+            directory, db, manifest, session, plan.max_seconds + 1
+        ),
+    )
+    generate(root, identity)
+    finish(root, identity, stage="verify")
+    proof = json.loads((root / "verified.json").read_bytes())
+    assert proof["wall_ceiling_met"] is False
+    assert proof["session_ceiling_met"] is False
+    with pytest.raises(ValueError, match="frozen wall-time ceiling"):
+        finish(root, identity, stage="score")
+    assert not (root / "scores.json").exists()
 
 
 def test_pinned_run_requires_approval_and_exact_artifacts_before_model_load(
