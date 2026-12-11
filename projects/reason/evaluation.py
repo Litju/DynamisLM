@@ -29,6 +29,8 @@ from projects.reason.evaluation_statistics import EvaluationRow, EvaluationSumma
 from projects.reason.gguf_profile import PRIMARY_PROFILE, LocalGguf
 from projects.reason.inference import (
     DEFAULT_BUDGET,
+    GenerationEvidence,
+    GenerationReceipt,
     InferenceBudget,
     InferenceStatus,
     RecordedInferenceResult,
@@ -238,6 +240,8 @@ def evaluate_model(
     target: SupervisionArm = SupervisionArm.WORKED,
     budget: InferenceBudget = DEFAULT_BUDGET,
     oracle_requests: tuple[ToolRequest, ...] = (),
+    before_generation: Callable[[int, str, tuple[int, ...], int], None] | None = None,
+    after_generation: Callable[[GenerationReceipt, GenerationEvidence], None] | None = None,
 ) -> EvaluationResult:
     """Run one explicitly selected public case with the accepted inference runner."""
     require_public_case(case)
@@ -252,6 +256,8 @@ def evaluate_model(
         record_evidence=True,
         prompt_builder=prompt,
         response_parser=parse,
+        before_generation=before_generation,
+        after_generation=after_generation,
     )
     assert isinstance(result, RecordedInferenceResult)
     return evaluate_receipt(

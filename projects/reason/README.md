@@ -556,3 +556,165 @@ receipt tampering, scientific counterexamples, and paired replay. All C08
 fixtures are public synthetic engineering cases. Private qualification
 material and any future model or adapter campaign remain subject to their
 existing gates.
+
+## C09 pipeline and artifact replay
+
+Run the entry points from the repository root. The public fixture uses the
+existing C02/C04 cases, authored scripted responses, one scripted tool request
+per autonomous case, explicit oracle requests, and the conventional control.
+
+```bash
+pilot_root="$(mktemp -d)"
+experiment="$pilot_root/engine-fixture"
+manifest="$(uv run python -m projects.reason prepare --fixture --output "$experiment")"
+uv run python -m projects.reason generate --experiment "$experiment" --manifest-sha256 "$manifest" --session-seconds 30 --limit 4
+uv run python -m projects.reason generate --experiment "$experiment" --manifest-sha256 "$manifest" --session-seconds 30
+uv run python -m projects.reason verify --experiment "$experiment" --manifest-sha256 "$manifest"
+uv run python -m projects.reason score --experiment "$experiment" --manifest-sha256 "$manifest"
+uv run python -m projects.reason replay --experiment "$experiment" --manifest-sha256 "$manifest"
+```
+
+Keep the following artifacts together outside the Git worktrees.
+
+| Artifact | What it binds |
+| --- | --- |
+| `experiment.json` | Exact source revision, fixture working-tree fingerprint when applicable, case inventory and independent references, frozen treatments and oracle plans, model and tokenizer identities, runtime profile, budgets, and scoring versions. Retain the printed SHA-256 separately. |
+| `ledger.sqlite3` | Sessions, one slot per case and treatment, pre-dispatch reservations, prompt and output bytes, token IDs, generation and tool receipts, verification receipts, and completed or interrupted slot status. |
+| `session-receipts/` | Write-once close receipts for observed session time. The ledger binds their exact hashes. |
+| `verified.json` | Logical ledger digest, manifest digest, receipt replay outcomes, and charged session, generation and token use. |
+| `scores.json` | C08 paired reports tied to the exact verification receipt. Replay independently regenerates both reports and checks the saved bytes. |
+
+Generation exclusively locks the ledger. Repeating the generate command picks
+the next unused slots. An interrupted slot remains a failed attempt in the
+planned denominator. Its reserved dispatch counts against the generation cap,
+and a dispatch without a completion is charged its reserved output tokens.
+A normal session records its measured elapsed time, including engine startup,
+tool dispatch, inference, and shutdown. Recovery charges the reserved duration
+of an unclean session and retains the unknown-completion count. After an
+unclean real-weight exit, establish that the prior offline runtime has stopped,
+record the incident in the pilot timing ledger, and include
+`--prior-runtime-stopped` with the resumed generation command. Verify seals the
+completed matrix. An overrun remains in verification evidence and blocks score
+publication. Score and replay use the evaluator's original treatment and
+trace distinctions. The replay commands require only the pinned native tokenizer
+snapshot for real-weight records. The fixture uses its own deterministic tokenizer.
+
+### Prepare public supervision and expose C07 training
+
+```bash
+uv run --group tokenizer-check python -m projects.reason prepare-supervision \
+  --tokenizer "$c04_tokenizer_json" --output "$pilot_root/c04-public"
+"$reason_python" -m projects.reason train --native "$native_snapshot" \
+  --bundle "$pilot_root/c04-public" --arm worked --grant "$signed_training_grant" \
+  --output "$pilot_root/authorized-training"
+```
+
+Use the pinned tokenizer file from C04 and the pinned CPU runtime from C07.
+Set `PYTHONPATH` to include the checkout's `src` when using its separate Python
+environment. The supervision command writes the original C04 train and
+development manifests and report. The training command delegates to C07, which
+admits the exact selected shard through live RES-416 before loading weights.
+It writes the existing optimizer and adapter artifacts and `metrics.json`. To
+resume, use a new output directory and supply `--resume` and the retained
+`--resume-sha256` of the exact checkpoint. The root suite exercises the denied
+production path. The tiny random CPU fixture exercises the same command with
+test-local admission and initialization in the optional C07 CPU environment.
+
+### RES-934 pilot handoff
+
+The pilot requires C10 readiness and separate owner run approval. After those
+gates, use the pinned local Python, native Qwen snapshot, GGUF, and llama-server
+from C05. Run the accepted throughput smoke on its separate engineering inputs
+before freezing the evaluation workload.
+
+```bash
+export PYTHONPATH="$PWD/src"
+timing="$pilot_root/pilot-wall-seconds.log"
+/usr/bin/time -a -o "$timing" -f 'smoke %e' "$reason_python" \
+  -m projects.reason.profile_smoke --candidate qwen17 --smoke \
+  --model-directory "$native_snapshot" --gguf-weights "$gguf_weights" \
+  --llama-binary "$llama_server" > "$pilot_root/smoke.json"
+"$reason_python" -m projects.reason cases > "$pilot_root/public-cases.json"
+```
+
+A completed GGUF smoke uses two actual generations. Count dispatched calls
+from interrupted smoke attempts conservatively as well. Record startup and
+replay work in the pilot timing log. Use throughput and the remaining envelope
+to freeze complete paired scenario clusters before any evaluation generation.
+Keep the pilot within two hours and 96 total actual generations, including
+smoke, retries, iterative tool calls, and any oracle runs. The case and cluster
+ceilings are 48 and 12. Choose a feasible subset of the available public
+inventory, and reduce the workload if complete pairs do not fit.
+
+Write the frozen plan as `pilot-spec.json`. This example shows one complete
+inverse-mechanics pair and the keys required by the CLI. Select and budget the
+actual panel using the measured envelope.
+
+```json
+{
+  "backend": "pinned-gguf",
+  "authorization": "<retained owner approval reference>",
+  "case_ids": [
+    "synthetic-c02-cmj-inverse-control-anchor",
+    "synthetic-c02-cmj-inverse-zero-excitation-anchor"
+  ],
+  "treatments": [
+    {"label": "conventional", "arm": "conventional"},
+    {"label": "direct", "arm": "direct",
+     "budget": {"max_generations": 1, "max_seconds": 240}},
+    {"label": "assisted", "arm": "autonomous",
+     "budget": {"max_generations": 2, "max_tool_turns": 1, "max_seconds": 480}}
+  ],
+  "pairs": [["conventional", "direct"], ["direct", "assisted"]],
+  "max_generations": 6,
+  "max_seconds": 2400,
+  "session_seconds": 1800
+}
+```
+
+Set `max_generations` and `max_seconds` to the evaluation envelope remaining
+after the separate smoke and allowances for verification, scoring and replay.
+Freeze the per-session reservation in `session_seconds` and leave capacity
+for another session if the pilot plans to resume after interruption.
+The CLI checks worst-case model calls against the frozen maximum. The session
+reservation includes startup and enough time for each started attempt. Each
+arm is evaluated on every frozen case. A separately declared `oracle` arm
+requires an `oracle` map from every selected case ID to its explicit request
+array. Matched retrieval requires the direct treatment with the same target
+and budget.
+
+```bash
+experiment="$pilot_root/evaluation"
+manifest="$("$reason_python" -m projects.reason prepare \
+  --spec "$pilot_root/pilot-spec.json" --output "$experiment")"
+printf '%s\n' "$manifest" > "$pilot_root/experiment.sha256"
+/usr/bin/time -a -o "$timing" -f 'generate %e' "$reason_python" -m projects.reason generate \
+  --experiment "$experiment" --manifest-sha256 "$manifest" --session-seconds 1800 \
+  --authorization "$owner_approval_reference" --native "$native_snapshot" \
+  --weights "$gguf_weights" --binary "$llama_server" > "$pilot_root/generation-session-1.json"
+for stage in verify score replay; do
+  /usr/bin/time -a -o "$timing" -f "$stage %e" "$reason_python" -m projects.reason "$stage" \
+    --experiment "$experiment" --manifest-sha256 "$manifest" --native "$native_snapshot"
+done
+```
+
+Use another measured generation session if the progress report shows unused
+slots and the reserved envelope permits it. Keep each session report, the
+approval reference, the smoke receipt, the saved plan and digest, the ledger,
+the verification and score files, and the timing log. The CLI carries the
+owner approval reference supplied by the operator into generation.
+The pinned loader checks the runtime and exact local model artifacts.
+
+### Root QA
+
+```bash
+uv run --group tokenizer-check pytest --collect-only -q
+uv run python scripts/test_shards.py --check
+uv run python scripts/test_shards.py fast
+./scripts/ci.sh
+```
+
+Reason tests are collected under root `tests/` and assigned once by the existing
+hosted partition. Root Ruff and mypy cover the entry points, ledger, and replay
+modules. Run the optional tiny training fixture with the C07 CPU environment
+using `python -m pytest -q tests/test_res944_reason_pipeline.py -k tiny_random_cpu_fixture`.

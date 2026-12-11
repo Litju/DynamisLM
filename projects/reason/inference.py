@@ -191,6 +191,8 @@ def _run(
     response_parser: Callable[
         [ReasonTask, InferenceArm, str], WorkedSolution | ToolRequest | None
     ] = parse_response,
+    before_generation: Callable[[int, str, tuple[int, ...], int], None] | None = None,
+    after_generation: Callable[[GenerationReceipt, GenerationEvidence], None] | None = None,
 ) -> InferenceResult:
     if engine.profile != PRIMARY_PROFILE:
         raise ValueError("Reason inference requires the pinned C05 primary profile")
@@ -204,6 +206,16 @@ def _run(
     generations: list[GenerationReceipt] = []
     generation_evidence: list[GenerationEvidence] = []
     tools: list[ToolReceipt] = []
+
+    def record(prompt: str, prefix: list[int], text: str | None, tokens: list[int] | None) -> None:
+        if record_evidence or after_generation is not None:
+            evidence = GenerationEvidence(
+                prompt, tuple(prefix), text, None if tokens is None else tuple(tokens)
+            )
+            if record_evidence:
+                generation_evidence.append(evidence)
+            if after_generation is not None:
+                after_generation(generations[-1], evidence)
 
     def remaining() -> float:
         return budget.max_seconds - (monotonic() - started)
@@ -276,6 +288,8 @@ def _run(
         timeout = remaining()
         if timeout <= 0:
             return finish(InferenceStatus.BUDGET_EXHAUSTED, "elapsed time limit reached")
+        if before_generation is not None:
+            before_generation(turn, prompt, tuple(prefix), cap)
         turn_start = monotonic()
         try:
             result = engine.generate(prompt, max_new_tokens=cap, timeout_seconds=timeout)
@@ -300,8 +314,7 @@ def _run(
                     monotonic() - turn_start,
                 )
             )
-            if record_evidence:
-                generation_evidence.append(GenerationEvidence(prompt, tuple(prefix), None, None))
+            record(prompt, prefix, None, None)
             return finish(status, "local GGUF completion failed")
         tokens = result["token_ids"]
         text = result["text"]
@@ -322,10 +335,7 @@ def _run(
                 monotonic() - turn_start,
             )
         )
-        if record_evidence:
-            generation_evidence.append(
-                GenerationEvidence(prompt, tuple(prefix), text, tuple(tokens))
-            )
+        record(prompt, prefix, text, tokens)
         prompt_tokens += len(prefix)
         output_tokens += generated
         if remaining() <= 0:
