@@ -1,0 +1,51 @@
+{
+  "backend": "pinned-gguf",
+  "authorization": "",
+  "case_ids": [
+    "synthetic-c02-cmj-forward-control-anchor",
+    "synthetic-c02-cmj-inverse-control-anchor",
+    "synthetic-c02-cmj-inverse-zero-excitation-anchor",
+    "synthetic-c02-cmj-longitudinal-control-anchor",
+    "synthetic-c02-longitudinal-control-anchor",
+    "synthetic-c02-longitudinal-method-switch-anchor",
+    "synthetic-c02-longitudinal-missing-error-anchor"
+  ],
+  "treatments": [
+    {
+      "label": "conventional",
+      "arm": "conventional"
+    },
+    {
+      "label": "direct",
+      "arm": "direct",
+      "target": "worked",
+      "budget": {
+        "max_generations": 1,
+        "max_tool_turns": 0,
+        "max_context_tokens": 4096,
+        "max_output_tokens": 1400,
+        "max_seconds": 285
+      }
+    },
+    {
+      "label": "assisted",
+      "arm": "autonomous",
+      "target": "worked",
+      "budget": {
+        "max_generations": 2,
+        "max_tool_turns": 1,
+        "max_context_tokens": 6000,
+        "max_output_tokens": 1650,
+        "max_seconds": 425
+      }
+    }
+  ],
+  "pairs": [
+    ["direct", "assisted"],
+    ["conventional", "direct"],
+    ["conventional", "assisted"]
+  ],
+  "max_generations": 21,
+  "max_seconds": 6000,
+  "session_seconds": 3000
+}
