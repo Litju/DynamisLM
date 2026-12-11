@@ -580,6 +580,7 @@ Keep the following artifacts together outside the Git worktrees.
 | --- | --- |
 | `experiment.json` | Exact source revision, fixture working-tree fingerprint when applicable, case inventory and independent references, frozen treatments and oracle plans, model and tokenizer identities, runtime profile, budgets, and scoring versions. Retain the printed SHA-256 separately. |
 | `ledger.sqlite3` | Sessions, one slot per case and treatment, pre-dispatch reservations, prompt and output bytes, token IDs, generation and tool receipts, verification receipts, and completed or interrupted slot status. |
+| `session-receipts/` | Write-once close receipts for observed session time. The ledger binds their exact hashes. |
 | `verified.json` | Logical ledger digest, manifest digest, receipt replay outcomes, and charged session, generation and token use. |
 | `scores.json` | C08 paired reports tied to the exact verification receipt. Replay independently regenerates both reports and checks the saved bytes. |
 

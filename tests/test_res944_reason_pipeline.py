@@ -46,7 +46,22 @@ def test_cli_backed_experiment_replay_and_plan_drift(
     assert json.loads(capsys.readouterr().out)["terminal"] == 4
     with pytest.raises(ValueError, match="incomplete"):
         finish(root, identity, stage="verify")
+    with closing(sqlite3.connect(root / "ledger.sqlite3")) as db:
+        timing = db.execute("SELECT charged,close_sha256 FROM sessions WHERE id=1").fetchone()
+        with db:
+            db.execute("UPDATE sessions SET charged=0 WHERE id=1")
+        with pytest.raises(ValueError, match="session close receipt"):
+            generate(root, identity, session_seconds=30)
+        # Emulate a crash after the close receipt but before the SQLite close transaction.
+        with db:
+            db.execute(
+                "UPDATE sessions SET disposition=NULL,charged=NULL,close_sha256=NULL WHERE id=1"
+            )
     assert main(_cli("generate", root, identity, "--session-seconds", "30")) == 0
+    with closing(sqlite3.connect(root / "ledger.sqlite3")) as db:
+        assert (
+            db.execute("SELECT charged,close_sha256 FROM sessions WHERE id=1").fetchone() == timing
+        )
     progress = json.loads(capsys.readouterr().out)
     assert progress["terminal"] == progress["planned"] == 20
     assert progress["generation_dispatches_charged"] == 20

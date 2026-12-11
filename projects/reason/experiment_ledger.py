@@ -8,10 +8,12 @@ import sqlite3
 import tempfile
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from dataclasses import dataclass
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
-from dynamislm.serialization import canonical_bytes, canonical_hash
+from dynamislm.serialization import canonical_bytes, canonical_hash, from_canonical_json
 from projects.reason.experiment_plan import ROOT, Plan, load_plan
 from projects.reason.supervision import _digest, _outside_repository
 
@@ -22,7 +24,9 @@ CREATE TABLE sessions (
     disposition TEXT CHECK (disposition IN ('closed','interrupted')),
     charged REAL CHECK (charged >= 0),
     engine_load REAL CHECK (engine_load >= 0),
+    close_sha256 TEXT,
     CHECK ((disposition IS NULL) = (charged IS NULL)),
+    CHECK ((disposition IS 'closed') = (close_sha256 IS NOT NULL)),
     CHECK (disposition != 'interrupted' OR charged = reserved)
 );
 CREATE TABLE attempts (
@@ -35,6 +39,14 @@ CREATE TABLE dispatches (
     request BLOB NOT NULL, completion BLOB, PRIMARY KEY(slot, turn)
 );
 """
+
+
+@dataclass(frozen=True, slots=True)
+class SessionClose:
+    manifest: str
+    session: int
+    elapsed_seconds: float
+    engine_load_seconds: float | None
 
 
 def publish(path: Path, raw: bytes) -> None:
@@ -70,6 +82,7 @@ def read_bytes(path: Path) -> bytes:
 def init(root: Path, plan: Plan) -> str:
     _outside_repository(root, ROOT)
     root.mkdir(mode=0o700)
+    (root / "session-receipts").mkdir(mode=0o700)
     raw = canonical_bytes(plan)
     manifest = _digest(raw)
     with closing(sqlite3.connect(root / "ledger.sqlite3")) as db, db:
@@ -109,15 +122,92 @@ def open_ledger(root: Path, expected: str) -> Iterator[tuple[Plan, sqlite3.Conne
                 is not None
             ):
                 raise ValueError("generation session reservation differs from the frozen manifest")
+            session_closes(root, db, expected)
             yield plan, db
     finally:
         os.close(fd)
 
 
-def reconcile(db: sqlite3.Connection) -> None:
+def session_closes(
+    root: Path, db: sqlite3.Connection, expected: str
+) -> dict[int, tuple[SessionClose, str]]:
+    directory = root / "session-receipts"
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError("expected immutable session close receipts")
+    rows = {
+        f"{row[0]:08}.json": row
+        for row in db.execute(
+            "SELECT id,disposition,charged,engine_load,close_sha256 FROM sessions"
+        )
+    }
+    receipts = {}
+    seen = set()
+    for path in sorted(directory.iterdir()):
+        if path.name.startswith(".pending-"):
+            continue
+        if path.name not in rows:
+            raise ValueError("session close receipt has no reserved session")
+        session, disposition, charged, load, digest = rows[path.name]
+        raw = read_bytes(path)
+        close = from_canonical_json(raw.decode(), SessionClose)
+        if (
+            canonical_bytes(close) != raw
+            or (close.manifest, close.session, close.engine_load_seconds)
+            != (expected, session, load)
+            or not isfinite(close.elapsed_seconds)
+            or close.elapsed_seconds < 0
+            or (load is not None and load > close.elapsed_seconds)
+            or disposition == "interrupted"
+            or (
+                disposition == "closed"
+                and (charged, digest) != (close.elapsed_seconds, _digest(raw))
+            )
+        ):
+            raise ValueError("session close receipt differs from durable accounting")
+        seen.add(path.name)
+        receipts[session] = (close, _digest(raw))
+    if any(
+        disposition == "closed" and name not in seen
+        for name, (_, disposition, _, _, _) in rows.items()
+    ):
+        raise ValueError("closed session lacks its immutable timing receipt")
+    return receipts
+
+
+def _settle_closed(db: sqlite3.Connection, close: SessionClose, digest: str) -> None:
+    db.execute(
+        "UPDATE attempts SET disposition='interrupted' WHERE session=? AND disposition IS NULL",
+        (close.session,),
+    )
+    db.execute(
+        "UPDATE sessions SET disposition='closed',charged=?,close_sha256=? WHERE id=?",
+        (close.elapsed_seconds, digest, close.session),
+    )
+
+
+def close_session(
+    root: Path, db: sqlite3.Connection, expected: str, session: int, elapsed: float
+) -> None:
+    load = db.execute("SELECT engine_load FROM sessions WHERE id=?", (session,)).fetchone()[0]
+    close = SessionClose(expected, session, elapsed, load)
+    raw = canonical_bytes(close)
+    publish(root / "session-receipts" / f"{session:08}.json", raw)
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        _settle_closed(db, close, _digest(raw))
+    except BaseException:
+        db.rollback()
+        raise
+    db.commit()
+
+
+def reconcile(db: sqlite3.Connection, closes: dict[int, tuple[SessionClose, str]]) -> None:
     """Keep interrupted slots and reservations as charged outcomes, never dispatch them twice."""
     db.execute("BEGIN IMMEDIATE")
     try:
+        for (key,) in db.execute("SELECT id FROM sessions WHERE disposition IS NULL").fetchall():
+            if key in closes:
+                _settle_closed(db, *closes[key])
         db.execute("UPDATE attempts SET disposition='interrupted' WHERE disposition IS NULL")
         db.execute(
             "UPDATE sessions SET disposition='interrupted', charged=reserved "

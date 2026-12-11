@@ -26,11 +26,13 @@ from projects.reason.evaluation import (
 )
 from projects.reason.experiment_fixture import ScriptedEngine, ScriptedTokenizer, responses
 from projects.reason.experiment_ledger import (
+    close_session,
     open_ledger,
     publish,
     read_bytes,
     reconcile,
     resource_use,
+    session_closes,
     snapshot,
 )
 from projects.reason.experiment_plan import PINNED, ROOT, SCRIPTED, Entry, Plan
@@ -166,6 +168,7 @@ def _read_attempts(
     db: Connection, plan: Plan, expected: str, slots: tuple[Slot, ...]
 ) -> dict[int, Attempt | None]:
     sessions = {}
+    used: dict[int, float] = {}
     for key, disposition, reserved, charged, load in db.execute(
         "SELECT id,disposition,reserved,charged,engine_load FROM sessions"
     ):
@@ -180,7 +183,8 @@ def _read_attempts(
             and (load is None or (isfinite(load) and 0 <= load <= charged))
         ):
             raise ValueError("generation session has invalid resource accounting")
-        sessions[key] = disposition
+        sessions[key] = (disposition, charged)
+        used[key] = 0.0
     records: dict[int, Attempt | None] = {}
     for slot_id, session, disposition, data in db.execute("SELECT * FROM attempts ORDER BY slot"):
         if not 0 <= slot_id < len(slots) or session not in sessions:
@@ -223,9 +227,10 @@ def _read_attempts(
             spent_context += prefix_tokens + item.receipt.charged_output_tokens
             spent_output += item.receipt.charged_output_tokens
         if disposition == "interrupted" and data is None:
+            used[session] += sum(item.receipt.seconds for item in completed)
             records[slot_id] = None
             continue
-        if disposition != "completed" or data is None or sessions[session] is None:
+        if disposition != "completed" or data is None:
             raise ValueError("experiment contains an unreconciled attempt")
         record = _decode(data, Attempt)
         if (record.manifest, record.slot, record.case_id, record.treatment) != (
@@ -245,9 +250,12 @@ def _read_attempts(
                 or tuple(item.evidence for item in completed) != result.generation_evidence
             ):
                 raise ValueError("completed inference differs from its generation ledger")
+            used[session] += result.elapsed_seconds
         elif record.inference is not None or record.control_output is None:
             raise ValueError("conventional or fixed control artifact has the wrong shape")
         records[slot_id] = record
+    if any(seconds > sessions[key][1] + 1e-6 for key, seconds in used.items()):
+        raise ValueError("recorded inference elapsed time exceeds charged session duration")
     if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
         raise ValueError("experiment ledger has dangling records")
     if resource_use(db)["generation_dispatches_charged"] > plan.max_generations:
@@ -303,14 +311,16 @@ def generate(
             raise ValueError("scripted generation accepts no real artifacts or approval reference")
         if any((root / name).exists() for name in ("verified.json", "scores.json")):
             raise ValueError("a verified experiment is closed to generation")
-        unclean = (
-            db.execute("SELECT id FROM sessions WHERE disposition IS NULL").fetchone() is not None
+        closes = session_closes(root, db, expected)
+        unclean = any(
+            key not in closes
+            for (key,) in db.execute("SELECT id FROM sessions WHERE disposition IS NULL")
         )
         if plan.backend == PINNED and unclean and not prior_runtime_stopped:
             raise ValueError(
                 "confirm the prior pinned runtime is stopped before hard-stop recovery"
             )
-        reconcile(db)
+        reconcile(db, closes)
         slots = _slots(plan)
         prior = _read_attempts(db, plan, expected, slots)
         pending = [index for index in range(len(slots)) if index not in prior][:limit]
@@ -325,6 +335,7 @@ def generate(
         needs_model = any(slots[index][1].treatment.arm in _RUNTIME_ARMS for index in pending)
         cursor = db.execute("INSERT INTO sessions(reserved) VALUES (?)", (session_seconds,))
         session = cursor.lastrowid
+        assert session is not None
         started = monotonic()
         try:
             context = assets.engine() if plan.backend == PINNED and needs_model else nullcontext()
@@ -390,21 +401,7 @@ def generate(
                         (canonical_bytes(record), index),
                     )
         finally:
-            db.execute("BEGIN IMMEDIATE")
-            try:
-                db.execute(
-                    "UPDATE attempts SET disposition='interrupted' "
-                    "WHERE session=? AND disposition IS NULL",
-                    (session,),
-                )
-                db.execute(
-                    "UPDATE sessions SET disposition='closed', charged=? WHERE id=?",
-                    (monotonic() - started, session),
-                )
-            except BaseException:
-                db.rollback()
-                raise
-            db.commit()
+            close_session(root, db, expected, session, monotonic() - started)
         return {
             "planned": len(slots),
             "terminal": db.execute("SELECT count(*) FROM attempts").fetchone()[0],
