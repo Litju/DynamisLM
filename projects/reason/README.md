@@ -622,6 +622,9 @@ test-local admission and initialization in the optional C07 CPU environment.
 
 ### RES-934 pilot handoff
 
+The C10 readiness record gives the
+[exact seven-case proposal and commands for owner authorization](../../docs/qualification/RES-945-REASON-V1-READINESS.md#exact-res-934-owner-proposal).
+
 The pilot requires C10 readiness and separate owner run approval. After those
 gates, use the pinned local Python, native Qwen snapshot, GGUF, and llama-server
 from C05. Run the accepted throughput smoke on its separate engineering inputs
