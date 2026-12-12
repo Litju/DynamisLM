@@ -34,6 +34,10 @@ with `RES-N: `. Same-mission review repairs stay on that PR. Park the previous
 mission in Linear before starting another; CI validates Git/PR consistency, while
 Linear scheduling authority must still be checked against the live issue.
 
+Routine merges use the standing owner authorization and the review, evidence,
+and exact-head CI requirements in [Hosted CI operations](docs/operations/HOSTED_CI.md).
+The policy specifies when independent human review is required.
+
 Complete the PR template with exact issue URL, mission, branch, merge-base SHA,
 current head SHA and authority-impact answers. Updating a commit requires updating
 `Current head` in the PR body; metadata edits rerun `ci`. Do not rewrite historical
