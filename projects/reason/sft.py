@@ -30,6 +30,7 @@ from projects.reason.supervision import _digest, _json, _outside_repository, _ta
 from projects.reason.supervision_structures import training_cases, verify_case
 
 SFT_VERSION = "reason-sft/1.0.0"
+CHECKPOINTED_SFT_VERSION = "reason-sft-checkpointed/1.0.0"
 REPOSITORY = Path(__file__).resolve().parents[2]
 
 
@@ -58,6 +59,11 @@ class SftConfig:
             or self.learning_rate <= 0
         ):
             raise ValueError("invalid Reason SFT configuration")
+
+
+@dataclass(frozen=True, slots=True)
+class CheckpointedSftConfig(SftConfig):
+    """Opt in to the shared non-reentrant checkpointing path."""
 
 
 DEFAULT_CONFIG = SftConfig()
@@ -167,7 +173,7 @@ def _spec(config: SftConfig) -> dict[str, Any]:
         },
         "optimizer": {"betas": (0.9, 0.999), "eps": 1e-8, "weight_decay": 0.01},
         "max_grad_norm": 1.0,
-        "gradient_checkpointing": False,
+        "gradient_checkpointing": isinstance(config, CheckpointedSftConfig),
         "loss_scaler_initial_scale": 128.0,
         "checkpoint_interval_steps": 1,
         "first_step_bound_seconds": 120.0,
@@ -193,7 +199,9 @@ def _fit(
     plan = lora.batches(data, spec)
     identity = {
         **identity,
-        "training_protocol": SFT_VERSION,
+        "training_protocol": CHECKPOINTED_SFT_VERSION
+        if spec["gradient_checkpointing"]
+        else SFT_VERSION,
         "training_tokens": canonical_hash(tuple((row.id, row.ids, row.start) for row in data)),
         "training_config": canonical_hash(config),
         "cpu_threads": str(torch.get_num_threads()),
