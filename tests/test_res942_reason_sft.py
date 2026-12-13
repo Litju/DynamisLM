@@ -17,6 +17,7 @@ from projects.reason import sft
 from projects.reason.gguf_profile import PRIMARY_PROFILE
 from projects.reason.local_profile import Profile, aligned_target, encode_prompt
 from projects.reason.supervision import build
+from projects.reason.supervision_structures import training_cases
 
 
 class TinyTokenizer:
@@ -127,12 +128,10 @@ def test_linked_train_shard_is_refused_without_following_target(
 
     monkeypatch.setattr(sft, "authorize_training_bytes", forbidden)
     with pytest.raises(ValueError, match="exact regular C04"):
-        sft._admit_rows(tmp_path, arm, b"{}", "train")
+        sft._admit_rows(tmp_path, arm, None, "train")
 
 
-def test_shard_tampering_cannot_survive_mechanical_c04_replay(
-    tmp_path: Path, monkeypatch: Any
-) -> None:
+def test_shard_tampering_cannot_survive_mechanical_c04_replay(tmp_path: Path) -> None:
     arm = sft.SupervisionArm.WORKED
     raw = sft._shard_bytes(sft._reviewed_rows()[arm])
     forged = raw.replace(b'"steps":', b'"tools":', 1)
@@ -141,10 +140,28 @@ def test_shard_tampering_cannot_survive_mechanical_c04_replay(
     train.mkdir()
     shard = train / f"{arm}.jsonl"
     shard.write_bytes(forged)
-    # Simulate byte release only in this local validator test. The model loader is untouched.
-    monkeypatch.setattr(sft, "authorize_training_bytes", lambda request, content, grant: content)
     with pytest.raises(ValueError, match="differ from the verified arm"):
-        sft._admit_rows(tmp_path, arm, b"{}", "train")
+        sft._admit_rows(tmp_path, arm, None, "train")
+
+
+@pytest.mark.parametrize("arm", tuple(sft.SupervisionArm))
+def test_internal_train_rebuild_requires_split_isolation(
+    tmp_path: Path, monkeypatch: Any, arm: sft.SupervisionArm
+) -> None:
+    expected = sft._reviewed_rows()[arm]
+    train = tmp_path / "train"
+    train.mkdir()
+    (train / f"{arm}.jsonl").write_bytes(sft._shard_bytes(expected))
+    monkeypatch.setattr(
+        sft, "authorize_training_bytes", lambda *_: pytest.fail("internal TRAIN used a grant")
+    )
+    assert sft._admit_rows(tmp_path, arm, None, "train")[0] == expected
+    for split in ("development", "qualification"):
+        with pytest.raises(ValueError, match="C04 train"):
+            sft._admit_rows(tmp_path, arm, None, split)
+    monkeypatch.setattr(sft, "development_cases", training_cases)
+    with pytest.raises(ValueError, match="duplicate visible problem"):
+        sft._admit_rows(tmp_path, arm, None, "train")
 
 
 def test_train_serve_prefix_target_eos_and_tool_isolation(

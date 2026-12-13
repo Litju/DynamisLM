@@ -3,6 +3,19 @@
 This boundary prepares data loading; it does not authorize training runs. PSE V1
 remains SCIENTIFIC_NO_GO. The four RES-63 empirical audit decisions are unchanged.
 
+## Internally generated Reason development examples
+
+The owner authorizes development use of the original synthetic C04 TRAIN pair.
+C07 admits that pair through its grantless path by reconstructing every row
+from the reviewed local generators, verifying the worked solutions, checking
+public train/development isolation, and requiring exact TRAIN bytes. There is
+no caller-selected source or trust registry on this path. The production
+RES-416 API and explicit grant path retain their checks, including rejection
+of test credentials. External, third-party, empirical and protected material
+retain their applicable admission requirements. Qualification inputs remain
+outside C07's accepted split. Owner authorization still defines the scope of
+each development run.
+
 ## Trust installation
 
 `registries/training_authority.json` is read from the exact Git HEAD, never from
@@ -67,7 +80,7 @@ Stdout is the manifest; invalid authority configuration fails the whole command.
 Per-source failures use bounded Code values. The existing
 `scripts/res416_training_use.py` continues to emit the four-source RES-63 audit.
 
-Loaders must call `authorize_training_bytes(request, content, grant)` immediately
+Grant-gated loaders must call `authorize_training_bytes(request, content, grant)` immediately
 before consuming bytes. It reads the current system UTC clock itself and rechecks
 exact committed trust against the provisioned commitment, content and grant.
 It accepts no repository or timestamp argument and rejects synthetic material.

@@ -47,14 +47,14 @@ def _parser() -> argparse.ArgumentParser:
                 "--authorization", help="owner approval reference frozen in the plan"
             )
 
-    training = commands.add_parser("train", help="run the existing rights-gated C07 trainer")
+    training = commands.add_parser("train", help="run C07 on the exact internal C04 TRAIN shard")
     training.add_argument("--native", type=Path, required=True)
     training.add_argument("--bundle", type=Path, required=True)
     training.add_argument("--output", type=Path, required=True)
     training.add_argument(
         "--arm", type=sft.SupervisionArm, choices=list(sft.SupervisionArm), required=True
     )
-    training.add_argument("--grant", type=Path, required=True)
+    training.add_argument("--grant", type=Path, help="apply the live RES-416 grant path")
     training.add_argument("--resume", type=Path)
     training.add_argument("--resume-sha256")
     training.add_argument("--stop-at", type=int)
@@ -92,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.bundle,
                 args.output,
                 arm=args.arm,
-                grant=read_bytes(args.grant),
+                grant=read_bytes(args.grant) if args.grant is not None else None,
                 resume=resume,
                 stop_at=args.stop_at,
             )
