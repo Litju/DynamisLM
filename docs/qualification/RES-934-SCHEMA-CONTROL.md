@@ -1,0 +1,11 @@
+# Fixed suffix for the prospective RES-934 direct control
+
+Append the UTF-8 bytes inside the block, including its final LF. The separator from the original direct prompt is one LF.
+
+```text
+Return exactly one JSON object. Use valid JSON literals and numbers. Do not use Markdown, code fences, arithmetic in JSON literals, or text outside the object.
+Top-level keys are exactly answer, steps, endpoint_bindings, claim_bindings. The answer object has exactly endpoints and claims. Use every requested endpoint ID as a key in both answer.endpoints and endpoint_bindings. Each endpoint_bindings value is a step ID, and answer.endpoints repeats that step's result object exactly.
+Each steps item has exactly __type__, id, kind, result, input_ids, dependencies, assumption_ids, evidence_ids, expression, operation. Set __type__ to projects.reason.contracts.Step. Use the contract's step kinds derivation, equivalence, computation or interpretation. The four ID-list fields are JSON arrays of strings. Use visible IDs and your prior step IDs as appropriate. Set an unused expression or operation to null. Use the existing typed JSON objects for results and expressions.
+A result is one of projects.reason.contracts.Quantity with fields __type__, magnitude, unit; projects.reason.contracts.Finding with fields __type__, statement; or projects.reason.contracts.Relation with fields __type__, comparison, left, right. Copy the supplied typed unit object when using that unit. An expression node has __type__ projects.reason.contracts.Expression and fields operator and operands. An operand is an input or step ID string or another expression node.
+For every requested claim include exactly one object in answer.claims with id, level, statement and refusal. Use the claim's supported level enum or null and the supported statement or null. A refusal is null or an object with exactly status, class, reasons, missing and safe. Reasons, missing and safe are JSON arrays of strings. The top-level claim_bindings object maps each requested claim ID to its supporting step IDs. Use an empty claims array and empty claim_bindings object when there are no requested claims. Keep the claim scope supported by the supplied evidence.
+```

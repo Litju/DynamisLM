@@ -36,9 +36,27 @@ removed. Only new commit subjects are constrained; historical signed/provenance
 ancestors are preserved. Authenticated Dependabot Actions updates receive only
 the path/subject exception documented in CONTRIBUTING; they still run full QA.
 
-There are no self-hosted runners, secrets, uploads, services, deployment steps
-or required external AI-review checks. External review is advisory; independent
-human approval and required scientific/adversarial review remain merge evidence.
+The existing hosted workflow supplies deterministic evidence. Every routine
+implementation, internal research tooling change, and bounded development report
+requires independent adversarial agent review, applicable scientific verification,
+reproducible evidence, and passing exact-head hosted CI. Record the reviewed head,
+findings and dispositions, and relevant checks and evidence digests in the PR.
+The reviewer must be separate from the authoring agent. Agent review is advisory
+and the recorded verification supplies deterministic evidence. Recheck findings
+against the actual head and resolve or explicitly disposition any remaining
+findings before merging.
+
+Independent human review is reserved for material scientific-authority changes,
+changes to acceptance thresholds, protected-data custody, independent
+qualification, and release decisions. Treat mixed-scope PRs under the stricter applicable
+review requirement. Receipt verification, artifact admission, rights,
+custody and separate compute and training authorization remain independent gates.
+
+The owner granted standing authorization for routine merges meeting these
+requirements and approved PR #94 as the first governed merge. A new head
+requires refreshed review and CI. Verify the latest base and the reviewed PR
+head before merging. Record the merge decision and reconcile the active Linear
+issue after confirming the merge.
 
 The sole historical mission exception is PR #46 in `Litju/DynamisLM`, on
 `julitocrztuga/res-541-a0-wslcolab-gpu-scientific-reasoning-alpha-development-only`.
@@ -73,41 +91,27 @@ to 1 MiB; notebooks, binary artifacts, datasets, weights, caches, private keys,
 known token forms, symlinks and submodules are rejected. Arbitrary text cannot be
 certified non-sensitive mechanically; review and data-use authority still apply.
 
-## Live main ruleset audit and required administration
+## Main ruleset and read-back
 
-API read-back on 2026-10-29 verified active repository ruleset **22691929**,
-`DynamisLM Main Authority`, targeting `~DEFAULT_BRANCH` with no exclusions.
-The effective main rules endpoint agrees. Classic branch protection returns
-404; protection is supplied by the ruleset, not a classic protection rule.
+Repository ruleset **22691929**, DynamisLM Main Authority, is active on the
+default branch with no exclusions or bypass actors. Its required settings
+under the approved solo-maintainer policy are below.
 
-| Setting | API-observed value | Required disposition |
-| --- | --- | --- |
-| Pull request required | Yes | Retain |
-| Approving reviews | 0 | Set at least 1 independent approval |
-| Dismiss stale approvals on push | false | Enable |
-| Last-push approval by another reviewer | false | Enable; provision another eligible reviewer |
-| Resolve review conversations | false | Enable |
-| Required check | `ci`, strict/up-to-date; integration unbound | Bind `integration_id: 15368` (GitHub Actions) |
-| Force pushes | Blocked (`non_fast_forward`) | Retain |
-| Branch deletion | Blocked (`deletion`) | Retain |
-| Bypass actors | Empty; current user `never` | Retain; no admin force/deletion bypass |
-| Allowed merge methods | merge, squash, rebase | Prefer merge commits when provenance binds commit identities |
-| Code-owner review | false | Optional; not a substitute for independent approval |
+| Setting | Required value |
+| --- | --- |
+| Pull request required | Yes |
+| Repository-wide approving review count | 0 |
+| Last-push approval by another reviewer | Off |
+| Resolve review conversations | On |
+| Required check | Strict, up-to-date `ci` from GitHub Actions, integration ID `15368` |
+| Force pushes | Blocked |
+| Branch deletion | Blocked |
+| Bypass actors | Empty |
 
-**Administrative changes above are specified, not applied.** Do not declare GO
-for merge until an administrator enables the missing review requirements,
-confirms an eligible independent reviewer exists, and API read-back verifies
-all required values. Do not rewrite historical commits to introduce signatures
-or new naming. A successful CI run is necessary but insufficient for merge.
-
-A separate active **branch** ruleset should target `refs/heads/work/res-*` with
-only `non_fast_forward` and an empty bypass list. Do **not** add a `deletion`
-rule to mission branches: ordinary deletion after merge must remain possible.
-Do not copy the main-branch PR/check restrictions onto working branches; routine
-fast-forward development pushes must remain possible. This pattern does not cover
-the legacy PR #46 branch, which stays unchanged. No such mission-branch ruleset
-was present in the API listing; this proposal is administrator work, not applied
-configuration. Validate it in a disposable branch before relying on enforcement.
+Read back the live settings before merge. For the required `ci` run, verify
+the reviewed PR head, the expected GitHub Actions producer, and successful
+mission and QA jobs. Preserve the tested tree and recorded review in the merge
+decision. Prefer merge commits when provenance binds commit identities.
 
 ```bash
 gh api repos/Litju/DynamisLM/rulesets/22691929
