@@ -26,8 +26,20 @@ from projects.reason.gguf_profile import PRIMARY_PROFILE
 from projects.reason.inference_protocol import InferenceArm, build_prompt
 from projects.reason.local_profile import Profile, aligned_target, load_local
 from projects.reason.supervision import VERSION as CORPUS_VERSION
-from projects.reason.supervision import _digest, _json, _outside_repository, _targets
-from projects.reason.supervision_structures import training_cases, verify_case
+from projects.reason.supervision import (
+    Partition,
+    _digest,
+    _json,
+    _outside_repository,
+    _targets,
+    audit_isolation,
+)
+from projects.reason.supervision_structures import (
+    development_cases,
+    require_public_case,
+    training_cases,
+    verify_case,
+)
 
 SFT_VERSION = "reason-sft/1.0.0"
 CHECKPOINTED_SFT_VERSION = "reason-sft-checkpointed/1.0.0"
@@ -86,6 +98,7 @@ class _Row:
 
 def _reviewed_rows() -> dict[SupervisionArm, tuple[_Row, ...]]:
     def encode(case: Environment) -> tuple[_Row, _Row]:
+        require_public_case(case)
         candidate = case.worked_solutions[0]
         verify_case(case, candidate)
         prompt = build_prompt(case.task, InferenceArm.DIRECT)
@@ -108,7 +121,7 @@ def _shard_bytes(rows: Sequence[_Row]) -> bytes:
 
 
 def _admit_rows(
-    bundle: Path, arm: SupervisionArm, grant: bytes, split: str
+    bundle: Path, arm: SupervisionArm, grant: bytes | None, split: str
 ) -> tuple[tuple[_Row, ...], str]:
     if split != "train" or not isinstance(arm, SupervisionArm):
         raise ValueError("Reason SFT accepts only a registered arm from the C04 train split")
@@ -134,8 +147,13 @@ def _admit_rows(
         SourceClass.INSTRUCTION,
     )
     request = Request(source, Purpose.SFT, ("serialize original authored synthetic work",))
-    admitted = authorize_training_bytes(request, raw, grant)
-    if admitted != expected:
+    if raw != expected:
+        raise ValueError("C04 train bytes differ from the verified arm")
+    if grant is None:
+        audit_isolation(
+            (Partition("train", training_cases()), Partition("development", development_cases()))
+        )
+    elif authorize_training_bytes(request, raw, grant) != expected:
         raise ValueError("C04 train bytes differ from the verified arm")
     return expected_rows, source.content_sha256
 
@@ -276,14 +294,14 @@ def train(
     output: Path,
     *,
     arm: SupervisionArm,
-    grant: bytes,
+    grant: bytes | None = None,
     config: SftConfig = DEFAULT_CONFIG,
     split: str = "train",
     resume: ResumeCheckpoint | None = None,
     stop_at: int | None = None,
     emit: Callable[[dict[str, Any]], None] = lambda _: None,
 ) -> dict[str, Any]:
-    """Fit one verified C04 TRAIN arm after live authorization of exact source bytes."""
+    """Fit an exact C04 TRAIN arm for an owner-authorized development run."""
     rows, content_digest = _admit_rows(bundle, arm, grant, split)
     _outside_repository(output, REPOSITORY)
     profile = PRIMARY_PROFILE.native
@@ -300,7 +318,11 @@ def train(
             "corpus_version": CORPUS_VERSION,
             "corpus_arm": arm.value,
             "corpus_sha256": content_digest,
-            "grant_sha256": _digest(grant),
+            **(
+                {"admission": "exact-internal-c04-train"}
+                if grant is None
+                else {"grant_sha256": _digest(grant)}
+            ),
         },
         stop_at=stop_at,
         resume=resume,

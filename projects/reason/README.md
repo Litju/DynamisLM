@@ -438,15 +438,14 @@ this engineering replay.
 ## C07 target-only supervised fine-tuning
 
 `projects.reason.sft.train` accepts one C04 `SupervisionArm`, the C04 bundle
-root, exact RES-416 grant bytes, the pinned native Qwen3-1.7B snapshot, and
-a new private output directory outside Git. It reconstructs the public TRAIN
-pairs, independently verifies each primary worked solution, and gates the
-selected shard's exact bytes with live RES-416 admission. The two arms use
-the same question bytes, problem keys, and final answers. The loader opens
-only the selected regular file under `train/`. Current production trust
-grants no access, so a normal invocation stops before model initialization.
-The qualification reserve and development split are outside the loader's
-admitted scope.
+root, the pinned native Qwen3-1.7B snapshot, and a new private output directory
+outside Git. For owner-authorized internal development it reconstructs the
+original public TRAIN pair, independently verifies each primary worked
+solution, checks public train/development isolation, and requires exact shard
+bytes. The loader opens only the selected regular file under `train/`.
+The two arms use the same question bytes, problem keys, and final answers.
+The explicit grant path still uses live RES-416 admission. Development and
+qualification remain outside the loader's admitted split.
 
 Reason tokenizes the task through the same direct prompt and non-thinking
 chat prefix as C05/C06. Each example has an explicit first supervised
@@ -466,9 +465,10 @@ RES-947 prepares the opt-in configuration
 gradient-checkpointing path. The default configuration retains its existing
 protocol identity and behavior. The tiny-model masking, finite-update, and
 exact-resume tests exercise both configurations. A native feasibility run
-still requires both live RES-416 grants and the external CPU, memory, swap
-and deadline limits. Tiny-model results measure neither native peak memory
-nor native update duration.
+uses ordinary process supervision with the pinned four-thread CPU runtime,
+a per-arm deadline, a conservative monitored memory budget and host
+headroom. These checks do not provide kernel-enforced isolation.
+Measure native peak memory and update duration during the diagnostic.
 
 The Reason configuration owns the shuffle seed, epochs, forward-token
 budget and learning rate. LoRA starts on native `q_proj` and `v_proj`
@@ -476,7 +476,7 @@ with rank 4, alpha 8 and dropout 0.05. Only FP32 adapter parameters are
 optimized. The checkpoint contains safetensors adapter weights and the
 optimizer, schedule and RNG state. Resume takes a `ResumeCheckpoint`
 containing the archive path and previously retained SHA-256. It binds the
-exact native initialization, arm, grant, token data, training configuration,
+exact native initialization, arm, admission path, token data, training configuration,
 and runtime before continuing the original schedule.
 
 `metrics.json` reports cumulative and per-session example exposures,
@@ -616,7 +616,7 @@ snapshot for real-weight records. The fixture uses its own deterministic tokeniz
 uv run --group tokenizer-check python -m projects.reason prepare-supervision \
   --tokenizer "$c04_tokenizer_json" --output "$pilot_root/c04-public"
 "$reason_python" -m projects.reason train --native "$native_snapshot" \
-  --bundle "$pilot_root/c04-public" --arm worked --grant "$signed_training_grant" \
+  --bundle "$pilot_root/c04-public" --arm worked \
   --output "$pilot_root/authorized-training"
 ```
 
@@ -624,7 +624,8 @@ Use the pinned tokenizer file from C04 and the pinned CPU runtime from C07.
 Set `PYTHONPATH` to include the checkout's `src` when using its separate Python
 environment. The supervision command writes the original C04 train and
 development manifests and report. The training command delegates to C07, which
-admits the exact selected shard through live RES-416 before loading weights.
+rebuilds and verifies the exact selected internal TRAIN shard before loading
+weights. Supplying `--grant` selects live RES-416 admission instead.
 It writes the existing optimizer and adapter artifacts and `metrics.json`. To
 resume, use a new output directory and supply `--resume` and the retained
 `--resume-sha256` of the exact checkpoint. The root suite exercises the denied

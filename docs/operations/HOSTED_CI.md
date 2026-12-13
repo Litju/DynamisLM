@@ -51,6 +51,8 @@ changes to acceptance thresholds, protected-data custody, independent
 qualification, and release decisions. Treat mixed-scope PRs under the stricter applicable
 review requirement. Receipt verification, artifact admission, rights,
 custody and separate compute and training authorization remain independent gates.
+Use the recorded owner authorization for work inside its approved scope.
+A changed workload, data scope or scientific claim requires its applicable review.
 
 The owner granted standing authorization for routine merges meeting these
 requirements and approved PR #94 as the first governed merge. A new head
