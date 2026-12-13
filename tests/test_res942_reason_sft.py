@@ -194,11 +194,13 @@ def test_shared_batch_order_is_deterministic_and_budgets_full_inputs(
 
 
 @pytest.mark.parametrize("arm", tuple(sft.SupervisionArm))
+@pytest.mark.parametrize("config_type", [sft.SftConfig, sft.CheckpointedSftConfig])
 def test_tiny_qwen_optimizer_masking_and_exact_resume(
     tmp_path: Path,
     monkeypatch: Any,
     tokenizer_profile: tuple[TinyTokenizer, Profile],
     arm: sft.SupervisionArm,
+    config_type: type[sft.SftConfig],
 ) -> None:
     torch = pytest.importorskip("torch")
     transformers = pytest.importorskip("transformers")
@@ -210,7 +212,7 @@ def test_tiny_qwen_optimizer_masking_and_exact_resume(
     tokenizer, profile = tokenizer_profile
     rows = sft._reviewed_rows()[arm][:3]
     data = sft._collate(tokenizer, profile, rows)
-    config = sft.SftConfig(epochs=1, batch_tokens=max(len(item.ids) - 1 for item in data), seed=42)
+    config = config_type(epochs=1, batch_tokens=max(len(item.ids) - 1 for item in data), seed=42)
     tiny = transformers.Qwen3ForCausalLM(
         transformers.Qwen3Config(
             vocab_size=len(tokenizer.vocab) + 2,
@@ -299,6 +301,7 @@ def test_tiny_qwen_optimizer_masking_and_exact_resume(
     assert all(math.isfinite(event["loss_per_target_token"]) for event in events)
 
     for model in attached:
+        assert model.is_gradient_checkpointing == (config_type is sft.CheckpointedSftConfig)
         for name, parameter in model.get_base_model().named_parameters():
             if parameter.requires_grad:
                 assert "lora_" in name and torch.isfinite(parameter).all()
@@ -308,6 +311,12 @@ def test_tiny_qwen_optimizer_masking_and_exact_resume(
                 assert torch.equal(parameter, foundations[name.replace(".base_layer.", ".")])
     for name in ("whole", "resume"):
         shared.unpack(tmp_path / name / "checkpoint.tar", tmp_path / f"{name}-state")
+    metadata = json.loads((tmp_path / "whole-state" / "metadata.json").read_bytes())
+    assert metadata["identity"]["training_protocol"] == (
+        sft.CHECKPOINTED_SFT_VERSION
+        if config_type is sft.CheckpointedSftConfig
+        else sft.SFT_VERSION
+    )
     assert digest(tmp_path / "whole-state" / "adapter_model.safetensors") == digest(
         tmp_path / "resume-state" / "adapter_model.safetensors"
     )

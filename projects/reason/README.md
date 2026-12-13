@@ -459,6 +459,17 @@ The optimizer normalizes the accumulated loss by supervised tokens in
 each deterministic token-budget batch. The frozen Action source and
 training contract stay unchanged.
 
+RES-947 prepares the opt-in configuration
+`CheckpointedSftConfig(batch_tokens=2253, seed=943)` through the existing Python
+`train` API with `stop_at=1` for each matched arm. It records the distinct
+`reason-sft-checkpointed/1.0.0` protocol and uses the shared non-reentrant
+gradient-checkpointing path. The default configuration retains its existing
+protocol identity and behavior. The tiny-model masking, finite-update, and
+exact-resume tests exercise both configurations. A native feasibility run
+still requires both live RES-416 grants and the external CPU, memory, swap
+and deadline limits. Tiny-model results measure neither native peak memory
+nor native update duration.
+
 The Reason configuration owns the shuffle seed, epochs, forward-token
 budget and learning rate. LoRA starts on native `q_proj` and `v_proj`
 with rank 4, alpha 8 and dropout 0.05. Only FP32 adapter parameters are
