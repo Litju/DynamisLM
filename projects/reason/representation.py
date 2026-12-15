@@ -19,8 +19,9 @@ scientific decision is then checked by the unchanged C06 parser and C03 verifier
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import wraps
 from typing import Any
 
 from dynamislm.measurement.identity import UnitReference
@@ -80,6 +81,19 @@ if len(_UNIT_BY_KEY) != len(_DIMENSIONS):
 _OPERATORS = {item.value: item for item in Operator}
 _COMPARISONS = {item.value: item for item in Comparison}
 _KINDS = {item.value: item for item in StepKind}
+
+
+def _fail_closed[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+    """Callers treat ValueError as rejection; no adversarial input may escape as another type."""
+
+    @wraps(function)
+    def guarded(*args: P.args, **kwargs: P.kwargs) -> R:
+        try:
+            return function(*args, **kwargs)
+        except (TypeError, KeyError, IndexError, AttributeError, RecursionError) as exc:
+            raise ValueError("malformed representation") from exc
+
+    return guarded
 
 
 def dumps_ordered(value: object) -> str:
@@ -154,6 +168,7 @@ def steps_first_targets(solution: WorkedSolution) -> tuple[str, str]:
     return dumps_ordered(ordered_answer), dumps_ordered(ordered)
 
 
+@_fail_closed
 def parse_steps_first(task: ReasonTask, raw: str) -> WorkedSolution:
     """Require steps-first emission order, then defer to the accepted C06 decoder."""
     value = _exact_keys(_load(raw), _WORKED_ORDER, "steps-first worked target")
@@ -169,9 +184,15 @@ def parse_steps_first(task: ReasonTask, raw: str) -> WorkedSolution:
     return solution
 
 
+@_fail_closed
 def parse_steps_first_answer(raw: str) -> str:
-    """Check answer-only steps-first order and return the equivalent C04 answer text."""
+    """Check top-level order and collection types, then return the equivalent C04 text.
+
+    Endpoint and claim content is judged downstream by the unchanged C08 scorer.
+    """
     value = _exact_keys(_load(raw), _ANSWER_ORDER, "steps-first answer")
+    if not isinstance(value["endpoints"], dict) or not isinstance(value["claims"], list):
+        raise ValueError("steps-first answer requires an endpoint object and a claim list")
     return _json(dict(value)).decode()
 
 
@@ -199,16 +220,17 @@ def _result(result: StepResult) -> object:
     return result.statement
 
 
-def _compact_claims(answer: Record, solution: WorkedSolution) -> list[Record]:
+def _compact_claims(answer: Record, solution: WorkedSolution, *, support: bool) -> list[Record]:
     claims: list[Record] = []
-    support = {item.id: list(item.support_ids) for item in solution.claims}
+    bindings = {item.id: list(item.support_ids) for item in solution.claims}
     for item in answer["claims"]:
         claim: Record = {"id": item["id"]}
         for key in ("level", "statement"):
             if item[key] is not None:
                 claim[key] = item[key]
-        if support[item["id"]]:
-            claim["support"] = support[item["id"]]
+        # Support binds derivation steps, so it exists only in worked targets.
+        if support and bindings[item["id"]]:
+            claim["support"] = bindings[item["id"]]
         if item["refusal"] is not None:
             claim["refusal"] = {key: item["refusal"][key] for key in _REFUSAL_FIELDS}
         claims.append(claim)
@@ -232,10 +254,10 @@ def compact_targets(solution: WorkedSolution) -> tuple[str, str]:
         item["result"] = _result(step.result)
         steps.append(item)
     by_id = {step.id: step for step in solution.steps}
-    claims = _compact_claims(answer, solution)
+    claims = _compact_claims(answer, solution, support=True)
     compact_answer = {
         "endpoints": {item.id: _result(by_id[item.step_id].result) for item in solution.endpoints},
-        "claims": claims,
+        "claims": _compact_claims(answer, solution, support=False),
     }
     worked = {
         "steps": steps,
@@ -265,7 +287,9 @@ def _decode_term(value: object, depth: int = 0) -> Expression | str:
         if not value:
             raise ValueError("empty compact reference")
         return value
-    if not isinstance(value, list) or not value or value[0] not in _OPERATORS:
+    if not isinstance(value, list) or not value or type(value[0]) is not str:
+        raise ValueError("compact expression must be a reference or [operator, operands...]")
+    if value[0] not in _OPERATORS:
         raise ValueError("compact expression must be a reference or [operator, operands...]")
     operator = _OPERATORS[value[0]]
     return Expression(operator, tuple(_decode_term(item, depth + 1) for item in value[1:]))
@@ -284,7 +308,12 @@ def _decode_quantity(value: object) -> Quantity:
 
 
 def _decode_relation(value: object) -> Relation:
-    if not isinstance(value, list) or len(value) != 3 or value[0] not in _COMPARISONS:
+    if (
+        not isinstance(value, list)
+        or len(value) != 3
+        or type(value[0]) is not str
+        or value[0] not in _COMPARISONS
+    ):
         raise ValueError("compact relation must be [comparison, left, right]")
     return Relation(_COMPARISONS[value[0]], _decode_term(value[1]), _decode_term(value[2]))
 
@@ -315,31 +344,37 @@ def _decode_endpoint_value(value: object) -> StepResult:
 
 def _decode_step(value: object) -> Step:
     item = _ordered_keys(value, _COMPACT_STEP, {"id", "kind", "result"}, "compact step")
-    if type(item["id"]) is not str or item["kind"] not in _KINDS:
+    if type(item["id"]) is not str or type(item["kind"]) is not str or item["kind"] not in _KINDS:
         raise ValueError("compact step requires a text ID and a registered kind")
     kind = _KINDS[item["kind"]]
     lists = {
-        field: _strings(item[short], short)
+        field: _strings(item[short], short) if short in item else ()
         for short, field in _LIST_FIELDS.items()
-        if short in item
     }
     expression = _decode_term(item["expr"]) if "expr" in item else None
     return Step(
         item["id"],
         kind,
         _decode_result(kind, item["result"]),
+        input_ids=lists["input_ids"],
+        dependencies=lists["dependencies"],
+        assumption_ids=lists["assumption_ids"],
+        evidence_ids=lists["evidence_ids"],
         expression=expression,
-        **lists,
     )
 
 
-def _decode_claims(value: object) -> tuple[list[Record], dict[str, list[str]]]:
+def _decode_claims(value: object, *, support: bool) -> tuple[list[Record], dict[str, list[str]]]:
     if not isinstance(value, list):
         raise ValueError("compact claims must be a list")
     claims: list[Record] = []
     bindings: dict[str, list[str]] = {}
     for raw in value:
         item = _ordered_keys(raw, _COMPACT_CLAIM, {"id"}, "compact claim")
+        if any(field is None for field in item.values()):
+            raise ValueError("compact claims omit absent fields instead of writing null")
+        if "support" in item and not support:
+            raise ValueError("answer-only compact claims carry no derivation support")
         claim_id = item["id"]
         if type(claim_id) is not str or claim_id in bindings:
             raise ValueError("compact claims require distinct text IDs")
@@ -376,7 +411,7 @@ def _expand(raw: str) -> Record:
         if type(step_id) is not str or step_id not in by_id:
             raise ValueError("compact endpoint must bind an emitted step")
         endpoints[endpoint] = step_id
-    claims, claim_bindings = _decode_claims(value["claims"])
+    claims, claim_bindings = _decode_claims(value["claims"], support=True)
     return {
         "answer": {
             "endpoints": {
@@ -390,6 +425,7 @@ def _expand(raw: str) -> Record:
     }
 
 
+@_fail_closed
 def expand_compact(raw: str) -> str:
     """Expand compact worked text into the exact C04 worked-target text.
 
@@ -399,12 +435,13 @@ def expand_compact(raw: str) -> str:
     return _json(_expand(raw)).decode()
 
 
+@_fail_closed
 def expand_compact_answer(raw: str) -> str:
     """Expand compact answer-only text into the exact C04 answer-only text."""
     value = _exact_keys(_load(raw), _COMPACT_ANSWER, "compact answer")
     if not isinstance(value["endpoints"], dict):
         raise ValueError("compact answer endpoints must be an object")
-    claims, _ = _decode_claims(value["claims"])
+    claims, _ = _decode_claims(value["claims"], support=False)
     endpoints = {
         name: canonical_data(_decode_endpoint_value(item))
         for name, item in value["endpoints"].items()
@@ -412,6 +449,7 @@ def expand_compact_answer(raw: str) -> str:
     return _json({"endpoints": endpoints, "claims": claims}).decode()
 
 
+@_fail_closed
 def parse_compact(task: ReasonTask, raw: str) -> WorkedSolution:
     """Expand compact text and decode it with the accepted C06 worked-target decoder."""
     # The accepted decoder is key-order insensitive but binds endpoints in emitted order. The

@@ -733,3 +733,18 @@ Reason tests are collected under root `tests/` and assigned once by the existing
 hosted partition. Root Ruff and mypy cover the entry points, ledger, and replay
 modules. Run the optional tiny training fixture with the C07 CPU environment
 using `python -m pytest -q tests/test_res944_reason_pipeline.py -k tiny_random_cpu_fixture`.
+
+## RES-947 opt-in supervision representations
+
+C04 sorts JSON keys, so a worked target emits its answer (claims first) before
+its derivation. `representation.py` adds two separately versioned opt-in
+representations for exploratory development. `reason-steps-first/1.0.0`
+reorders the exact C04 objects so steps precede the answer and endpoints
+precede claims. `reason-compact/1.0.0` removes type tags, nulls, unit-identity
+boilerplate and the duplicated answer. Compact text expands syntactically to
+the exact C04 bytes, using model-supplied values only. The unchanged C06
+decoder and C03 verifier then check it. C04 bytes, hashes, exports, admission,
+C07 training and the verifier are unchanged; nothing selects the new formats
+for training. Measurements and the proposed next experiment are in
+[the RES-947 record](../../docs/research/RES-947-SUPERVISION-REPRESENTATION-AND-NEXT-EXPERIMENT.md).
+Run `uv run pytest -q tests/test_res947_reason_representation.py`.

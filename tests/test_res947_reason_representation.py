@@ -138,6 +138,7 @@ def test_compact_expands_to_exact_c04_bytes_and_verifies() -> None:
         # The C04 text itself sorts endpoint bindings, so its decoded identity can differ only in
         # endpoint order; steps, claims and endpoint content are identical.
         c04 = parse_response(case.task, InferenceArm.DIRECT, _json(worked).decode())
+        assert isinstance(c04, WorkedSolution)
         assert c04.steps == parsed.steps and c04.claims == parsed.claims
         assert sorted(c04.endpoints, key=str) == sorted(parsed.endpoints, key=str)
         assert len(worked_text) < len(_json(worked))
@@ -192,7 +193,8 @@ def test_compact_never_fills_missing_reasoning_or_answers() -> None:
         ("law", lambda v: v["steps"][0]["result"][2][2].__setitem__(1, "followup")),
         ("missing assumption", lambda v: v["steps"][2].pop("assume")),
         ("claim support", lambda v: v["claims"][0].__setitem__("support", ["center"])),
-        ("claim level", lambda v: v["claims"][0].__setitem__("level", "DETECTABLE_CHANGE")),
+        ("unknown level", lambda v: v["claims"][0].__setitem__("level", "DETECTABLE_CHANGE")),
+        ("wrong valid level", lambda v: v["claims"][0].__setitem__("level", "COMPARABLE_CHANGE")),
         ("dangling dependency", lambda v: v["steps"][2].__setitem__("after", ["nowhere"])),
     ],
 )
@@ -326,3 +328,61 @@ def test_segments_cover_text_exactly_and_isolate_signs() -> None:
     with pytest.raises(ValueError):
         tuple(iter_spans('{"a": 1}'))
     assert segment({"b": 1, "a": [None]})[0] == '{"b":1,"a":[null]}'
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"steps":[{"id":"a","kind":["x"],"result":"t"}],"endpoints":{},"claims":[]}',
+        '{"steps":[{"id":"a","kind":"computation","expr":[["add"],"x","y"],'
+        '"result":[1,"meter"]}],"endpoints":{},"claims":[]}',
+        '{"steps":[{"id":"a","kind":"derivation","result":[{},"x","y"]}],'
+        '"endpoints":{},"claims":[]}',
+        '{"steps":[{"id":"a","kind":"computation","expr":"x","result":[1,["meter"]]}],'
+        '"endpoints":{},"claims":[]}',
+        '{"steps":[{"id":"a","kind":"interpretation","result":"x"}],'
+        '"endpoints":{"e":["a"]},"claims":[]}',
+        '{"steps":[{"id":"a","kind":"interpretation","result":"x"}],"endpoints":{},'
+        '"claims":[{"id":"c","level":"COMPARABLE_CHANGE","statement":"s","support":["a"],'
+        '"refusal":null}]}',
+        '{"steps":' + "[" * 5000 + "]" * 5000 + ',"endpoints":{},"claims":[]}',
+    ],
+)
+def test_adversarial_compact_structures_raise_only_value_error(raw: str) -> None:
+    case = _case(BASE)
+    with pytest.raises(ValueError):
+        expand_compact(raw)
+    with pytest.raises(ValueError):
+        parse_compact(case.task, raw)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"endpoints":{"x":[[1],"a","b"]},"claims":[]}',
+        '{"endpoints":{"x":[{},"a","b"]},"claims":[]}',
+        '{"endpoints":{},"claims":[{"id":"c","statement":"s","support":["lower"]}]}',
+        '{"endpoints":{},"claims":[{"id":"c","refusal":null}]}',
+    ],
+)
+def test_compact_answer_rejects_support_nulls_and_bad_shapes(raw: str) -> None:
+    with pytest.raises(ValueError):
+        expand_compact_answer(raw)
+
+
+def test_compact_answer_only_carries_no_derivation_identifiers() -> None:
+    for _, solution in _derivations():
+        answer_text, worked_text = compact_targets(solution)
+        claims = json.loads(answer_text)["claims"]
+        assert not any("support" in claim for claim in claims)
+        if any(claim.support_ids for claim in solution.claims):
+            assert any("support" in claim for claim in json.loads(worked_text)["claims"])
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ['{"endpoints":5,"claims":"x"}', '{"endpoints":{},"claims":{}}', "[]", '{"endpoints":{}}'],
+)
+def test_steps_first_answer_rejects_wrong_collections(raw: str) -> None:
+    with pytest.raises(ValueError):
+        parse_steps_first_answer(raw)
