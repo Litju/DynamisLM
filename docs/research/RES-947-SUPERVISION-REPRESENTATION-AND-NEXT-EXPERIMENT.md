@@ -177,7 +177,7 @@ of its characters (descriptive only).
 | --- | --- | --- | --- | --- | --- | --- |
 | C04 | 9,935 / 1,240 | 3,411 / 400 | 78.1% | 2,398 (24.1%) | 2.3% | 1 / 0 of 12 |
 | Steps-first | 9,937 / 1,240 | 3,419 / 401 | 78.1% | 2,394 (24.1%) | 82.1% | 1 / 0 of 12 |
-| Compact | 3,359 / 444 | 1,531 / 317 | 42.5% | 0 | 62.9% | 12 / 6 of 12 |
+| Compact | 3,359 / 444 | 1,488 / 300 | 42.5% | 0 | 62.9% | 12 / 6 of 12 |
 
 Scientific content (claim decisions, statements, operands, operators, magnitudes, signs
 and step kinds; unit identity excluded in both) rises from about 16% of C04 worked tokens
@@ -356,3 +356,19 @@ The Phase 1 diagnostic covers one structural family and two variants in one clus
 Representation measurements cover 12 public derivations. Throughput comes from a host
 that other workloads were also using. The cost estimates are linear extrapolations. None
 of this establishes scientific reasoning improvement.
+
+## 7. Evidence references (owner-local, outside Git)
+
+Each inventory below lists file checksums. The hash given is the SHA-256 of that
+`SHA256SUMS` file.
+
+| Evidence | Directory | Inventory SHA-256 |
+| --- | --- | --- |
+| Matched epoch (re-verified, unchanged) | `RES-947-matched-epoch.46kMms8M` | `61cfd9c81988ca2d61c8f059ec35076521c1c3f3e57a4f63d346c88b1a2b23d1` |
+| Counterfactual likelihood diagnostic | `RES-947-counterfactual-likelihood.22mfFuAk` | `f0477b4dcdb03a0e389482f4ea19a508057823abf2da5f0f249093a3b5d82511` |
+| Representation measurement at `01cd206` (superseded) | `RES-947-representation-measurement.TBn0vOhi` | per-file sums retained |
+| Representation measurement at `da3a5db` (reported here) | `RES-947-representation-measurement-r2.EeAzrNmF` | `719103499b3cc1534ddbf3b384b88156d445c06ff5ee6a1be256b2c2efba5982` |
+
+The `01cd206` measurement put derivation support IDs into compact answer-only targets
+(1,531 / 317 tokens). Independent review found this was not like-for-like with C04
+answer-only supervision, and it was removed. The worked-form measurements did not change.
