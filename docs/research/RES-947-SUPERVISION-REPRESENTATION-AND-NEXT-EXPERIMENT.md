@@ -252,7 +252,8 @@ order; `expand_compact` returns the exact C04 bytes.
 | Rule | Status in steps-first and compact |
 | --- | --- |
 | Top-level field order (steps, then bindings, then answer or claims) | Mandatory; parser rejects |
-| Field order inside each step, claim and refusal | Mandatory; parser rejects |
+| Field order inside each step | Mandatory; parser rejects |
+| Field order inside each claim and refusal | Compact: mandatory; parser rejects. Steps-first: encoder convention only; not enforced, because the accepted C06 decoder is key-order insensitive (correction carried from the scientific review of `1fd6a71`) |
 | **Causal dependency order: each declared dependency names a step emitted earlier** | **Mandatory since `require_emission_order`; parser and encoder reject forward and self references** |
 | Relative order of independent steps | Free; every dependency-respecting order is accepted |
 | Endpoint order inside bindings and answer | Encoder convention (authored solution order, which follows the task request); not enforced |
@@ -442,6 +443,72 @@ Before any pilot evaluation, a separately reviewed change must do the following:
 - add tests showing that the current families' groups and statistics are unchanged
 
 That change is evaluation authority and is not part of this PR.
+
+**Implemented separately** in `projects/reason/counterfactual_groups.py` (PR after #97):
+
+- **Registration.** Generators declare each group (`GroupDeclaration`) with key
+  `family/cluster/base-instance`. They also declare, by identifier, every case of a
+  non-legacy family that has no counterfactual sibling (`ungrouped`). A frozen
+  `CounterfactualRegistry` rejects:
+  - colliding keys
+  - a case in two groups, or both grouped and ungrouped
+  - groups of fewer than two members
+  - a base instance outside its group
+  - identifiers containing the label separator
+  - non-tuple containers
+
+  Its SHA-256 digest binds membership by case identifier and must be supplied before scoring.
+  Until a curriculum generator emits these declarations itself, `ungrouped` is
+  self-declared: a declared-ungrouped case leaves the group outcome but stays in the primary
+  case outcome. The pilot generator must emit both groups and `ungrouped`.
+- **Member classification.** Each member gets a closed category (`missing`, `noncomplete`,
+  `unscored`, `incorrect`, `correct`). Group reasons derive only from categories; the raw
+  row status is kept separately, so no status string can make a member pass.
+- **Binding the inventory.** `compare_registered` also requires a frozen inventory digest
+  (`panel_digest`). That digest binds each case's identifier and content.
+- **Fail-closed checks before scoring.** Scoring fails closed if any of the following holds:
+  - a registered or ungrouped case lies outside that inventory
+  - a registered member's scenario family or cluster differs from its group key
+  - a historical-family group differs from its mechanical generator derivation, or a derived
+    historical-family group is missing from the registry
+  - a non-legacy case is neither registered nor declared ungrouped. This last check is also
+    made per row in `evaluation_row`, so the hard-coded size table is never used for a new
+    family.
+- **Prospective co-primary outcome.** `score_prospective_counterfactuals` divides passing
+  groups by **all registered groups**.
+  - A member passes only if it is present, `completed`, has an allowlisted complete status
+    (`complete`, `verified`, `answer-only`, `refusal`, `rejected`) and has
+    `final_answer_joint_correctness` = 1/1. Any other status fails, including unknown ones.
+  - Entirely absent groups are counted and fail. With two registered groups, one passing and
+    one absent, the score is 1/2.
+  - A row that does not declare the outcome is a schema error and aborts scoring; it is not
+    silently scored.
+  - **Predeclared choice:** `rejected` is the status of a complete response whose worked
+    derivation failed C03 checks. It counts as complete for this final-answer outcome
+    because C08 scores the final answer independently and answer-only arms never face that
+    check. Derivation validity belongs to the separate worked-correctness outcome.
+    Rejections without a response are scored as incomplete upstream.
+- **Family-level inference.** `nested_family_paired` averages units within cluster and
+  clusters within family, then compares families.
+  - Rates are exact rationals, so exact ties are never classified as discordant families.
+  - It reports an exact two-sided sign test over non-tied families.
+  - The two-stage (family, then cluster) bootstrap interval is **descriptive only** and is
+    omitted below 5 families. With few families percentile intervals are discrete and may
+    undercover.
+  - `case_units` applies the same absent-is-failure rule to the per-case primary outcome
+    over the frozen inventory.
+  - Registered groups from a family whose members were all absent contribute tied 0 − 0
+    families. They are visible in `absent_groups`.
+- **Historical C08 preserved.** Historical families keep the legacy size table,
+  `family/seed` groups and C08 statistics. A regression test pins a SHA-256 of legacy rows
+  and paired summaries over the full public panel, computed on unmodified main `b9cca3a6`.
+  - `compare_registered` returns the legacy comparison unchanged, plus
+    `registered_c08_complete_groups`: C08 statistics over the registry-labelled rows, with
+    their complete-groups denominator. It covers the new families and is reported for
+    contrast only. It is not decisional.
+- **Multiplicity.** The pilot has two co-primary outcomes and two derivation contrasts
+  (D vs B, E vs F). No multiplicity adjustment is made because the pilot is explicitly for
+  estimation and not confirmatory. A confirmatory stage must predeclare one.
 
 ### References, negatives and authority
 
