@@ -369,9 +369,12 @@ tests compositional transfer only at a junction that no training family contains
 
 - **Calibration-bounded detectability of a mechanics-derived change.** The impulse →
   rise → between-session difference chain is trained. The new junction is applying a
-  shared or independent calibration bound to that derived difference. Training families
-  in domains 4 and 5 apply calibration and detectability bounds only to directly
-  measured quantities, never to a mechanics-derived one.
+  shared or independent *quantified* calibration bound to that derived difference. The
+  existing training family `cmj-longitudinal` already trains an uncertainty-limited
+  decision on a derived difference: a practical-change claim refused because
+  measurement-error evidence and a threshold are missing. The new part is therefore only
+  the quantified-bound arithmetic on a derived quantity. The proposed training families in
+  domains 4 and 5 apply quantified bounds only to directly measured quantities.
 - **Identifiability inside a comparability decision.** Training families decide
   identifiability (domain 6) or comparability (domain 7), never both in one task.
 
