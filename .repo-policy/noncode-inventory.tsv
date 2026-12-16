@@ -172,6 +172,7 @@ projects/action/experiments/a0/a03/runner.md	documentation	-	Operational invocat
 projects/action/docs/operations/ALPHA-ADAPTER-BUNDLE.md	documentation	-	RES-772 offline adapter packaging and verification runbook; no model artifacts stored in Git
 projects/action/docs/RESEARCH-ASK.md	documentation	-	RES-430 installed research inference operations and claim boundaries
 docs/research/PROGRAM.md	documentation	-	Four-track research program, Track A dependency map and A0 historical study record; no historical result changed
+docs/research/RES-947-SUPERVISION-REPRESENTATION-AND-NEXT-EXPERIMENT.md	documentation	-	RES-947 exploratory counterfactual diagnostic, supervision-order findings, opt-in representation measurements, curriculum and next-experiment design; no qualification or selection authority
 projects/action/docs/MANUSCRIPT.md	documentation	-	A6.1 manuscript draft: introduction, related work, environment, A0 methodology and results, A1 design and execution status, prospective sections and limitations; not for external submission
 projects/action/docs/A1-REPORT.md	documentation	-	A1 execution report: campaign execution status, CPU baselines with cluster-aware intervals, per-field baselines, hypothesis status and the recommended intervention; model arms are reported as not executed
 projects/action/docs/A1-PRINCIPAL-DIAGNOSIS.md	documentation	-	RES-832 descriptive verified principal error analysis and prospective diagnostic and VM proposal
