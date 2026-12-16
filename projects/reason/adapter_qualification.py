@@ -1,0 +1,311 @@
+"""End-to-end engineering qualification of adapter serving on the synthetic tiny fixture.
+
+Run under the pinned model runtime with the pinned llama.cpp source and server binary:
+
+    python -m projects.reason.adapter_qualification \\
+        --llama-source <pinned llama.cpp checkout> --llama-binary <pinned llama-server> \\
+        --tokenizer-directory <pinned Qwen3 snapshot, tokenizer files only are read> \\
+        --workdir <new directory outside Git>
+
+It never loads real model weights. It prints one JSON report on stdout.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import resource
+import sys
+import time
+from importlib import import_module
+from pathlib import Path
+from typing import Any
+
+from dynamislm.serialization import canonical_data
+from projects.action.inference.a03_model_core import digest
+from projects.reason import adapter_fixture as fixture
+from projects.reason.adapter_serving import (
+    F32_SERVING_THRESHOLDS,
+    LLAMA_BINARY_SHA256,
+    Q8_0_SERVING_THRESHOLDS,
+    AdapterGguf,
+    AdapterServingProfile,
+    DeadlineGate,
+    EquivalenceThresholds,
+    TokenScores,
+    adapter_is_discriminating,
+    compare_scores,
+    convert_adapter,
+    greedy_agreement,
+    max_abs_difference,
+    native_teacher_forced,
+    open_adapter_gguf,
+    parse_forced_scores,
+    scores_identical,
+    token_grammar,
+    verify_llama_source,
+)
+from projects.reason.gguf_profile import DECODE
+from projects.reason.local_profile import _generate, load_local
+
+ADAPTERS = (("fixture-a", 9471), ("fixture-b", 9472))
+# The RES-947 design gate (1,792 tokens, 600 s, 25 s prefill, 3.2 tokens/s) scaled to the
+# tiny fixture: same structure, cap/rate + prefill <= deadline, fixed before measurement.
+FIXTURE_DEADLINE_GATE = DeadlineGate(
+    cap_tokens=256,
+    deadline_seconds=10.0,
+    prefill_allowance_seconds=1.0,
+    min_decode_tokens_per_second=32.0,
+)
+GREEDY_TOKENS = 32
+TIERS: tuple[tuple[str, EquivalenceThresholds], ...] = (
+    ("f32", F32_SERVING_THRESHOLDS),
+    ("q8_0", Q8_0_SERVING_THRESHOLDS),
+)
+
+
+def _served(
+    engine: AdapterGguf,
+    sequences: tuple[tuple[list[int], list[int]], ...],
+    adapter: str | None,
+) -> list[TokenScores]:
+    return [engine.teacher_forced(prefix, target, adapter) for prefix, target in sequences]
+
+
+def _unscaled(
+    engine: AdapterGguf, sequences: tuple[tuple[list[int], list[int]], ...]
+) -> list[TokenScores]:
+    """Requests that omit the lora field entirely must fall back to global scale 0."""
+    out = []
+    for prefix, target in sequences:
+        result = engine._post(
+            {
+                **DECODE,
+                "prompt": prefix,
+                "n_predict": len(target),
+                "grammar": token_grammar(target),
+                "n_probs": 1,
+                "post_sampling_probs": False,
+                "ignore_eos": False,
+            },
+            engine.profile.native.timeout_seconds,
+        )
+        out.append(parse_forced_scores(result, target))
+    return out
+
+
+def _all_finite(scores: list[TokenScores]) -> bool:
+    return all(math.isfinite(value) for score in scores for value in score.logprobs)
+
+
+def qualify(
+    llama_source: Path,
+    binary: Path,
+    tokenizer_directory: Path,
+    workdir: Path,
+) -> dict[str, Any]:
+    started = time.monotonic()
+    verify_llama_source(llama_source)
+    if digest(binary) != LLAMA_BINARY_SHA256:
+        raise ValueError("llama-server differs from the pinned binary")
+    interpreter = Path(sys.executable)
+    workdir.mkdir(mode=0o700)
+    base = fixture.build_base(tokenizer_directory, workdir / "base")
+    adapter_dirs = {
+        name: fixture.build_adapter(base, workdir / f"peft-{name}", seed) for name, seed in ADAPTERS
+    }
+    receipts = {
+        name: convert_adapter(
+            directory,
+            base.directory,
+            base.profile,
+            llama_source,
+            interpreter,
+            workdir / f"{name}.gguf",
+            name=name,
+        )
+        for name, directory in adapter_dirs.items()
+    }
+    names = tuple(name for name, _ in ADAPTERS)
+    adapters = tuple(receipts[name].adapter for name in names)
+    gguf_bases = {tier: workdir / f"base-{tier}.gguf" for tier, _ in TIERS}
+    base_digests = {
+        tier: fixture.convert_base(base, llama_source, interpreter, path, tier)
+        for tier, path in gguf_bases.items()
+    }
+
+    # Native FP32 references (PEFT for adapters, adapters disabled for the base).
+    peft = import_module("peft")
+    tokenizer, model = load_local(base.directory, base.profile)
+    sequences = fixture.fixture_sequences(tokenizer, base.profile)
+    wrapped = peft.PeftModel.from_pretrained(
+        model, str(adapter_dirs[names[0]]), adapter_name=names[0]
+    )
+    for name in names[1:]:
+        wrapped.load_adapter(str(adapter_dirs[name]), adapter_name=name)
+    wrapped.eval()
+    native: dict[str | None, list[TokenScores]] = {}
+    native_greedy: dict[str | None, tuple[list[int], tuple[float, ...]]] = {}
+    greedy_prefix = sequences[0][0]
+
+    def native_run(label: str | None) -> None:
+        native[label] = [native_teacher_forced(wrapped, p, t) for p, t in sequences]
+        generated = _generate(
+            wrapped, tokenizer, base.profile, greedy_prefix, max_new_tokens=GREEDY_TOKENS
+        )["token_ids"]
+        native_greedy[label] = (
+            generated,
+            native_teacher_forced(wrapped, greedy_prefix, generated).margins,
+        )
+
+    with wrapped.disable_adapter():
+        native_run(None)
+    for name in names:
+        wrapped.set_adapter(name)
+        native_run(name)
+    native_peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+
+    tiers: dict[str, Any] = {}
+    for tier, thresholds in TIERS:
+        profile = AdapterServingProfile(
+            base.profile,
+            (
+                fixture.FIXTURE_MODEL,
+                base.candidate.revision,
+                gguf_bases[tier].name,
+                base_digests[tier],
+            ),
+            adapters,
+        )
+        files = [workdir / f"{name}.gguf" for name in names]
+        with open_adapter_gguf(
+            base.directory, gguf_bases[tier], files, binary, profile, attach=False
+        ) as control:
+            control_scores = _served(control, sequences, None)
+            control_greedy = control.complete(greedy_prefix, GREEDY_TOKENS, None)["token_ids"]
+            control_rss = control.peak_rss_bytes()
+        with open_adapter_gguf(base.directory, gguf_bases[tier], files, binary, profile) as engine:
+            load_seconds = engine.load_seconds
+            served: dict[str | None, list[TokenScores]] = {}
+            served[names[0]] = _served(engine, sequences, names[0])
+            served[names[1]] = _served(engine, sequences, names[1])
+            repeat_first = _served(engine, sequences, names[0])
+            served[None] = _served(engine, sequences, None)
+            unscaled = _unscaled(engine, sequences)
+            repeat_second = _served(engine, sequences, names[1])
+            greedy: dict[str, Any] = {}
+            served_greedy: dict[str | None, list[int]] = {}
+            for label in (None, *names):
+                first = engine.complete(greedy_prefix, GREEDY_TOKENS, label)["token_ids"]
+                served_greedy[label] = first
+                again = engine.complete(greedy_prefix, GREEDY_TOKENS, label)["token_ids"]
+                tokens, margins = native_greedy[label]
+                greedy[label or "base"] = {
+                    **greedy_agreement(tokens, first, margins, base.candidate.eos, thresholds),
+                    "repeat_identical": first == again,
+                }
+            gate = FIXTURE_DEADLINE_GATE
+            probe = engine.complete(greedy_prefix, gate.cap_tokens, names[0], length_probe=True)
+            deadline = gate.evaluate(
+                probe["decode_tokens_per_second"], probe["prompt_seconds"], probe["wall_seconds"]
+            )
+            server_rss = engine.peak_rss_bytes()
+        equivalence = {
+            (label or "base"): compare_scores(native[label], served[label], thresholds)
+            for label in (None, *names)
+        }
+        isolation = {
+            "zero_scale_equals_base_only_server": scores_identical(served[None], control_scores),
+            "omitted_lora_field_equals_base_only_server": scores_identical(
+                unscaled, control_scores
+            ),
+            "repeat_first_adapter_identical": scores_identical(served[names[0]], repeat_first),
+            "repeat_second_adapter_identical": scores_identical(served[names[1]], repeat_second),
+            "adapters_differ_from_each_other": max_abs_difference(
+                served[names[0]], served[names[1]]
+            )
+            > thresholds.max_abs_logprob,
+            "adapter_changes_served_output": all(
+                max_abs_difference(served[name], served[None]) > thresholds.max_abs_logprob
+                for name in names
+            ),
+            "zero_scale_greedy_equals_base_only_server": served_greedy[None] == control_greedy,
+        }
+        discriminating = {
+            name: adapter_is_discriminating(native[None], native[name], thresholds)
+            for name in names
+        }
+        finite = all(
+            _all_finite(scores) for scores in (*served.values(), repeat_first, repeat_second)
+        )
+        tier_passed = (
+            all(report.passed for report in equivalence.values())
+            and all(isolation.values())
+            and all(discriminating.values())
+            and all(item["passed"] and item["repeat_identical"] for item in greedy.values())
+            and deadline["passed"]
+            and finite
+        )
+        tiers[tier] = {
+            "profile_identity": profile.identity,
+            "base_gguf_sha256": base_digests[tier],
+            "thresholds": canonical_data(thresholds),
+            "equivalence": {key: canonical_data(value) for key, value in equivalence.items()},
+            "adapter_effect_native_max_abs": {
+                name: max_abs_difference(native[None], native[name]) for name in names
+            },
+            "adapter_is_discriminating": discriminating,
+            "isolation": isolation,
+            "greedy": greedy,
+            "finite": finite,
+            "deadline": canonical_data({**deadline, "gate": deadline["gate"]}),
+            "length_probe": {key: probe[key] for key in probe if key != "token_ids"},
+            "server_load_seconds": load_seconds,
+            "server_peak_rss_bytes": server_rss,
+            "control_server_peak_rss_bytes": control_rss,
+            "passed": tier_passed,
+        }
+    return {
+        "fixture": {
+            "model": fixture.FIXTURE_MODEL,
+            "candidate_artifacts": base.candidate.artifacts,
+            "native_profile_identity": base.profile.identity,
+            "sequences": [(len(p), len(t)) for p, t in sequences],
+            "target_tokens": sum(len(t) for _, t in sequences),
+        },
+        "conversions": {
+            name: canonical_data(
+                {
+                    "adapter": receipt.adapter,
+                    "base_config_sha256": receipt.base_config_sha256,
+                    "native_initialization": receipt.native_initialization,
+                    "converter": receipt.converter,
+                    "outtype": receipt.outtype,
+                    "seconds": receipt.seconds,
+                }
+            )
+            | {"gguf_metadata": receipt.gguf_metadata}
+            for name, receipt in receipts.items()
+        },
+        "native_peak_rss_bytes": native_peak_rss,
+        "tiers": tiers,
+        "seconds": time.monotonic() - started,
+        "passed": all(item["passed"] for item in tiers.values()),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--llama-source", type=Path, required=True)
+    parser.add_argument("--llama-binary", type=Path, required=True)
+    parser.add_argument("--tokenizer-directory", type=Path, required=True)
+    parser.add_argument("--workdir", type=Path, required=True)
+    args = parser.parse_args(argv)
+    report = qualify(args.llama_source, args.llama_binary, args.tokenizer_directory, args.workdir)
+    sys.stdout.write(json.dumps(report, indent=2, sort_keys=True, default=str) + "\n")
+    return 0 if report["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
