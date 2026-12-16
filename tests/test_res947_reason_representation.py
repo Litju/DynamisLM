@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from dataclasses import replace
-from itertools import pairwise
+from itertools import pairwise, permutations
 from typing import Any
 
 import pytest
@@ -31,6 +31,7 @@ from projects.reason.representation import (
     parse_steps_first,
     parse_steps_first_answer,
     representation_texts,
+    require_emission_order,
     segment,
     steps_first_targets,
 )
@@ -386,3 +387,88 @@ def test_compact_answer_only_carries_no_derivation_identifiers() -> None:
 def test_steps_first_answer_rejects_wrong_collections(raw: str) -> None:
     with pytest.raises(ValueError):
         parse_steps_first_answer(raw)
+
+
+def _respects_dependencies(steps: Any) -> bool:
+    emitted: set[str] = set()
+    for step in steps:
+        if not set(step.dependencies) <= emitted:
+            return False
+        emitted.add(step.id)
+    return True
+
+
+def _permuted(text: str, order: tuple[int, ...]) -> str:
+    value = json.loads(text)
+    value["steps"] = [value["steps"][index] for index in order]
+    return dumps_ordered(value)
+
+
+def _exhaustive(representation: str) -> dict[str, int]:
+    counts = {"total": 0, "valid": 0, "accepted_valid": 0, "rejected_invalid": 0, "c04": 0}
+    for case, solution in _derivations():
+        if representation == STEPS_FIRST_VERSION:
+            text, parse = steps_first_targets(solution)[1], parse_steps_first
+        else:
+            text, parse = compact_targets(solution)[1], parse_compact
+        for order in permutations(range(len(solution.steps))):
+            valid = _respects_dependencies(solution.steps[index] for index in order)
+            raw = _permuted(text, order)
+            try:
+                parse(case.task, raw)
+                accepted = True
+            except ValueError:
+                accepted = False
+            # The historical C04 path is unchanged: its verifier sorts dependencies itself.
+            c04 = replace(solution, steps=tuple(solution.steps[index] for index in order))
+            parse_response(case.task, InferenceArm.DIRECT, _json(_targets(c04)[1]).decode())
+            counts["total"] += 1
+            counts["valid"] += valid
+            counts["accepted_valid"] += valid and accepted
+            counts["rejected_invalid"] += not valid and not accepted
+            counts["c04"] += 1
+            assert accepted == valid, (case.task.id, order)
+    return counts
+
+
+@pytest.mark.parametrize("representation", [STEPS_FIRST_VERSION, COMPACT_VERSION])
+def test_exhaustive_step_permutations_enforce_causal_dependency_order(
+    representation: str,
+) -> None:
+    counts = _exhaustive(representation)
+    assert counts == {
+        "total": 328,
+        "valid": 43,
+        "accepted_valid": 43,
+        "rejected_invalid": 285,
+        "c04": 328,
+    }
+
+
+def test_all_authored_derivations_are_emitted_in_dependency_order() -> None:
+    solutions = [solution for _, solution in _derivations()]
+    assert len(solutions) == 12
+    assert all(_respects_dependencies(solution.steps) for solution in solutions)
+
+
+def test_encoders_fail_closed_on_dependency_unordered_solutions() -> None:
+    case = _case(BASE)
+    solution = case.worked_solutions[0]
+    assert any(step.dependencies for step in solution.steps)
+    reordered = replace(solution, steps=tuple(reversed(solution.steps)))
+    with pytest.raises(ValueError, match="not yet emitted"):
+        steps_first_targets(reordered)
+    with pytest.raises(ValueError, match="not yet emitted"):
+        compact_targets(reordered)
+
+
+def test_self_and_dangling_dependencies_are_rejected_before_verification() -> None:
+    case, value = _compact(BASE)
+    target = next(step for step in value["steps"] if "after" in step)
+    target["after"] = [target["id"]]
+    for function in (expand_compact, lambda raw: parse_compact(case.task, raw)):
+        with pytest.raises(ValueError, match="not yet emitted"):
+            function(dumps_ordered(value))
+    steps = case.worked_solutions[0].steps
+    with pytest.raises(ValueError):
+        require_emission_order((replace(steps[0], dependencies=("absent",)),))

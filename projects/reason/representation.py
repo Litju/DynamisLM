@@ -128,6 +128,24 @@ def _ordered_keys(value: object, order: Sequence[str], required: set[str], label
 # ---------------------------------------------------------------- steps-first
 
 
+def require_emission_order(steps: Sequence[Step]) -> None:
+    """Require every declared dependency to name a step emitted earlier in the sequence.
+
+    The accepted C03 verifier topologically sorts dependencies and therefore accepts any
+    emission order. The opt-in representations exist to supervise derivations in causal order,
+    so they additionally reject forward and self references. Independent steps may appear in
+    any order; only declared dependencies constrain emission. Symbols that reference other
+    steps are bound only through declared dependencies (C03 ``_step_symbols``), so declared
+    dependencies cover every step-to-step reference inside a derivation.
+    """
+    emitted: set[str] = set()
+    for step in steps:
+        missing = [item for item in step.dependencies if item not in emitted]
+        if missing:
+            raise ValueError(f"step {step.id!r} depends on steps not yet emitted: {missing}")
+        emitted.add(step.id)
+
+
 def _c04(solution: WorkedSolution) -> tuple[Record, Record]:
     # The accepted C04 projection is decoded to plain JSON data so enum values serialize alike.
     answer, worked = _targets(solution)
@@ -152,6 +170,7 @@ def steps_first_targets(solution: WorkedSolution) -> tuple[str, str]:
     Endpoints keep the solution order, which follows the task request. Within each answer the
     endpoint values precede claim conclusions.
     """
+    require_emission_order(solution.steps)
     answer, worked = _c04(solution)
     ordered_answer = _answer_first_endpoints(solution, answer)
     steps = []
@@ -181,6 +200,11 @@ def parse_steps_first(task: ReasonTask, raw: str) -> WorkedSolution:
     solution = parse_response(task, InferenceArm.DIRECT, raw)
     if not isinstance(solution, WorkedSolution):  # pragma: no cover - direct arm only
         raise ValueError("steps-first decoding requires a worked solution")
+    if tuple(step.id for step in solution.steps) != tuple(
+        step["id"] for step in steps if isinstance(step, dict)
+    ):  # pragma: no cover - the accepted decoder preserves emitted step order
+        raise ValueError("decoded steps differ from emitted order")
+    require_emission_order(solution.steps)
     return solution
 
 
@@ -239,6 +263,7 @@ def _compact_claims(answer: Record, solution: WorkedSolution, *, support: bool) 
 
 def compact_targets(solution: WorkedSolution) -> tuple[str, str]:
     """Return compact answer-only and worked texts, failing closed outside the grammar."""
+    require_emission_order(solution.steps)
     answer, _ = _c04(solution)
     steps: list[Record] = []
     for step in solution.steps:
@@ -406,6 +431,7 @@ def _expand(raw: str) -> Record:
         if step.id in by_id:
             raise ValueError("duplicate compact step ID")
         by_id[step.id] = step
+    require_emission_order(steps)
     endpoints: dict[str, str] = {}
     for endpoint, step_id in value["endpoints"].items():
         if type(step_id) is not str or step_id not in by_id:

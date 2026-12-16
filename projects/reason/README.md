@@ -743,7 +743,13 @@ reorders the exact C04 objects so steps precede the answer and endpoints
 precede claims. `reason-compact/1.0.0` removes type tags, nulls, unit-identity
 boilerplate and the duplicated answer. Compact text expands syntactically to
 the exact C04 bytes, using model-supplied values only. The unchanged C06
-decoder and C03 verifier then check it. C04 bytes, hashes, exports, admission,
+decoder and C03 verifier then check it.
+
+Because the C03 verifier sorts steps by declared dependency itself, both new
+representations add `require_emission_order`. Every declared step dependency
+must name a step emitted earlier. Independent steps may appear in any order.
+Endpoint, claim and identifier-list order remain encoder conventions and are
+not enforced. C04 bytes, hashes, exports, admission,
 C07 training and the verifier are unchanged; nothing selects the new formats
 for training. Measurements and the proposed next experiment are in
 [the RES-947 record](../../docs/research/RES-947-SUPERVISION-REPRESENTATION-AND-NEXT-EXPERIMENT.md).
