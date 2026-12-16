@@ -54,6 +54,12 @@ from projects.reason.inference_protocol import (
     parse_response,
 )
 from projects.reason.inference_tools import ToolReceipt, ToolRequest, _expression
+from projects.reason.pilot_curriculum import (
+    PILOT_VERSION,
+    pilot_numerical_stratum,
+    pilot_structure_stratum,
+    reviewed_case,
+)
 from projects.reason.sft import SupervisionArm
 from projects.reason.supervision import _difficulty, _json
 from projects.reason.supervision_structures import (
@@ -510,11 +516,18 @@ def evaluation_row(
         ):
             raise ValueError("evaluation score does not bind its audited run")
     scenario = case.scenario
-    reviewed = (
-        (*training_cases(), *development_cases())
-        if scenario.version == VERSION
-        else environments(scenario.seed)
-    )
+    pilot = scenario.version == PILOT_VERSION
+    if pilot:
+        reviewed_pilot = reviewed_case(case)
+        if reviewed_pilot is None:
+            raise ValueError("pilot case is not a reviewed generator output")
+        reviewed: tuple[Environment, ...] = (reviewed_pilot,)
+    else:
+        reviewed = (
+            (*training_cases(), *development_cases())
+            if scenario.version == VERSION
+            else environments(scenario.seed)
+        )
     reference_trace = next(item for item in reviewed if item.scenario == scenario).worked_solutions[
         0
     ]
@@ -524,13 +537,22 @@ def evaluation_row(
         ("difficulty", difficulty),
         (
             "numerical",
-            "unvaried"
+            pilot_numerical_stratum(case)
+            if pilot
+            else "unvaried"
             if scenario.version == VERSION
             else "anchor"
             if scenario.seed is None
             else "substitution",
         ),
-        ("structure", "public-transfer" if scenario.version == VERSION else "c02"),
+        (
+            "structure",
+            pilot_structure_stratum(case)
+            if pilot
+            else "public-transfer"
+            if scenario.version == VERSION
+            else "c02",
+        ),
     )
     dimensions = dict(score.dimensions)
     dimensions.setdefault("autonomous_computational_reasoning", DimensionScore(0, 0))
@@ -565,7 +587,7 @@ def evaluation_row(
         counterfactual_size = len(registered.members)
         counterfactual_group = registered.key.label
         counterfactual_contract = registered.contract
-    is_numeric_variant = scenario.version != VERSION and (
+    is_numeric_variant = scenario.version not in (VERSION, PILOT_VERSION) and (
         scenario.seed is None or scenario.seed in PUBLIC_NUMERIC_SEEDS
     )
     numeric_ids = {
