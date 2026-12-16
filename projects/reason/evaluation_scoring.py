@@ -95,6 +95,10 @@ class CaseScore:
     missed_refusal_claims: tuple[str, ...] = ()
 
 
+# Pilot curriculum cases route to their own reviewed policy (projects.reason.pilot_curriculum).
+_PILOT_VERSION = "reason-c12-pilot/1.0.0"
+
+
 def polynomial_unit_signature(expression: Polynomial, unit: UnitReference) -> str:
     """Bind symbolic operands and the exact unit, independently of numeric coincidence."""
     terms = tuple(
@@ -134,6 +138,11 @@ def _score(checks: Checks) -> DimensionScore:
 
 
 def _authority(case: Environment) -> _Verifier:
+    if case.scenario.version == _PILOT_VERSION:
+        from projects.reason.pilot_curriculum import VERIFIER as PILOT_VERIFIER
+        from projects.reason.pilot_curriculum import pilot_policy
+
+        return _Verifier(case, pilot_policy, PILOT_VERIFIER)
     if case.scenario.version == VERSION:
         return _Verifier(case, structural_policy, STRUCTURAL_VERIFIER)
     return _Verifier(case, scientific_policy, VERIFIER)

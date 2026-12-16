@@ -63,6 +63,8 @@ from projects.reason.verifier import (
 )
 
 VERSION = "reason-c04-structures/1.0.0"
+# Pilot curriculum cases are generated publicly by projects.reason.pilot_curriculum.
+_PILOT_VERSION = "reason-c12-pilot/1.0.0"
 VERIFIER = RegistryReference(
     ScientificIdentifier("reason-c04", "verifier", "structural-extension", "1.0.0"),
     "C04 structural verifier",
@@ -446,6 +448,10 @@ def _policy(case: Environment, values: dict[str, Fraction]) -> ScientificPolicy:
 
 
 def verify_case(case: Environment, solution: WorkedSolution) -> ValidationReceipt:
+    if case.scenario.version == _PILOT_VERSION:
+        from projects.reason.pilot_curriculum import verify_pilot_case
+
+        return verify_pilot_case(case, solution)
     if case.scenario.version != VERSION:
         return verify_environment(case, solution)
     return _verify(case, solution, _reviewed_structure(case), _policy, VERIFIER)
@@ -459,7 +465,11 @@ def _reviewed_structure(case: Environment) -> Environment | None:
 
 def require_public_case(case: Environment) -> None:
     """Bind a solver task to the public C02/C04 sources without opening reserve cases."""
-    if case.scenario.version == VERSION:
+    if case.scenario.version == _PILOT_VERSION:
+        from projects.reason.pilot_curriculum import reviewed_case
+
+        reviewed = reviewed_case(case)
+    elif case.scenario.version == VERSION:
         if case.scenario.seed is not None:
             raise ValueError("Reason inference requires a public engineering case")
         reviewed = _reviewed_structure(case)

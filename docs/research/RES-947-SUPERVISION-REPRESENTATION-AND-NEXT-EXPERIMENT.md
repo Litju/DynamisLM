@@ -514,7 +514,8 @@ That change is evaluation authority and is not part of this PR.
 
 - An independent exact-rational reference function per family, separate from the
   authored worked solution, plus registered-engine cross-checks where they exist
-  (RES-69 absolute change, CMJ estimator comparability).
+  (RES-69 absolute change, CMJ estimator comparability). See the implemented pilot
+  below for how far this was achieved.
 - At least two derivation shapes where the mathematics admits them.
 - Adversarial negatives per family: wrong segment or total-force operand, sign flip,
   dimensionally invalid relation, violated assumption, claim transplanted from the
@@ -538,6 +539,104 @@ That change is evaluation authority and is not part of this PR.
 Existing public families keep their current splits. The 5 existing TRAIN families can fill
 training slots, and the existing development family can fill one development slot. Each
 existing family has only one cluster, so a second lineage must be authored for it.
+
+### Implemented pilot curriculum (`reason-c12-pilot/1.0.0`)
+
+`projects/reason/pilot_curriculum.py` and `projects/reason/pilot_families/` implement the
+pilot. All cases are synthetic and generated publicly by deterministic SHA-256-keyed
+draws. Nothing is read from disk, and no reserve generator is called.
+
+- **Allocation:** 16 training families with 32 clusters and 128 examples, and 10
+  development families with 20 clusters and 80 examples. Two of the development families
+  are held-out compositional families. `audit_pilot` checks the allocation mechanically.
+- **Families are all new.** The pilot reuses no existing public C04 family. Those keep
+  their splits and historical evidence. They take part only as the other side of the
+  joint `audit_isolation`: pilot cases are audited together with the historical C04
+  training and development partitions.
+- **Each cluster** is an independent generator lineage with its own seed range and
+  question template. It holds a base, its decision-changing counterfactual, and one
+  numerical descendant of each. A counterfactual uses identical numbers wherever the
+  decision can change without them. Every development domain has at least one
+  identical-number pair, so `_audit_shortcuts` finds number-only conflicts.
+- **Counterfactual groups** are registered from the generator (`pilot_registry`), two
+  per cluster. The evaluation denominator is the development registry,
+  `pilot_registry("development")`.
+- **Held-out junctions** are `bound-on-derived-quantity` (CX1, domain 5) and
+  `identifiability-in-comparability` (CX2, domain 7). Three checks apply:
+  - The junction appears in no training family's primitives.
+  - Every other primitive of a compositional family is trained.
+  - Mechanically, every compositional solution contains a derivation subtree that no
+    training solution contains. Input names are abstracted to units for this check.
+    This shows novelty, not that only the junction is new. CX2's only new subtree is its
+    root comparison over trained children. CX1 has two new subtrees: the junction's
+    propagated bound and an untrained difference of two derived velocities. CX1 results
+    therefore describe that whole new composition.
+  Non-compositional families apply quantified bounds only to directly measured readings.
+- **Per-family checks** (`check_family`):
+  - every authored solution verifies under the family's independent scientific policy,
+    and encodes in both representations;
+  - the counterfactual changes the decision signature;
+  - numerical descendants keep it.
+  Built-in negatives must all be rejected: sign flip, magnitude, unit, missing
+  assumptions, over-claim, over-refusal, and claim or step transplant from the sibling.
+- **Shared non-detection convention.** When a worst-case interval includes zero, the claim
+  is partial. It is supported at the highest level the stated evidence establishes:
+  COMPARABLE_CHANGE when the same device, protocol and processing are stated, otherwise
+  NUMERICAL_CHANGE. It is refused above that level with UNCERTAINTY_LIMITS_CLAIM /
+  UNCERTAINTY_INADEQUATE. A negating statement is never fully supported. TEMPORAL_ASSOCIATION
+  is refused exactly as the registered claim authority refuses it
+  (COMPUTATION_NOT_REGISTERED). Practical negligibility is an equivalence claim (the
+  whole worst-case interval strictly inside the smallest worthwhile change). The
+  registered ladder has no equivalence operation, so it is refused with
+  COMPUTATION_NOT_REGISTERED even when the interval lies inside the band.
+- **Neutral assumption IDs.** Base and counterfactual use one neutral assumption ID per
+  slot, so the prompt's identifiers do not reveal the decision. Policies key on the
+  reviewed statement text and fail closed on any other wording.
+
+**Reserve-adjacent exclusions.** The domain-1 items "window starting at a stated nonzero
+velocity" and "inverse required propulsive impulse" in the table above were not
+implemented, and no `v_end = v0 + J_net/m` Law was added. Their structure overlaps the
+sealed qualification reserve (signed nonzero initial momentum; inverse terminal force).
+Domain 1 instead uses a three-phase impulse to a stated take-off, total versus net
+impulse operand grounding, and a four-segment rise against a criterion with a stated
+reference height. `RESERVED_NAMES` denies the reserve's family and archetype names.
+Three near-neighbours go to the custodian structural check:
+- the three-phase family passes through a negative intermediate velocity;
+- the apex family uses `v0 + g·t` with a launch velocity;
+- one generator computes a least required impulse internally, which is never exposed.
+
+**Authority cross-checks.**
+- Comparability refusal codes come from the registered CMJ session reason mapping,
+  which a test pins.
+- The causal and temporal policies require `authorize_claim` to refuse. On scalar givens
+  that engine refuses all levels, so this is a consistency check, not independent
+  confirmation of any decision.
+- The comparability decisions themselves rest on stated case facts, not on the RES-70
+  engine, which needs typed observations.
+
+**Reference independence is partial.**
+- Several numeric references are regroupings of the same formula, and most finding
+  references reuse the generator's decision variable.
+- Genuinely independent routes: flight time (`g·T²/8`), apex by energy, offset-corner
+  enumeration, the generating values of the identifiability families, and the squared
+  threshold comparison.
+
+**Known limitations.**
+- An `Interpretation` can require raw inputs and assumptions, but not a dependency on a
+  specific step. A detached verdict that cites every raw input and premise can therefore
+  still verify. Closing this needs a C03 verifier change.
+- A refusal carries exactly one reason code. Where two blockers apply, its `missing` text
+  names both.
+- The domain-1 development family generates only "below criterion" bases, so the
+  reaching branch is not exercised.
+- Some labels occur only in development families: reason codes
+  LONGITUDINAL_DATA_INSUFFICIENT and DEVICE_BRIDGE_NOT_REGISTERED, refusal class
+  DATA_ADEQUACY_INSUFFICIENT and claim level DESCRIPTIVE_CHANGE. Failures in the
+  held-out-family stratum therefore partly measure labels never trained, which must be
+  stated with that stratum's results.
+- Seven development cases share a single endpoint value with some training case. The
+  blocking rule forbids repeating a full tuple of givens or answers; single-value
+  coincidences are reported in the audit, not forbidden.
 
 ## 5. Next controlled experiment
 
