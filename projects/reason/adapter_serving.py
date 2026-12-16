@@ -51,10 +51,13 @@ BASE_CONVERTER = "convert_hf_to_gguf.py"
 BASE_CONVERTER_SHA256 = "e816a9d7a0d10433009a2fa594e95e8d942f5ba5a40a57d3747708bd43884133"
 # FP32 adapters are trained in FP32; the GGUF LoRA keeps them in F32 (no requantization).
 LORA_OUTTYPE = "f32"
-# Every adapter loads at global scale 0. Each request names every adapter's scale, so a
-# request can never inherit another request's adapter state.
-ADAPTER_SERVER_FLAGS = ("--lora-init-without-apply",)
-ALLOWED_REQUEST_SCALES = (0.0, 1.0)
+# Every adapter loads at global scale 0 (``--lora-scaled PATH:0``), so a request that omits
+# the ``lora`` field is served by the base alone. Each request also names every adapter's
+# scale, so it can never inherit another request's adapter state. The pinned
+# ``--lora-init-without-apply`` is deliberately not used: it leaves the server's default
+# per-request scale at 1.0, so a request without a ``lora`` field would apply every adapter.
+ADAPTER_LOAD_FLAG = "--lora-scaled"
+ADAPTER_LOAD_SCALE = "0"
 REQUEST_POLICY = (
     "explicit per-request scale for every loaded adapter; at most one adapter at 1.0, "
     "all others 0.0; llama.cpp scale = request scale * alpha / rank, equal to PEFT"
@@ -62,6 +65,12 @@ REQUEST_POLICY = (
 # log(FLT_MIN): below this the server's float32 softmax probability is subnormal or zero
 # (zero is reported as -FLT_MAX), so the returned log-probability is no longer exact.
 FLOAT32_LOGPROB_FLOOR = math.log(1.1754943508222875e-38)
+# A terminal EOS is scored against the whole vocabulary: request more probabilities than
+# any supported vocabulary holds (the server caps at the vocabulary size) and require at
+# least this many entries back.
+FULL_VOCABULARY_PROBS = 1 << 20
+MIN_FULL_VOCABULARY = 100_000
+FULL_VOCABULARY_RESPONSE_BYTES = 128_000_000
 _ADAPTER_INPUTS = frozenset({"adapter_config.json", "adapter_model.safetensors", "metadata.json"})
 _NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 _TENSOR = re.compile(
@@ -185,7 +194,7 @@ class AdapterServingProfile:
                 "lora_outtype": LORA_OUTTYPE,
                 "lora_contract": REASON_LORA,
                 "server_flags": SERVER_FLAGS,
-                "adapter_server_flags": ADAPTER_SERVER_FLAGS,
+                "adapter_load": (ADAPTER_LOAD_FLAG, f"<adapter>:{ADAPTER_LOAD_SCALE}"),
                 "request_policy": REQUEST_POLICY,
                 "transport": "owner-only Unix socket, raw tokenizer IDs, no chat rendering",
                 "decode": DECODE,
@@ -637,6 +646,40 @@ def parse_forced_scores(result: Mapping[str, Any], target: Sequence[int]) -> Tok
     return TokenScores(tuple(target), tuple(logprobs), tuple(argmax))
 
 
+def parse_full_vocabulary_score(result: Mapping[str, Any], token: int) -> tuple[float, int]:
+    """Return ``(log p(token), argmax)`` from a full-vocabulary probability response."""
+    probabilities = result.get("completion_probabilities")
+    if not isinstance(probabilities, list) or len(probabilities) != 1:
+        raise ValueError("server did not score the terminal position")
+    entry = probabilities[0]
+    top = entry.get("top_logprobs") if isinstance(entry, dict) else None
+    if not isinstance(top, list) or len(top) < MIN_FULL_VOCABULARY:
+        raise ValueError("server did not return the full vocabulary distribution")
+    ids = [item.get("id") if isinstance(item, dict) else None for item in top]
+    values = [item.get("logprob") if isinstance(item, dict) else None for item in top]
+    if (
+        len(set(ids)) != len(ids)
+        or any(type(item) is not int for item in ids)
+        or any(type(value) is not float for value in values)
+    ):
+        raise ValueError("full vocabulary response is malformed")
+    if token not in ids:
+        raise ValueError("target token is absent from the full vocabulary response")
+    value = values[ids.index(token)]
+    leader = values[0]
+    assert isinstance(value, float) and isinstance(leader, float)
+    if (
+        not math.isfinite(value)
+        or value > 0
+        or value <= FLOAT32_LOGPROB_FLOOR
+        or any(other > leader for other in values if isinstance(other, float))
+    ):
+        raise ValueError("terminal log-probability is non-finite, unsorted or not exact")
+    first = ids[0]
+    assert isinstance(first, int)
+    return value, first
+
+
 def peak_rss_bytes(pid: int) -> int:
     """Peak resident set size (VmHWM) of a live process, from procfs."""
     for line in Path(f"/proc/{pid}/status").read_text().splitlines():
@@ -686,32 +729,76 @@ class AdapterGguf:
     def teacher_forced(
         self, prefix: Sequence[int], target: Sequence[int], adapter: str | None
     ) -> TokenScores:
-        """Score a fixed target exactly: grammar-forced tokens, full-vocabulary softmax.
+        """Score a fixed target exactly from the pinned server's full-vocabulary softmax.
 
-        The pinned server computes ``n_probs`` pre-sampling probabilities by a softmax over
-        the full raw logit vector and reports the sampled token's own probability from that
-        full vector, so the forced target's log-probability is never truncated by top-k.
+        Non-terminal target tokens are forced by a token-ID grammar. With ``n_probs > 0``
+        the pinned server computes pre-sampling probabilities by a softmax over the full
+        raw logit vector and reports the sampled (forced) token's own probability from that
+        full vector, so it is never truncated by top-k. The pinned grammar sampler cannot
+        force an end-of-generation token (it admits EOG only on an empty grammar stack), so
+        a terminal EOS is scored by a second request on ``prefix + body`` that returns the
+        full vocabulary and must contain the EOS.
         """
+        if not target:
+            raise ValueError("teacher forcing requires a non-empty target")
         self._budget(prefix, len(target))
+        eos = self.profile.native.candidate.eos
+        body = list(target[:-1]) if target[-1] in eos else list(target)
+        if any(token in eos for token in body):
+            raise ValueError("end-of-sequence tokens may only terminate a forced target")
         extra, scales = self._payload(adapter)
-        result = self._post(
-            {
-                **DECODE,
-                **extra,
-                "prompt": list(prefix),
-                "n_predict": len(target),
-                "grammar": token_grammar(target),
-                "n_probs": 1,
-                "post_sampling_probs": False,
-                "ignore_eos": False,
-            },
-            self.profile.native.timeout_seconds,
-        )
-        if self.attached:
-            _check_lora_echo(result, scales)
-        if result.get("truncated") is not False or result.get("tokens_evaluated") != len(prefix):
-            raise ValueError("teacher-forced request did not preserve the prefix")
-        return parse_forced_scores(result, target)
+        timeout = self.profile.native.timeout_seconds
+        logprobs: list[float] = []
+        argmax: list[int] = []
+        if body:
+            result = self._post(
+                {
+                    **DECODE,
+                    **extra,
+                    "prompt": list(prefix),
+                    "n_predict": len(body),
+                    "grammar": token_grammar(body),
+                    "n_probs": 1,
+                    "post_sampling_probs": False,
+                    "ignore_eos": False,
+                },
+                timeout,
+            )
+            if self.attached:
+                _check_lora_echo(result, scales)
+            if result.get("truncated") is not False or result.get("tokens_evaluated") != len(
+                prefix
+            ):
+                raise ValueError("teacher-forced request did not preserve the prefix")
+            forced = parse_forced_scores(result, body)
+            logprobs += forced.logprobs
+            argmax += forced.argmax
+        if len(body) < len(target):
+            result = _call(
+                self.socket_path,
+                "/completion",
+                {
+                    **DECODE,
+                    **extra,
+                    "prompt": [*prefix, *body],
+                    "n_predict": 1,
+                    "n_probs": FULL_VOCABULARY_PROBS,
+                    "post_sampling_probs": False,
+                    "ignore_eos": False,
+                },
+                timeout,
+                FULL_VOCABULARY_RESPONSE_BYTES,
+            )
+            if self.attached:
+                _check_lora_echo(result, scales)
+            if result.get("truncated") is not False or result.get("tokens_evaluated") != len(
+                prefix
+            ) + len(body):
+                raise ValueError("terminal scoring request did not preserve the prefix")
+            value, top = parse_full_vocabulary_score(result, target[-1])
+            logprobs.append(value)
+            argmax.append(top)
+        return TokenScores(tuple(target), tuple(logprobs), tuple(argmax))
 
     def complete(
         self,
@@ -813,8 +900,7 @@ def open_adapter_gguf(
     lora_args: list[str] = []
     if attach:
         for path in lora_files:
-            lora_args += ["--lora", str(path)]
-        lora_args += list(ADAPTER_SERVER_FLAGS)
+            lora_args += [ADAPTER_LOAD_FLAG, f"{path}:{ADAPTER_LOAD_SCALE}"]
     with tempfile.TemporaryDirectory(prefix="reason-lora-cpu-") as temp:
         work = Path(temp)
         socket_path = work / "engine.sock"
@@ -893,6 +979,33 @@ def _check_loaded_adapters(socket_path: Path, lora_files: Sequence[Path]) -> Non
     ]
     if observed != expected or len(observed) != len(connection_result):
         raise ValueError("server adapter inventory differs from the profile")
+
+
+def _call(
+    socket_path: Path,
+    path: str,
+    payload: dict[str, Any],
+    timeout: float,
+    limit: int,
+) -> dict[str, Any]:
+    """POST like ``gguf_profile._request`` but with an explicit response byte bound."""
+    from projects.reason.gguf_profile import _UnixConnection
+
+    connection = _UnixConnection(socket_path, timeout)
+    try:
+        connection.request("POST", path, json.dumps(payload), {"Content-Type": "application/json"})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f"local engine rejected {path} with status {response.status}")
+        raw = response.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError("local engine response exceeds the byte bound")
+        result = json.loads(raw)
+        if not isinstance(result, dict):
+            raise ValueError("local engine returned an invalid response")
+        return result
+    finally:
+        connection.close()
 
 
 def _request_list(socket_path: Path, path: str) -> list[Any]:

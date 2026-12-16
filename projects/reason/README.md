@@ -754,3 +754,196 @@ C07 training and the verifier are unchanged; nothing selects the new formats
 for training. Measurements and the proposed next experiment are in
 [the RES-947 record](../../docs/research/RES-947-SUPERVISION-REPRESENTATION-AND-NEXT-EXPERIMENT.md).
 Run `uv run pytest -q tests/test_res947_reason_representation.py`.
+
+## RES-947 accelerated adapter serving (engineering only)
+
+`adapter_serving.py` serves a Reason LoRA on the pinned GGUF base. It adds a new,
+separately versioned identity, `reason-local-gguf-lora/1.0.0`. The base-only
+`PRIMARY_PROFILE` and its identity are unchanged.
+
+The identity binds:
+
+- the native profile and the base GGUF (source, revision, file, SHA-256);
+- the pinned `llama-server` (revision `0a59041a`, binary SHA-256);
+- the pinned `convert_lora_to_gguf.py` (SHA-256) and F32 output;
+- the LoRA contract, the server flags, the request-scale policy and decoding;
+- every adapter's PEFT config, PEFT weights and GGUF SHA-256.
+
+Real-weight execution is not authorized. Everything below was run only on a
+synthetic tiny fixture.
+
+### Conversion
+
+`convert_adapter` runs the pinned converter under an explicit interpreter. It
+uses `-B`, an offline environment and a private staging directory. It fails
+closed unless all of the following hold:
+
+- The llama.cpp checkout is at the pinned revision and clean, and both
+  converter scripts match their SHA-256.
+- The native snapshot matches its pinned inventory.
+- The adapter directory holds exactly `adapter_config.json`,
+  `adapter_model.safetensors` and `metadata.json`.
+- The config is the Reason SFT LoRA: rank 4, alpha 8, dropout 0.05, targets
+  `q_proj` and `v_proj`. Bias is `none`. There are no `modules_to_save`. rsLoRA,
+  DoRA, `lora_bias`, rank or alpha patterns, layer selection and aLoRA are all
+  absent. This contract is derived from `sft._spec`, not restated.
+- Every tensor is F32 with the expected shape, for every layer.
+- `metadata.json` names this base (`native_initialization`) and the exact
+  weight digest.
+
+Only the base `config.json` is staged as `--base`. No base weights are read.
+After conversion, the GGUF header is parsed: it must be a `lora` adapter with
+alpha 8.0 and exactly the expected F32 `attn_q`/`attn_v` `lora_a`/`lora_b`
+tensors. The receipt records every input and output SHA-256.
+
+### Serving and request policy
+
+Each adapter loads with `--lora-scaled PATH:0`, so its default scale is 0. Every
+request then names every adapter's scale: the active one at 1.0, all others at
+0.0. The echoed `generation_settings.lora` must match, and at start-up
+`/lora-adapters` must list exactly the profile's adapters at scale 0.
+
+The pinned `--lora-init-without-apply` flag is not used. The start-up inventory
+check showed that it leaves the server's default request scale at 1.0. A
+request without a `lora` field would then apply every adapter.
+
+llama.cpp scales an adapter by `scale × alpha / rank`. With rsLoRA excluded,
+this equals PEFT's scaling at scale 1.0.
+
+### Teacher-forced log-probabilities (method and exactness)
+
+Non-terminal target tokens are forced with a token-ID grammar (`<[id]> ...`)
+and `n_probs: 1`. At the pinned revision, the server applies a softmax over the
+**full raw logit vector**. It reports the sampled (forced) token's own
+probability from that full vector. Grammar and sampler masks act on a copy.
+The target log-probability is therefore never truncated by top-k.
+
+The pinned grammar sampler cannot force an end-of-generation token: it admits
+EOG only when the grammar stack is empty. A terminal EOS is therefore scored by
+a second request on `prefix + body`, with `n_probs` larger than the vocabulary.
+That request returns all 151,936 entries, about 14 MB of JSON, and must
+contain the EOS.
+
+The method fails closed if:
+
+- a forced token differs from the target;
+- a value is missing, non-finite, positive or at or below log(FLT_MIN);
+- the server's float32 probability underflowed (reported as −FLT_MAX);
+- the full-vocabulary list is short, unsorted or has duplicates.
+
+Residual inexactness is float32 softmax rounding (about 1e-7 nats). Non-terminal
+positions are scored by single-token decode over the f16 KV cache, as in
+serving. The terminal position is scored by batched prompt evaluation.
+
+### Frozen thresholds and gates
+
+The thresholds were committed in `7c9d3a6` before the first native-versus-GGUF
+comparison. They have not been changed since.
+
+| Constant | max abs Δlogprob | p99 | mean | decisive margin | min argmax agreement |
+| --- | --- | --- | --- | --- | --- |
+| `F32_SERVING_THRESHOLDS` | 0.02 | 0.01 | 0.005 | 0.05 | 0.95 |
+| `Q8_0_SERVING_THRESHOLDS` | 0.5 | 0.25 | 0.05 | 1.0 | 0.95 |
+
+- **F32 tier.** This tier checks conversion and LoRA application. The only
+  residual error is the pinned f16 KV cache and kernel order.
+- **Q8_0 tier.** These thresholds are the intended real-weight gate.
+- **Teacher-forced argmax.** Wherever the native top-1 minus top-2 margin is at
+  least the decisive margin, the argmax must agree at every position. The
+  decisive margin must be at least twice the max tolerance.
+- **p99.** This is a nearest-rank quantile. With 98 tokens it equals the
+  maximum.
+- **Free-running greedy.** The 32 tokens must be identical. A divergence is
+  allowed only at a native near-tie.
+- **Discriminating power.** Each adapter must move native scores by more than
+  twice the max tolerance. Otherwise an unapplied adapter could still pass.
+- **Isolation.** All of the following must be bitwise identical to a base-only
+  server:
+  - zero-scale requests;
+  - requests without a `lora` field;
+  - zero-scale greedy output.
+
+  Repeated scoring of adapter A after B, and of B after A, must also be bitwise
+  identical. The two adapters must differ.
+- **Deadline.** `REASON_DEADLINE_GATE` is 1,792 tokens, 600 s, a 25 s prefill
+  allowance and at least 3.2 adapter-applied decode tokens/s. Construction
+  rejects inconsistent gates, so cap / rate + prefill must not exceed the
+  deadline. The fixture uses the scaled `FIXTURE_DEADLINE_GATE`: 256 tokens,
+  10 s, 1 s and 32 tokens/s.
+- **Memory.** Peak RSS is the server's `VmHWM`. It is measured on a fresh
+  serving process that answers no full-vocabulary scoring requests.
+
+### Tiny-fixture qualification (synthetic, 2026-12-16)
+
+The fixture has the following parts:
+
+- **Base model.** A fixed-seed (947) random Qwen3 model: 2 layers, hidden size
+  64, 4 query heads and 2 KV heads of dimension 16, with tied embeddings and
+  the full 151,936-token vocabulary. Initializer range is 0.2 and embedding std
+  is 0.5. Only the pinned Qwen3 tokenizer files are reused.
+- **Adapters.** Two PEFT LoRAs with the Reason contract and fixed-seed non-zero
+  B matrices (std 0.5).
+- **Sequences.** Six synthetic prompt/target pairs, 98 target tokens in total.
+- **Base GGUFs.** The pinned `convert_hf_to_gguf.py` produced them, in F32 and
+  Q8_0.
+
+Two independent runs produced identical fixture, GGUF and adapter digests and
+identical equivalence reports.
+
+| Tier | Comparison | max | p99 | mean | argmax | verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| F32 | base | 0.0058 | 0.0058 | 0.0014 | 1.000 | pass |
+| F32 | adapter A | 0.0050 | 0.0050 | 0.0012 | 1.000 | pass |
+| F32 | adapter B | 0.0099 | 0.0099 | 0.0013 | 1.000 | pass |
+| Q8_0 | base | 0.442 | 0.442 | 0.106 | 0.888 | **fail** |
+| Q8_0 | adapter A | 0.369 | 0.369 | 0.095 | 0.939 | **fail** |
+| Q8_0 | adapter B | 0.411 | 0.411 | 0.095 | 0.918 | **fail** |
+
+- **F32 tier.** It passes in full. Greedy output matches 32/32 for the base and
+  both adapters. Every isolation check holds, and the adapters move native
+  scores by up to 11.9 and 9.6 nats.
+- **Q8_0 tier.** The mechanics pass: isolation, determinism, finiteness, no
+  decisive-position disagreement, and greedy divergences only at native
+  near-ties. The frozen equivalence thresholds fail on mean, p99 and agreement.
+  The base-only comparison fails by the same amount, so the failure comes from
+  quantizing this high-variance random fixture, not from the LoRA path. These
+  thresholds were not relaxed. The fixture cannot show whether real Qwen3-1.7B
+  Q8_0 meets them.
+- **Speed.** The adapter-applied fixture decode ran at 155 tokens/s (F32) and
+  460 tokens/s (Q8_0). The scaled deadline gate passed.
+- **Memory.** Serving peak RSS was 115 MiB (F32) and 87 MiB (Q8_0). The scoring
+  servers peaked at 1.0–1.3 GiB, which is dominated by full-vocabulary JSON.
+- **Converter shim.** The pinned Qwen base converter imports `sentencepiece`
+  before falling back to BPE, and the pinned runtime lacks it. The fixture base
+  conversion therefore adds a fail-closed import shim. LoRA conversion does not
+  need it, and the real Q8_0 base is the pinned download.
+
+Reproduce under the pinned model runtime. All outputs stay outside Git:
+
+```bash
+PYTHONPATH=.:src HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES= \
+  <pinned-runtime-python> -m projects.reason.adapter_qualification \
+  --llama-source <llama.cpp@0a59041a> --llama-binary <pinned llama-server> \
+  --tokenizer-directory <pinned Qwen3-1.7B snapshot> --workdir <new dir outside Git>
+```
+
+The opt-in integration test runs the same qualification:
+
+```bash
+DYNAMISLM_REASON_RUNTIME=<pinned-runtime-python> DYNAMISLM_LLAMA_SOURCE=<source> \
+  DYNAMISLM_LLAMA_BINARY=<llama-server> DYNAMISLM_QWEN_TOKENIZER=<snapshot> \
+  uv run pytest -q tests/test_res947_adapter_serving.py -k end_to_end
+```
+
+The other tests in that file are unit tests. They run in CI without llama.cpp.
+
+### Still required before free generation (not authorized here)
+
+- Convert each trained arm's adapter against the pinned Qwen3-1.7B config.
+- Run the Q8_0 tier with native FP32 + PEFT on fixed public sequences.
+- Measure the adapter-applied rate, prefill and a full 1,792-token capped run
+  against `REASON_DEADLINE_GATE`.
+- Record real serving RSS.
+
+If any frozen gate fails, the design's stopping rule applies: no free generation
+on the accelerated runtime for that arm.

@@ -18,6 +18,7 @@ import math
 import resource
 import sys
 import time
+from dataclasses import replace
 from importlib import import_module
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,6 @@ from projects.action.inference.a03_model_core import digest
 from projects.reason import adapter_fixture as fixture
 from projects.reason.adapter_serving import (
     F32_SERVING_THRESHOLDS,
-    LLAMA_BINARY_SHA256,
     Q8_0_SERVING_THRESHOLDS,
     AdapterGguf,
     AdapterServingProfile,
@@ -41,12 +41,10 @@ from projects.reason.adapter_serving import (
     max_abs_difference,
     native_teacher_forced,
     open_adapter_gguf,
-    parse_forced_scores,
     scores_identical,
-    token_grammar,
     verify_llama_source,
 )
-from projects.reason.gguf_profile import DECODE
+from projects.reason.gguf_profile import LLAMA_BINARY_SHA256
 from projects.reason.local_profile import _generate, load_local
 
 ADAPTERS = (("fixture-a", 9471), ("fixture-b", 9472))
@@ -77,22 +75,28 @@ def _unscaled(
     engine: AdapterGguf, sequences: tuple[tuple[list[int], list[int]], ...]
 ) -> list[TokenScores]:
     """Requests that omit the lora field entirely must fall back to global scale 0."""
-    out = []
-    for prefix, target in sequences:
-        result = engine._post(
-            {
-                **DECODE,
-                "prompt": prefix,
-                "n_predict": len(target),
-                "grammar": token_grammar(target),
-                "n_probs": 1,
-                "post_sampling_probs": False,
-                "ignore_eos": False,
-            },
-            engine.profile.native.timeout_seconds,
+    bare = replace(engine, attached=False)
+    return [bare.teacher_forced(prefix, target, None) for prefix, target in sequences]
+
+
+def _delta_difference(
+    native: dict[str | None, list[TokenScores]],
+    served: dict[str | None, list[TokenScores]],
+    name: str,
+) -> dict[str, float]:
+    differences = [
+        abs((na - nb) - (sa - sb))
+        for n_a, n_b, s_a, s_b in zip(
+            native[name], native[None], served[name], served[None], strict=True
         )
-        out.append(parse_forced_scores(result, target))
-    return out
+        for na, nb, sa, sb in zip(
+            n_a.logprobs, n_b.logprobs, s_a.logprobs, s_b.logprobs, strict=True
+        )
+    ]
+    return {
+        "max_abs": max(differences),
+        "mean_abs": math.fsum(differences) / len(differences),
+    }
 
 
 def _all_finite(scores: list[TokenScores]) -> bool:
@@ -194,6 +198,11 @@ def qualify(
             served[None] = _served(engine, sequences, None)
             unscaled = _unscaled(engine, sequences)
             repeat_second = _served(engine, sequences, names[1])
+            scoring_rss = engine.peak_rss_bytes()
+        # Serving memory and speed are measured on a fresh adapter server that never answers
+        # full-vocabulary scoring requests, whose JSON responses dominate the scoring RSS.
+        with open_adapter_gguf(base.directory, gguf_bases[tier], files, binary, profile) as engine:
+            load_seconds = engine.load_seconds
             greedy: dict[str, Any] = {}
             served_greedy: dict[str | None, list[int]] = {}
             for label in (None, *names):
@@ -239,6 +248,13 @@ def qualify(
         finite = all(
             _all_finite(scores) for scores in (*served.values(), repeat_first, repeat_second)
         )
+        mechanics = (
+            all(isolation.values())
+            and all(discriminating.values())
+            and all(item["repeat_identical"] for item in greedy.values())
+            and deadline["passed"]
+            and finite
+        )
         tier_passed = (
             all(report.passed for report in equivalence.values())
             and all(isolation.values())
@@ -262,8 +278,16 @@ def qualify(
             "deadline": canonical_data({**deadline, "gate": deadline["gate"]}),
             "length_probe": {key: probe[key] for key in probe if key != "token_ids"},
             "server_load_seconds": load_seconds,
-            "server_peak_rss_bytes": server_rss,
-            "control_server_peak_rss_bytes": control_rss,
+            "serving_server_peak_rss_bytes": server_rss,
+            "scoring_server_peak_rss_bytes": scoring_rss,
+            "post_hoc_not_gating": {
+                # Added after the first run: separates adapter application from base
+                # quantization by comparing adapter-minus-base deltas. Not a gate.
+                f"adapter_delta_{name}": _delta_difference(native, served, name)
+                for name in names
+            },
+            "control_scoring_server_peak_rss_bytes": control_rss,
+            "mechanics_passed": mechanics,
             "passed": tier_passed,
         }
     return {
@@ -275,22 +299,21 @@ def qualify(
             "target_tokens": sum(len(t) for _, t in sequences),
         },
         "conversions": {
-            name: canonical_data(
-                {
-                    "adapter": receipt.adapter,
-                    "base_config_sha256": receipt.base_config_sha256,
-                    "native_initialization": receipt.native_initialization,
-                    "converter": receipt.converter,
-                    "outtype": receipt.outtype,
-                    "seconds": receipt.seconds,
-                }
-            )
-            | {"gguf_metadata": receipt.gguf_metadata}
+            name: {
+                "adapter": canonical_data(receipt.adapter),
+                "base_config_sha256": receipt.base_config_sha256,
+                "native_initialization": receipt.native_initialization,
+                "converter": list(receipt.converter),
+                "outtype": receipt.outtype,
+                "seconds": receipt.seconds,
+                "gguf_metadata": receipt.gguf_metadata,
+            }
             for name, receipt in receipts.items()
         },
         "native_peak_rss_bytes": native_peak_rss,
         "tiers": tiers,
         "seconds": time.monotonic() - started,
+        "mechanics_passed": all(item["mechanics_passed"] for item in tiers.values()),
         "passed": all(item["passed"] for item in tiers.values()),
     }
 
