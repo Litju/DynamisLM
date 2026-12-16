@@ -65,9 +65,9 @@ REQUEST_POLICY = (
 # log(FLT_MIN): below this the server's float32 softmax probability is subnormal or zero
 # (zero is reported as -FLT_MAX), so the returned log-probability is no longer exact.
 FLOAT32_LOGPROB_FLOOR = math.log(1.1754943508222875e-38)
-# A terminal EOS is scored against the whole vocabulary: request more probabilities than
-# any supported vocabulary holds (the server caps at the vocabulary size) and require at
-# least this many entries back.
+# A terminal EOS is forced by this logit bias (the pinned grammar cannot force EOG tokens).
+TERMINAL_LOGIT_BIAS = 1e6
+# Diagnostic only: request the whole vocabulary (the server caps at its size).
 FULL_VOCABULARY_PROBS = 1 << 20
 MIN_FULL_VOCABULARY = 100_000
 FULL_VOCABULARY_RESPONSE_BYTES = 128_000_000
@@ -278,11 +278,99 @@ def _safetensors_header(path: Path) -> dict[str, Any]:
         raw = stream.read(length)
     if len(raw) != length:
         raise ValueError("adapter weights are truncated")
-    header = json.loads(raw)
+    header = _strict_json(raw)
     if not isinstance(header, dict):
         raise ValueError("adapter weights are not a safetensors file")
     header.pop("__metadata__", None)
     return header
+
+
+# Every key PEFT 0.16.0 serializes for a LoraConfig (pinned runtime, ``peft==0.16.0``).
+_PEFT_LORA_KEYS = (
+    "alpha_pattern",
+    "auto_mapping",
+    "base_model_name_or_path",
+    "bias",
+    "corda_config",
+    "eva_config",
+    "exclude_modules",
+    "fan_in_fan_out",
+    "inference_mode",
+    "init_lora_weights",
+    "layer_replication",
+    "layers_pattern",
+    "layers_to_transform",
+    "loftq_config",
+    "lora_alpha",
+    "lora_bias",
+    "lora_dropout",
+    "megatron_config",
+    "megatron_core",
+    "modules_to_save",
+    "peft_type",
+    "qalora_group_size",
+    "r",
+    "rank_pattern",
+    "revision",
+    "target_modules",
+    "task_type",
+    "trainable_token_indices",
+    "use_dora",
+    "use_qalora",
+    "use_rslora",
+)
+
+
+def _required_values(contract: LoraContract) -> dict[str, Any]:
+    # ``target_modules`` and ``base_model_name_or_path`` are checked separately.
+    return {
+        "alpha_pattern": {},
+        "auto_mapping": None,
+        "bias": "none",
+        "corda_config": None,
+        "eva_config": None,
+        "exclude_modules": None,
+        "fan_in_fan_out": False,
+        "inference_mode": True,
+        "init_lora_weights": True,
+        "layer_replication": None,
+        "layers_pattern": None,
+        "layers_to_transform": None,
+        "loftq_config": {},
+        "lora_alpha": contract.alpha,
+        "lora_bias": False,
+        "lora_dropout": contract.dropout,
+        "megatron_config": None,
+        "megatron_core": "megatron.core",
+        "modules_to_save": None,
+        "peft_type": "LORA",
+        "qalora_group_size": 16,
+        "r": contract.rank,
+        "rank_pattern": {},
+        "revision": None,
+        "task_type": "CAUSAL_LM",
+        "trainable_token_indices": None,
+        "use_dora": False,
+        "use_qalora": False,
+        "use_rslora": False,
+    }
+
+
+def _exactly(observed: Any, required: Any) -> bool:
+    """Equality that also requires the same JSON type (``True`` is not ``1``)."""
+    return type(observed) is type(required) and observed == required
+
+
+def _strict_json(raw: str | bytes) -> Any:
+    """Parse JSON, rejecting duplicate object keys instead of keeping the last one."""
+
+    def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
+        keys = [key for key, _ in items]
+        if len(set(keys)) != len(keys):
+            raise ValueError("duplicate JSON object key")
+        return dict(items)
+
+    return json.loads(raw, object_pairs_hook=pairs)
 
 
 def validate_adapter(
@@ -291,31 +379,26 @@ def validate_adapter(
     base_config: Mapping[str, Any],
     contract: LoraContract = REASON_LORA,
 ) -> None:
-    """Fail closed unless a PEFT adapter is exactly the Reason SFT LoRA for this base."""
+    """Fail closed unless a PEFT adapter is exactly the Reason SFT LoRA for this base.
+
+    The configuration is checked against an exact allow-list: every key PEFT 0.16.0 writes
+    for a LoRA, each with its single admissible value. Any other key, including keys added
+    by later PEFT versions, is rejected.
+    """
     targets = adapter_config.get("target_modules")
+    name = adapter_config.get("base_model_name_or_path")
     if (
-        adapter_config.get("peft_type") != "LORA"
-        or adapter_config.get("task_type") != "CAUSAL_LM"
-        or type(adapter_config.get("r")) is not int
-        or adapter_config.get("r") != contract.rank
-        or adapter_config.get("lora_alpha") != contract.alpha
-        or adapter_config.get("lora_dropout") != contract.dropout
+        set(adapter_config) != set(_PEFT_LORA_KEYS)
+        or any(
+            not _exactly(adapter_config[key], value)
+            for key, value in _required_values(contract).items()
+        )
         or not isinstance(targets, list)
-        or tuple(sorted(targets)) != contract.target_modules
+        or any(type(target) is not str for target in targets)
         or len(set(targets)) != len(targets)
-        or adapter_config.get("bias") != "none"
-        or adapter_config.get("modules_to_save") not in (None, [])
-        or adapter_config.get("use_rslora", False) is not False
-        or adapter_config.get("use_dora", False) is not False
-        or adapter_config.get("fan_in_fan_out", False) is not False
-        or adapter_config.get("lora_bias", False) is not False
-        or adapter_config.get("layers_to_transform") is not None
-        or adapter_config.get("layers_pattern") is not None
-        or adapter_config.get("rank_pattern") not in (None, {})
-        or adapter_config.get("alpha_pattern") not in (None, {})
-        or adapter_config.get("trainable_token_indices") is not None
-        or adapter_config.get("alora_invocation_tokens") is not None
-        or adapter_config.get("invocation_string") is not None
+        or tuple(sorted(targets)) != contract.target_modules
+        or type(name) is not str
+        or not name
     ):
         raise ValueError("adapter configuration differs from the Reason SFT LoRA contract")
     layers = base_config.get("num_hidden_layers")
@@ -400,14 +483,14 @@ def convert_adapter(
         base_config_digest = digest(base_stage / "config.json")
         if base_config_digest != dict(native.candidate.artifacts)["config.json"]:
             raise ValueError("staged base configuration differs from the pinned snapshot")
-        adapter_config = json.loads((lora_stage / "adapter_config.json").read_text())
-        base_config = json.loads((base_stage / "config.json").read_text())
+        adapter_config = _strict_json((lora_stage / "adapter_config.json").read_text())
+        base_config = _strict_json((base_stage / "config.json").read_text())
         validate_adapter(
             adapter_config,
             _safetensors_header(lora_stage / "adapter_model.safetensors"),
             base_config,
         )
-        metadata = json.loads((adapter_directory / "metadata.json").read_text())
+        metadata = _strict_json((adapter_directory / "metadata.json").read_text())
         initialization = canonical_hash(native.candidate)
         if (
             not isinstance(metadata, dict)
@@ -608,7 +691,9 @@ def _check_lora_echo(result: Mapping[str, Any], expected: list[dict[str, float |
     settings = result.get("generation_settings")
     echoed = settings.get("lora") if isinstance(settings, dict) else None
     if echoed != expected:
-        raise ValueError("server did not apply exactly the requested adapter scales")
+        # The echo shows what the server parsed from the request (an unknown id would also
+        # echo back); the loaded inventory is checked separately at start-up.
+        raise ValueError("server did not parse exactly the requested adapter scales")
 
 
 def token_grammar(target: Sequence[int]) -> str:
@@ -646,38 +731,81 @@ def parse_forced_scores(result: Mapping[str, Any], target: Sequence[int]) -> Tok
     return TokenScores(tuple(target), tuple(logprobs), tuple(argmax))
 
 
-def parse_full_vocabulary_score(result: Mapping[str, Any], token: int) -> tuple[float, int]:
-    """Return ``(log p(token), argmax)`` from a full-vocabulary probability response."""
-    probabilities = result.get("completion_probabilities")
-    if not isinstance(probabilities, list) or len(probabilities) != 1:
-        raise ValueError("server did not score the terminal position")
-    entry = probabilities[0]
-    top = entry.get("top_logprobs") if isinstance(entry, dict) else None
-    if not isinstance(top, list) or len(top) < MIN_FULL_VOCABULARY:
-        raise ValueError("server did not return the full vocabulary distribution")
-    ids = [item.get("id") if isinstance(item, dict) else None for item in top]
-    values = [item.get("logprob") if isinstance(item, dict) else None for item in top]
-    if (
-        len(set(ids)) != len(ids)
-        or any(type(item) is not int for item in ids)
-        or any(type(value) is not float for value in values)
-    ):
-        raise ValueError("full vocabulary response is malformed")
-    if token not in ids:
-        raise ValueError("target token is absent from the full vocabulary response")
-    value = values[ids.index(token)]
-    leader = values[0]
-    assert isinstance(value, float) and isinstance(leader, float)
-    if (
-        not math.isfinite(value)
-        or value > 0
-        or value <= FLOAT32_LOGPROB_FLOOR
-        or any(other > leader for other in values if isinstance(other, float))
-    ):
-        raise ValueError("terminal log-probability is non-finite, unsorted or not exact")
-    first = ids[0]
-    assert isinstance(first, int)
-    return value, first
+class SplitUtf8Error(ValueError):
+    """A fixed sequence contains tokens the pinned server cannot score individually."""
+
+
+def _byte_decoder() -> dict[str, int]:
+    # The GPT-2 byte-level alphabet used by the Qwen3 BPE tokenizer.
+    printable = [
+        *range(ord("!"), ord("~") + 1),
+        *range(ord("\u00a1"), ord("\u00ac") + 1),
+        *range(ord("\u00ae"), ord("\u00ff") + 1),
+    ]
+    codes = list(printable)
+    extra = 0
+    for byte in range(256):
+        if byte not in printable:
+            printable.append(byte)
+            codes.append(256 + extra)
+            extra += 1
+    return {chr(code): byte for byte, code in zip(printable, codes, strict=True)}
+
+
+_BYTE_DECODER = _byte_decoder()
+
+
+def token_bytes(tokenizer: Any, ids: Sequence[int]) -> list[bytes]:
+    """Exact raw bytes of each byte-level BPE token (no UTF-8 repair)."""
+    pieces = tokenizer.convert_ids_to_tokens(list(ids))
+    if len(pieces) != len(ids) or any(type(piece) is not str or not piece for piece in pieces):
+        raise ValueError("tokenizer did not map every token to a byte-level piece")
+    out = []
+    for piece in pieces:
+        if any(character not in _BYTE_DECODER for character in piece):
+            raise ValueError("token is not a byte-level BPE piece")
+        out.append(bytes(_BYTE_DECODER[character] for character in piece))
+    return out
+
+
+def _utf8_complete_length(text: bytes) -> int:
+    """Port of the pinned server's ``validate_utf8`` (tools/server/server-common.cpp)."""
+    length = len(text)
+    for back in range(1, min(4, length) + 1):
+        byte = text[length - back]
+        if (byte & 0xE0) == 0xC0 and back < 2:
+            return length - back
+        if (byte & 0xF0) == 0xE0 and back < 3:
+            return length - back
+        if (byte & 0xF8) == 0xF0 and back < 4:
+            return length - back
+    return length
+
+
+def utf8_dropped_positions(pieces: Sequence[bytes]) -> list[int]:
+    """Generated positions for which the pinned server emits no probability entry.
+
+    The server appends a token's probabilities only when the generated text so far does
+    not end in a cut-off multi-byte character, so such tokens are silently skipped.
+    """
+    text = b""
+    dropped = []
+    for index, piece in enumerate(pieces):
+        text += piece
+        if _utf8_complete_length(text) < len(text):
+            dropped.append(index)
+    return dropped
+
+
+def screen_fixed_sequences(
+    tokenizer: Any, sequences: Sequence[tuple[Sequence[int], Sequence[int]]], eos: Sequence[int]
+) -> None:
+    """Mechanical pre-screen of gate inputs: reject any sequence the server cannot score."""
+    for number, (_, target) in enumerate(sequences):
+        body = list(target[:-1]) if target and target[-1] in eos else list(target)
+        dropped = utf8_dropped_positions(token_bytes(tokenizer, body))
+        if dropped:
+            raise SplitUtf8Error(f"fixed sequence {number} has split UTF-8 tokens at {dropped}")
 
 
 def peak_rss_bytes(pid: int) -> int:
@@ -746,6 +874,12 @@ class AdapterGguf:
         body = list(target[:-1]) if target[-1] in eos else list(target)
         if any(token in eos for token in body):
             raise ValueError("end-of-sequence tokens may only terminate a forced target")
+        dropped = utf8_dropped_positions(token_bytes(self.tokenizer, body))
+        if dropped:
+            raise SplitUtf8Error(
+                f"target tokens at {dropped} end inside a UTF-8 character; the pinned server "
+                "reports no probability for them"
+            )
         extra, scales = self._payload(adapter)
         timeout = self.profile.native.timeout_seconds
         logprobs: list[float] = []
@@ -774,20 +908,21 @@ class AdapterGguf:
             logprobs += forced.logprobs
             argmax += forced.argmax
         if len(body) < len(target):
-            result = _call(
-                self.socket_path,
-                "/completion",
+            # The terminal EOS is forced with a logit bias instead of the grammar. The bias
+            # acts on the sampler's copy of the logits; the reported probability comes from
+            # the same raw-logit softmax and summation path as the grammar-forced tokens.
+            result = self._post(
                 {
                     **DECODE,
                     **extra,
                     "prompt": [*prefix, *body],
                     "n_predict": 1,
-                    "n_probs": FULL_VOCABULARY_PROBS,
+                    "n_probs": 1,
+                    "logit_bias": [[target[-1], TERMINAL_LOGIT_BIAS]],
                     "post_sampling_probs": False,
                     "ignore_eos": False,
                 },
                 timeout,
-                FULL_VOCABULARY_RESPONSE_BYTES,
             )
             if self.attached:
                 _check_lora_echo(result, scales)
@@ -795,9 +930,9 @@ class AdapterGguf:
                 prefix
             ) + len(body):
                 raise ValueError("terminal scoring request did not preserve the prefix")
-            value, top = parse_full_vocabulary_score(result, target[-1])
-            logprobs.append(value)
-            argmax.append(top)
+            terminal = parse_forced_scores(result, target[-1:])
+            logprobs += terminal.logprobs
+            argmax += terminal.argmax
         return TokenScores(tuple(target), tuple(logprobs), tuple(argmax))
 
     def complete(
@@ -854,6 +989,62 @@ class AdapterGguf:
             "prompt_seconds": timings["prompt_ms"] / 1000,
             "decode_seconds": timings["predicted_ms"] / 1000,
             "decode_tokens_per_second": timings["predicted_per_second"],
+        }
+
+    def normalizer_diagnostic(
+        self, prompt: Sequence[int], adapter: str | None, token: int
+    ) -> dict[str, Any]:
+        """Measure the server's float32 softmax normalization at one position (not a gate).
+
+        Reports ``log(sum p)`` over the full-vocabulary response; the ``n_probs: 1`` path
+        (used by scoring) minus the full-vocabulary path for the top token; and the
+        logit-bias terminal path minus the full-vocabulary path for ``token``. Equal
+        differences show the biased request reports the unbiased full-softmax probability,
+        up to the float32 summation-order bias shared with forced tokens.
+        """
+        self._budget(prompt, 1)
+        extra, _ = self._payload(adapter)
+        full = _call(
+            self.socket_path,
+            "/completion",
+            {
+                **DECODE,
+                **extra,
+                "prompt": list(prompt),
+                "n_predict": 1,
+                "n_probs": FULL_VOCABULARY_PROBS,
+                "post_sampling_probs": False,
+            },
+            self.profile.native.timeout_seconds,
+            FULL_VOCABULARY_RESPONSE_BYTES,
+        )
+        entries = full["completion_probabilities"][0]["top_logprobs"]
+        if len(entries) < MIN_FULL_VOCABULARY:
+            raise ValueError("server did not return the full vocabulary distribution")
+        values = {item["id"]: item["logprob"] for item in entries}
+        if len(values) != len(entries) or token not in values:
+            raise ValueError("full vocabulary response is malformed")
+        total = math.fsum(math.exp(value) for value in values.values())
+        leader = entries[0]
+        single = self._post(
+            {
+                **DECODE,
+                **extra,
+                "prompt": list(prompt),
+                "n_predict": 1,
+                "n_probs": 1,
+                "post_sampling_probs": False,
+            },
+            self.profile.native.timeout_seconds,
+        )["completion_probabilities"][0]
+        if single["id"] != leader["id"]:
+            raise ValueError("normalizer diagnostic paths disagree on the argmax")
+        biased = self.teacher_forced(prompt, [token], adapter).logprobs[0]
+        return {
+            "vocabulary": len(entries),
+            "full_path_log_sum_p": math.log(total),
+            "single_minus_full_logprob_top_token": single["logprob"] - leader["logprob"],
+            "terminal_bias_minus_full_logprob": biased - values[token],
         }
 
     def peak_rss_bytes(self) -> int:

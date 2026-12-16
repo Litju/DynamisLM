@@ -42,6 +42,7 @@ from projects.reason.adapter_serving import (
     native_teacher_forced,
     open_adapter_gguf,
     scores_identical,
+    screen_fixed_sequences,
     verify_llama_source,
 )
 from projects.reason.gguf_profile import LLAMA_BINARY_SHA256
@@ -99,6 +100,82 @@ def _delta_difference(
     }
 
 
+_GGUF_TO_HF = {
+    "attn_norm": "input_layernorm",
+    "ffn_norm": "post_attention_layernorm",
+    "attn_q": "self_attn.q_proj",
+    "attn_k": "self_attn.k_proj",
+    "attn_v": "self_attn.v_proj",
+    "attn_output": "self_attn.o_proj",
+    "attn_q_norm": "self_attn.q_norm",
+    "attn_k_norm": "self_attn.k_norm",
+    "ffn_gate": "mlp.gate_proj",
+    "ffn_up": "mlp.up_proj",
+    "ffn_down": "mlp.down_proj",
+}
+
+
+def _gguf_weights(path: Path, llama_source: Path) -> dict[str, Any]:
+    """Dequantize a fixture base GGUF to HF-named FP32 arrays with the pinned gguf-py."""
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str((llama_source / "gguf-py").resolve()))
+    try:
+        gguf = import_module("gguf")
+        reader = gguf.GGUFReader(str(path))
+        out: dict[str, Any] = {}
+        for tensor in reader.tensors:
+            name = tensor.name
+            if name == "token_embd.weight":
+                key = "model.embed_tokens.weight"
+            elif name == "output_norm.weight":
+                key = "model.norm.weight"
+            else:
+                block, layer, short, suffix = name.split(".")
+                if block != "blk" or suffix != "weight" or short not in _GGUF_TO_HF:
+                    raise ValueError(f"unmapped GGUF tensor {name}")
+                key = f"model.layers.{layer}.{_GGUF_TO_HF[short]}.weight"
+            out[key] = gguf.quants.dequantize(tensor.data, tensor.tensor_type)
+        return out
+    finally:
+        sys.path.remove(str((llama_source / "gguf-py").resolve()))
+
+
+def _load_weights(model: Any, weights: dict[str, Any]) -> None:
+    torch = import_module("torch")
+    state = model.state_dict()
+    expected = {key for key in state if key != "lm_head.weight"}
+    if set(weights) != expected:
+        raise ValueError("dequantized GGUF tensors do not cover the native model")
+    with torch.no_grad():
+        for key, array in weights.items():
+            tensor = torch.from_numpy(array.copy()).to(torch.float32)
+            if tuple(tensor.shape) != tuple(state[key].shape):
+                raise ValueError(f"dequantized tensor shape differs: {key}")
+            state[key].copy_(tensor)
+
+
+def _dequantized_control(
+    native: dict[str | None, list[TokenScores]],
+    dequantized: dict[str | None, list[TokenScores]],
+    served: dict[str | None, list[TokenScores]],
+    thresholds: EquivalenceThresholds,
+    names: tuple[str, ...],
+) -> dict[str, Any]:
+    """Split the Q8_0 drift into weight quantization and the served runtime (not a gate)."""
+    out: dict[str, Any] = {}
+    for label in (None, *names):
+        key = label or "base"
+        out[key] = {
+            "native_fp32_vs_native_dequantized_q8_0": canonical_data(
+                compare_scores(native[label], dequantized[label], thresholds)
+            ),
+            "native_dequantized_q8_0_vs_served_q8_0": canonical_data(
+                compare_scores(dequantized[label], served[label], thresholds)
+            ),
+        }
+    return out
+
+
 def _all_finite(scores: list[TokenScores]) -> bool:
     return all(math.isfinite(value) for score in scores for value in score.logprobs)
 
@@ -143,6 +220,7 @@ def qualify(
     peft = import_module("peft")
     tokenizer, model = load_local(base.directory, base.profile)
     sequences = fixture.fixture_sequences(tokenizer, base.profile)
+    screen_fixed_sequences(tokenizer, sequences, base.candidate.eos)
     wrapped = peft.PeftModel.from_pretrained(
         model, str(adapter_dirs[names[0]]), adapter_name=names[0]
     )
@@ -169,6 +247,30 @@ def qualify(
         wrapped.set_adapter(name)
         native_run(name)
     native_peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+
+    # Direct control for the Q8_0 tier (diagnostic, added after the first comparison):
+    # native FP32 + PEFT on base weights dequantized from the fixture Q8_0 GGUF. The F32
+    # GGUF must dequantize to the native weights exactly, which validates the mapping.
+    reference = import_module("safetensors.numpy").load_file(
+        str(base.directory / "model.safetensors")
+    )
+    for key, array in _gguf_weights(gguf_bases["f32"], llama_source).items():
+        if not (array == reference[key]).all():
+            raise ValueError(f"F32 GGUF does not round-trip the native weight {key}")
+    _, dequantized_model = load_local(base.directory, base.profile)
+    _load_weights(dequantized_model, _gguf_weights(gguf_bases["q8_0"], llama_source))
+    dequantized = peft.PeftModel.from_pretrained(
+        dequantized_model, str(adapter_dirs[names[0]]), adapter_name=names[0]
+    )
+    for name in names[1:]:
+        dequantized.load_adapter(str(adapter_dirs[name]), adapter_name=name)
+    dequantized.eval()
+    native_dequantized: dict[str | None, list[TokenScores]] = {}
+    with dequantized.disable_adapter():
+        native_dequantized[None] = [native_teacher_forced(dequantized, p, t) for p, t in sequences]
+    for name in names:
+        dequantized.set_adapter(name)
+        native_dequantized[name] = [native_teacher_forced(dequantized, p, t) for p, t in sequences]
 
     tiers: dict[str, Any] = {}
     for tier, thresholds in TIERS:
@@ -199,6 +301,14 @@ def qualify(
             unscaled = _unscaled(engine, sequences)
             repeat_second = _served(engine, sequences, names[1])
             scoring_rss = engine.peak_rss_bytes()
+            # After the RSS reading: these diagnostics request the full vocabulary.
+            terminal_prefix, terminal_target = sequences[0]
+            normalizer = {
+                (label or "base"): engine.normalizer_diagnostic(
+                    [*terminal_prefix, *terminal_target[:-1]], label, terminal_target[-1]
+                )
+                for label in (None, names[0])
+            }
         # Serving memory and speed are measured on a fresh adapter server that never answers
         # full-vocabulary scoring requests, whose JSON responses dominate the scoring RSS.
         with open_adapter_gguf(base.directory, gguf_bases[tier], files, binary, profile) as engine:
@@ -215,7 +325,12 @@ def qualify(
                     "repeat_identical": first == again,
                 }
             gate = FIXTURE_DEADLINE_GATE
-            probe = engine.complete(greedy_prefix, gate.cap_tokens, names[0], length_probe=True)
+            # Prefill is measured at the frozen maximum prompt length (prompt_limit).
+            longest = (greedy_prefix * (base.profile.prompt_limit // len(greedy_prefix) + 1))[
+                : base.profile.prompt_limit
+            ]
+            probe = engine.complete(longest, gate.cap_tokens, names[0], length_probe=True)
+            probe["prompt_tokens"] = len(longest)
             deadline = gate.evaluate(
                 probe["decode_tokens_per_second"], probe["prompt_seconds"], probe["wall_seconds"]
             )
@@ -280,11 +395,18 @@ def qualify(
             "server_load_seconds": load_seconds,
             "serving_server_peak_rss_bytes": server_rss,
             "scoring_server_peak_rss_bytes": scoring_rss,
+            "softmax_normalizer_diagnostic": normalizer,
             "post_hoc_not_gating": {
-                # Added after the first run: separates adapter application from base
-                # quantization by comparing adapter-minus-base deltas. Not a gate.
-                f"adapter_delta_{name}": _delta_difference(native, served, name)
-                for name in names
+                "dequantized_q8_0_control": _dequantized_control(
+                    native, native_dequantized, served, thresholds, names
+                )
+                if tier == "q8_0"
+                else None,
+                # Added after the first run: adapter-minus-base delta errors. Not a gate.
+                **{
+                    f"adapter_delta_{name}": _delta_difference(native, served, name)
+                    for name in names
+                },
             },
             "control_scoring_server_peak_rss_bytes": control_rss,
             "mechanics_passed": mechanics,

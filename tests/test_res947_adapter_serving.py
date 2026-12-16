@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -29,7 +30,6 @@ from projects.reason.adapter_serving import (
     greedy_agreement,
     lora_request,
     parse_forced_scores,
-    parse_full_vocabulary_score,
     primary_adapter_profile,
     token_grammar,
     validate_adapter,
@@ -51,24 +51,39 @@ D1, D2, D3 = "1" * 64, "2" * 64, "3" * 64
 
 
 def _config(**changes: Any) -> dict[str, Any]:
+    """The exact adapter_config.json PEFT 0.16.0 writes for the Reason SFT LoRA."""
     return {
-        "peft_type": "LORA",
-        "task_type": "CAUSAL_LM",
-        "r": 4,
-        "lora_alpha": 8,
-        "lora_dropout": 0.05,
-        "target_modules": ["v_proj", "q_proj"],
-        "bias": "none",
-        "modules_to_save": None,
-        "use_rslora": False,
-        "use_dora": False,
-        "fan_in_fan_out": False,
-        "lora_bias": False,
-        "layers_to_transform": None,
-        "layers_pattern": None,
-        "rank_pattern": {},
         "alpha_pattern": {},
+        "auto_mapping": None,
+        "base_model_name_or_path": "/owner/snapshot/qwen17",
+        "bias": "none",
+        "corda_config": None,
+        "eva_config": None,
+        "exclude_modules": None,
+        "fan_in_fan_out": False,
+        "inference_mode": True,
+        "init_lora_weights": True,
+        "layer_replication": None,
+        "layers_pattern": None,
+        "layers_to_transform": None,
+        "loftq_config": {},
+        "lora_alpha": 8,
+        "lora_bias": False,
+        "lora_dropout": 0.05,
+        "megatron_config": None,
+        "megatron_core": "megatron.core",
+        "modules_to_save": None,
+        "peft_type": "LORA",
+        "qalora_group_size": 16,
+        "r": 4,
+        "rank_pattern": {},
+        "revision": None,
+        "target_modules": ["v_proj", "q_proj"],
+        "task_type": "CAUSAL_LM",
         "trainable_token_indices": None,
+        "use_dora": False,
+        "use_qalora": False,
+        "use_rslora": False,
         **changes,
     }
 
@@ -133,7 +148,7 @@ def test_lora_contract_is_derived_from_the_reason_sft_specification() -> None:
 
 def test_adapter_contract_fails_closed_on_every_deviation() -> None:
     validate_adapter(_config(), _tensors(), GEOMETRY)
-    for change in (
+    changes: tuple[dict[str, Any], ...] = (
         {"r": 8},
         {"r": 4.0},
         {"lora_alpha": 16},
@@ -153,9 +168,46 @@ def test_adapter_contract_fails_closed_on_every_deviation() -> None:
         {"alora_invocation_tokens": [1, 2]},
         {"invocation_string": "<|assistant|>"},
         {"peft_type": "IA3"},
-    ):
+        # Review RES-947 phase 5: the former deny-list accepted all of these.
+        {"layer_replication": [[0, 1]]},
+        {"init_lora_weights": "pissa"},
+        {"init_lora_weights": "olora"},
+        {"init_lora_weights": "corda"},
+        {"init_lora_weights": "eva"},
+        {"init_lora_weights": "loftq"},
+        {"init_lora_weights": False},
+        {"init_lora_weights": 1},
+        {"use_qalora": True},
+        {"target_parameters": ["mlp.experts.down_proj"]},
+        {"target_parameters": None},
+        {"megatron_config": {}},
+        {"megatron_core": "other.core"},
+        {"inference_mode": False},
+        {"ensure_weight_tying": True},
+        {"a_future_peft_option": None},
+        {"exclude_modules": ["q_proj"]},
+        {"loftq_config": {"loftq_bits": 4}},
+        {"corda_config": {}},
+        {"eva_config": {}},
+        {"qalora_group_size": 32},
+        {"revision": "main"},
+        {"auto_mapping": {"base_model_class": "X"}},
+        {"trainable_token_indices": [1]},
+        {"lora_alpha": 8.0},
+        {"lora_alpha": True},
+        {"use_rslora": 0},
+        {"base_model_name_or_path": ""},
+        {"base_model_name_or_path": None},
+        {"target_modules": ["q_proj", 7]},
+    )
+    for change in changes:
         with pytest.raises(ValueError, match="contract"):
             validate_adapter(_config(**change), _tensors(), GEOMETRY)
+    for key in _config():
+        incomplete = _config()
+        del incomplete[key]
+        with pytest.raises(ValueError, match="contract"):
+            validate_adapter(incomplete, _tensors(), GEOMETRY)
     missing = _tensors()
     missing.pop(next(iter(missing)))
     extra = {**_tensors(), "base_model.model.lm_head.weight": {"dtype": "F32", "shape": [1, 64]}}
@@ -184,6 +236,14 @@ def test_safetensors_header_reader_is_bounded(tmp_path: Path) -> None:
         serving._safetensors_header(path)
     path.write_bytes(struct.pack("<Q", 100) + b"{}")
     with pytest.raises(ValueError, match="truncated"):
+        serving._safetensors_header(path)
+    tensor = next(iter(_tensors()))
+    duplicated = (
+        "{" + f'"{tensor}": {{"dtype": "F32", "shape": [4, 64]}}, '
+        f'"{tensor}": {{"dtype": "F16", "shape": [4, 64]}}' + "}"
+    ).encode()
+    path.write_bytes(struct.pack("<Q", len(duplicated)) + duplicated)
+    with pytest.raises(ValueError, match="duplicate"):
         serving._safetensors_header(path)
 
 
@@ -355,31 +415,11 @@ def test_forced_score_parsing_fails_closed() -> None:
         [entry(12, -0.5), entry(7, -90.0)],
         [entry(12, -0.5), entry(7, 0.5)],
         [entry(12, -0.5), entry(7, -3.25, top=[])],
+        # A split UTF-8 token: the server returns one entry fewer than forced tokens.
+        [entry(7, -3.25)],
     ):
         with pytest.raises(ValueError):
             parse_forced_scores({"completion_probabilities": probabilities}, [12, 7])
-
-
-def test_full_vocabulary_terminal_score_requires_the_whole_distribution() -> None:
-    vocabulary = serving.MIN_FULL_VOCABULARY
-    top = [{"id": index, "logprob": -1.0 - index * 1e-4} for index in range(vocabulary)]
-    result = {"completion_probabilities": [{"id": 0, "logprob": -1.0, "top_logprobs": top}]}
-    assert parse_full_vocabulary_score(result, 151) == (top[151]["logprob"], 0)
-    with pytest.raises(ValueError, match="absent"):
-        parse_full_vocabulary_score(result, vocabulary + 5)
-    short = {"completion_probabilities": [{"id": 0, "logprob": -1.0, "top_logprobs": top[:10]}]}
-    with pytest.raises(ValueError, match="full vocabulary"):
-        parse_full_vocabulary_score(short, 5)
-    unsorted = [{**top[0], "logprob": -9.0}, *top[1:]]
-    with pytest.raises(ValueError, match="unsorted"):
-        parse_full_vocabulary_score(
-            {"completion_probabilities": [{"id": 0, "top_logprobs": unsorted}]}, 3
-        )
-    duplicated = [*top[:-1], top[0]]
-    with pytest.raises(ValueError, match="malformed"):
-        parse_full_vocabulary_score(
-            {"completion_probabilities": [{"id": 0, "top_logprobs": duplicated}]}, 3
-        )
 
 
 def test_request_scales_are_explicit_for_every_adapter() -> None:
@@ -387,7 +427,7 @@ def test_request_scales_are_explicit_for_every_adapter() -> None:
     assert lora_request(("a", "b"), None) == [{"id": 0, "scale": 0.0}, {"id": 1, "scale": 0.0}]
     with pytest.raises(ValueError, match="not loaded"):
         lora_request(("a",), "b")
-    with pytest.raises(ValueError, match="exactly the requested"):
+    with pytest.raises(ValueError, match="parse exactly the requested"):
         serving._check_lora_echo(
             {"generation_settings": {"lora": [{"id": 0, "scale": 1.0}]}},
             [{"id": 0, "scale": 0.0}],
@@ -402,66 +442,93 @@ def _fixture_profile() -> AdapterServingProfile:
     )
 
 
-def test_teacher_forcing_splits_terminal_eos_into_a_full_vocabulary_request(
+class ByteTokenizer:
+    """Synthetic byte-level pieces: id < 256 is that byte; other ids are ASCII 'x'."""
+
+    def convert_ids_to_tokens(self, ids: list[int]) -> list[str]:
+        table = {byte: char for char, byte in serving._BYTE_DECODER.items()}
+        return [table[token] if token < 256 else "x" for token in ids]
+
+
+def test_teacher_forcing_forces_terminal_eos_with_a_logit_bias(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     profile = _fixture_profile()
-    engine = serving.AdapterGguf(profile, None, tmp_path / "engine.sock", 1, 0.0, True)
+    engine = serving.AdapterGguf(profile, ByteTokenizer(), tmp_path / "engine.sock", 1, 0.0, True)
     expected_lora = [{"id": 0, "scale": 0.0}, {"id": 1, "scale": 1.0}]
     calls: list[dict[str, Any]] = []
-    vocabulary = serving.MIN_FULL_VOCABULARY
 
     def answer(payload: dict[str, Any]) -> dict[str, Any]:
         calls.append(payload)
-        settings = {"generation_settings": {"lora": payload["lora"]}, "truncated": False}
-        if "grammar" in payload:
-            return {
-                **settings,
-                "tokens_evaluated": len(payload["prompt"]),
-                "completion_probabilities": [
-                    {"id": t, "logprob": -0.25, "top_logprobs": [{"id": t, "logprob": -0.25}]}
-                    for t in (11, 12)
-                ],
-            }
-        top = [
-            {"id": 151645 if i == 0 else i, "logprob": -0.5 - i * 1e-4} for i in range(vocabulary)
-        ]
+        forced = (
+            [int(part[2:-2]) for part in payload["grammar"].split()[2:]]
+            if "grammar" in payload
+            else [payload["logit_bias"][0][0]]
+        )
         return {
-            **settings,
+            "generation_settings": {"lora": payload.get("lora")},
+            "truncated": False,
             "tokens_evaluated": len(payload["prompt"]),
-            "completion_probabilities": [{"id": 151645, "top_logprobs": top}],
+            "completion_probabilities": [
+                {"id": t, "logprob": -0.25, "top_logprobs": [{"id": 300, "logprob": -0.125}]}
+                for t in forced
+            ],
         }
 
     monkeypatch.setattr(
         serving.AdapterGguf, "_post", lambda self, payload, timeout: answer(payload)
     )
-    monkeypatch.setattr(
-        serving, "_call", lambda sock, path, payload, timeout, limit: answer(payload)
-    )
-    scores = engine.teacher_forced([1, 2, 3], [11, 12, 151645], "fixture-b")
-    assert scores.logprobs == (-0.25, -0.25, -0.5) and scores.argmax == (11, 12, 151645)
+    scores = engine.teacher_forced([1, 2, 3], [301, 302, 151645], "fixture-b")
+    assert scores.logprobs == (-0.25, -0.25, -0.25) and scores.argmax == (300, 300, 300)
     forced, terminal = calls
-    assert forced["grammar"] == "root ::= <[11]> <[12]>" and forced["n_predict"] == 2
+    assert forced["grammar"] == "root ::= <[301]> <[302]>" and forced["n_predict"] == 2
     assert forced["prompt"] == [1, 2, 3] and forced["lora"] == expected_lora
-    assert terminal["prompt"] == [1, 2, 3, 11, 12] and terminal["n_predict"] == 1
-    assert terminal["n_probs"] >= vocabulary and terminal["lora"] == expected_lora
+    assert terminal["prompt"] == [1, 2, 3, 301, 302] and terminal["n_predict"] == 1
+    assert terminal["n_probs"] == 1 and terminal["logit_bias"] == [[151645, 1e6]]
+    assert terminal["lora"] == expected_lora and "grammar" not in terminal
     assert forced["cache_prompt"] is False and terminal["cache_prompt"] is False
     with pytest.raises(ValueError, match="only terminate"):
-        engine.teacher_forced([1], [151643, 12], "fixture-a")
+        engine.teacher_forced([1], [151643, 302], "fixture-a")
     with pytest.raises(ValueError, match="not loaded"):
-        engine.teacher_forced([1], [11], "other")
+        engine.teacher_forced([1], [301], "other")
+    # "日" is three bytes; a target ending inside it cannot be scored by the pinned server.
+    calls.clear()
+    with pytest.raises(serving.SplitUtf8Error, match=r"\[0, 1\]"):
+        engine.teacher_forced([1], [0xE6, 0x97, 0xA5, 151645], "fixture-a")
+    assert not calls
     control = replace(engine, attached=False)
-    bare: list[dict[str, Any]] = []
-
-    def control_post(self: Any, payload: dict[str, Any], timeout: float) -> dict[str, Any]:
-        bare.append(payload)
-        return {**answer({**payload, "lora": []}), "generation_settings": {}}
-
-    monkeypatch.setattr(serving.AdapterGguf, "_post", control_post)
-    control.teacher_forced([1], [11, 12], None)
-    assert bare and "lora" not in bare[0]
+    monkeypatch.setattr(
+        serving.AdapterGguf,
+        "_post",
+        lambda self, payload, timeout: {**answer(payload), "generation_settings": {}},
+    )
+    control.teacher_forced([1], [301, 302], None)
+    assert calls and "lora" not in calls[-1]
     with pytest.raises(ValueError, match="no adapters"):
-        control.teacher_forced([1], [11], "fixture-a")
+        control.teacher_forced([1], [301], "fixture-a")
+
+
+def test_split_utf8_screen_mirrors_the_pinned_server() -> None:
+    # Bytes of the Qwen3 pieces for "日本語の単位" (ids 101059 102819 15767 10996 246 24156).
+    pieces = [
+        "日本".encode(),
+        "語".encode(),
+        "の".encode(),
+        "単".encode()[:2],
+        "単".encode()[2:],
+        "位".encode(),
+    ]
+    assert serving.utf8_dropped_positions(pieces) == [3]
+    assert serving.utf8_dropped_positions([b"m", "²".encode(), "µ".encode()]) == []
+    assert serving.utf8_dropped_positions(["🙂".encode()[:3], "🙂".encode()[3:]]) == [0]
+    assert serving.utf8_dropped_positions([b"\xf0", b"\x9f", b"\x99", b"\x82"]) == [0, 1, 2]
+    tokenizer = ByteTokenizer()
+    assert serving.token_bytes(tokenizer, [0xE6, 301]) == [b"\xe6", b"x"]
+    serving.screen_fixed_sequences(tokenizer, [([1], [301, 151645])], QWEN17.eos)
+    with pytest.raises(serving.SplitUtf8Error, match="sequence 1"):
+        serving.screen_fixed_sequences(
+            tokenizer, [([1], [301]), ([1], [0xE6, 0x97, 151645])], QWEN17.eos
+        )
 
 
 def test_server_launch_loads_adapters_at_zero_scale_and_cleans_up(
@@ -650,6 +717,7 @@ def test_peak_rss_reads_procfs_high_water_mark() -> None:
     assert serving.peak_rss_bytes(os.getpid()) > 1_000_000
 
 
+PINNED_FIXTURE_SECTIONS_SHA256 = "130ddec78c86dea3dd66bd55ea84e1e3539a8c35e188035f7399d37a60774235"
 INTEGRATION = (
     "DYNAMISLM_REASON_RUNTIME",
     "DYNAMISLM_LLAMA_SOURCE",
@@ -711,6 +779,17 @@ def test_tiny_fixture_adapter_serving_qualification_end_to_end(tmp_path: Path) -
         assert all(result["adapter_is_discriminating"].values())
         assert result["deadline"]["passed"] is True
         assert result["finite"] is True
-        # The Q8_0 equivalence verdict is recorded against the frozen real-weight
-        # thresholds; on the synthetic random fixture it is evidence, not a mechanical check.
-        assert {item["passed"] for item in result["equivalence"].values()} <= {True, False}
+        assert all(item["passed"] for item in result["greedy"].values())
+    # The recorded Q8_0 verdict on this synthetic fixture fails the frozen thresholds.
+    assert not any(item["passed"] for item in report["tiers"]["q8_0"]["equivalence"].values())
+    # Pin the equivalence, isolation and greedy sections so drift in either direction is
+    # caught. Recorded on the pinned GGML_NATIVE x86_64 build of 2026-12-16 (commit
+    # 0a59041a); a different CPU or build may legitimately change these bits and must then
+    # be re-recorded deliberately, never to obtain a pass.
+    sections = {
+        tier: {key: report["tiers"][tier][key] for key in ("equivalence", "isolation", "greedy")}
+        for tier in ("f32", "q8_0")
+    }
+    assert hashlib.sha256(json.dumps(sections, sort_keys=True).encode()).hexdigest() == (
+        PINNED_FIXTURE_SECTIONS_SHA256
+    )
