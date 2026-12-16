@@ -30,7 +30,7 @@ The setup was:
 Resources and replay:
 
 - 12 of 12 evaluations ran, using 702 s of the 1,800 s budget (730 s outer wall).
-- Peak process tree was 10.74 GiB. There were no stops and no gradients.
+- Peak process tree RSS was 10,740,396,032 bytes (10.0 GiB; 10.74 GB). There were no stops and no gradients.
 - All six diagonal cells reproduced the reused matched-epoch rows bit-exactly, including
   token identities.
 
@@ -109,7 +109,7 @@ identical across targets within a prompt and cancel exactly.
   - Claim statement wording: −25 to −35 nats.
   - JSON structure: −27 to −30.
   - Type tags: −5 to −6.
-  - Operands and operators: −7 to −10.
+  - Operands and operators: −7.1 to −10.5.
   - Center and lower magnitudes: −1 to −5.
   - Claim-level and unit-identity tokens were already near zero NLL in every model.
   - Comparable reductions occurred on the counterfactual targets. The reductions are
@@ -144,8 +144,14 @@ The diagnostic has no qualification or selection authority.
 
 **Post-run correction of the analysis script (analysis only; no model re-evaluation).**
 
-- **The defect.** The sign-position detector in the original `analyze.py` (sha256
-  `9ca601db…6100`) chose the first `"magnitude":` token after the claim statement. That is
+- **Provenance of the original script.** No hash of `analyze.py` was frozen before the
+  run; `launcher.sha256` covers only `launch.sh` and `run.py`. `analyze.py`, `RESULTS.json`
+  and `SHA256SUMS` in the source directory were written after the model run finished.
+  The original script is a reconstruction (sha256 `9ca601db…6100`), recovered byte-exact
+  from the session's recorded file write. Applying the single recorded post-run edit to it
+  reproduces the current script exactly. Model outputs (`loss.jsonl`, `*.tokens.json`,
+  `attempts.jsonl`) are unaffected by either script.
+- **The defect.** The sign-position detector in the original script chose the first `"magnitude":` token after the claim statement. That is
   the positive 0.025 center at target index 56 (`tB`) or 57 (`tW`), not the lower-bound
   sign token.
 - **The fix.** The corrected script (sha256 `c3e59faf…8a5a`) takes the sign position from
@@ -165,7 +171,12 @@ The diagnostic has no qualification or selection authority.
 - **Changed by the correction.** 84 leaf values differ:
   - the sign index
   - the three regions around the sign
-  - the sign log-odds readouts, which were null under the original script
+  - 72 changed values and 12 sign log-odds readout keys that were absent under the
+    original script
+- The source directory's `RESULTS.md` headline ("prompt-independent aversion to the
+  negative-sign token … dominates") predates the narrowing in this section and is
+  superseded by it. The source directory is kept frozen; the superseding note lives in
+  the replay directory (`SUPERSEDES.md`).
 - Only corrected values were ever interpreted in this record.
 
 ## 2. Supervision order in C04
@@ -259,8 +270,9 @@ Dependency order is the only causal requirement:
   derivation) orders two values that are both already computed. It is a presentation
   convention, not a forward reference.
 
-C04 parsing and verification are unchanged and still accept every permutation. The
-regression test asserts this, so a C04 behaviour change would be detected.
+C04 parsing (C06 `parse_response`) and C03 verification (`verify_case`) are unchanged and
+still accept every permutation. The regression test calls both on every permuted C04
+target, so a change in either would be detected.
 
 **Post-fix exhaustive result**, per representation:
 
@@ -299,7 +311,7 @@ of its characters (descriptive only).
 Scientific content (claim decisions, statements, operands, operators, magnitudes, signs
 and step kinds; unit identity excluded in both) rises from about 16% of C04 worked tokens
 to about 40% in compact form; identifiers rise from 6% to 17%. Prompts are identical across representations at
-731–1,393 tokens and dominate forwarded tokens; prompt compaction would be a separate
+522–1,070 tokens and dominate forwarded tokens; prompt compaction would be a separate
 prompting decision and is out of scope.
 
 **Feasibility under measured CPU throughput.** The six retained native FP32 generations
@@ -350,9 +362,22 @@ start velocity `v0`.
   No counterfactual infers take-off, or its absence, from impulse alone. The earlier
   "net impulse ≤ 0 means no take-off" counterfactual is withdrawn.
 
-Two compositional families stay outside training: impulse → ballistic rise →
-longitudinal change under a calibration bound, and identifiability inside a
-comparability decision. Each primitive appears in training only separately.
+Two compositional families stay outside training. Some compositions are already trained:
+`cmj-forward` composes impulse with ballistic rise, and `cmj-longitudinal` composes
+ballistic rises across sessions into a signed difference. A held-out family therefore
+tests compositional transfer only at a junction that no training family contains:
+
+- **Calibration-bounded detectability of a mechanics-derived change.** The impulse →
+  rise → between-session difference chain is trained. The new junction is applying a
+  shared or independent calibration bound to that derived difference. Training families
+  in domains 4 and 5 apply calibration and detectability bounds only to directly
+  measured quantities, never to a mechanics-derived one.
+- **Identifiability inside a comparability decision.** Training families decide
+  identifiability (domain 6) or comparability (domain 7), never both in one task.
+
+A generator-level check will reject any training family whose declared primitive set
+contains a held-out junction. Claims about these families are limited to the new
+junction; the trained sub-chains are not evidence of compositional transfer.
 
 ### Generalization strata
 
@@ -399,8 +424,10 @@ consequences:
 - **No counterfactual scoring for new families.** Every new family defaults to size 1, so
   its counterfactual pairs would get `counterfactual_pass = None` and would not be scored
   as counterfactual groups.
-- **Collisions.** Two clusters of one family with the same seed would share one key and
-  merge into one group.
+- **Collisions.** Two clusters of one family with the same seed would share one key. All
+  public seeds are `None`, so every public cluster of a family would key to
+  `family/None`. For a registered family, C08 statistics then fail closed with
+  "unexpected members", rather than scoring each cluster's group separately.
 - **Incomplete groups.** Expected group sizes must match the generated members, or groups
   are reported as incomplete.
 
@@ -434,8 +461,8 @@ That change is evaluation authority and is not part of this PR.
 
 | Stage | Families | Clusters | Examples | Basis |
 | --- | --- | --- | --- | --- |
-| Pilot | 8 domains × (2 train + 1 development) + 2 compositional development = 16 train and 10 development families | 2 per family: 32 train, 20 development | 4 per cluster (base, decision-changing counterfactual, 2 numerical descendants): 128 train, 80 development | Five-arm single-seed CPU training is about 23 h. Development has 10 families and 20 nested clusters. That is enough to estimate effect sizes and discordance, not to confirm |
-| Intermediate | 8 × (3 train + 2 development) + 4 compositional = 24 train and 20 development families | 3 per family: 72 train, 60 development | 4 per train cluster = 288 train; 3 per development cluster = 180 development | 20 development families. An exact sign test detects an 18/6 split among 24 discordant clusters at two-sided p ≈ 0.023; family-blocked intervals are wider |
+| Pilot | 8 domains × (2 train + 1 development) + 2 compositional development = 16 train and 10 development families | 2 per family: 32 train, 20 development | 4 per cluster (base, decision-changing counterfactual, 2 numerical descendants): 128 train, 80 development | Five-arm single-seed CPU training is at most about 23 h. Development has 10 families and 20 nested clusters. Even 9/1 family discordance reaches only p ≈ 0.021 and 8/2 p ≈ 0.11. That is enough to estimate effect sizes and discordance, not to confirm |
+| Intermediate | 8 × (3 train + 2 development) + 4 compositional = 24 train and 20 development families | 3 per family: 72 train, 60 development | 4 per train cluster = 288 train; 3 per development cluster = 180 development | 20 development families. The inferential unit is the family: an exact sign test over 20 families reaches two-sided p ≈ 0.041 at a 15/5 split and p ≈ 0.012 at 16/4, so only large, consistent family-level effects are detectable. Cluster-level tests are anti-conservative and descriptive only |
 | Expanded | ≥ 60 families | ≥ 3 per family | 1,500–2,000 | Multiple seeds and GPU training; separately authorized |
 
 Existing public families keep their current splits. The 5 existing TRAIN families can fill
@@ -462,8 +489,13 @@ matched. Supervised token counts necessarily differ and are reported.
 
 - **D vs B: derivation present vs absent, steps-first JSON.** This is the primary
   contrast for the central question.
-- **E vs F: derivation present vs absent, compact format.** This is the secondary test of
-  the same question, and the only one in which worked targets complete natively.
+- **E vs F: derivation present vs absent, compact format, with a disclosed second
+  factor.** This is the secondary test of the same question. E emits endpoint→step
+  pointers, and expansion copies the step values; its claims also carry `support`. F must
+  emit the endpoint values themselves, and its claims carry no `support`. E vs F
+  therefore also changes how final values are emitted, so it is a near-single-factor
+  contrast. D vs B has no such second factor, because D emits the B answer bytes
+  verbatim.
 - **C vs D: answer-first vs steps-first order.** Content, values and token counts are
   identical up to ±2 tokens per target.
 
@@ -485,13 +517,21 @@ alone can never separate format from derivation.
 - **Primary outcome, common to every arm:** C08 `final_answer_joint_correctness`. It
   requires all endpoints and claims of a case to be correct, and it is computed the same
   way from answer-only and worked outputs.
-  - Summarized per cluster within family; family is the inferential unit.
+  - Summarized per cluster within family; family is the inferential unit (sign tests and
+    family-blocked intervals over families).
   - Responses that do not complete count as incorrect, and completion is also reported
     separately.
-- **Co-primary, at the counterfactual-group level:** the share of registered
-  counterfactual groups in which every member is jointly correct. It also uses the
-  forward-only discrimination matrix (section 1), which uses identical answer-only
-  sequences across arms.
+- **Co-primary, at the counterfactual-group level:** the number of registered
+  counterfactual groups in which every member is complete and jointly correct, divided by
+  **all registered groups**.
+  - A group with any non-complete, unparseable or missing member counts as failed.
+  - This deliberately differs from C08 statistics, which set `counterfactual_pass = None`
+    for non-complete responses and report such groups as unobserved. Using C08's
+    complete-groups denominator would favour arms that fail to complete.
+  - C08's own statistic is reported alongside, but is not used for the decision.
+- **Secondary, forward-only:** the counterfactual discrimination matrix of section 1, on
+  identical answer-only sequences across arms. It is a diagnostic, not part of the
+  co-primary outcome.
 - **Worked arms only (C, D and E), reported separately and never pooled with the primary
   outcome:** verified worked scientific correctness.
   - C03 acceptance of the full derivation
@@ -567,11 +607,15 @@ count as incorrect on the primary outcome.
 - The C05 Q8_0 profile measured 6.3–7.2 tokens/s at 2.2 GiB.
 - Each PEFT adapter would be converted against the pinned native snapshot, with no new
   foundation-model download, and served on the pinned Q8_0 base.
-- At 6.3 tokens/s the full 1,792-token cap takes about 285 s. The deadline is set to
-  **600 s per response**: cap divided by the slowest measured rate, plus a prefill
-  allowance of up to 25 s (the native worst first-token time; Q8_0 prefill is not yet
-  measured) and a 50% margin. Every arm can therefore complete any capped response, so
-  the cap, not the clock, binds.
+- At 6.3 tokens/s the full 1,792-token cap takes about 284 s. Adding a prefill allowance
+  of 25 s (the native worst first-token time; Q8_0 prefill is not yet measured) gives
+  309 s. A 50% margin gives about 464 s. The deadline is set conservatively at
+  **600 s per response**, a margin of about 94%.
+- The 6.3–7.2 tokens/s rate was measured for the Q8_0 base *without* a LoRA adapter. The
+  adapter-applied rate is unmeasured. A capped response fits in 600 s only at ≥ 3.2
+  tokens/s, since (1,792 / 3.2) + 25 ≈ 585 s. The serving gate must therefore also measure
+  adapter-applied decode speed and require at least 3.2 tokens/s. Only then does the cap,
+  not the clock, bind.
 
 **Equivalence gate, specified before use.** On fixed public sequences, compare native
 FP32 plus PEFT against Q8_0 plus GGUF LoRA for every trained arm:
@@ -598,7 +642,7 @@ Generation lengths are estimated from mean target lengths on the 12 public deriv
 
 | Item | Basis | Estimate |
 | --- | --- | --- |
-| Training, five trained arms, 128 updates each | Measured 0.058–0.117 s per forwarded token | ≈ 23 h: B 3.2, C 6.9, D 6.9, E 3.2, F ≈ 2.8 |
+| Training, five trained arms, 128 updates each | Measured 0.058–0.117 s per forwarded token | Upper-band ≈ 23 h: B 3.2, C 6.9, D 6.9, E 3.2, F 2.0–2.6 (linear fit vs upper per-token band) |
 | Forward-only counterfactual matrices | About 55 s per sequence evaluation | 6–8 h |
 | Serving equivalence gate | Five adapters plus base, fixed sequences | 1–2 h |
 | Free generation, 6 arms × 80 development items = 480 responses, Q8_0 | About 330,000 generated tokens at 6.3 tokens/s, plus ≤ 25 s prefill each | Expected ≈ 18 h; hard upper bound if every response hits the 600 s deadline ≈ 80 h |
@@ -636,7 +680,7 @@ Each inventory below lists file checksums. The hash given is the SHA-256 of that
 | --- | --- | --- |
 | Matched epoch (re-verified, unchanged) | `RES-947-matched-epoch.46kMms8M` | `61cfd9c81988ca2d61c8f059ec35076521c1c3f3e57a4f63d346c88b1a2b23d1` |
 | Counterfactual likelihood diagnostic | `RES-947-counterfactual-likelihood.22mfFuAk` | `f0477b4dcdb03a0e389482f4ea19a508057823abf2da5f0f249093a3b5d82511` |
-| Analysis replay, original vs corrected script (no model evaluation) | `RES-947-counterfactual-replay.fzhi7yV1` | `2d08140c6f43a3febe5b50275687030c5b0fe133fa6841a86776a575b1b44eb0` |
+| Analysis replay, original vs corrected script (no model evaluation) | `RES-947-counterfactual-replay.fzhi7yV1` | `3b0a2adbd625b6689c22adb710e5f69d93d11c790d698fbecceb6611bd591102` |
 | Representation measurement at `01cd206` (superseded) | `RES-947-representation-measurement.TBn0vOhi` | per-file sums retained |
 | Representation measurement at `da3a5db` (reported here) | `RES-947-representation-measurement-r2.EeAzrNmF` | `719103499b3cc1534ddbf3b384b88156d445c06ff5ee6a1be256b2c2efba5982` |
 

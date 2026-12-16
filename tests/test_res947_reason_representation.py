@@ -421,7 +421,11 @@ def _exhaustive(representation: str) -> dict[str, int]:
                 accepted = False
             # The historical C04 path is unchanged: its verifier sorts dependencies itself.
             c04 = replace(solution, steps=tuple(solution.steps[index] for index in order))
-            parse_response(case.task, InferenceArm.DIRECT, _json(_targets(c04)[1]).decode())
+            decoded = parse_response(
+                case.task, InferenceArm.DIRECT, _json(_targets(c04)[1]).decode()
+            )
+            assert isinstance(decoded, WorkedSolution)
+            verify_case(case, decoded)  # C03 acceptance is order-insensitive and unchanged
             counts["total"] += 1
             counts["valid"] += valid
             counts["accepted_valid"] += valid and accepted
