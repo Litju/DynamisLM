@@ -10,6 +10,17 @@ from typing import Any
 from dynamislm.serialization import canonical_hash
 from projects.reason.algebra import Polynomial, polynomial
 from projects.reason.contracts import Quantity, ReasonTask, WorkedSolution
+from projects.reason.counterfactual_groups import (
+    LEGACY_GROUP_SIZES,
+    CounterfactualRegistry,
+    NestedPairedSummary,
+    ProspectiveCounterfactualOutcome,
+    case_units,
+    group_units,
+    legacy_declarations,
+    nested_family_paired,
+    score_prospective_counterfactuals,
+)
 from projects.reason.environments import Environment, environments
 from projects.reason.evaluation_controls import (
     always_answer,
@@ -135,6 +146,21 @@ class EvaluationComparison:
     panel_hash: str
     scores: EvaluationSummary
     resources: tuple[tuple[str, ResourceSummary], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class RegisteredComparison:
+    """Legacy C08 comparison kept intact beside the separate prospective outcomes."""
+
+    legacy: EvaluationComparison
+    registry_digest: str
+    inventory_digest: str
+    # C08 statistics over registry-labelled rows: complete-groups denominator, non-decisional.
+    registered_c08_complete_groups: EvaluationSummary
+    control_groups: ProspectiveCounterfactualOutcome
+    treatment_groups: ProspectiveCounterfactualOutcome
+    group_family_contrast: NestedPairedSummary
+    primary_family_contrast: NestedPairedSummary
 
 
 def public_cases() -> tuple[Environment, ...]:
@@ -452,8 +478,18 @@ def _score_tool_use(case: Environment, score: CaseScore, audit: ReceiptAudit) ->
     return DimensionScore(int(bool(matched)), 1, tuple(matched))
 
 
-def evaluation_row(case: Environment, result: EvaluationResult, *, label: str) -> EvaluationRow:
-    """Bind scores to reviewed metadata for cluster-aware comparisons."""
+def evaluation_row(
+    case: Environment,
+    result: EvaluationResult,
+    *,
+    label: str,
+    registry: CounterfactualRegistry | None = None,
+) -> EvaluationRow:
+    """Bind scores to reviewed metadata for cluster-aware comparisons.
+
+    Historical families keep the legacy size table and ``family/seed`` groups unchanged.
+    Any other family takes its counterfactual group only from a generator registry.
+    """
     require_public_case(case)
     if result.case_hash != _case_hash(case):
         raise ValueError("evaluation result does not bind the supplied case")
@@ -505,9 +541,30 @@ def evaluation_row(case: Environment, result: EvaluationResult, *, label: str) -
     }
     joint = score.principal_joint_scientific_correctness
     outcomes["joint_scientific_correctness"] = None if joint is None else (int(joint), 1)
-    counterfactual_size = {"cmj-inverse": 2, "longitudinal": 3, "shared-calibration": 2}.get(
-        scenario.family, 1
+    counterfactual_size = LEGACY_GROUP_SIZES.get(scenario.family, 1)
+    counterfactual_group = f"{scenario.family}/{scenario.seed}"
+    counterfactual_contract = scenario.family
+    registered = (
+        registry.group_of(case.task.id)
+        if registry is not None and scenario.family not in LEGACY_GROUP_SIZES
+        else None
     )
+    if (
+        registry is not None
+        and scenario.family not in LEGACY_GROUP_SIZES
+        and registered is None
+        and case.task.id not in registry.ungrouped
+    ):
+        raise ValueError(
+            f"case {case.task.id} of non-legacy family {scenario.family} is neither registered "
+            "in a counterfactual group nor declared ungrouped"
+        )
+    if registered is not None:
+        if registered.key.family != scenario.family or registered.key.cluster != scenario.cluster:
+            raise ValueError("registered counterfactual group does not match the case scenario")
+        counterfactual_size = len(registered.members)
+        counterfactual_group = registered.key.label
+        counterfactual_contract = registered.contract
     is_numeric_variant = scenario.version != VERSION and (
         scenario.seed is None or scenario.seed in PUBLIC_NUMERIC_SEEDS
     )
@@ -533,8 +590,8 @@ def evaluation_row(case: Environment, result: EvaluationResult, *, label: str) -
         cluster_id=scenario.cluster,
         arm=label,
         strata=strata,
-        counterfactual_group=f"{scenario.family}/{scenario.seed}",
-        counterfactual_contract=scenario.family,
+        counterfactual_group=counterfactual_group,
+        counterfactual_contract=counterfactual_contract,
         expected_group_members=counterfactual_size,
         outcomes=tuple(sorted(outcomes.items())),
         outcome_status=status,
@@ -575,6 +632,101 @@ def compare_treatments(
         raise ValueError(
             "matched retrieval requires a direct control with the same target and budget"
         )
+    rows = _comparison_rows(
+        cases, control, control_results, treatment, treatment_results, registry=None
+    )
+    return EvaluationComparison(
+        (control, treatment),
+        panel_digest(cases),
+        summarize_paired(rows, control_arm=control.label, treatment_arm=treatment.label),
+        (
+            (control.label, _resources(control, control_results, len(cases))),
+            (treatment.label, _resources(treatment, treatment_results, len(cases))),
+        ),
+    )
+
+
+def panel_digest(cases: tuple[Environment, ...]) -> str:
+    """Digest binding the exact case identities and contents of an evaluation inventory."""
+    return canonical_hash(tuple(sorted((case.task.id, _case_hash(case)) for case in cases)))
+
+
+def compare_registered(
+    cases: tuple[Environment, ...],
+    registry: CounterfactualRegistry,
+    expected_digest: str,
+    expected_inventory_digest: str,
+    control: Treatment,
+    control_results: Mapping[str, EvaluationResult],
+    treatment: Treatment,
+    treatment_results: Mapping[str, EvaluationResult],
+) -> RegisteredComparison:
+    """Legacy comparison plus prospective outcomes over the frozen registry and inventory.
+
+    The prospective group outcome divides by every registered group and the primary case
+    outcome by every case of the frozen inventory; both are compared at family level with
+    clusters nested. The registry digest binds group membership by case identity, and the
+    inventory digest binds each case's content.
+    """
+    if expected_digest != registry.digest:
+        raise ValueError("counterfactual registry does not match the frozen digest")
+    if expected_inventory_digest != panel_digest(cases):
+        raise ValueError("case inventory does not match the frozen inventory digest")
+    by_id = {case.task.id: case for case in cases}
+    outside = sorted((registry.member_index.keys() | set(registry.ungrouped)) - by_id.keys())
+    if outside:
+        raise ValueError(f"registered cases outside the frozen inventory: {', '.join(outside)}")
+    for group in registry.groups:
+        for member in group.members:
+            scenario = by_id[member].scenario
+            if (scenario.family, scenario.cluster) != (group.key.family, group.key.cluster):
+                raise ValueError(
+                    f"case {member} is {scenario.family}/{scenario.cluster}, "
+                    f"registered under {group.key.label}"
+                )
+    derived = set(legacy_declarations(cases))
+    registered_legacy = {
+        group for group in registry.groups if group.key.family in LEGACY_GROUP_SIZES
+    }
+    forged = sorted(group.key.label for group in registered_legacy - derived)
+    if forged:
+        raise ValueError(f"legacy-family groups differ from their generator: {', '.join(forged)}")
+    omitted = sorted(group.key.label for group in derived - registered_legacy)
+    if omitted:
+        raise ValueError(f"derived legacy groups missing from the registry: {', '.join(omitted)}")
+    legacy = compare_treatments(cases, control, control_results, treatment, treatment_results)
+    rows = _comparison_rows(
+        cases, control, control_results, treatment, treatment_results, registry=registry
+    )
+    inventory = {case.task.id: (case.scenario.family, case.scenario.cluster) for case in cases}
+    outcomes = tuple(
+        score_prospective_counterfactuals(
+            registry, rows, arm=arm.label, expected_digest=expected_digest
+        )
+        for arm in (control, treatment)
+    )
+    primary = tuple(case_units(inventory, rows, arm=arm.label) for arm in (control, treatment))
+    return RegisteredComparison(
+        legacy,
+        registry.digest,
+        expected_inventory_digest,
+        summarize_paired(rows, control_arm=control.label, treatment_arm=treatment.label),
+        outcomes[0],
+        outcomes[1],
+        nested_family_paired(group_units(outcomes[0]), group_units(outcomes[1])),
+        nested_family_paired(*primary),
+    )
+
+
+def _comparison_rows(
+    cases: tuple[Environment, ...],
+    control: Treatment,
+    control_results: Mapping[str, EvaluationResult],
+    treatment: Treatment,
+    treatment_results: Mapping[str, EvaluationResult],
+    *,
+    registry: CounterfactualRegistry | None,
+) -> list[EvaluationRow]:
     rows = []
     for arm, results in ((control, control_results), (treatment, treatment_results)):
         target = SupervisionArm.ANSWER_ONLY if arm.arm in _CONTROLS else arm.target
@@ -594,16 +746,8 @@ def compare_treatments(
                 or (result.declared_budget is not None and result.declared_budget != arm.budget)
             ):
                 raise ValueError("result does not match the declared treatment")
-            rows.append(evaluation_row(case, result, label=arm.label))
-    return EvaluationComparison(
-        (control, treatment),
-        canonical_hash(tuple(sorted((case.task.id, _case_hash(case)) for case in cases))),
-        summarize_paired(rows, control_arm=control.label, treatment_arm=treatment.label),
-        (
-            (control.label, _resources(control, control_results, len(cases))),
-            (treatment.label, _resources(treatment, treatment_results, len(cases))),
-        ),
-    )
+            rows.append(evaluation_row(case, result, label=arm.label, registry=registry))
+    return rows
 
 
 def _runtime_failure(case: Environment, arm: EvaluationArm, target: SupervisionArm) -> CaseScore:
