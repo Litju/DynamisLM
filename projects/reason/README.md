@@ -1211,3 +1211,135 @@ they are registered by token-ID digest and pass `screen_fixed_sequences`.
 
 If any frozen gate fails, the design's stopping rule applies: no free generation
 on the accelerated runtime for that arm.
+
+## RES-947 pilot execution driver
+
+`pilot_run.py` drives the owner-authorized six-arm pilot: frozen plan
+`46c19823…`, curriculum `reason-c12-pilot/1.0.0`, pinned native Qwen3-1.7B,
+four CPU threads and a monitored 14 GiB process tree. `pilot_run_backend.py`
+holds the real-weight calls. `pilot_analysis.py` scores and reports. The unit
+tests use fake backends only; this PR runs no weights, training or inference.
+
+### Stages
+
+1. **Preflight**, on every invocation. It checks the following:
+   - the pinned runtime, snapshot, Q8_0 GGUF, `llama-server` and llama.cpp
+     source;
+   - the plan digest, recomputed with the pinned tokenizer;
+   - the custodian's reserve-isolation PASS, which must have every check true
+     and `independent_custody: false`;
+   - the five pilot TRAIN shards against the plan's corpus digests;
+   - a clean code checkout.
+
+   It also registers the gate sequences by token-ID digest. These are the 12
+   public C04 derivations, in each arm's representation. Every trained arm
+   needs at least 1,000 target tokens, and an arm short of that fails closed.
+2. **Train** B, C, D, E and F serially through `sft.train_pilot`: singleton
+   schedule, one epoch, 128 updates. Each arm has a six-hour ceiling on its
+   cumulative training wall time, interrupted sessions included. An
+   interrupted arm resumes from its last checkpoint with the time it has
+   left. An arm that reaches the ceiling, or fails deterministically on a
+   non-finite update, is recorded as unavailable. It is never extended.
+3. **Convert** each completed adapter with `convert_adapter`.
+4. **Gate**: the Phase 5 flow on real weights, using `Q8_0_SERVING_THRESHOLDS`
+   and `REASON_DEADLINE_GATE` unchanged. It checks equivalence, discriminating
+   power, isolation, greedy agreement and repeatability, finiteness and the
+   1,792-token deadline probe. Every adapter is loaded at scale 0 in one
+   profile. Arm A is gated on the base path. An arm that fails gets no
+   accelerated free generation and is recorded as such. No other runtime is
+   substituted.
+5. **Generate** on the gated profile: greedy, 1,792-token cap, 600 s per case,
+   at most 480 generations in total. A deadline is recorded and the server is
+   restarted. A capped response is recorded as truncated.
+6. **Analyze**: deterministic JSON and Markdown. If D or B is unavailable, the
+   primary contrast is reported as unevaluable.
+
+### Ledger and resume
+
+The run directory is private (0700) and outside Git. Only the parent process
+writes `ledger.jsonl`. It is append-only, fsynced and hash-chained: every line
+names the SHA-256 of the line before it, and a broken or torn chain is refused.
+
+- **Binding.** The first record binds the following, and any later mismatch
+  refuses to resume:
+  - the plan, curriculum and limits;
+  - the code commit and runtime;
+  - the artifact, shard, isolation-evidence and gate-sequence digests.
+- **Workers.** Each heavy stage runs as a child worker. The worker publishes
+  immutable outputs, which the parent verifies by digest before recording
+  them. Every recorded checkpoint, adapter, gate result and generation is
+  re-verified on each start.
+- **Restart.** The driver does the following:
+  1. It kills processes left by an interrupted session. It only does this on
+     the same boot, and only for pilot workers and `llama-server`.
+  2. It closes that session with accounting from its last heartbeat (a lower
+     bound).
+  3. It ingests any finished outputs and skips completed work.
+- **Resume.** Training resumes from the last recorded checkpoint. Generation
+  resumes per case; a completed case is never generated again.
+
+### Memory budget
+
+`MonitoredLauncher` reuses the supervision rule of the earlier RES-947 native
+runs. It samples every process in the worker's session every 0.15 s, which
+includes the `llama-server` children. It kills the whole session if any of
+these occurs:
+
+- process-tree RSS reaches 13.5 GiB (a margin below the 14 GiB budget);
+- any process in the tree uses swap;
+- host `MemAvailable` falls below 2 GiB;
+- the hard deadline passes.
+
+The outcome, peak RSS, wall and CPU seconds are recorded per session and
+accumulated in the report. This is ordinary process supervision, not
+kernel-enforced isolation.
+
+### Analysis
+
+The report contains:
+
+- per-arm primary and co-primary outcomes;
+- worked scientific correctness and C08 dimensions;
+- endpoint and claim outcomes, over-claims and missed refusals;
+- structural, numerical and family strata;
+- protocol compliance, truncation and deadlines;
+- family-level paired contrasts, with the exact sign test and the descriptive
+  bootstrap;
+- training loss, token ratios, memory and costs;
+- representative derivations, chosen as the lowest `sha256("<arm>/<case>")`.
+
+The frozen stopping rules are applied mechanically. The plan does not fix how
+"improves at family level" is read. The report therefore gives the scaling rule
+under two readings, the point estimate and the sign test at 0.05, and selects
+neither.
+
+The interpretation section lists descriptive indicators for each explanation:
+
+- strict-parse versus correctness gains;
+- training-only values and verbatim training targets;
+- the dominant claim patterns;
+- endpoint versus claim correctness, and correctness by length;
+- held-out and compositional strata.
+
+It asserts no explanation.
+
+### Real-run command (owner-authorized only)
+
+Run it under the pinned runtime, from a clean checkout of the merged commit:
+
+```bash
+PYTHONPATH=.:src HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES= \
+  <pinned-runtime-python> -m projects.reason.pilot_run run \
+  --run-dir <new private dir outside Git> --snapshot <pinned Qwen3-1.7B snapshot> \
+  --gguf <pinned Qwen3-1.7B-Q8_0.gguf> --llama-source <llama.cpp@0a59041a> \
+  --llama-binary <pinned llama-server> --isolation-evidence <custodian PASS JSON>
+```
+
+The exit status is:
+
+- 0: the report is written;
+- 3: the run halted and is resumable (run the same command again);
+- 1: the run was refused (a binding, digest or evidence mismatch).
+
+Run `uv run pytest -q tests/test_res947_pilot_run.py` for the fake-backend
+tests.
