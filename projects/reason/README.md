@@ -750,10 +750,144 @@ representations add `require_emission_order`. Every declared step dependency
 must name a step emitted earlier. Independent steps may appear in any order.
 Endpoint, claim and identifier-list order remain encoder conventions and are
 not enforced. C04 bytes, hashes, exports, admission,
-C07 training and the verifier are unchanged; nothing selects the new formats
-for training. Measurements and the proposed next experiment are in
+C07 training and the verifier are unchanged. Only the singleton pilot path
+below selects the new formats, for the frozen pilot arms. Measurements and the proposed next experiment are in
 [the RES-947 record](../../docs/research/RES-947-SUPERVISION-REPRESENTATION-AND-NEXT-EXPERIMENT.md).
 Run `uv run pytest -q tests/test_res947_reason_representation.py`.
+
+## RES-947 singleton pilot training (C07 extension)
+
+The owner authorized development use of the five original, internally generated
+synthetic pilot TRAIN shards (arms B to F) and an opt-in singleton schedule.
+Arm A is never trained. This section adds engineering only; it does not run the
+pilot.
+
+### Singleton schedule
+
+The shared trainer's `batches()` keeps its historical greedy token-budget
+behaviour whenever the optimizer specification has no `schedule` key. That
+covers the Action specification and every existing Reason configuration, so
+their specification hashes and checkpoints are unchanged. With
+`"schedule": "singleton"`, each optimizer update takes exactly one example, in
+the same `seed + epoch` shuffle. Any other `schedule` value is rejected.
+
+In singleton mode `batch_tokens` never joins examples. It still bounds each
+single example's forwarded tokens, and an oversized example fails closed rather
+than being trained alone. The pilot sets it to the C05 context limit (4,096).
+Every aligned example already fits inside that limit, so the bound never
+excludes a valid row.
+
+`PilotSftConfig` is a `CheckpointedSftConfig` fixed to the frozen plan:
+seed 943, learning rate 2e-4, one epoch and batch-token bound 4,096. It is the
+only configuration whose specification carries the singleton schedule. Its
+training protocol is `reason-sft-pilot-singleton/1.0.0`. The C04 `train` API
+refuses it.
+
+### Admission and identity
+
+`sft.train_pilot(snapshot, bundle, output, *, arm, resume, stop_at, deadline,
+emit)` reads only `<bundle>/pilot-train/<arm>.jsonl`. Before any weights load, it
+runs the following checks:
+
+1. It rebuilds the arm's rows with `pilot_experiment.training_rows`, which
+   verifies every worked solution.
+2. It requires the exact `shard_bytes`. It opens the file without following
+   links, rejects non-regular files and size mismatches, and reads at most
+   len+1 bytes.
+3. It requires `audit_pilot()` to pass.
+4. It checks that every row is a member of exactly the pilot TRAIN inventory.
+   No case ID or prompt key may match a pilot or C04 development case.
+
+The reserve is never generated. Qualification exclusion uses public identities
+only: the pilot scenario version, the `synthetic-c12-` namespace and the sealed
+generator's `RESERVED_NAMES`. The custodian-run reserve isolation check remains
+a separate requirement.
+
+The CUDA profile additionally applies live RES-416 admission to the exact verified
+shard bytes. The historical local CPU path retains the internal admission behavior.
+
+Each checkpoint identity binds the following:
+
+- the curriculum and experiment versions;
+- the owner-approved frozen plan digest
+  `sha256:46c19823e3b688c723e8ba77d604242345ed3ac11fc9b286824cf8f92a7bd795`;
+- the arm, representation and target kind;
+- the corpus SHA-256;
+- the native initialization and token profile;
+- the training configuration hash and training protocol;
+- the schedule, and the canonical hash of the ordered example keys.
+
+The singleton order must equal `matched_order(128, 943)`, the same for every
+arm. Resume refuses any difference. `deadline` is an absolute
+`time.monotonic()` value. The shared loop stops at an update boundary and
+checkpoints, and the default `inf` keeps the earlier behaviour.
+
+`metrics.json` reports the following:
+
+- example exposures;
+- optimizer updates;
+- input and supervised tokens;
+- `completed`, `next_step` and `total_steps`;
+- the checkpoint SHA-256.
+
+A completed pilot arm reports 128 exposures and 128 updates.
+
+### Commands
+
+```bash
+"$reason_python" -m projects.reason prepare-pilot-shards --output "$pilot_root/pilot-bundle"
+"$reason_python" -m projects.reason train-pilot --native "$native_snapshot" \
+  --bundle "$pilot_root/pilot-bundle" --arm D-steps-first-worked \
+  --output "$pilot_root/train-D" --deadline-seconds 21600
+```
+
+`prepare-pilot-shards` writes the five shards and `pilot-train/manifest.json` into
+a fresh 0700 directory outside Git. The manifest records each arm's digest, the
+curriculum version and the plan digest. To resume, use a new output directory
+and supply `--resume` and `--resume-sha256`.
+
+`tests/test_res947_pilot_sft.py` exercises every arm on a tiny random Qwen3 with
+the fixture tokenizer. It covers all 128 real rows per arm, without truncation.
+The tests check the following:
+
+- counts and order;
+- target-only loss;
+- that the foundation weights are unchanged;
+- exact resume after a stop cursor (B) and after an expired deadline (D);
+- that identity mismatches are refused;
+- adversarial admission negatives.
+
+The tiny-model tests need the C07 CPU environment and are skipped without
+PyTorch.
+## RES-947 custodian reserve isolation runbook
+
+The RES-946 reserve custodian runs this check before any pilot execution. Run it from a
+clean checkout of the commit under review. The seed file is the existing private RES-946
+qualification seed file. The key file holds 32 random bytes as 64 lowercase hex characters,
+in a separate private file outside Git that the custodian retains:
+
+```sh
+(umask 077; python3 -c 'import secrets; print(secrets.token_hex(32))' > /private/path/c12-commitment.key)
+uv run python -m projects.reason reserve-isolation \
+  --qualification-seed-file /private/path/qualification.seed \
+  --commitment-key-file /private/path/c12-commitment.key
+```
+
+- The tool prints exactly one canonical JSON line. It writes no files and never prints
+  reserve cases, labels, answers, names, values or exception text.
+- The custodian returns only that JSON line, which holds the result, the per-check
+  booleans, public identifiers and a keyed reserve commitment.
+- The evidence carries `"independent_custody": false`. Only a run by a separately approved
+  independent custodian can support a different custody statement, and this tool never
+  emits one.
+- Exit code 0 means PASS. A `FAIL`, any `false` or `null` check, or any `failure_code`
+  blocks pilot execution. Thresholds and definitions must not be relaxed to obtain PASS.
+
+Check definitions are fixed in
+[the RES-947 record](../../docs/research/RES-947-SUPERVISION-REPRESENTATION-AND-NEXT-EXPERIMENT.md)
+under "Custodian reserve isolation check". Run
+`uv run pytest -q tests/test_res947_reserve_isolation.py`. The tests use arbitrary test
+seeds only.
 
 ## RES-947 accelerated adapter serving (engineering only)
 
@@ -1077,3 +1211,169 @@ they are registered by token-ID digest and pass `screen_fixed_sequences`.
 
 If any frozen gate fails, the design's stopping rule applies: no free generation
 on the accelerated runtime for that arm.
+
+## RES-947 pilot execution driver
+
+`pilot_run.py` drives the owner-authorized six-arm pilot: frozen plan
+`46c19823…`, curriculum `reason-c12-pilot/1.0.0`, pinned native Qwen3-1.7B,
+four CPU threads and a monitored 14 GiB process tree. `pilot_run_backend.py`
+holds the real-weight calls. `pilot_analysis.py` scores and reports. The unit
+tests use fake backends only; this PR runs no weights, training or inference.
+
+### Stages
+
+1. **Preflight**, on every invocation. It checks the following:
+   - the pinned runtime, snapshot, Q8_0 GGUF, `llama-server` and llama.cpp
+     source;
+   - the plan digest, recomputed with the pinned tokenizer;
+   - the custodian's reserve-isolation PASS, which must have every check true
+     and `independent_custody: false`;
+   - the five pilot TRAIN shards against the plan's corpus digests;
+   - a clean code checkout.
+
+   It also registers the gate sequences by token-ID digest. These are the 12
+   public C04 derivations, in each arm's representation. Every trained arm
+   needs at least 1,000 target tokens, and an arm short of that fails closed.
+2. **Train** B, C, D, E and F serially through `sft.train_pilot`: singleton
+   schedule, one epoch, 128 updates. Each arm has a six-hour ceiling on its
+   cumulative training wall time, interrupted sessions included. An
+   interrupted arm resumes from its last checkpoint with the time it has
+   left. An arm that reaches the ceiling, or fails deterministically on a
+   non-finite update, is recorded as unavailable. It is never extended.
+3. **Convert** each completed adapter with `convert_adapter`.
+4. **Gate**: the Phase 5 flow on real weights, using `Q8_0_SERVING_THRESHOLDS`
+   and `REASON_DEADLINE_GATE` unchanged. It checks equivalence, discriminating
+   power, isolation, greedy agreement and repeatability, finiteness and the
+   1,792-token deadline probe. Every adapter is loaded at scale 0 in one
+   profile. Arm A is gated on the base path. An arm that fails gets no
+   accelerated free generation and is recorded as such. No other runtime is
+   substituted.
+5. **Generate** on the gated profile: greedy, 1,792-token cap, 600 s per case,
+   at most 480 generations in total. A deadline is recorded and the server is
+   restarted. A capped response is recorded as truncated.
+6. **Analyze**: deterministic JSON and Markdown. If D or B is unavailable, the
+   primary contrast is reported as unevaluable.
+
+### Ledger and resume
+
+The run directory is private (0700) and outside Git. Only the parent process
+writes `ledger.jsonl`. It is append-only, fsynced and hash-chained: every line
+names the SHA-256 of the line before it, and a broken or torn chain is refused.
+
+- **Binding.** The first record binds the following, and any later mismatch
+  refuses to resume:
+  - the plan, curriculum and limits;
+  - the code commit and runtime;
+  - the artifact, shard, isolation-evidence and gate-sequence digests.
+- **Workers.** Each heavy stage runs as a child worker. The worker publishes
+  immutable outputs, which the parent verifies by digest before recording
+  them. Every recorded checkpoint, adapter, gate result and generation is
+  re-verified on each start.
+- **Restart.** The driver does the following:
+  1. It kills processes left by an interrupted session. It only does this on
+     the same boot, and only for pilot workers and `llama-server`.
+  2. It closes that session with accounting from its last heartbeat (a lower
+     bound).
+  3. It ingests any finished outputs and skips completed work.
+- **Resume.** Training resumes from the last recorded checkpoint. Generation
+  resumes per case; a completed case is never generated again.
+
+### Memory budget
+
+`MonitoredLauncher` reuses the supervision rule of the earlier RES-947 native
+runs. It samples every process in the worker's session every 0.15 s, which
+includes the `llama-server` children. It kills the whole session if any of
+these occurs:
+
+- process-tree RSS reaches 13.5 GiB (a margin below the 14 GiB budget);
+- any process in the tree uses swap;
+- host `MemAvailable` falls below 2 GiB;
+- the hard deadline passes.
+
+The outcome, peak RSS, wall and CPU seconds are recorded per session and
+accumulated in the report. This is ordinary process supervision, not
+kernel-enforced isolation.
+
+### Analysis
+
+The report contains:
+
+- per-arm primary and co-primary outcomes;
+- worked scientific correctness and C08 dimensions;
+- endpoint and claim outcomes, over-claims and missed refusals;
+- structural, numerical and family strata;
+- protocol compliance, truncation and deadlines;
+- family-level paired contrasts, with the exact sign test and the descriptive
+  bootstrap;
+- training loss, token ratios, memory and costs;
+- representative derivations, chosen as the lowest `sha256("<arm>/<case>")`.
+
+The frozen stopping rules are applied mechanically. The plan does not fix how
+"improves at family level" is read. The report therefore gives the scaling rule
+under two readings, the point estimate and the sign test at 0.05, and selects
+neither.
+
+The interpretation section lists descriptive indicators for each explanation:
+
+- strict-parse versus correctness gains;
+- training-only values and verbatim training targets;
+- the dominant claim patterns;
+- endpoint versus claim correctness, and correctness by length;
+- held-out and compositional strata.
+
+It asserts no explanation.
+
+### Historical CPU command
+
+The historical command used the pinned CPU runtime. The RES-947 execution plan uses Colab CUDA.
+
+```bash
+PYTHONPATH=.:src HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES= \
+  <pinned-runtime-python> -m projects.reason.pilot_run run \
+  --run-dir <new private dir outside Git> --snapshot <pinned Qwen3-1.7B snapshot> \
+  --gguf <pinned Qwen3-1.7B-Q8_0.gguf> --llama-source <llama.cpp@0a59041a> \
+  --llama-binary <pinned llama-server> --isolation-evidence <custodian PASS JSON>
+```
+
+The exit status is:
+
+- 0: the report is written;
+- 3: the run halted and is resumable (run the same command again);
+- 1: the run was refused (a binding, digest or evidence mismatch).
+
+Run `uv run pytest -q tests/test_res947_pilot_run.py` for the fake-backend
+tests.
+
+
+### Colab CUDA execution
+
+Use the private RES-947 notebook with a free GPU runtime, one active runtime
+per run directory, and Python 3.12. Its reviewed Git commit, CUDA and driver
+versions, GPU model, precision, environment, frozen plan, public byte digests,
+custodian outcome, and grant digests bind the run. Resume on hardware with the
+same recorded profile and keep the Drive run directory intact.
+
+The notebook runs a three-update CUDA fixture and verifies an interrupted run
+against an uninterrupted run, including the optimizer, scheduler, scaler and RNG.
+It then downloads the exact Qwen3-1.7B snapshot and verifies every artifact.
+The real-model calibration runs a public C04 bounded length probe and uses the
+first two registered updates per trained arm, which count toward 128. A fresh
+process verifies that each calibration checkpoint can be reopened at cursor two.
+The ledger retains the time and memory measurements and projected workload.
+
+Provide the five live RES-416 grants as `<arm.value>.json` files in the private
+grants directory. Their source IDs are
+`reason-c12-original-synthetic-train-<arm.value>`, revision `reason-c12-pilot/1.0.0`,
+and transformation `serialize original authored synthetic work`. The digests come
+from the existing `prepare-pilot-shards` command. The reserve custodian supplies
+only the PASS JSON from the same reviewed revision. The seed, commitment key and
+reserve stay under private custody. The current production trust registry has
+no grant pins. The existing RES-416 review and trust-provisioning steps apply.
+
+Use `python -m projects.reason.pilot_run run --help` for the CLI. Select
+`--device cuda` to use native GPU evaluation. Providing all three pinned GGUF,
+llama.cpp source and llama-server assets also tests the fixed quantized gate.
+Only a fully qualifying common quantized profile is selected. The native
+profile requires exact repeated scores and greedy output after reload,
+demonstrable adapter application, and calibrated timing. The report gives
+development teacher-forced loss on common typed-answer and worked targets.

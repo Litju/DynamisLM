@@ -6,6 +6,7 @@ labels training loss as scientific task accuracy. Evaluation arithmetic remains 
 
 from __future__ import annotations
 
+import errno
 import gc
 import hashlib
 import importlib.metadata
@@ -115,8 +116,22 @@ def examples(tokenizer: Any, spec: dict[str, Any]) -> list[TokenExample]:
     return out
 
 
+SINGLETON_SCHEDULE = "singleton"
+
+
 def batches(data: Sequence[TokenExample], spec: dict[str, Any]) -> list[list[int]]:
+    """Optimizer-update plan: lists of example indices, epoch-shuffled with ``seed + epoch``.
+
+    Without an optimizer ``schedule`` key this is the historical greedy full-input token-budget
+    batcher. The opt-in ``"schedule": "singleton"`` (RES-947) gives exactly one example per
+    optimizer update in the same seeded order; ``batch_tokens`` then still bounds every single
+    example's forwarded tokens, so an oversized example fails closed rather than being trained
+    alone. Any other schedule value is rejected.
+    """
     optimizer = spec["adaptation"]["optimizer"]
+    singleton = "schedule" in optimizer
+    if singleton and optimizer["schedule"] != SINGLETON_SCHEDULE:
+        raise ValueError("unknown optimizer schedule")
     limit = optimizer["batch_tokens"]
     out = []
     if not data or limit <= 0:
@@ -130,6 +145,9 @@ def batches(data: Sequence[TokenExample], spec: dict[str, Any]) -> list[list[int
             cost = len(data[index].ids) - 1
             if not 0 < data[index].start < len(data[index].ids) or cost > limit:
                 raise ValueError("invalid training boundaries or oversized example")
+            if singleton:
+                out.append([index])
+                continue
             if batch and used + cost > limit:
                 out.append(batch)
                 batch, used = [], 0
@@ -176,7 +194,7 @@ def attach(base: Any, spec: dict[str, Any], checkpoint: Path | None = None) -> A
     return model
 
 
-def target_loss(model: Any, example: TokenExample) -> Any:
+def target_loss(model: Any, example: TokenExample, *, precision: str = "fp16") -> Any:
     import torch  # type: ignore[import-not-found]
     from torch.nn.attention import SDPBackend, sdpa_kernel  # type: ignore[import-not-found]
 
@@ -187,7 +205,11 @@ def target_loss(model: Any, example: TokenExample) -> Any:
     targets = torch.tensor([example.ids[example.start :]], device=device)
     with (
         sdpa_kernel(SDPBackend.MATH),
-        torch.autocast(device_type=device.type, dtype=torch.float16, enabled=device.type == "cuda"),
+        torch.autocast(
+            device_type=device.type,
+            dtype=torch.bfloat16 if precision == "bf16" else torch.float16,
+            enabled=device.type == "cuda",
+        ),
     ):
         logits = model(ids, use_cache=False, logits_to_keep=targets.shape[1]).logits
     return torch.nn.functional.cross_entropy(
@@ -269,6 +291,16 @@ def save(
     with tmp.open("rb") as stream:
         os.fsync(stream.fileno())
     os.replace(tmp, root / "checkpoint.tar")
+    if "cuda_precision" in metadata["runtime"]:
+        dir_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            try:
+                os.fsync(dir_fd)
+            except OSError as exc:
+                if exc.errno not in {errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP}:
+                    raise
+        finally:
+            os.close(dir_fd)
     return metadata
 
 
@@ -312,9 +344,12 @@ def fit(
         )
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, factor)
+    precision = spec.get("cuda_precision", "fp16")
+    if precision not in {"fp16", "bf16"}:
+        raise ValueError("unsupported CUDA training precision")
     scaler = torch.amp.GradScaler(
         "cuda",
-        enabled=next(model.parameters()).is_cuda,
+        enabled=next(model.parameters()).is_cuda and precision == "fp16",
         init_scale=spec["loss_scaler_initial_scale"],
     )
     meta: dict[str, Any] = {
@@ -340,6 +375,9 @@ def fit(
         "completed": False,
         "step_bound_seconds": spec["first_step_bound_seconds"],
     }
+
+    if "cuda_precision" in spec:
+        meta["runtime"]["cuda_precision"] = precision
 
     def save_checkpoint(metadata: dict[str, Any]) -> dict[str, Any]:
         started = time.monotonic() if post_save is not None else 0.0
@@ -396,7 +434,11 @@ def fit(
         for index in batch:
             # Checkpoint recomputation must use the forward pass's attention backend.
             with sdpa_kernel(SDPBackend.MATH):
-                loss = target_loss(model, data[index])
+                loss = (
+                    target_loss(model, data[index], precision=precision)
+                    if precision == "bf16"
+                    else target_loss(model, data[index])
+                )
                 if not bool(torch.isfinite(loss).item()):
                     raise FloatingPointError("nonfinite training loss; no retry")
                 batch_loss += float(loss.detach())

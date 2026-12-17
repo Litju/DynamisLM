@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
+import subprocess
 import time
 from dataclasses import dataclass
 from importlib import import_module, metadata
@@ -136,9 +137,59 @@ def runtime_identity() -> dict[str, str]:
     return {"python": platform.python_version(), **actual}
 
 
-def load_tokenizer(directory: Path, profile: Profile) -> Any:
+def cuda_runtime_identity() -> dict[str, Any]:
+    version = tuple(map(int, platform.python_version_tuple()[:2]))
+    if (
+        platform.python_implementation() != "CPython"
+        or version < (3, 12)
+        or platform.system() != "Linux"
+        or platform.machine() != "x86_64"
+    ):
+        raise ValueError("CUDA runtime requires CPython 3.12+ on Linux x86_64")
+    expected = dict(RUNTIME)
+    expected.pop("torch")
+    actual = {name: metadata.version(name) for name in expected}
+    if actual != expected:
+        raise ValueError("CUDA model runtime dependencies differ from the pinned profile")
+    torch = import_module("torch")
+    if not torch.cuda.is_available() or torch.cuda.device_count() != 1:
+        raise ValueError("CUDA profile requires exactly one visible GPU")
+    props = torch.cuda.get_device_properties(0)
+    driver = (
+        subprocess.run(
+            ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        .stdout.strip()
+        .splitlines()[0]
+    )
+    precision = cuda_precision()
+    return {
+        "python": platform.python_version(),
+        **actual,
+        "torch": metadata.version("torch"),
+        "torch_git": str(torch.version.git_version),
+        "torch_config_sha256": hashlib.sha256(torch.__config__.show().encode()).hexdigest(),
+        "cuda": str(torch.version.cuda),
+        "gpu": props.name,
+        "compute_capability": f"{props.major}.{props.minor}",
+        "vram_bytes": str(props.total_memory),
+        "driver": driver,
+        "precision": precision,
+    }
+
+
+def cuda_precision() -> str:
+    torch = import_module("torch")
+    name = torch.cuda.get_device_properties(0).name
+    return "fp16" if "T4" in name else "bf16" if torch.cuda.is_bf16_supported() else "fp16"
+
+
+def load_tokenizer(directory: Path, profile: Profile, *, device: str = "cpu") -> Any:
     verify_artifacts(directory, profile.candidate)
-    runtime_identity()
+    runtime_identity() if device == "cpu" else cuda_runtime_identity()
     transformers = import_module("transformers")
     tokenizer = transformers.AutoTokenizer.from_pretrained(
         str(directory.resolve()), local_files_only=True, trust_remote_code=False, use_fast=True
@@ -233,16 +284,37 @@ def aligned_target(
     return prefix, tail
 
 
-def load_local(directory: Path, profile: Profile) -> tuple[Any, Any]:
-    tokenizer = load_tokenizer(directory, profile)
+def load_local(
+    directory: Path, profile: Profile, *, device: str = "cpu", precision: str | None = None
+) -> tuple[Any, Any]:
+    precision = profile.precision if precision is None else precision
+    if device not in ("cpu", "cuda") or precision not in ("fp32", "dynamic-int8", "fp16", "bf16"):
+        raise ValueError("unsupported Reason device or precision")
+    if device == "cuda":
+        cuda_runtime_identity()
+        if precision == "fp32":
+            precision = cuda_precision()
+    tokenizer = load_tokenizer(directory, profile, device=device)
     torch = import_module("torch")
     transformers = import_module("transformers")
     if (
-        torch.version.cuda is not None
-        or torch.version.git_version != TORCH_GIT
-        or hashlib.sha256(torch.__config__.show().encode()).hexdigest() != TORCH_CONFIGURATION
+        (device == "cpu" and torch.version.cuda is not None)
+        or (device == "cpu" and torch.version.git_version != TORCH_GIT)
+        or (
+            device == "cpu"
+            and hashlib.sha256(torch.__config__.show().encode()).hexdigest() != TORCH_CONFIGURATION
+        )
     ):
-        raise ValueError("the loaded PyTorch build differs from the pinned CPU runtime")
+        raise ValueError("the loaded PyTorch build differs from the pinned runtime")
+    if device == "cuda" and not torch.cuda.is_available():
+        raise ValueError("CUDA device requested but unavailable")
+    if device == "cuda" and precision == "dynamic-int8":
+        raise ValueError("dynamic int8 is supported only on CPU")
+    if device == "cuda" and precision not in ("fp16", "bf16", "fp32"):
+        raise ValueError("invalid CUDA precision")
+    if device == "cuda":
+        total = torch.cuda.get_device_properties(0).total_memory
+        torch.cuda.set_per_process_memory_fraction((total - 1024**3) / total, 0)
     torch.set_num_threads(profile.threads)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)
@@ -251,12 +323,16 @@ def load_local(directory: Path, profile: Profile) -> tuple[Any, Any]:
         local_files_only=True,
         trust_remote_code=False,
         use_safetensors=True,
-        torch_dtype=torch.float32,
+        torch_dtype=(
+            torch.float32
+            if device == "cpu"
+            else {"fp16": torch.float16, "bf16": torch.bfloat16, "fp32": torch.float32}[precision]
+        ),
         low_cpu_mem_usage=True,
         attn_implementation=profile.attention,
-        device_map={"": "cpu"},
+        device_map={"": device},
     ).eval()
-    if model.device.type != "cpu" or model.config.max_position_embeddings < profile.context_limit:
+    if model.device.type != device or model.config.max_position_embeddings < profile.context_limit:
         raise ValueError("loaded model device or context differs from the profile")
     if profile.precision == "dynamic-int8":
         if "fbgemm" not in torch.backends.quantized.supported_engines:
@@ -307,14 +383,18 @@ def _generate(
         or not 0 <= smoke_minimum <= cap
         or not 0 < len(prompt) <= profile.prompt_limit
         or len(prompt) + cap > profile.context_limit
-        or model.device.type != "cpu"
+        or model.device.type not in ("cpu", "cuda")
     ):
         raise ValueError("generation request exceeds the CPU profile")
-    tensor = torch.tensor([prompt], dtype=torch.long, device="cpu")
+    tensor = torch.tensor([prompt], dtype=torch.long, device=model.device)
     started = time.monotonic()
     observed: list[float] = []
+    if model.device.type == "cuda":
+        torch.cuda.synchronize(model.device)
 
     def deadline(input_ids: Any, scores: Any, **kwargs: Any) -> bool:
+        if model.device.type == "cuda":
+            torch.cuda.synchronize(model.device)
         elapsed = time.monotonic() - started
         observed.append(elapsed)
         return elapsed >= profile.timeout_seconds
