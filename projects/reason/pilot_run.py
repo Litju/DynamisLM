@@ -1457,7 +1457,16 @@ class Driver:
                 "plan_sha256": PLAN_SHA256,
                 "curriculum": PILOT_VERSION,
                 "evaluation_runtime": gate_result.get("evaluation_runtime", "q8_0"),
-                **({"cuda_calibration": self.ledger.of("cuda_plan")[-1]} if self.cuda else {}),
+                **(
+                    {
+                        "reserve_isolation": self.ledger.of("bind")[0]["binding"].get(
+                            "reserve_isolation"
+                        ),
+                        "cuda_calibration": self.ledger.of("cuda_plan")[-1],
+                    }
+                    if self.cuda
+                    else {}
+                ),
             },
         )
         raw = report_bytes(report)
@@ -1498,7 +1507,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     run.add_argument("--grants", type=Path)
     run.add_argument("--rehearsal", type=Path)
-    run.add_argument("--isolation-evidence", type=Path, required=True)
+    run.add_argument("--isolation-evidence", type=Path)
     worker = commands.add_parser("worker")
     worker.add_argument("run_dir", type=Path)
     worker.add_argument("session", type=int)
@@ -1517,6 +1526,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         (args.gguf, args.llama_source, args.llama_binary)
     ):
         parser.error("Q8_0 requires --gguf, --llama-source and --llama-binary together")
+    if args.device == "cpu" and not args.isolation_evidence:
+        parser.error("CPU requires --isolation-evidence")
     if args.device == "cuda" and not args.rehearsal:
         parser.error("CUDA requires --rehearsal")
     config = RunConfig(
@@ -1524,7 +1535,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         gguf=args.gguf.resolve() if args.gguf else Path("/dev/null"),
         llama_source=args.llama_source.resolve() if args.llama_source else Path("/dev/null"),
         llama_binary=args.llama_binary.resolve() if args.llama_binary else Path("/dev/null"),
-        isolation_evidence=args.isolation_evidence.resolve(),
+        isolation_evidence=args.isolation_evidence.resolve() if args.isolation_evidence else None,
         interpreter=Path(sys.executable),
         device=args.device,
         quantized=quantized,

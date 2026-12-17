@@ -661,6 +661,9 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "## Primary contrast D vs B",
         "",
     ]
+    isolation = report["run"].get("reserve_isolation")
+    if isolation:
+        lines[4:4] = [f"Qualification reserve isolation: {isolation['result'].lower()}.", ""]
     primary = report["primary_contrast"]
     if primary["status"] != "evaluated":
         lines.append(f"**Unevaluable.** {primary['reason']}")
