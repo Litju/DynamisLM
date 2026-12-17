@@ -1191,7 +1191,7 @@ class Driver:
         if not files or any(
             not path.is_file() or digest(path) != sha for path, sha in files.items()
         ):
-            raise RunRefusedError("adapter artifacts differ from their receipt")
+            raise RunRefusedError("adapter artifacts drifted from their receipt")
 
     def _ingest_convert(self, task: Mapping[str, Any]) -> None:
         receipt_path = self.run_dir / task["output"] / "receipt.json"
