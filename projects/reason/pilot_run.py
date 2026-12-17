@@ -1517,8 +1517,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         (args.gguf, args.llama_source, args.llama_binary)
     ):
         parser.error("Q8_0 requires --gguf, --llama-source and --llama-binary together")
-    if args.device == "cuda" and not (args.grants and args.rehearsal):
-        parser.error("CUDA requires --grants and --rehearsal")
+    if args.device == "cuda" and not args.rehearsal:
+        parser.error("CUDA requires --rehearsal")
     config = RunConfig(
         snapshot=args.snapshot.resolve(),
         gguf=args.gguf.resolve() if args.gguf else Path("/dev/null"),
