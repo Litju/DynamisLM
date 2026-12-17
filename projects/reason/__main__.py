@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 import math
 import sqlite3
+import sys
 import time
 from pathlib import Path
 
-from projects.reason import sft, supervision
+from projects.reason import reserve_isolation, sft, supervision
 from projects.reason.evaluation import public_cases
 from projects.reason.experiment import Assets, finish, generate
 from projects.reason.experiment_ledger import init, read_bytes
@@ -52,6 +53,11 @@ def _parser() -> argparse.ArgumentParser:
                 "--authorization", help="owner approval reference frozen in the plan"
             )
 
+    commands.add_parser(
+        "reserve-isolation",
+        add_help=False,
+        help="custodian-run RES-947 reserve isolation check; prints one JSON object",
+    )
     training = commands.add_parser("train", help="run C07 on the exact internal C04 TRAIN shard")
     training.add_argument("--native", type=Path, required=True)
     training.add_argument("--bundle", type=Path, required=True)
@@ -99,6 +105,10 @@ def _deadline(seconds: float | None) -> float:
 
 
 def main(argv: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments[:1] == ["reserve-isolation"]:
+        # Its own fail-closed parser: exactly one JSON object, never argument or exception text.
+        return reserve_isolation.main(arguments[1:])
     parser = _parser()
     args = parser.parse_args(argv)
     try:

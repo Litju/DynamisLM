@@ -605,6 +605,112 @@ Three near-neighbours go to the custodian structural check:
 - the apex family uses `v0 + g·t` with a launch velocity;
 - one generator computes a least required impulse internally, which is never exposed.
 
+**Custodian reserve isolation check (`reserve_isolation.py`).** The definitions below were
+fixed in code and in this record before any run on real reserve material. The reserve is
+generated in memory from the RES-946 private seed file, by the same custody convention as
+`supervision.main`. A check is `true`, `false`, or `null` (not evaluated). The result is
+PASS only when every check is `true`.
+
+- `custody_valid`: the seed file and the commitment key file are each a regular,
+  non-symlink file outside every Git worktree, with no group or other permission bits.
+  The opened descriptor is re-checked. The seed is 1–20 ASCII digits (surrounding
+  whitespace allowed) below 2^64. The key is 64 lowercase hex characters.
+- `clean_checkout`: tracked files equal `HEAD`, so `repository_commit` identifies the code
+  that ran.
+- `pilot_verified`, `reserve_verified`: every pilot solution verifies, and the reserve is
+  non-empty. Every reserve case carries the C04 structure version and the custodian seed,
+  and every reserve solution verifies.
+- `joint_isolation`: `audit_isolation` over three partitions: C04 train with pilot train,
+  C04 development with pilot development, and the reserve. This is `audit_pilot`'s joint
+  partition with the reserve added. It rejects shared prompts, givens, IDs, families,
+  archetypes, clusters and normalized templates.
+- `shape_c04_disjoint`: no C04 `_shape` of any C04 or pilot solution equals a reserve one.
+- `shape_canonical_disjoint`: no canonical whole-derivation shape of a pilot solution
+  equals a reserve one. The canonical form inlines every step reference, so splitting
+  steps changes nothing. Inputs become their units. Subtraction becomes addition of a
+  negation. Sums and products are flattened and sorted. Step IDs, endpoint IDs, numbers and
+  finding text are excluded.
+- `subtree_disjoint`: no pilot step subtree (`subtree_shapes`) equals a reserve step
+  subtree.
+- `canonical_step_disjoint`: no canonical pilot step equals a canonical reserve step. No
+  reserve step whose canonical term has two or more operators occurs inside any pilot
+  step's term, including as a sub-multiset of a flattened sum or product.
+- `reserved_names_disjoint`: no pilot family, archetype, cluster, intervention or
+  normalized template equals any reserve family, archetype, cluster or template, across
+  kinds. Every reserve family and archetype name is also in `RESERVED_NAMES`.
+- `numerical_givens_disjoint`: no pilot case's full multiset of quantitative givens (unit,
+  exact `Fraction`) equals, contains, or is contained in a reserve case's.
+- `numerical_answers_disjoint`: no pilot case's full quantitative answer tuple equals a
+  reserve case's. This is the `audit_pilot` blocking rule. Single-value coincidences are not
+  forbidden.
+
+Near-neighbour checks. Each named family must exist; otherwise the check errors and the
+result is FAIL.
+
+1. `impulse-three-phase-takeoff`:
+   - `nn1_three_phase_full_shape_disjoint`: neither its C04 nor its canonical
+     whole-derivation shapes equal a reserve shape.
+   - `nn1_three_phase_subtree_disjoint`: the family passes `subtree_disjoint` and
+     `canonical_step_disjoint` on its own.
+   - `nn1_three_phase_from_rest_without_intermediate_velocity`:
+     - no task states a velocity given;
+     - no canonical sum has a quotient, a velocity input, or a negation of either as an
+       operand (`adds_velocity_increment`), so `v + J/m` is never formed;
+     - no velocity result is negative;
+     - the structure passes through at least one negative intermediate velocity, and no
+       intermediate velocity is rendered. Intermediate velocities are the nonzero proper
+       prefix sums of the signed impulse givens, divided by mass. The rendered material is
+       the C04 prompt JSON, the direct, autonomous and oracle prompts, every
+       representation's answer and worked targets, and the reference sidecar.
+2. `ballistics-apex-from-launch`:
+   - `nn2_apex_full_shape_disjoint` and `nn2_apex_subtree_disjoint`, as for the
+     three-phase family.
+   - `nn2_apex_without_momentum_or_velocity_update`: no input or result has an impulse,
+     mass or force unit, and `adds_velocity_increment` is false. The family computes
+     `t = v0/g` and the rise, and never `v0 + a·t` or `v0 + J/m`.
+3. `impulse-four-segment-threshold`:
+   - `nn3_threshold_full_shape_disjoint` and `nn3_threshold_subtree_disjoint`, as above.
+   - `nn3_least_impulse_unexposed`:
+     - the least integer `N` with `N² ≥ 2 g h m²` is recomputed from each case's givens.
+       It must equal the generator's `_least_impulse`, and the stated segment sum must lie
+       strictly between 0 and it;
+     - nothing in the rendered material above matches the least impulse, the least
+       take-off velocity `N/m`, or the gap `N − Σ segments`. A rendered literal matches
+       when its absolute value equals one of these exactly, or its float spelling. A literal
+       with two or more decimals also matches when it is that value rounded to its own
+       precision.
+     - A literal is a number not glued to a letter, digit, underscore or point, so digests
+       and identifiers do not count.
+
+Shared step subtrees are a **failure**, not a report:
+- The reserve has only two structures, so one shared step is a material fraction of a
+  reserve derivation.
+- A single-step leaf comparison cannot tell a harmless primitive from the reserve's
+  distinguishing composition.
+- The current curriculum shares no step subtree, canonical step or contained composite with
+  reserves generated from arbitrary test seeds. Reserve structure does not depend on the
+  seed, so the strict rule costs nothing now. Any future overlap must be reviewed, not
+  waived.
+
+A reserve single-operator step, such as momentum `m·v`, may occur inside a larger pilot
+step. It is a primitive the pilot is meant to teach. Equality of a whole step is still a
+failure.
+
+Output: one canonical JSON object with exactly these keys:
+- `schema` (`reason-c12-reserve-isolation/1.0.0`);
+- `result` (`PASS` or `FAIL`);
+- `failure_code` (null or a fixed code);
+- `checks` (the fixed names above);
+- `independent_custody` (always false);
+- `identifiers`: the repository commit, the pilot curriculum version, the pilot full and
+  development registry digests, the C04 corpus version, and the tool source SHA-256;
+- `reserve_commitment`.
+
+The reserve commitment is `HMAC-SHA256(key, sorted canonical reserve task hashes)`. An
+unkeyed digest is not used. The reserve's sampled values have low entropy, so a plain hash of
+the tasks, or of the 64-bit seed, could be inverted by enumeration. No exception text,
+count or reserve-derived string is emitted.
+
 **Authority cross-checks.**
 - Comparability refusal codes come from the registered CMJ session reason mapping,
   which a test pins.

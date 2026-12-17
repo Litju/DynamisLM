@@ -859,6 +859,35 @@ The tests check the following:
 
 The tiny-model tests need the C07 CPU environment and are skipped without
 PyTorch.
+## RES-947 custodian reserve isolation runbook
+
+The RES-946 reserve custodian runs this check before any pilot execution. Run it from a
+clean checkout of the commit under review. The seed file is the existing private RES-946
+qualification seed file. The key file holds 32 random bytes as 64 lowercase hex characters,
+in a separate private file outside Git that the custodian retains:
+
+```sh
+(umask 077; python3 -c 'import secrets; print(secrets.token_hex(32))' > /private/path/c12-commitment.key)
+uv run python -m projects.reason reserve-isolation \
+  --qualification-seed-file /private/path/qualification.seed \
+  --commitment-key-file /private/path/c12-commitment.key
+```
+
+- The tool prints exactly one canonical JSON line. It writes no files and never prints
+  reserve cases, labels, answers, names, values or exception text.
+- The custodian returns only that JSON line, which holds the result, the per-check
+  booleans, public identifiers and a keyed reserve commitment.
+- The evidence carries `"independent_custody": false`. Only a run by a separately approved
+  independent custodian can support a different custody statement, and this tool never
+  emits one.
+- Exit code 0 means PASS. A `FAIL`, any `false` or `null` check, or any `failure_code`
+  blocks pilot execution. Thresholds and definitions must not be relaxed to obtain PASS.
+
+Check definitions are fixed in
+[the RES-947 record](../../docs/research/RES-947-SUPERVISION-REPRESENTATION-AND-NEXT-EXPERIMENT.md)
+under "Custodian reserve isolation check". Run
+`uv run pytest -q tests/test_res947_reserve_isolation.py`. The tests use arbitrary test
+seeds only.
 
 ## RES-947 accelerated adapter serving (engineering only)
 
