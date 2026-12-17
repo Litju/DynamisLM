@@ -1365,8 +1365,10 @@ The ledger retains the time and memory measurements and projected workload.
 CUDA admits only the five reviewed original synthetic C12 TRAIN shards by
 rebuilding and auditing each shard and comparing it against its frozen digest.
 Optional `--grants` supplies one live RES-416 grant per trained arm for the same
-exact bytes. The reserve custodian supplies only the PASS JSON from the same
-reviewed revision. The seed, commitment key and reserve stay under private custody.
+exact bytes. For the public exploratory CUDA run, omit `--isolation-evidence`
+to record reserve isolation as unverified. A supplied receipt must verify against
+the same revision. The seed, commitment key and reserve stay under private custody.
+Confirmatory RES-946 qualification still requires its custody evidence.
 
 Use `python -m projects.reason.pilot_run run --help` for the CLI. Select
 `--device cuda` to use native GPU evaluation. Providing all three pinned GGUF,

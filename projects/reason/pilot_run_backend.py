@@ -122,7 +122,7 @@ class RunConfig:
     gguf: Path
     llama_source: Path
     llama_binary: Path
-    isolation_evidence: Path
+    isolation_evidence: Path | None
     interpreter: Path
     grants: Path | None = None
     device: str = "cpu"
@@ -314,16 +314,36 @@ class RealBackend:
                         "gguf",
                         "llama_source",
                         "llama_binary",
-                        "isolation_evidence",
                         "interpreter",
                     )
                 },
+                isolation_evidence=Path(raw["isolation_evidence"])
+                if raw.get("isolation_evidence")
+                else None,
                 grants=Path(raw["grants"]) if raw.get("grants") else None,
                 device=raw.get("device", "cpu"),
                 quantized=raw.get("quantized", True),
                 rehearsal=Path(raw["rehearsal"]) if raw.get("rehearsal") else None,
             )
         )
+
+    def isolation(self, commit: str) -> dict[str, Any]:
+        path = self.config.isolation_evidence
+        if path is None:
+            if self.config.device != "cuda":
+                raise RunRefusedError("CPU requires reserve-isolation evidence")
+            return {"result": "UNVERIFIED", "independent_custody": False}
+        evidence = check_isolation_evidence(path.read_bytes())
+        if self.config.device == "cuda":
+            source = (REPOSITORY / "projects/reason/reserve_isolation.py").read_bytes()
+            if (
+                evidence["tool_source_sha256"] != _sha(source)
+                or evidence["repository_commit"] != commit
+            ):
+                raise RunRefusedError(
+                    "reserve-isolation evidence differs from the reviewed checkout"
+                )
+        return {**evidence, "result": "PASS"} if self.config.device == "cuda" else evidence
 
     def development_cases(self) -> tuple[Environment, ...]:
         return development_cases()
@@ -384,21 +404,14 @@ class RealBackend:
                 grant_digests[arm.value] = _sha(grant)
         if manifest.get("frozen_plan_sha256") != PLAN_SHA256:
             raise RunRefusedError("shard manifest does not name the frozen plan")
-        isolation = check_isolation_evidence(config.isolation_evidence.read_bytes())
+        commit = _git("rev-parse", "HEAD").strip()
+        isolation = self.isolation(commit)
         if cuda:
             from projects.reason.colab_pilot import verify_rehearsal
 
             if config.rehearsal is None:
                 raise RunRefusedError("a verified CUDA rehearsal is required")
             rehearsal_sha256 = verify_rehearsal(config.rehearsal, runtime)
-            source_bytes = (REPOSITORY / "projects/reason/reserve_isolation.py").read_bytes()
-            if (
-                isolation["tool_source_sha256"] != _sha(source_bytes)
-                or isolation["repository_commit"] != _git("rev-parse", "HEAD").strip()
-            ):
-                raise RunRefusedError(
-                    "reserve-isolation evidence differs from the reviewed checkout"
-                )
         sequences = gate_sequences(tokenizer)
         registered: dict[str, Any] = {}
         for arm, items in sequences.items():
@@ -415,7 +428,6 @@ class RealBackend:
                 "target_tokens": tokens,
                 "token_ids_sha256": canonical_hash([[p, t] for p, t in items]),
             }
-        commit = _git("rev-parse", "HEAD").strip()
         if _git("status", "--porcelain", "--untracked-files=no"):
             raise RunRefusedError("the code checkout has uncommitted tracked changes")
         return {

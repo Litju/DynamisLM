@@ -47,6 +47,7 @@ from projects.reason.pilot_run import (
 from projects.reason.pilot_run_backend import (
     ISOLATION_CHECKS,
     ISOLATION_SCHEMA,
+    RealBackend,
     check_isolation_evidence,
     gate_sequence_text,
 )
@@ -833,6 +834,29 @@ def _evidence(**changes: Any) -> bytes:
     }
     value.update(changes)
     return json.dumps(value).encode()
+
+
+def test_public_cuda_records_missing_reserve_evidence(tmp_path: Path) -> None:
+    config = {
+        key: str(tmp_path)
+        for key in ("snapshot", "gguf", "llama_source", "llama_binary", "interpreter")
+    }
+    backend = RealBackend.from_config({**config, "device": "cuda"})
+    assert backend.isolation("a" * 40) == {"result": "UNVERIFIED", "independent_custody": False}
+
+    with pytest.raises(RunRefusedError, match="CPU requires"):
+        RealBackend.from_config(config).isolation("a" * 40)
+
+    evidence = tmp_path / "receipt.json"
+    evidence.write_bytes(_evidence())
+    with pytest.raises(RunRefusedError, match="differs from the reviewed checkout"):
+        RealBackend.from_config(
+            {
+                **config,
+                "device": "cuda",
+                "isolation_evidence": str(evidence),
+            }
+        ).isolation("a" * 40)
 
 
 def test_isolation_evidence_requires_a_complete_custodian_pass() -> None:
