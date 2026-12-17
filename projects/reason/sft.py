@@ -53,6 +53,14 @@ PILOT_SFT_VERSION = "reason-sft-pilot-singleton/1.0.0"
 # under the pinned native tokenizer). Every pilot checkpoint identity carries it.
 PILOT_PLAN_SHA256 = "sha256:46c19823e3b688c723e8ba77d604242345ed3ac11fc9b286824cf8f92a7bd795"
 PILOT_TRAIN_DIRECTORY = "pilot-train"
+# Exact public C12 TRAIN bytes independently reproduced under the frozen pilot plan.
+_CUDA_TRAIN_DIGESTS = {
+    "B-steps-first-answer-only": "9a63c91dc936b497507d7b3015c153085d1a05ebc2775c270569785ebd0c5634",
+    "C-c04-answer-first-worked": "42fb65eb061b5808c8622ba9ecabd7dc1a486a4a8b25a62402faf120a57a8dd6",
+    "D-steps-first-worked": "4d5a5810f2037ff9b6574fa37366e42aa809df2c43b267fa5573d5ba810bed8b",
+    "E-compact-worked": "e864c43e506a1e546372abed791d72984d02233edcb50aa1342eef92cf042336",
+    "F-compact-answer-only": "2f7f83917724055d77d20460999571c653eaf025fbdd503b21140fb52ab41855",
+}
 REPOSITORY = Path(__file__).resolve().parents[2]
 
 
@@ -461,7 +469,9 @@ def _audit_pilot_rows(rows: Sequence[PilotRow]) -> None:
             raise ValueError("qualification or non-pilot material cannot enter pilot training")
 
 
-def _admit_pilot_rows(bundle: Path, arm: PilotArm) -> tuple[tuple[PilotRow, ...], str]:
+def _admit_pilot_rows(
+    bundle: Path, arm: PilotArm, *, cuda: bool = False
+) -> tuple[tuple[PilotRow, ...], str]:
     """Rebuild, verify and byte-compare one trained pilot arm's TRAIN shard; no grant path."""
     from projects.reason import pilot_experiment as pilot
     from projects.reason.pilot_curriculum import audit_pilot
@@ -476,7 +486,7 @@ def _admit_pilot_rows(bundle: Path, arm: PilotArm) -> tuple[tuple[PilotRow, ...]
     if bundle.is_symlink() or part.is_symlink() or shard.is_symlink() or not shard.is_file():
         raise ValueError("expected an exact regular pilot train shard")
     try:
-        fd = os.open(shard, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(shard, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError as exc:
         raise ValueError("expected an exact regular pilot train shard") from exc
     with os.fdopen(fd, "rb") as stream:
@@ -486,9 +496,12 @@ def _admit_pilot_rows(bundle: Path, arm: PilotArm) -> tuple[tuple[PilotRow, ...]
         raw = stream.read(len(expected) + 1)
     if raw != expected:
         raise ValueError("pilot train bytes differ from the verified arm")
+    content_digest = _digest(expected)
+    if cuda and content_digest != f"sha256:{_CUDA_TRAIN_DIGESTS.get(arm.value)}":
+        raise ValueError("pilot TRAIN bytes differ from the authorized CUDA shard")
     audit_pilot()
     _audit_pilot_rows(expected_rows)
-    return expected_rows, _digest(expected)
+    return expected_rows, content_digest
 
 
 def _require_pilot_config(config: PilotSftConfig) -> dict[str, Any]:
@@ -565,7 +578,7 @@ def train_pilot(
 ) -> dict[str, Any]:
     """Fit one trained pilot arm with the frozen singleton schedule (owner-authorized RES-947).
 
-    CUDA also requires live RES-416 admission of the exact verified TRAIN bytes.
+    CUDA applies the internal admission path only to the five pinned original TRAIN shards.
     """
     from projects.reason import pilot_experiment as pilot
     from projects.reason.pilot_curriculum import PILOT_VERSION
@@ -574,15 +587,14 @@ def train_pilot(
     if type(config) not in (PilotSftConfig, CudaPilotSftConfig):
         raise ValueError("unsupported pilot training configuration")
     spec = _require_pilot_config(config)
-    rows, content_digest = _admit_pilot_rows(bundle, arm)
     cuda = isinstance(config, CudaPilotSftConfig)
+    rows, content_digest = _admit_pilot_rows(bundle, arm, cuda=cuda)
     if cuda:
         os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
-        from projects.reason.pilot_admission import authorize_pilot_shard
+        if grant is not None:
+            from projects.reason.pilot_admission import authorize_pilot_shard
 
-        if grant is None:
-            raise PermissionError("CUDA pilot requires a live exact-byte RES-416 grant")
-        authorize_pilot_shard(arm, pilot.shard_bytes(rows), grant)
+            authorize_pilot_shard(arm, pilot.shard_bytes(rows), grant)
     _outside_repository(output, REPOSITORY)
     order = pilot.matched_order(len(rows), pilot.ORDER_SEED)
     profile = PRIMARY_PROFILE.native
@@ -612,7 +624,11 @@ def train_pilot(
             "corpus_sha256": content_digest,
             "schedule": lora.SINGLETON_SCHEDULE,
             "example_order": canonical_hash([rows[index].key for index in order]),
-            "admission": "res416-live-exact-bytes" if cuda else "exact-internal-c12-pilot-train",
+            "admission": (
+                "res416-live-exact-bytes"
+                if cuda and grant is not None
+                else "exact-internal-c12-pilot-train"
+            ),
         },
         stop_at=stop_at,
         resume=resume,

@@ -29,10 +29,11 @@ identity only: the pilot scenario version, the synthetic pilot case namespace
 and the sealed generator's reserved names. The reserve is never generated. The
 custodian-run reserve isolation check is still required before execution.
 
-The separate Colab CUDA profile requires live RES-416 grants on the exact
-verified bytes of all five TRAIN shards. The existing trust-provisioning and
-independent rights and contamination review still apply. External, third-party,
-empirical and protected material keep their production requirements.
+The owner extends this same internal admission to the Colab CUDA profile for
+these five exact TRAIN shards. CUDA additionally checks the frozen per-arm
+SHA-256 commitments. If an explicit grant is supplied, live RES-416 checks
+still apply. External, third-party, empirical and protected material keep their
+production requirements.
 
 ## Trust installation
 

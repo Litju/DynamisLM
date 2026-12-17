@@ -365,7 +365,10 @@ class RealBackend:
         for arm in TRAINED_ARMS:
             path = shards / "pilot-train" / f"{arm.value}.jsonl"
             expected = plan["arms"][arm.value]["corpus_sha256"]
-            observed = _sha(path.read_bytes())
+            if cuda:
+                _, observed = sft._admit_pilot_rows(shards, arm, cuda=True)
+            else:
+                observed = _sha(path.read_bytes())
             if (
                 path.is_symlink()
                 or observed != expected
@@ -373,7 +376,7 @@ class RealBackend:
             ):
                 raise RunRefusedError(f"pilot shard for {arm.name} differs from the frozen plan")
             shard_digests[arm.value] = observed
-            if cuda:
+            if cuda and config.grants is not None:
                 from projects.reason.pilot_admission import authorize_pilot_shard
 
                 grant = self._grant(arm)
@@ -424,6 +427,11 @@ class RealBackend:
                     "cuda_profile": "reason-c12-colab-cuda/1.0.0",
                     "cuda_profile_identity": canonical_hash(runtime),
                     "rehearsal_sha256": rehearsal_sha256,
+                    "training_admission": (
+                        "res416-live-exact-bytes"
+                        if config.grants is not None
+                        else "exact-internal-c12-pilot-train"
+                    ),
                     "training_grants": grant_digests,
                 }
                 if cuda
@@ -487,7 +495,7 @@ class RealBackend:
             **(
                 {
                     "config": sft.CudaPilotSftConfig(),
-                    "grant": self._grant(arm),
+                    "grant": self._grant(arm) if self.config.grants is not None else None,
                 }
                 if self.config.device == "cuda"
                 else {}

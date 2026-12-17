@@ -160,6 +160,9 @@ def test_pilot_shards_are_written_privately_with_their_manifest(tmp_path: Path) 
         assert raw == pilot_experiment.shard_bytes(training_rows(arm))
         assert manifest["shards"][arm.value]["sha256"] == _digest(raw)
         assert manifest["shards"][arm.value]["rows"] == 128
+    assert {arm.value: manifest["shards"][arm.value]["sha256"] for arm in TRAINED} == {
+        arm: f"sha256:{digest}" for arm, digest in sft._CUDA_TRAIN_DIGESTS.items()
+    }
     with pytest.raises(FileExistsError):
         sft.write_pilot_shards(bundle)
     with pytest.raises(ValueError, match="outside Git"):
@@ -250,6 +253,39 @@ def test_pilot_admission_rejects_untrained_and_foreign_arms(tmp_path: Path, bund
         with pytest.raises(ValueError, match="trained registered pilot arm"):
             sft.train_pilot(tmp_path, bundle, tmp_path / "out", arm=arm)  # type: ignore[arg-type]
     assert not (tmp_path / "out").exists()
+
+
+def test_cuda_admits_only_frozen_internal_train_before_loading(
+    tmp_path: Path, bundle: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    arm = PilotArm.B
+    output = tmp_path / "out"
+    config = sft.CudaPilotSftConfig()
+
+    class LoadBoundaryError(Exception):
+        pass
+
+    def load(snapshot: Path, profile: Any, *, device: str) -> None:
+        assert device == "cuda"
+        raise LoadBoundaryError
+
+    monkeypatch.setattr(sft, "load_local", load)
+    with pytest.raises(LoadBoundaryError):
+        sft.train_pilot(tmp_path, bundle, output, arm=arm, config=config)
+    with pytest.raises(PermissionError):
+        sft.train_pilot(tmp_path, bundle, output, arm=arm, config=config, grant=b"{}")
+
+    copied = _copy(bundle, tmp_path)
+    shard = copied / "pilot-train" / f"{arm.value}.jsonl"
+    other = (bundle / "pilot-train" / f"{PilotArm.F.value}.jsonl").read_bytes()
+    shard.write_bytes(other)
+    with pytest.raises(ValueError, match="pilot train"):
+        sft.train_pilot(tmp_path, copied, output, arm=arm, config=config)
+
+    monkeypatch.setitem(sft._CUDA_TRAIN_DIGESTS, arm.value, "0" * 64)
+    with pytest.raises(ValueError, match="authorized CUDA shard"):
+        sft.train_pilot(tmp_path, bundle, output, arm=arm, config=config)
+    assert not output.exists()
 
 
 @pytest.mark.usefixtures("no_weights")

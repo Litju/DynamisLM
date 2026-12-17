@@ -803,8 +803,9 @@ only: the pilot scenario version, the `synthetic-c12-` namespace and the sealed
 generator's `RESERVED_NAMES`. The custodian-run reserve isolation check remains
 a separate requirement.
 
-The CUDA profile additionally applies live RES-416 admission to the exact verified
-shard bytes. The historical local CPU path retains the internal admission behavior.
+The CUDA profile uses the same internal admission path and also checks the five
+frozen shard digests. Supplying an explicit grant still requires live RES-416
+verification.
 
 Each checkpoint identity binds the following:
 
@@ -1361,14 +1362,11 @@ first two registered updates per trained arm, which count toward 128. A fresh
 process verifies that each calibration checkpoint can be reopened at cursor two.
 The ledger retains the time and memory measurements and projected workload.
 
-Provide the five live RES-416 grants as `<arm.value>.json` files in the private
-grants directory. Their source IDs are
-`reason-c12-original-synthetic-train-<arm.value>`, revision `reason-c12-pilot/1.0.0`,
-and transformation `serialize original authored synthetic work`. The digests come
-from the existing `prepare-pilot-shards` command. The reserve custodian supplies
-only the PASS JSON from the same reviewed revision. The seed, commitment key and
-reserve stay under private custody. The current production trust registry has
-no grant pins. The existing RES-416 review and trust-provisioning steps apply.
+CUDA admits only the five reviewed original synthetic C12 TRAIN shards by
+rebuilding and auditing each shard and comparing it against its frozen digest.
+Optional `--grants` supplies one live RES-416 grant per trained arm for the same
+exact bytes. The reserve custodian supplies only the PASS JSON from the same
+reviewed revision. The seed, commitment key and reserve stay under private custody.
 
 Use `python -m projects.reason.pilot_run run --help` for the CLI. Select
 `--device cuda` to use native GPU evaluation. Providing all three pinned GGUF,
