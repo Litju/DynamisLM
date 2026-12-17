@@ -803,8 +803,8 @@ only: the pilot scenario version, the `synthetic-c12-` namespace and the sealed
 generator's `RESERVED_NAMES`. The custodian-run reserve isolation check remains
 a separate requirement.
 
-There is no grant path for pilot data. The production RES-416 path and the
-requirements for external data are unchanged.
+The CUDA profile additionally applies live RES-416 admission to the exact verified
+shard bytes. The historical local CPU path retains the internal admission behavior.
 
 Each checkpoint identity binds the following:
 
@@ -1323,9 +1323,9 @@ The interpretation section lists descriptive indicators for each explanation:
 
 It asserts no explanation.
 
-### Real-run command (owner-authorized only)
+### Historical CPU command
 
-Run it under the pinned runtime, from a clean checkout of the merged commit:
+The historical command used the pinned CPU runtime. The RES-947 execution plan uses Colab CUDA.
 
 ```bash
 PYTHONPATH=.:src HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 CUDA_VISIBLE_DEVICES= \
@@ -1343,3 +1343,37 @@ The exit status is:
 
 Run `uv run pytest -q tests/test_res947_pilot_run.py` for the fake-backend
 tests.
+
+
+### Colab CUDA execution
+
+Use the private RES-947 notebook with a free GPU runtime, one active runtime
+per run directory, and Python 3.12. Its reviewed Git commit, CUDA and driver
+versions, GPU model, precision, environment, frozen plan, public byte digests,
+custodian outcome, and grant digests bind the run. Resume on hardware with the
+same recorded profile and keep the Drive run directory intact.
+
+The notebook runs a three-update CUDA fixture and verifies an interrupted run
+against an uninterrupted run, including the optimizer, scheduler, scaler and RNG.
+It then downloads the exact Qwen3-1.7B snapshot and verifies every artifact.
+The real-model calibration runs a public C04 bounded length probe and uses the
+first two registered updates per trained arm, which count toward 128. A fresh
+process verifies that each calibration checkpoint can be reopened at cursor two.
+The ledger retains the time and memory measurements and projected workload.
+
+Provide the five live RES-416 grants as `<arm.value>.json` files in the private
+grants directory. Their source IDs are
+`reason-c12-original-synthetic-train-<arm.value>`, revision `reason-c12-pilot/1.0.0`,
+and transformation `serialize original authored synthetic work`. The digests come
+from the existing `prepare-pilot-shards` command. The reserve custodian supplies
+only the PASS JSON from the same reviewed revision. The seed, commitment key and
+reserve stay under private custody. The current production trust registry has
+no grant pins. The existing RES-416 review and trust-provisioning steps apply.
+
+Use `python -m projects.reason.pilot_run run --help` for the CLI. Select
+`--device cuda` to use native GPU evaluation. Providing all three pinned GGUF,
+llama.cpp source and llama-server assets also tests the fixed quantized gate.
+Only a fully qualifying common quantized profile is selected. The native
+profile requires exact repeated scores and greedy output after reload,
+demonstrable adapter application, and calibrated timing. The report gives
+development teacher-forced loss on common typed-answer and worked targets.

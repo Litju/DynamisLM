@@ -1076,6 +1076,7 @@ def open_adapter_gguf(
     *,
     attach: bool = True,
     ready_seconds: float = 90,
+    tokenizer_device: str = "cpu",
 ) -> Iterator[AdapterGguf]:
     """Start one private offline server with the base GGUF and the profile's adapters.
 
@@ -1086,7 +1087,11 @@ def open_adapter_gguf(
     _verify_file(base_weights, profile.base_gguf[3])
     _verify_file(binary, LLAMA_BINARY_SHA256)
     lora_files = _verify_adapter_files(profile, adapter_files)
-    tokenizer = load_tokenizer(native_directory, profile.native)
+    tokenizer = load_tokenizer(
+        native_directory,
+        profile.native,
+        **({"device": tokenizer_device} if tokenizer_device != "cpu" else {}),
+    )
     native = profile.native
     lora_args: list[str] = []
     if attach:
@@ -1222,22 +1227,33 @@ def _request_list(socket_path: Path, path: str) -> list[Any]:
 # --- native reference -------------------------------------------------------------------
 
 
-def native_teacher_forced(model: Any, prefix: Sequence[int], target: Sequence[int]) -> TokenScores:
+def native_teacher_forced(
+    model: Any, prefix: Sequence[int], target: Sequence[int], *, device: str | None = None
+) -> TokenScores:
     """Native FP32 (+PEFT) target log-probabilities, argmax and top-1/top-2 margins."""
     import torch  # type: ignore[import-not-found]
 
     if not prefix or not target:
         raise ValueError("teacher forcing requires a prefix and a target")
-    ids = torch.tensor([list(prefix) + list(target[:-1])], dtype=torch.long)
+    device_obj: Any = model.device if device is None else torch.device(device)
+    if model.device.type != device_obj.type:
+        raise ValueError("native scoring device differs from model device")
+    cuda = device_obj.type == "cuda"
+    ids = torch.tensor([list(prefix) + list(target[:-1])], dtype=torch.long, device=device_obj)
     with torch.inference_mode():
-        logits = model(input_ids=ids, attention_mask=torch.ones_like(ids), use_cache=False).logits
-    if logits.dtype != torch.float32:
+        kwargs = {"input_ids": ids, "attention_mask": torch.ones_like(ids), "use_cache": False}
+        if cuda:
+            kwargs["logits_to_keep"] = len(target)
+        logits = model(**kwargs).logits
+    allowed_cuda_dtype = cuda and logits.dtype in (torch.float16, torch.bfloat16)
+    if logits.dtype != torch.float32 and not allowed_cuda_dtype:
         raise ValueError("native reference must produce FP32 logits")
-    window = logits[0, len(prefix) - 1 :].double().log_softmax(-1)
+    selected = logits[0, len(prefix) - 1 if not cuda else -len(target) :]
+    window = (selected.float() if cuda else selected.double()).log_softmax(-1)
     if window.shape[0] != len(target) or not bool(torch.isfinite(window).all()):
         raise ValueError("native reference produced non-finite or misaligned scores")
     top = window.topk(2, dim=-1)
-    chosen = window.gather(1, torch.tensor(list(target)).unsqueeze(1)).squeeze(1)
+    chosen = window.gather(1, torch.tensor(list(target), device=device_obj).unsqueeze(1)).squeeze(1)
     return TokenScores(
         tuple(int(token) for token in target),
         tuple(float(value) for value in chosen.tolist()),

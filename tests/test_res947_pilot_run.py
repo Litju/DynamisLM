@@ -20,7 +20,7 @@ import pytest
 from projects.action.inference.a03_model_core import digest
 from projects.reason import pilot_run as run
 from projects.reason.environments import Environment
-from projects.reason.pilot_analysis import analyze, render_markdown, report_bytes
+from projects.reason.pilot_analysis import ScoredArm, analyze, render_markdown, report_bytes
 from projects.reason.pilot_curriculum import pilot_registry
 from projects.reason.pilot_experiment import (
     ARMS,
@@ -145,8 +145,20 @@ class FakeBackend:
     def development_cases(self) -> tuple[Environment, ...]:
         return self.cases
 
+    def calibrate(self, limits: Limits) -> dict[str, Any]:
+        self.calls["calibrate"] += 1
+        return {"deadline_gate": {"passed": True}, "wall_seconds": 1.0}
+
     def _checkpoint(self, output: Path, arm: PilotArm, step: int) -> None:
-        metadata = {"next_step": step, "completed": step == 128, "identity": {"arm": arm.value}}
+        metadata = {
+            "next_step": step,
+            "completed": step == 128,
+            "identity": {"arm": arm.value},
+            "loss_sum": 1.0,
+            "target_tokens": 10 * step,
+            "adapter_fingerprint": "changed",
+            "step_bound_seconds": 1.0,
+        }
         pending = output / "checkpoint.writing.tar"
         _tar(
             pending,
@@ -167,6 +179,7 @@ class FakeBackend:
         resume: tuple[Path, str] | None,
         deadline: float,
         emit: Callable[[dict[str, Any]], None],
+        stop_at: int | None = None,
     ) -> dict[str, Any]:
         self.calls[f"train:{arm.name}"] += 1
         output.mkdir(mode=0o700)
@@ -176,7 +189,8 @@ class FakeBackend:
             step = checkpoint_metadata(resume[0])["next_step"]
         if arm in self.train_failure:
             raise FloatingPointError("nonfinite training loss; no retry")
-        while step < 128:
+        first_step = step
+        while step < (128 if stop_at is None else stop_at):
             if arm in self.slow:
                 time.sleep(0.02)
             if time.monotonic() >= deadline:
@@ -200,6 +214,10 @@ class FakeBackend:
         self._checkpoint(output, arm, step)
         return {
             "completed": step == 128,
+            "steps_this_session": step - first_step,
+            "peak_gpu_allocated_bytes": 128,
+            "checkpoint_seconds": 0.1,
+            "restore_seconds": 0.1,
             "next_step": step,
             "total_steps": 128,
             "example_exposures": step,
@@ -880,3 +898,39 @@ def test_cli_worker_reports_failure_without_traceback_on_stdout(tmp_path: Path) 
         cwd=Path(__file__).resolve().parents[1],
     )
     assert result.returncode == 1 and result.stdout == ""
+
+
+def test_cuda_calibration_uses_registered_prefix_and_restores_without_extra_updates(
+    tmp_path: Path,
+) -> None:
+    backend = FakeBackend()
+    run_dir = tmp_path / "run"
+    config = {"device": "cuda"}
+
+    def driver() -> Driver:
+        return Driver(
+            run_dir,
+            backend,
+            InProcessLauncher(run_dir, backend, SMALL_LIMITS),
+            config=config,
+            limits=SMALL_LIMITS,
+        )
+
+    assert driver().run()["status"] == "complete"
+    observed = Ledger(run_dir / "ledger.jsonl")
+    plan = observed.of("cuda_plan")[0]
+    assert len(plan["training"]) == 5
+    for arm in TRAINED_ARMS:
+        assert backend.steps[arm] == 128
+        assert backend.calls[f"train:{arm.name}"] == 3
+        assert len(observed.of("cuda_restore", arm=arm.value)) == 1
+    assert driver().run()["status"] == "complete"
+    assert backend.calls["calibrate"] == 1
+    assert sum(backend.steps.values()) == 640
+
+
+def test_untouched_arm_credits_only_accepted_response_syntax() -> None:
+    case = SMALL[0]
+    prediction = {case.task.id: {"finish_reason": "eos", "text": "untyped calculation"}}
+    scored = ScoredArm(PilotArm.A, (case,), prediction)
+    assert scored.parsed == {case.task.id: False}

@@ -44,7 +44,6 @@ from projects.reason.pilot_experiment import (
     SINGLE_FACTOR_CONTRASTS,
     PilotArm,
     _c04_worked,
-    c04_text,
     score_response,
     training_rows,
 )
@@ -146,11 +145,9 @@ class ScoredArm:
             self.rows[case.task.id] = evaluation_row(
                 case, result, label=arm.value, registry=registry
             )
-            try:
-                parsed = text is not None and bool(c04_text(arm, case, text))
-            except ValueError:
-                parsed = False
-            self.parsed[case.task.id] = parsed
+            self.parsed[case.task.id] = (
+                text is not None and result.score.response_status != "malformed"
+            )
 
 
 def _units(
@@ -728,7 +725,15 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "",
         "```json",
         json.dumps(
-            {"training": report["training"], "accounting": report["accounting"]},
+            {
+                "training": report["training"],
+                "development_loss": {
+                    arm: item["development_loss"]
+                    for arm, item in report["gate"].items()
+                    if isinstance(item, dict) and item.get("development_loss") is not None
+                },
+                "accounting": report["accounting"],
+            },
             sort_keys=True,
             indent=1,
         ),

@@ -26,7 +26,7 @@ from projects.action.training import a02_v3_training as lora
 from projects.reason.environments import Environment
 from projects.reason.gguf_profile import PRIMARY_PROFILE
 from projects.reason.inference_protocol import InferenceArm, build_prompt
-from projects.reason.local_profile import Profile, aligned_target, load_local
+from projects.reason.local_profile import Profile, aligned_target, cuda_runtime_identity, load_local
 from projects.reason.supervision import VERSION as CORPUS_VERSION
 from projects.reason.supervision import (
     Partition,
@@ -112,7 +112,13 @@ class PilotSftConfig(CheckpointedSftConfig):
             raise ValueError("the pilot configuration is fixed by the frozen plan")
 
 
+@dataclass(frozen=True, slots=True)
+class CudaPilotSftConfig(PilotSftConfig):
+    """Opt in to the pinned native CUDA pilot profile."""
+
+
 DEFAULT_CONFIG = SftConfig()
+DEFAULT_PILOT_CONFIG = PilotSftConfig()
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,10 +256,18 @@ def _fit(
 ) -> dict[str, Any]:
     import torch  # type: ignore[import-not-found]
 
-    if torch.version.cuda is not None or any(p.device.type != "cpu" for p in base.parameters()):
-        raise ValueError("Reason SFT requires the CPU-only training profile")
+    cuda = isinstance(config, CudaPilotSftConfig)
+    device = "cuda" if cuda else "cpu"
+    if (not cuda and torch.version.cuda is not None) or any(
+        p.device.type != device for p in base.parameters()
+    ):
+        raise ValueError("Reason SFT model does not match its requested training device")
     _require_deadline(deadline)
     spec = _spec(config)
+    if cuda:
+        runtime = cuda_runtime_identity()
+        spec["cuda_precision"] = runtime["precision"]
+        identity = {**identity, "cuda_execution_profile": canonical_hash(runtime)}
     plan = lora.batches(data, spec)
     identity = {
         **identity,
@@ -288,6 +302,8 @@ def _fit(
     torch.use_deterministic_algorithms(True)
     torch.set_float32_matmul_precision("highest")
     torch.manual_seed(config.seed)
+    if cuda:
+        torch.cuda.manual_seed_all(config.seed)
     model = lora.attach(base, spec, restored)
 
     def counts(start: int, end: int) -> dict[str, int]:
@@ -303,6 +319,17 @@ def _fit(
         cursor = event["step"]
         emit({**event, **counts(cursor - 1, cursor)})
 
+    checkpoint_seconds = 0.0
+    restore_seconds = 0.0
+
+    def on_save(_path: Path, _cursor: int, seconds: float) -> None:
+        nonlocal checkpoint_seconds
+        checkpoint_seconds = max(checkpoint_seconds, seconds)
+
+    def on_restore(seconds: float) -> None:
+        nonlocal restore_seconds
+        restore_seconds = seconds
+
     result = lora.fit(
         model,
         data,
@@ -313,7 +340,16 @@ def _fit(
         emit=log,
         resumed=restored,
         stop_at=stop_at,
+        post_save=on_save if cuda else None,
+        on_restore=on_restore if cuda else None,
     )
+    if cuda:
+        result.update(
+            peak_gpu_allocated_bytes=torch.cuda.max_memory_allocated(),
+            peak_gpu_reserved_bytes=torch.cuda.max_memory_reserved(),
+            checkpoint_seconds=checkpoint_seconds,
+            restore_seconds=restore_seconds,
+        )
     total = counts(0, result["next_step"])
     if total["supervised_tokens"] != result["target_tokens"]:
         raise ValueError("shared training supervised-token count differs from the Reason plan")
@@ -461,7 +497,7 @@ def _require_pilot_config(config: PilotSftConfig) -> dict[str, Any]:
     spec = _spec(config)
     optimizer = spec["adaptation"]["optimizer"]
     if (
-        type(config) is not PilotSftConfig
+        type(config) not in (PilotSftConfig, CudaPilotSftConfig)
         or optimizer.get("schedule") != lora.SINGLETON_SCHEDULE
         or (optimizer["seed"], optimizer["learning_rate"], optimizer["epochs"])
         != (pilot.TRAINING_SEED, pilot.LEARNING_RATE, pilot.EPOCHS)
@@ -520,6 +556,8 @@ def train_pilot(
     output: Path,
     *,
     arm: PilotArm,
+    config: PilotSftConfig = DEFAULT_PILOT_CONFIG,
+    grant: bytes | None = None,
     resume: ResumeCheckpoint | None = None,
     stop_at: int | None = None,
     deadline: float = float("inf"),
@@ -527,20 +565,32 @@ def train_pilot(
 ) -> dict[str, Any]:
     """Fit one trained pilot arm with the frozen singleton schedule (owner-authorized RES-947).
 
-    Admission is the grantless internal path: rows are rebuilt from the reviewed pilot
-    generators, verified, audited and byte-compared before any weights load.
+    CUDA also requires live RES-416 admission of the exact verified TRAIN bytes.
     """
     from projects.reason import pilot_experiment as pilot
     from projects.reason.pilot_curriculum import PILOT_VERSION
 
     _require_deadline(deadline)
-    config = PilotSftConfig()
+    if type(config) not in (PilotSftConfig, CudaPilotSftConfig):
+        raise ValueError("unsupported pilot training configuration")
     spec = _require_pilot_config(config)
     rows, content_digest = _admit_pilot_rows(bundle, arm)
+    cuda = isinstance(config, CudaPilotSftConfig)
+    if cuda:
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        from projects.reason.pilot_admission import authorize_pilot_shard
+
+        if grant is None:
+            raise PermissionError("CUDA pilot requires a live exact-byte RES-416 grant")
+        authorize_pilot_shard(arm, pilot.shard_bytes(rows), grant)
     _outside_repository(output, REPOSITORY)
     order = pilot.matched_order(len(rows), pilot.ORDER_SEED)
     profile = PRIMARY_PROFILE.native
-    tokenizer, base = load_local(snapshot, profile)
+    tokenizer, base = load_local(
+        snapshot,
+        profile,
+        **({"device": "cuda"} if cuda else {}),
+    )
     data = _collate(tokenizer, profile, tuple(_Row(r.key, r.prompt, r.target) for r in rows))
     if lora.batches(data, spec) != [[index] for index in order]:
         raise ValueError("pilot schedule differs from the frozen singleton matched order")
@@ -562,7 +612,7 @@ def train_pilot(
             "corpus_sha256": content_digest,
             "schedule": lora.SINGLETON_SCHEDULE,
             "example_order": canonical_hash([rows[index].key for index in order]),
-            "admission": "exact-internal-c12-pilot-train",
+            "admission": "res416-live-exact-bytes" if cuda else "exact-internal-c12-pilot-train",
         },
         stop_at=stop_at,
         resume=resume,

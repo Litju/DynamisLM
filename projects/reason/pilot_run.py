@@ -28,6 +28,7 @@ Real execution (owner-authorized only):
 from __future__ import annotations
 
 import argparse
+import errno
 import fcntl
 import json
 import os
@@ -36,6 +37,7 @@ import signal
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import traceback
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -47,7 +49,7 @@ from typing import Any, Protocol
 from dynamislm.serialization import canonical_hash
 from projects.action.inference.a03_model_core import digest
 from projects.reason.environments import Environment
-from projects.reason.experiment_ledger import publish
+from projects.reason.experiment_ledger import publish as publish_hardlink
 from projects.reason.pilot_curriculum import PILOT_VERSION
 from projects.reason.pilot_experiment import (
     DEADLINE_SECONDS,
@@ -125,9 +127,43 @@ def _sha(data: bytes) -> str:
 def _fsync_directory(path: Path) -> None:
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        os.fsync(fd)
+        try:
+            os.fsync(fd)
+        except OSError as exc:
+            # Drive FUSE can flush regular files without supporting directory fsync.
+            if exc.errno not in {errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP}:
+                raise
     finally:
         os.close(fd)
+
+
+def _replace_bytes(path: Path, raw: bytes) -> None:
+    fd, pending = tempfile.mkstemp(prefix=".pending-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(pending, path)
+        _fsync_directory(path.parent)
+    finally:
+        Path(pending).unlink(missing_ok=True)
+    if path.read_bytes() != raw:
+        raise RunRefusedError(f"readback differs after publishing {path.name}")
+
+
+def publish(path: Path, raw: bytes) -> None:
+    try:
+        publish_hardlink(path, raw)
+    except OSError as exc:
+        if exc.errno not in {errno.EPERM, errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP}:
+            raise
+        # The controller lock and unique stage paths give Drive one writer per artifact.
+        if path.exists():
+            if path.read_bytes() != raw:
+                raise ValueError(f"immutable pilot artifact differs: {path.name}") from None
+        else:
+            _replace_bytes(path, raw)
 
 
 def write_json(path: Path, value: Mapping[str, Any]) -> str:
@@ -152,8 +188,10 @@ def read_json(path: Path) -> dict[str, Any]:
 class Ledger:
     """Append-only JSONL; each line names the digest of the previous line."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, atomic: bool = False) -> None:
         self.path = path
+        self.atomic = atomic
+        self.raw = b""
         self.records: list[dict[str, Any]] = []
         self._head = GENESIS
         if path.exists():
@@ -171,6 +209,7 @@ class Ledger:
                     raise RunRefusedError(f"ledger chain is broken at line {number}")
                 self.records.append(record)
                 self._head = _sha(line)
+            self.raw = raw
 
     @property
     def head(self) -> str:
@@ -179,14 +218,19 @@ class Ledger:
     def append(self, kind: str, **fields: Any) -> dict[str, Any]:
         record = {"seq": len(self.records), "prev": self._head, "kind": kind, **fields}
         line = _canonical_line(record)
-        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        try:
-            if os.write(fd, line) != len(line):
-                raise OSError("short ledger write")
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-        _fsync_directory(self.path.parent)
+        if self.atomic:
+            updated = self.raw + line
+            _replace_bytes(self.path, updated)
+            self.raw = updated
+        else:
+            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            try:
+                if os.write(fd, line) != len(line):
+                    raise OSError("short ledger write")
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            _fsync_directory(self.path.parent)
         self.records.append(record)
         self._head = _sha(line)
         return record
@@ -329,6 +373,7 @@ class MonitoredLauncher:
         self.command = command or self._worker_command
         self.sampler = sampler
         self.available = available
+        self.cuda = False
         self.poll_seconds = poll_seconds
 
     def _worker_command(self, task: Mapping[str, Any]) -> list[str]:
@@ -348,7 +393,11 @@ class MonitoredLauncher:
         threads = str(self.limits.cpu_threads)
         env = {
             **os.environ,
-            "CUDA_VISIBLE_DEVICES": "",
+            **(
+                {"CUBLAS_WORKSPACE_CONFIG": ":4096:8"}
+                if self.cuda
+                else {"CUDA_VISIBLE_DEVICES": ""}
+            ),
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",
             "OMP_NUM_THREADS": threads,
@@ -472,6 +521,8 @@ class Backend(Protocol):
 
     def development_cases(self) -> tuple[Environment, ...]: ...
 
+    def calibrate(self, limits: Limits) -> dict[str, Any]: ...
+
     def train(
         self,
         arm: PilotArm,
@@ -481,6 +532,7 @@ class Backend(Protocol):
         resume: tuple[Path, str] | None,
         deadline: float,
         emit: Callable[[dict[str, Any]], None],
+        stop_at: int | None = None,
     ) -> dict[str, Any]: ...
 
     def convert(
@@ -549,6 +601,7 @@ def execute_task(task: Mapping[str, Any], run_dir: Path, backend: Backend, limit
                 # checkpoint, before the driver's hard kill at the same instant.
                 deadline=float(task["deadline_monotonic"]),
                 emit=emit,
+                **({"stop_at": task["stop_at"]} if "stop_at" in task else {}),
             )
         except (FloatingPointError, TrainingFailureError) as exc:
             write_json(
@@ -557,6 +610,8 @@ def execute_task(task: Mapping[str, Any], run_dir: Path, backend: Backend, limit
             )
             return
         write_json(output.with_suffix(".result.json"), metrics)
+    elif stage == "calibrate":
+        write_json(run_dir / task["output"], backend.calibrate(limits))
     elif stage == "convert":
         arm = PilotArm(task["arm"])
         workdir = run_dir / task["output"]
@@ -687,6 +742,9 @@ class Driver:
         self.limits = limits
         self.launcher = launcher or MonitoredLauncher(run_dir, limits)
         self.config = {**(config or {}), "limits": asdict(limits)}
+        self.cuda = self.config.get("device") == "cuda"
+        if isinstance(self.launcher, MonitoredLauncher):
+            self.launcher.cuda = self.cuda
 
     # -- setup ---------------------------------------------------------------------------
 
@@ -708,7 +766,7 @@ class Driver:
                 raise RunRefusedError("run configuration differs from the recorded one")
         else:
             write_json(config_path, self.config)
-        self.ledger = Ledger(self.run_dir / "ledger.jsonl")
+        self.ledger = Ledger(self.run_dir / "ledger.jsonl", atomic=self.cuda)
 
     def run(self) -> dict[str, Any]:
         self._open()
@@ -718,11 +776,14 @@ class Driver:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise RunRefusedError("another driver holds this run directory") from None
+            self.ledger = Ledger(self.run_dir / "ledger.jsonl", atomic=self.cuda)
             self._reap()
             self._preflight()
             self._recover()
             self._verify_completed()
             try:
+                if self.cuda:
+                    self._calibrate()
                 for arm in TRAINED_ARMS:
                     self._train(arm)
                 for arm in TRAINED_ARMS:
@@ -798,19 +859,32 @@ class Driver:
         self._ingest(task)
 
     def _recover(self) -> None:
-        for record in self._open_sessions():
-            self._close_interrupted(record["session"], record["task"])
+        ended = {record["session"] for record in self.ledger.of("session_end")}
+        ingested = {record["session"] for record in self.ledger.of("session_ingested")}
+        for record in self.ledger.of("session_start"):
+            session = record["session"]
+            if session not in ended:
+                self._close_interrupted(session, record["task"])
+            elif session not in ingested:
+                self._ingest(record["task"])
 
     def _ingest(self, task: Mapping[str, Any]) -> None:
         stage = task["stage"]
         if stage == "train":
             self._ingest_train(task)
+        elif stage == "calibrate":
+            path = self.run_dir / task["output"]
+            if path.is_file() and not self.ledger.of("cuda_probe", path=task["output"]):
+                self.ledger.append(
+                    "cuda_probe", path=task["output"], sha256=_sha(path.read_bytes())
+                )
         elif stage == "convert":
             self._ingest_convert(task)
         elif stage == "gate":
             self._ingest_gate(task)
         elif stage == "generate":
             self._ingest_generations(PilotArm(task["arm"]))
+        self.ledger.append("session_ingested", session=task["session"])
 
     # -- preflight and verification ------------------------------------------------------
 
@@ -855,15 +929,68 @@ class Driver:
             if not path.is_file() or digest(path) != record["sha256"]:
                 raise RunRefusedError(f"checkpoint drifted: {record['path']}")
         for record in self.ledger.of("converted"):
-            path = self.run_dir / record["receipt"]["gguf"]
-            if not path.is_file() or digest(path) != record["receipt"]["gguf_sha256"]:
-                raise RunRefusedError(f"converted adapter drifted: {record['arm']}")
+            self._verify_adapter(record["receipt"])
+        for record in self.ledger.of("cuda_probe"):
+            if _sha((self.run_dir / record["path"]).read_bytes()) != record["sha256"]:
+                raise RunRefusedError("CUDA calibration receipt drifted")
         for record in self.ledger.of("gate"):
             if _sha((self.run_dir / record["result"]).read_bytes()) != record["sha256"]:
                 raise RunRefusedError("gate result drifted")
         for record in self.ledger.of("generation"):
             if _sha((self.run_dir / record["path"]).read_bytes()) != record["sha256"]:
                 raise RunRefusedError(f"generation record drifted: {record['path']}")
+
+    def _calibrate(self) -> None:
+        if self.ledger.of("cuda_plan"):
+            return
+        if not self.ledger.of("cuda_probe"):
+            outcome = self._session(
+                "calibrate",
+                {"output": f"sessions/{len(self.ledger.records):05d}.cuda.json"},
+                hard_deadline=time.monotonic() + self.limits.generation_deadline_seconds + 120,
+            )
+            if outcome.status != "exited" or not self.ledger.of("cuda_probe"):
+                raise RunHaltedError(f"CUDA inference calibration stopped: {outcome.status}")
+        probe = read_json(self.run_dir / self.ledger.of("cuda_probe")[-1]["path"])
+        if not probe["deadline_gate"]["passed"]:
+            raise RunRefusedError("CUDA inference calibration failed the frozen deadline gate")
+        estimates = {}
+        for arm in TRAINED_ARMS:
+            self._train(arm, stop_at=2)
+            checkpoints = self.ledger.of("checkpoint", arm=arm.value)
+            if not checkpoints or checkpoints[-1]["next_step"] != 2:
+                raise RunHaltedError(f"CUDA calibration did not commit two updates for {arm.name}")
+            checkpoint = checkpoints[-1]
+            if not self.ledger.of("cuda_restore", arm=arm.value):
+                self._train(arm, stop_at=2, verify_restore=True)
+            restored = self.ledger.of("cuda_restore", arm=arm.value)
+            if not restored:
+                raise RunHaltedError(f"CUDA calibration could not verify recovery for {arm.name}")
+            steps = {
+                step["step"]: step["seconds"]
+                for rec in self.ledger.of("train_steps", arm=arm.value)
+                for step in rec["steps"]
+            }
+            if not {1, 2} <= steps.keys():
+                raise RunRefusedError("CUDA calibration is missing completed update timings")
+            metadata = checkpoint_metadata(self.run_dir / checkpoint["path"])
+            estimate = self._train_wall(arm) + (self.limits.updates_per_arm - 2) * (
+                metadata["step_bound_seconds"] + restored[-1]["checkpoint_seconds"]
+            )
+            if estimate >= self.limits.training_seconds_per_arm:
+                raise RunRefusedError(f"calibrated plan exceeds the training limit for {arm.name}")
+            estimates[arm.value] = {
+                "updates_per_second": 2 / (steps[1] + steps[2]),
+                "projected_training_seconds": estimate,
+                "restoration": restored[-1],
+            }
+        self.ledger.append(
+            "cuda_plan",
+            training=estimates,
+            inference=probe,
+            generation_cap=self.limits.max_generations,
+            projected_native_generation_seconds=self.limits.max_generations * probe["wall_seconds"],
+        )
 
     # -- training ------------------------------------------------------------------------
 
@@ -880,11 +1007,15 @@ class Driver:
             for record in self.ledger.of("session_end", stage="train", arm=arm.value)
         )
 
-    def _train(self, arm: PilotArm) -> None:
+    def _train(
+        self, arm: PilotArm, *, stop_at: int | None = None, verify_restore: bool = False
+    ) -> None:
         while self._training_state(arm) is None:
             remaining = self.limits.training_seconds_per_arm - self._train_wall(arm)
             checkpoints = self.ledger.of("checkpoint", arm=arm.value)
             last = checkpoints[-1] if checkpoints else None
+            if stop_at is not None and last and last["next_step"] >= stop_at and not verify_restore:
+                return
             if remaining <= 0:
                 self.ledger.append(
                     "train_unavailable",
@@ -906,7 +1037,17 @@ class Driver:
                 if last is None
                 else [str(self.run_dir / last["path"]), last["sha256"]],
             }
+            if stop_at is not None:
+                task["stop_at"] = stop_at
+            if verify_restore:
+                task["verify_restore"] = True
             outcome = self._session("train", task, hard_deadline=deadline)
+            if stop_at is not None:
+                if outcome.status != "exited":
+                    raise RunHaltedError(
+                        f"training calibration {arm.name} stopped: {outcome.status}"
+                    )
+                return
             if outcome.status not in ("exited", "deadline-exceeded"):
                 raise RunHaltedError(f"training {arm.name} stopped: {outcome.status}")
             if outcome.status == "exited" and self._training_state(arm) is None:
@@ -944,7 +1085,7 @@ class Driver:
                             )
                         }
                     )
-        if steps:
+        if steps and not self.ledger.of("train_steps", output=task["output"]):
             self.ledger.append("train_steps", arm=arm.value, output=task["output"], steps=steps)
         if archive.is_file():
             sha = digest(archive)
@@ -960,16 +1101,33 @@ class Driver:
                     completed=bool(metadata.get("completed")),
                 )
         if failure.exists():
-            self.ledger.append(
-                "train_unavailable", arm=arm.value, reason=read_json(failure)["error"]
-            )
+            if not self.ledger.of("train_unavailable", arm=arm.value):
+                self.ledger.append(
+                    "train_unavailable", arm=arm.value, reason=read_json(failure)["error"]
+                )
             return
         if not result.exists():
             return
         metrics = read_json(result)
         if not archive.is_file() or metrics.get("checkpoint_sha256") != digest(archive):
             raise RunRefusedError(f"{arm.name} metrics do not bind the session checkpoint")
-        if metrics.get("completed"):
+        if task.get("verify_restore") and not self.ledger.of("cuda_restore", arm=arm.value):
+            prior = checkpoint_metadata(Path(task["resume"][0]))
+            keys = ("adapter_fingerprint", "next_step", "identity", "loss_sum", "target_tokens")
+            if metrics["steps_this_session"] != 0 or any(
+                metrics[key] != prior[key] for key in keys
+            ):
+                raise RunRefusedError("calibration restore changed checkpoint identity or state")
+            session = self.ledger.of("session_end", session=task["session"])[-1]
+            self.ledger.append(
+                "cuda_restore",
+                arm=arm.value,
+                wall_seconds=session["wall_seconds"],
+                peak_gpu_allocated_bytes=metrics["peak_gpu_allocated_bytes"],
+                checkpoint_seconds=metrics["checkpoint_seconds"],
+                restore_seconds=metrics["restore_seconds"],
+            )
+        if metrics.get("completed") and not self.ledger.of("train_complete", arm=arm.value):
             expected = self.limits.updates_per_arm
             if (
                 metrics.get("next_step") != expected
@@ -1000,6 +1158,8 @@ class Driver:
                         "identity",
                         "adapter_fingerprint",
                         "initial_adapter_fingerprint",
+                        "peak_gpu_allocated_bytes",
+                        "peak_gpu_reserved_bytes",
                     )
                 },
             )
@@ -1021,14 +1181,24 @@ class Driver:
         if not self.ledger.of("converted", arm=arm.value):
             raise RunHaltedError(f"conversion of {arm.name} stopped: {outcome.status}")
 
+    def _verify_adapter(self, receipt: Mapping[str, Any]) -> None:
+        files = {
+            self.run_dir / receipt["peft"] / name: sha
+            for name, sha in receipt.get("peft_sha256", {}).items()
+        }
+        if "gguf" in receipt:
+            files[self.run_dir / receipt["gguf"]] = receipt["gguf_sha256"]
+        if not files or any(
+            not path.is_file() or digest(path) != sha for path, sha in files.items()
+        ):
+            raise RunRefusedError("adapter artifacts differ from their receipt")
+
     def _ingest_convert(self, task: Mapping[str, Any]) -> None:
         receipt_path = self.run_dir / task["output"] / "receipt.json"
-        if not receipt_path.exists():
+        if not receipt_path.exists() or self.ledger.of("converted", arm=task["arm"]):
             return
         receipt = read_json(receipt_path)
-        gguf = self.run_dir / receipt["gguf"]
-        if not gguf.is_file() or digest(gguf) != receipt["gguf_sha256"]:
-            raise RunRefusedError(f"converted adapter for {task['arm']} does not match its receipt")
+        self._verify_adapter(receipt)
         if receipt.get("checkpoint_sha256") != task["checkpoint_sha256"]:
             raise RunRefusedError("conversion receipt does not bind the trained checkpoint")
         self.ledger.append("converted", arm=task["arm"], receipt=receipt)
@@ -1054,7 +1224,7 @@ class Driver:
 
     def _ingest_gate(self, task: Mapping[str, Any]) -> None:
         path = self.run_dir / task["output"] / "result.json"
-        if not path.exists():
+        if not path.exists() or self.ledger.of("gate"):
             return
         result = read_json(path)
         arms = result.get("arms")
@@ -1063,13 +1233,14 @@ class Driver:
             raise RunRefusedError("gate result does not cover exactly the gated arms")
         if any(type(item.get("passed")) is not bool for item in arms.values()):
             raise RunRefusedError("gate verdicts must be booleans")
+        runtime = result.get("evaluation_runtime", "q8_0")
         self.ledger.append(
             "gate",
             result=str(path.relative_to(self.run_dir)),
             sha256=_sha(path.read_bytes()),
             verdicts={arm: item["passed"] for arm, item in sorted(arms.items())},
             dispositions={
-                arm: "free generation on the gated Q8_0 runtime"
+                arm: f"free generation on the gated {runtime} runtime"
                 if item["passed"]
                 else "gate failed: no accelerated free generation; no substitute runtime"
                 for arm, item in sorted(arms.items())
@@ -1236,6 +1407,12 @@ class Driver:
                         "input_tokens",
                     )
                 }
+                if metrics.get("target_tokens"):
+                    item["loss_per_supervised_token"] = (
+                        metrics["loss_sum"] / metrics["target_tokens"]
+                    )
+                item["peak_gpu_allocated_bytes"] = metrics.get("peak_gpu_allocated_bytes")
+                item["peak_gpu_reserved_bytes"] = metrics.get("peak_gpu_reserved_bytes")
                 item["supervised_to_input_ratio"] = round(
                     metrics["supervised_tokens"] / metrics["input_tokens"], 6
                 )
@@ -1263,6 +1440,7 @@ class Driver:
                 "passed": item["passed"],
                 "disposition": gate_record["dispositions"][arm],
                 "checks": item.get("checks"),
+                "development_loss": item.get("development_loss"),
             }
             for arm, item in sorted(gate_result["arms"].items())
         }
@@ -1274,7 +1452,13 @@ class Driver:
             gate=gate,
             training=self.training_summary(),
             accounting=self.accounting() if not prior else prior[-1]["accounting"],
-            run={"run_id": self.run_id, "plan_sha256": PLAN_SHA256, "curriculum": PILOT_VERSION},
+            run={
+                "run_id": self.run_id,
+                "plan_sha256": PLAN_SHA256,
+                "curriculum": PILOT_VERSION,
+                "evaluation_runtime": gate_result.get("evaluation_runtime", "q8_0"),
+                **({"cuda_calibration": self.ledger.of("cuda_plan")[-1]} if self.cuda else {}),
+            },
         )
         raw = report_bytes(report)
         markdown = render_markdown(report).encode()
@@ -1308,9 +1492,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     run = commands.add_parser("run")
     run.add_argument("--run-dir", type=Path, required=True)
     run.add_argument("--snapshot", type=Path, required=True)
-    run.add_argument("--gguf", type=Path, required=True)
-    run.add_argument("--llama-source", type=Path, required=True)
-    run.add_argument("--llama-binary", type=Path, required=True)
+    run.add_argument("--gguf", type=Path)
+    run.add_argument("--llama-source", type=Path)
+    run.add_argument("--llama-binary", type=Path)
+    run.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    run.add_argument("--grants", type=Path)
+    run.add_argument("--rehearsal", type=Path)
     run.add_argument("--isolation-evidence", type=Path, required=True)
     worker = commands.add_parser("worker")
     worker.add_argument("run_dir", type=Path)
@@ -1325,18 +1512,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     from projects.reason.pilot_run_backend import RealBackend, RunConfig
 
     signal.signal(signal.SIGTERM, _stop)
+    quantized = any((args.gguf, args.llama_source, args.llama_binary))
+    if (quantized or args.device == "cpu") and not all(
+        (args.gguf, args.llama_source, args.llama_binary)
+    ):
+        parser.error("Q8_0 requires --gguf, --llama-source and --llama-binary together")
+    if args.device == "cuda" and not (args.grants and args.rehearsal):
+        parser.error("CUDA requires --grants and --rehearsal")
     config = RunConfig(
         snapshot=args.snapshot.resolve(),
-        gguf=args.gguf.resolve(),
-        llama_source=args.llama_source.resolve(),
-        llama_binary=args.llama_binary.resolve(),
+        gguf=args.gguf.resolve() if args.gguf else Path("/dev/null"),
+        llama_source=args.llama_source.resolve() if args.llama_source else Path("/dev/null"),
+        llama_binary=args.llama_binary.resolve() if args.llama_binary else Path("/dev/null"),
         isolation_evidence=args.isolation_evidence.resolve(),
         interpreter=Path(sys.executable),
+        device=args.device,
+        quantized=quantized,
+        grants=args.grants.resolve() if args.grants else None,
+        rehearsal=args.rehearsal.resolve() if args.rehearsal else None,
     )
     backend = RealBackend(config)
     try:
         outcome = Driver(args.run_dir.resolve(), backend, config=config.as_json()).run()
-    except RunRefusedError as exc:
+    except (RunRefusedError, PermissionError, ValueError) as exc:
         sys.stdout.write(json.dumps({"status": "refused", "reason": str(exc)}) + "\n")
         return 1
     sys.stdout.write(json.dumps(outcome, sort_keys=True) + "\n")
