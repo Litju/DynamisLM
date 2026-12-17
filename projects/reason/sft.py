@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import stat
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from math import isfinite
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dynamislm.serialization import canonical_hash
 from dynamislm.training_data.admission import (
@@ -41,8 +43,16 @@ from projects.reason.supervision_structures import (
     verify_case,
 )
 
+if TYPE_CHECKING:
+    from projects.reason.pilot_experiment import PilotArm, PilotRow
+
 SFT_VERSION = "reason-sft/1.0.0"
 CHECKPOINTED_SFT_VERSION = "reason-sft-checkpointed/1.0.0"
+PILOT_SFT_VERSION = "reason-sft-pilot-singleton/1.0.0"
+# The owner-approved digest of the frozen RES-947 pilot plan (``pilot_experiment.frozen_plan``
+# under the pinned native tokenizer). Every pilot checkpoint identity carries it.
+PILOT_PLAN_SHA256 = "sha256:46c19823e3b688c723e8ba77d604242345ed3ac11fc9b286824cf8f92a7bd795"
+PILOT_TRAIN_DIRECTORY = "pilot-train"
 REPOSITORY = Path(__file__).resolve().parents[2]
 
 
@@ -76,6 +86,30 @@ class SftConfig:
 @dataclass(frozen=True, slots=True)
 class CheckpointedSftConfig(SftConfig):
     """Opt in to the shared non-reentrant checkpointing path."""
+
+
+@dataclass(frozen=True, slots=True)
+class PilotSftConfig(CheckpointedSftConfig):
+    """The frozen RES-947 pilot schedule: one epoch of singleton updates in the matched order.
+
+    Every field is fixed by the frozen plan. ``batch_tokens`` equals the C05 context limit and
+    only bounds each single example; it never joins examples.
+    """
+
+    epochs: int = 1
+    batch_tokens: int = 4096
+    seed: int = 943
+    learning_rate: float = 0.0002
+
+    def __post_init__(self) -> None:
+        SftConfig.__post_init__(self)
+        if (self.epochs, self.batch_tokens, self.seed, self.learning_rate) != (
+            1,
+            4096,
+            943,
+            0.0002,
+        ):
+            raise ValueError("the pilot configuration is fixed by the frozen plan")
 
 
 DEFAULT_CONFIG = SftConfig()
@@ -173,7 +207,7 @@ def _collate(
 
 def _spec(config: SftConfig) -> dict[str, Any]:
     # These are Reason settings. Action's historical specification is never loaded.
-    return {
+    spec: dict[str, Any] = {
         "adaptation": {
             "lora": {
                 "rank": 4,
@@ -196,6 +230,10 @@ def _spec(config: SftConfig) -> dict[str, Any]:
         "checkpoint_interval_steps": 1,
         "first_step_bound_seconds": 120.0,
     }
+    # Only the pilot opts in, so every historical specification hash is unchanged.
+    if isinstance(config, PilotSftConfig):
+        spec["adaptation"]["optimizer"]["schedule"] = lora.SINGLETON_SCHEDULE
+    return spec
 
 
 def _fit(
@@ -208,16 +246,20 @@ def _fit(
     stop_at: int | None,
     resume: ResumeCheckpoint | None,
     emit: Callable[[dict[str, Any]], None],
+    deadline: float = float("inf"),
 ) -> dict[str, Any]:
     import torch  # type: ignore[import-not-found]
 
     if torch.version.cuda is not None or any(p.device.type != "cpu" for p in base.parameters()):
         raise ValueError("Reason SFT requires the CPU-only training profile")
+    _require_deadline(deadline)
     spec = _spec(config)
     plan = lora.batches(data, spec)
     identity = {
         **identity,
-        "training_protocol": CHECKPOINTED_SFT_VERSION
+        "training_protocol": PILOT_SFT_VERSION
+        if isinstance(config, PilotSftConfig)
+        else CHECKPOINTED_SFT_VERSION
         if spec["gradient_checkpointing"]
         else SFT_VERSION,
         "training_tokens": canonical_hash(tuple((row.id, row.ids, row.start) for row in data)),
@@ -267,7 +309,7 @@ def _fit(
         spec,
         output,
         identity,
-        deadline=float("inf"),
+        deadline=deadline,
         emit=log,
         resumed=restored,
         stop_at=stop_at,
@@ -288,6 +330,12 @@ def _fit(
     return metrics
 
 
+def _require_deadline(deadline: float) -> None:
+    """An absolute ``time.monotonic()`` deadline; ``inf`` keeps the historical behaviour."""
+    if type(deadline) is not float or deadline != deadline:
+        raise ValueError("training deadline must be a monotonic float or infinity")
+
+
 def train(
     snapshot: Path,
     bundle: Path,
@@ -299,9 +347,13 @@ def train(
     split: str = "train",
     resume: ResumeCheckpoint | None = None,
     stop_at: int | None = None,
+    deadline: float = float("inf"),
     emit: Callable[[dict[str, Any]], None] = lambda _: None,
 ) -> dict[str, Any]:
     """Fit an exact C04 TRAIN arm for an owner-authorized development run."""
+    if isinstance(config, PilotSftConfig):
+        raise ValueError("the singleton pilot schedule is available only through train_pilot")
+    _require_deadline(deadline)
     rows, content_digest = _admit_rows(bundle, arm, grant, split)
     _outside_repository(output, REPOSITORY)
     profile = PRIMARY_PROFILE.native
@@ -327,4 +379,193 @@ def train(
         stop_at=stop_at,
         resume=resume,
         emit=emit,
+        deadline=deadline,
+    )
+
+
+# --- RES-947 pilot: exact internal admission of the five original synthetic TRAIN shards -------
+
+
+def _audit_pilot_rows(rows: Sequence[PilotRow]) -> None:
+    """Fail closed unless the rows are exactly the public pilot TRAIN inventory.
+
+    Development identities (pilot and C04) are rebuilt from their public generators. The
+    qualification reserve is never generated: only public identities are checked, namely the
+    pilot scenario version, the ``synthetic-c12-`` case namespace and the sealed generator's
+    reserved family and structure names.
+    """
+    from projects.reason.pilot_curriculum import PILOT_VERSION, RESERVED_NAMES, pilot_cases
+
+    def key(case: Environment) -> str:
+        return _digest(build_prompt(case.task, InferenceArm.DIRECT).encode())
+
+    held_out = (*pilot_cases("development"), *development_cases())
+    case_ids = [row.case_id for row in rows]
+    keys = [row.key for row in rows]
+    if set(case_ids) & {case.task.id for case in held_out} or set(keys) & {
+        key(case) for case in held_out
+    }:
+        raise ValueError("development material cannot enter pilot training")
+    train = {case.task.id: case for case in pilot_cases("train")}
+    if (
+        len(set(case_ids)) != len(case_ids)
+        or len(set(keys)) != len(keys)
+        or set(case_ids) != set(train)
+    ):
+        raise ValueError("pilot training rows must be exactly the pilot TRAIN inventory")
+    for row in rows:
+        case = train[row.case_id]
+        scenario = case.scenario
+        if (
+            scenario.version != PILOT_VERSION
+            or {scenario.family, scenario.archetype} & RESERVED_NAMES
+            or not row.case_id.startswith("synthetic-c12-")
+            or row.key != key(case)
+        ):
+            raise ValueError("qualification or non-pilot material cannot enter pilot training")
+
+
+def _admit_pilot_rows(bundle: Path, arm: PilotArm) -> tuple[tuple[PilotRow, ...], str]:
+    """Rebuild, verify and byte-compare one trained pilot arm's TRAIN shard; no grant path."""
+    from projects.reason import pilot_experiment as pilot
+    from projects.reason.pilot_curriculum import audit_pilot
+
+    if not isinstance(arm, pilot.PilotArm) or not pilot.ARMS[arm].trained:
+        raise ValueError("pilot training accepts only a trained registered pilot arm (B-F)")
+    _outside_repository(bundle, REPOSITORY)
+    part = bundle / PILOT_TRAIN_DIRECTORY
+    shard = part / f"{arm.value}.jsonl"
+    expected_rows = pilot.training_rows(arm)
+    expected = pilot.shard_bytes(expected_rows)
+    if bundle.is_symlink() or part.is_symlink() or shard.is_symlink() or not shard.is_file():
+        raise ValueError("expected an exact regular pilot train shard")
+    try:
+        fd = os.open(shard, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError as exc:
+        raise ValueError("expected an exact regular pilot train shard") from exc
+    with os.fdopen(fd, "rb") as stream:
+        status = os.fstat(stream.fileno())
+        if not stat.S_ISREG(status.st_mode) or status.st_size != len(expected):
+            raise ValueError("expected an exact regular pilot train shard")
+        raw = stream.read(len(expected) + 1)
+    if raw != expected:
+        raise ValueError("pilot train bytes differ from the verified arm")
+    audit_pilot()
+    _audit_pilot_rows(expected_rows)
+    return expected_rows, _digest(expected)
+
+
+def _require_pilot_config(config: PilotSftConfig) -> dict[str, Any]:
+    from projects.reason import pilot_experiment as pilot
+
+    spec = _spec(config)
+    optimizer = spec["adaptation"]["optimizer"]
+    if (
+        type(config) is not PilotSftConfig
+        or optimizer.get("schedule") != lora.SINGLETON_SCHEDULE
+        or (optimizer["seed"], optimizer["learning_rate"], optimizer["epochs"])
+        != (pilot.TRAINING_SEED, pilot.LEARNING_RATE, pilot.EPOCHS)
+        or optimizer["seed"] != pilot.ORDER_SEED
+        or not spec["gradient_checkpointing"]
+    ):
+        raise ValueError("the pilot path requires the frozen singleton configuration")
+    return spec
+
+
+def write_pilot_shards(output: Path) -> dict[str, Any]:
+    """Write the five verified pilot TRAIN shards and a manifest into a fresh private directory."""
+    from projects.reason import pilot_experiment as pilot
+    from projects.reason.pilot_curriculum import PILOT_VERSION, audit_pilot
+
+    _outside_repository(output, REPOSITORY)
+    audit_pilot()
+    files: dict[str, bytes] = {}
+    shards: dict[str, Any] = {}
+    for arm, spec in pilot.ARMS.items():
+        if not spec.trained:
+            continue
+        rows = pilot.training_rows(arm)
+        _audit_pilot_rows(rows)
+        data = pilot.shard_bytes(rows)
+        files[f"{PILOT_TRAIN_DIRECTORY}/{arm.value}.jsonl"] = data
+        shards[arm.value] = {
+            "sha256": _digest(data),
+            "bytes": len(data),
+            "rows": len(rows),
+            "representation": spec.representation,
+            "target": spec.target.value,
+        }
+    manifest = {
+        "curriculum": PILOT_VERSION,
+        "experiment": pilot.EXPERIMENT_VERSION,
+        "frozen_plan_sha256": PILOT_PLAN_SHA256,
+        "split": "train",
+        "shards": shards,
+        "authority": "original internally generated synthetic pilot TRAIN; development only",
+    }
+    files[f"{PILOT_TRAIN_DIRECTORY}/manifest.json"] = _json(manifest) + b"\n"
+    # A fresh private directory is the publication boundary, as for the C04 bundle.
+    output.mkdir(mode=0o700)
+    (output / PILOT_TRAIN_DIRECTORY).mkdir(mode=0o700)
+    for relative, data in files.items():
+        fd = os.open(output / relative, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+    return manifest
+
+
+def train_pilot(
+    snapshot: Path,
+    bundle: Path,
+    output: Path,
+    *,
+    arm: PilotArm,
+    resume: ResumeCheckpoint | None = None,
+    stop_at: int | None = None,
+    deadline: float = float("inf"),
+    emit: Callable[[dict[str, Any]], None] = lambda _: None,
+) -> dict[str, Any]:
+    """Fit one trained pilot arm with the frozen singleton schedule (owner-authorized RES-947).
+
+    Admission is the grantless internal path: rows are rebuilt from the reviewed pilot
+    generators, verified, audited and byte-compared before any weights load.
+    """
+    from projects.reason import pilot_experiment as pilot
+    from projects.reason.pilot_curriculum import PILOT_VERSION
+
+    _require_deadline(deadline)
+    config = PilotSftConfig()
+    spec = _require_pilot_config(config)
+    rows, content_digest = _admit_pilot_rows(bundle, arm)
+    _outside_repository(output, REPOSITORY)
+    order = pilot.matched_order(len(rows), pilot.ORDER_SEED)
+    profile = PRIMARY_PROFILE.native
+    tokenizer, base = load_local(snapshot, profile)
+    data = _collate(tokenizer, profile, tuple(_Row(r.key, r.prompt, r.target) for r in rows))
+    if lora.batches(data, spec) != [[index] for index in order]:
+        raise ValueError("pilot schedule differs from the frozen singleton matched order")
+    arm_spec = pilot.ARMS[arm]
+    return _fit(
+        base,
+        data,
+        config,
+        output,
+        {
+            "native_initialization": canonical_hash(profile.candidate),
+            "token_profile": profile.identity,
+            "corpus_version": PILOT_VERSION,
+            "experiment_version": pilot.EXPERIMENT_VERSION,
+            "frozen_plan_sha256": PILOT_PLAN_SHA256,
+            "corpus_arm": arm.value,
+            "representation": arm_spec.representation,
+            "target": arm_spec.target.value,
+            "corpus_sha256": content_digest,
+            "schedule": lora.SINGLETON_SCHEDULE,
+            "example_order": canonical_hash([rows[index].key for index in order]),
+            "admission": "exact-internal-c12-pilot-train",
+        },
+        stop_at=stop_at,
+        resume=resume,
+        emit=emit,
+        deadline=deadline,
     )

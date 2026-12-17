@@ -750,10 +750,115 @@ representations add `require_emission_order`. Every declared step dependency
 must name a step emitted earlier. Independent steps may appear in any order.
 Endpoint, claim and identifier-list order remain encoder conventions and are
 not enforced. C04 bytes, hashes, exports, admission,
-C07 training and the verifier are unchanged; nothing selects the new formats
-for training. Measurements and the proposed next experiment are in
+C07 training and the verifier are unchanged. Only the singleton pilot path
+below selects the new formats, for the frozen pilot arms. Measurements and the proposed next experiment are in
 [the RES-947 record](../../docs/research/RES-947-SUPERVISION-REPRESENTATION-AND-NEXT-EXPERIMENT.md).
 Run `uv run pytest -q tests/test_res947_reason_representation.py`.
+
+## RES-947 singleton pilot training (C07 extension)
+
+The owner authorized development use of the five original, internally generated
+synthetic pilot TRAIN shards (arms B to F) and an opt-in singleton schedule.
+Arm A is never trained. This section adds engineering only; it does not run the
+pilot.
+
+### Singleton schedule
+
+The shared trainer's `batches()` keeps its historical greedy token-budget
+behaviour whenever the optimizer specification has no `schedule` key. That
+covers the Action specification and every existing Reason configuration, so
+their specification hashes and checkpoints are unchanged. With
+`"schedule": "singleton"`, each optimizer update takes exactly one example, in
+the same `seed + epoch` shuffle. Any other `schedule` value is rejected.
+
+In singleton mode `batch_tokens` never joins examples. It still bounds each
+single example's forwarded tokens, and an oversized example fails closed rather
+than being trained alone. The pilot sets it to the C05 context limit (4,096).
+Every aligned example already fits inside that limit, so the bound never
+excludes a valid row.
+
+`PilotSftConfig` is a `CheckpointedSftConfig` fixed to the frozen plan:
+seed 943, learning rate 2e-4, one epoch and batch-token bound 4,096. It is the
+only configuration whose specification carries the singleton schedule. Its
+training protocol is `reason-sft-pilot-singleton/1.0.0`. The C04 `train` API
+refuses it.
+
+### Admission and identity
+
+`sft.train_pilot(snapshot, bundle, output, *, arm, resume, stop_at, deadline,
+emit)` reads only `<bundle>/pilot-train/<arm>.jsonl`. Before any weights load, it
+runs the following checks:
+
+1. It rebuilds the arm's rows with `pilot_experiment.training_rows`, which
+   verifies every worked solution.
+2. It requires the exact `shard_bytes`. It opens the file without following
+   links, rejects non-regular files and size mismatches, and reads at most
+   len+1 bytes.
+3. It requires `audit_pilot()` to pass.
+4. It checks that every row is a member of exactly the pilot TRAIN inventory.
+   No case ID or prompt key may match a pilot or C04 development case.
+
+The reserve is never generated. Qualification exclusion uses public identities
+only: the pilot scenario version, the `synthetic-c12-` namespace and the sealed
+generator's `RESERVED_NAMES`. The custodian-run reserve isolation check remains
+a separate requirement.
+
+There is no grant path for pilot data. The production RES-416 path and the
+requirements for external data are unchanged.
+
+Each checkpoint identity binds the following:
+
+- the curriculum and experiment versions;
+- the owner-approved frozen plan digest
+  `sha256:46c19823e3b688c723e8ba77d604242345ed3ac11fc9b286824cf8f92a7bd795`;
+- the arm, representation and target kind;
+- the corpus SHA-256;
+- the native initialization and token profile;
+- the training configuration hash and training protocol;
+- the schedule, and the canonical hash of the ordered example keys.
+
+The singleton order must equal `matched_order(128, 943)`, the same for every
+arm. Resume refuses any difference. `deadline` is an absolute
+`time.monotonic()` value. The shared loop stops at an update boundary and
+checkpoints, and the default `inf` keeps the earlier behaviour.
+
+`metrics.json` reports the following:
+
+- example exposures;
+- optimizer updates;
+- input and supervised tokens;
+- `completed`, `next_step` and `total_steps`;
+- the checkpoint SHA-256.
+
+A completed pilot arm reports 128 exposures and 128 updates.
+
+### Commands
+
+```bash
+"$reason_python" -m projects.reason prepare-pilot-shards --output "$pilot_root/pilot-bundle"
+"$reason_python" -m projects.reason train-pilot --native "$native_snapshot" \
+  --bundle "$pilot_root/pilot-bundle" --arm D-steps-first-worked \
+  --output "$pilot_root/train-D" --deadline-seconds 21600
+```
+
+`prepare-pilot-shards` writes the five shards and `pilot-train/manifest.json` into
+a fresh 0700 directory outside Git. The manifest records each arm's digest, the
+curriculum version and the plan digest. To resume, use a new output directory
+and supply `--resume` and `--resume-sha256`.
+
+`tests/test_res947_pilot_sft.py` exercises every arm on a tiny random Qwen3 with
+the fixture tokenizer. It covers all 128 real rows per arm, without truncation.
+The tests check the following:
+
+- counts and order;
+- target-only loss;
+- that the foundation weights are unchanged;
+- exact resume after a stop cursor (B) and after an expired deadline (D);
+- that identity mismatches are refused;
+- adversarial admission negatives.
+
+The tiny-model tests need the C07 CPU environment and are skipped without
+PyTorch.
 
 ## RES-947 accelerated adapter serving (engineering only)
 

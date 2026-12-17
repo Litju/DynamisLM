@@ -16,6 +16,22 @@ retain their applicable admission requirements. Qualification inputs remain
 outside C07's accepted split. Owner authorization still defines the scope of
 each development run.
 
+For RES-947, the owner also authorizes development use of the five original
+internally generated synthetic pilot TRAIN shards, arms B to F of
+`reason-c12-pilot/1.0.0`. `sft.train_pilot` admits one shard through the same
+kind of grantless internal path. It rebuilds the rows from the reviewed pilot
+generators, verifies every worked solution and requires `audit_pilot()` to pass.
+It requires the exact shard bytes, read without following links.
+
+It then checks every row against the pilot TRAIN inventory. Any pilot or C04
+development identity is rejected. Qualification material is excluded by public
+identity only: the pilot scenario version, the synthetic pilot case namespace
+and the sealed generator's reserved names. The reserve is never generated. The
+custodian-run reserve isolation check is still required before execution.
+
+Pilot data has no grant path. External, third-party, empirical and protected
+material keep the production requirements above.
+
 ## Trust installation
 
 `registries/training_authority.json` is read from the exact Git HEAD, never from

@@ -115,8 +115,22 @@ def examples(tokenizer: Any, spec: dict[str, Any]) -> list[TokenExample]:
     return out
 
 
+SINGLETON_SCHEDULE = "singleton"
+
+
 def batches(data: Sequence[TokenExample], spec: dict[str, Any]) -> list[list[int]]:
+    """Optimizer-update plan: lists of example indices, epoch-shuffled with ``seed + epoch``.
+
+    Without an optimizer ``schedule`` key this is the historical greedy full-input token-budget
+    batcher. The opt-in ``"schedule": "singleton"`` (RES-947) gives exactly one example per
+    optimizer update in the same seeded order; ``batch_tokens`` then still bounds every single
+    example's forwarded tokens, so an oversized example fails closed rather than being trained
+    alone. Any other schedule value is rejected.
+    """
     optimizer = spec["adaptation"]["optimizer"]
+    singleton = "schedule" in optimizer
+    if singleton and optimizer["schedule"] != SINGLETON_SCHEDULE:
+        raise ValueError("unknown optimizer schedule")
     limit = optimizer["batch_tokens"]
     out = []
     if not data or limit <= 0:
@@ -130,6 +144,9 @@ def batches(data: Sequence[TokenExample], spec: dict[str, Any]) -> list[list[int
             cost = len(data[index].ids) - 1
             if not 0 < data[index].start < len(data[index].ids) or cost > limit:
                 raise ValueError("invalid training boundaries or oversized example")
+            if singleton:
+                out.append([index])
+                continue
             if batch and used + cost > limit:
                 out.append(batch)
                 batch, used = [], 0

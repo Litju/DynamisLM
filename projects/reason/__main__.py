@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import math
 import sqlite3
+import time
 from pathlib import Path
 
 from projects.reason import sft, supervision
@@ -11,6 +13,9 @@ from projects.reason.evaluation import public_cases
 from projects.reason.experiment import Assets, finish, generate
 from projects.reason.experiment_ledger import init, read_bytes
 from projects.reason.experiment_plan import ROOT, prepare_plan
+from projects.reason.pilot_experiment import ARMS, PilotArm
+
+TRAINED_PILOT_ARMS = [arm for arm, spec in ARMS.items() if spec.trained]
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -58,7 +63,39 @@ def _parser() -> argparse.ArgumentParser:
     training.add_argument("--resume", type=Path)
     training.add_argument("--resume-sha256")
     training.add_argument("--stop-at", type=int)
+    training.add_argument("--deadline-seconds", type=float, help="stop cleanly after this")
+
+    shards = commands.add_parser(
+        "prepare-pilot-shards", help="write the five exact RES-947 pilot TRAIN shards"
+    )
+    shards.add_argument("--output", type=Path, required=True)
+    pilot = commands.add_parser(
+        "train-pilot", help="run the frozen singleton pilot schedule on one exact TRAIN shard"
+    )
+    pilot.add_argument("--native", type=Path, required=True)
+    pilot.add_argument("--bundle", type=Path, required=True)
+    pilot.add_argument("--output", type=Path, required=True)
+    pilot.add_argument("--arm", type=PilotArm, choices=TRAINED_PILOT_ARMS, required=True)
+    pilot.add_argument("--resume", type=Path)
+    pilot.add_argument("--resume-sha256")
+    pilot.add_argument("--stop-at", type=int)
+    pilot.add_argument("--deadline-seconds", type=float, help="stop cleanly after this")
     return parser
+
+
+def _resume(args: argparse.Namespace) -> sft.ResumeCheckpoint | None:
+    if (args.resume is None) != (args.resume_sha256 is None):
+        raise ValueError("resume requires both checkpoint path and retained SHA-256")
+    return sft.ResumeCheckpoint(args.resume, args.resume_sha256) if args.resume else None
+
+
+def _deadline(seconds: float | None) -> float:
+    """Convert a relative training budget to the trainer's absolute monotonic deadline."""
+    if seconds is None:
+        return float("inf")
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise ValueError("--deadline-seconds must be positive and finite")
+    return time.monotonic() + seconds
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -80,13 +117,7 @@ def main(argv: list[str] | None = None) -> int:
             supervision.write_bundle(args.output, files, report, ROOT)
             output = {"report": str(args.output / "report.json")}
         elif args.command == "train":
-            if (args.resume is None) != (args.resume_sha256 is None):
-                raise ValueError("resume requires both checkpoint path and retained SHA-256")
-            resume = (
-                sft.ResumeCheckpoint(args.resume, args.resume_sha256)
-                if args.resume is not None
-                else None
-            )
+            resume = _resume(args)
             output = sft.train(
                 args.native,
                 args.bundle,
@@ -95,6 +126,20 @@ def main(argv: list[str] | None = None) -> int:
                 grant=read_bytes(args.grant) if args.grant is not None else None,
                 resume=resume,
                 stop_at=args.stop_at,
+                deadline=_deadline(args.deadline_seconds),
+            )
+        elif args.command == "prepare-pilot-shards":
+            output = sft.write_pilot_shards(args.output)
+        elif args.command == "train-pilot":
+            resume = _resume(args)
+            output = sft.train_pilot(
+                args.native,
+                args.bundle,
+                args.output,
+                arm=args.arm,
+                resume=resume,
+                stop_at=args.stop_at,
+                deadline=_deadline(args.deadline_seconds),
             )
         elif args.command == "generate":
             output = generate(
