@@ -19,7 +19,7 @@ Joint means a finished reply, all required values found by a deterministic scree
 | 32-row adapter, greedy | - | 2 | 1 | 0 | 3 of 16 |
 | Foundation told to use at most 130 words | - | 3 | 4 | 0 | 7 of 16 |
 
-On 32 harder cases from 16 families that never enter training, the foundation scored 18 joint, 6 of 16 pairs and 4 severe errors. Seven replies hit the token limit. The adapter was not run on this set.
+On 32 harder cases from 16 families that never enter training, the foundation scored 18 joint, 6 of 16 pairs and 4 severe errors. Seven replies hit the token limit. The adapter was not run on this set. This set was committed after the adapter's first answers had been generated and read. Its families were drafted before that, but three small fixes to them came after, so it was not frozen blind to those answers.
 
 Three replies were approved by the reviewer but failed the number screen: two from the foundation (one DEV, one harder set) and one from the brief foundation. The table uses the strict score. The adapter gains nothing from the lenient one.
 
@@ -29,15 +29,17 @@ The adapter fails the continuation criteria. Example errors are an end velocity 
 
 The most likely cause is the target format. Without training, a brevity instruction alone lowers the foundation from 12 to 7 of 16 on the same questions, close to the adapter's 6. The targets were similarly short. Overfitting to 32 rows is not excluded.
 
+Over the 24 shared cases the foundation wins 13 discordant cases and the adapter 1 (exact sign test, p = 0.002; paired cases are not fully independent). The harm is clear. The brevity effect is weaker evidence: 7 against 2 discordant cases, p = 0.18. One reviewer accidentally saw part of another packet, without arm labels.
+
 The foundation already meets the absolute TRAIN and DEV thresholds, so only a comparison against it can show learning.
 
 ## Corrective test, not completed
 
-A single corrective run was registered in RES-957 before execution. It changes only the targets, to full-length solutions written by the foundation from the verified ones. All 32 questions had a candidate that passed the mechanical screen. The required independent review of those targets did not run because the AI reviewers were stopped by a provider safeguard. No unreviewed target was trained on. The foundation's second-seed run was cancelled with no output kept.
+A single corrective run was registered in RES-957 before execution. It changes only the targets, to full-length solutions written by the foundation from the verified ones. A later audit found that the first mechanical screen recomputed no arithmetic in 42 of the 63 candidates because it could not read LaTeX. The repaired screen recomputes arithmetic in 55 passing candidates, rejects one for a false equation and finds nothing it can recompute in 7. All 32 questions still have a passing candidate. The required independent review of those targets did not run because the AI reviewers were stopped by a provider safeguard. No unreviewed target was trained on. The foundation's second-seed run was cancelled with no output kept.
 
 ## Resources and artifacts
 
-Two T4 allocations moved the balance from 452.42 to 451.77, or 0.65 existing CU. No GPU remains assigned. Artifacts are private, under `~/.local/share/dynamislm-evidence/RES-957/`.
+Two T4 allocations moved the balance from 452.42 to 451.66, or 0.76 existing CU, after late settlement. No GPU remains assigned. Artifacts are private, under `~/.local/share/dynamislm-evidence/RES-957/`.
 
 | Artifact | SHA-256 |
 | --- | --- |

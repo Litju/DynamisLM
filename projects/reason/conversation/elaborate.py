@@ -1,3 +1,4 @@
+# ruff: noqa: RUF001 - scientific text uses the typographic multiplication sign
 """Full-length TRAIN targets: the foundation elaborates verified solutions, then we screen them."""
 
 from __future__ import annotations
@@ -29,6 +30,19 @@ and end with a short final answer. Do not mention the outline."""
 _LEAK = re.compile(r"outline|checked solution|provided solution|given solution|the reader", re.I)
 
 
+def plain(text: str) -> str:
+    """Rewrite the simple LaTeX the foundation uses so that its arithmetic can be recomputed."""
+    text = re.sub(r"\\(?:text|mathrm|mathbf|boxed)\{([^{}]*)\}", r"\1", text)
+    for _ in range(3):
+        text = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}", r"((\1)/(\2))", text)
+        text = re.sub(r"\\sqrt\{([^{}]*)\}", r"√(\1)", text)
+    for old, new in (("\\times", "×"), ("\\cdot", "·"), ("\\approx", "≈"), ("^2", "²")):
+        text = text.replace(old, new)
+    text = re.sub(r"\\(?:left|right|quad|[,;:! ()\[\]])", " ", text)
+    text = re.sub(r"(?<=[\d)])\s*·\s*(?=[\d(])", " × ", text)
+    return re.sub(r"[ \t]+", " ", re.sub(r"[$*✅]", " ", text))
+
+
 def request(case: Case) -> dict[str, Any]:
     text = _REQUEST.format(question=case.item.prompt, solution=case.item.solution)
     return {"id": case.id, "messages": [{"role": "user", "content": text}]}
@@ -46,7 +60,7 @@ def problem(case: Case, reply: dict[str, Any]) -> str | None:
     if not all(number_present(text, wanted) for wanted in case.item.numbers):
         return "missing value"
     try:
-        check_equations(text)
+        check_equations(plain(text))
     except FalseEquationError as error:
         return str(error)
     return None

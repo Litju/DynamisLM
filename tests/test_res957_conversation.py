@@ -150,3 +150,10 @@ def test_elaborated_targets_are_screened_and_never_train_on_the_request() -> Non
         assert elaborate.problem(case, bad) is not None
     row = elaborate.training_row(case, text)
     assert row["messages"][0]["content"] == case.item.prompt
+
+
+def test_latex_arithmetic_is_recomputed() -> None:
+    good = r"\[ v = -0.35 + \frac{144}{80} = 1.45 \, \text{m/s} \]"
+    assert core.check_equations(elaborate.plain(good)) == 1
+    with pytest.raises(core.FalseEquationError):
+        core.check_equations(elaborate.plain(good.replace("1.45", "1.73")))
