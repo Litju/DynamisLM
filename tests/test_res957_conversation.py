@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from projects.reason.conversation import core, corpus, elaborate, score
@@ -157,3 +159,32 @@ def test_latex_arithmetic_is_recomputed() -> None:
     assert core.check_equations(elaborate.plain(good)) == 1
     with pytest.raises(core.FalseEquationError):
         core.check_equations(elaborate.plain(good.replace("1.45", "1.73")))
+
+
+def test_only_bound_and_screened_targets_are_admitted() -> None:
+    case = corpus.diagnostic_train()[0]
+
+    def target(answer: str, **change: str) -> dict[str, Any]:
+        question = case.item.prompt
+        digests = {
+            "question_sha256": hashlib.sha256(question.encode()).hexdigest(),
+            "answer_sha256": hashlib.sha256(answer.encode()).hexdigest(),
+        }
+        return {
+            "id": case.id,
+            "question": question,
+            "answer": answer,
+            "provenance": digests,
+        } | change
+
+    good = case.item.solution + " word" * 120
+    assert elaborate.admit([case], [target(good)]) == [elaborate.training_row(case, good)]
+    for bad in (
+        [],
+        [target(good), target(good)],
+        [target(good, question="Another question?")],
+        [target(good) | {"answer": good + " edited"}],
+        [target(good + " Check: 2 + 2 = 5 N.")],
+    ):
+        with pytest.raises(ValueError):
+            elaborate.admit([case], bad)

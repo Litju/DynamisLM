@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections import defaultdict
 from collections.abc import Sequence
@@ -84,3 +85,27 @@ def training_row(case: Case, text: str) -> dict[str, Any]:
             {"role": "assistant", "content": text},
         ],
     }
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def admit(cases: Sequence[Case], targets: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Bind reviewed targets to the frozen questions, screen them and return native TRAIN rows."""
+    by_id = {target["id"]: target for target in targets}
+    if len(by_id) != len(targets) or set(by_id) != {case.id for case in cases}:
+        raise ValueError("targets must cover every TRAIN case exactly once")
+    rows = []
+    for case in cases:
+        target = by_id[case.id]
+        question, answer, source = target["question"], target["answer"], target["provenance"]
+        if question != case.item.prompt or _sha256(question) != source["question_sha256"]:
+            raise ValueError(f"{case.id}: question differs from the frozen case")
+        if _sha256(answer) != source["answer_sha256"]:
+            raise ValueError(f"{case.id}: answer digest mismatch")
+        fault = problem(case, {"id": case.id, "text": answer, "complete": True})
+        if fault is not None:
+            raise ValueError(f"{case.id}: {fault}")
+        rows.append(training_row(case, answer))
+    return rows
