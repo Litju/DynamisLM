@@ -1,0 +1,72 @@
+"""Full-length TRAIN targets: the foundation elaborates verified solutions, then we screen them."""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from collections.abc import Sequence
+from typing import Any
+
+from projects.reason.conversation.core import (
+    Case,
+    FalseEquationError,
+    check_equations,
+    number_present,
+)
+
+_REQUEST = """{question}
+
+---
+A checked solution outline is given below. It is correct.
+
+{solution}
+
+---
+Write the full solution to the question for a reader who has not seen the outline. Work step by \
+step: state the principle, show every calculation with units, and explain why each assumption \
+does or does not hold. Keep every value and the conclusion of the outline. Use 200 to 450 words \
+and end with a short final answer. Do not mention the outline."""
+_LEAK = re.compile(r"outline|checked solution|provided solution|given solution|the reader", re.I)
+
+
+def request(case: Case) -> dict[str, Any]:
+    text = _REQUEST.format(question=case.item.prompt, solution=case.item.solution)
+    return {"id": case.id, "messages": [{"role": "user", "content": text}]}
+
+
+def problem(case: Case, reply: dict[str, Any]) -> str | None:
+    """Why a candidate cannot be a target, or None when it passes the mechanical screen."""
+    text = reply["text"]
+    if not reply["complete"]:
+        return "unfinished"
+    if _LEAK.search(text):
+        return "mentions the outline"
+    if not 120 <= len(text.split()) <= 700:
+        return "length"
+    if not all(number_present(text, wanted) for wanted in case.item.numbers):
+        return "missing value"
+    try:
+        check_equations(text)
+    except FalseEquationError as error:
+        return str(error)
+    return None
+
+
+def candidates(cases: Sequence[Case], replies: Sequence[dict[str, Any]]) -> dict[str, list[str]]:
+    """Mechanically acceptable texts per case, in generation order. Science review comes next."""
+    by_id = {case.id: case for case in cases}
+    passed: dict[str, list[str]] = defaultdict(list)
+    for reply in replies:
+        if problem(by_id[reply["id"]], reply) is None:
+            passed[reply["id"]].append(reply["text"])
+    return dict(passed)
+
+
+def training_row(case: Case, text: str) -> dict[str, Any]:
+    return {
+        "id": case.id,
+        "messages": [
+            {"role": "user", "content": case.item.prompt},
+            {"role": "assistant", "content": text},
+        ],
+    }

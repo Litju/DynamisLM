@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
-from projects.reason.conversation import core, corpus
+from projects.reason.conversation import core, corpus, elaborate, score
 from projects.reason.conversation.baseline import baseline_cases
 from projects.reason.conversation.families_a import FAMILIES_A, UNSEEN_A
 from projects.reason.conversation.families_b import FAMILIES_B
@@ -96,3 +96,57 @@ def test_number_screen_accepts_equivalent_units_only() -> None:
     assert core.number_present("from 2.2 cm upward", wanted)
     assert core.number_present("22 mm", wanted)
     assert not core.number_present("0.022 is wrong; 0.034 m".replace("0.022", "0.220"), wanted)
+
+
+def _reply(label: str, case: core.Case, text: str, complete: bool = True) -> dict[str, object]:
+    return {"label": label, "id": case.id, "text": text, "tokens": 9, "complete": complete}
+
+
+def test_scoring_needs_reviewer_numbers_completion_and_both_pair_members() -> None:
+    cases = corpus.diagnostic_train()[:2]
+    refs = [corpus.reference(c) for c in cases]
+    outputs = [
+        _reply("good", cases[0], cases[0].item.solution),
+        _reply("good", cases[1], cases[1].item.solution),
+        _reply("cut", cases[0], cases[0].item.solution, complete=False),
+        _reply("cut", cases[1], "The impulse is big, so it is fine."),
+    ]
+    verdicts = [
+        {"key": score._key(o), "correct": True, "severe": False, "reason": ""} for o in outputs
+    ]
+    summary = score.score(outputs, refs, verdicts)["summary"]
+    assert (summary["good"]["joint"], summary["good"]["pairs"]) == (2, 1)
+    assert (summary["cut"]["joint"], summary["cut"]["pairs"]) == (0, 0)
+    with pytest.raises(ValueError, match="exactly one verdict"):
+        score.score(outputs, refs, verdicts[:-1])
+    with pytest.raises(ValueError, match="incomplete"):
+        score.score(outputs[:1], refs, verdicts[:1])
+
+
+def test_review_packets_do_not_name_the_arm() -> None:
+    case = corpus.diagnostic_train()[0]
+    outputs = [_reply("train/base", case, "x"), _reply("train/adapter", case, "y")]
+    text = json.dumps(score.packets(outputs, [corpus.reference(case)], 1))
+    assert "adapter" not in text and "train/" not in text
+
+
+def test_structural_dev_families_never_train() -> None:
+    held_out = {case.family for case in corpus.structural_dev()}
+    assert len(held_out) == 16
+    assert held_out.isdisjoint((*FAMILIES_A, *UNSEEN_A, *FAMILIES_B))
+
+
+def test_elaborated_targets_are_screened_and_never_train_on_the_request() -> None:
+    case = corpus.diagnostic_train()[0]
+    text = case.item.solution + " word" * 120
+    good = {"id": case.id, "text": text, "complete": True}
+    assert elaborate.problem(case, good) is None
+    for bad in (
+        {**good, "complete": False},
+        {**good, "text": text + " as the outline says"},
+        {**good, "text": "word " * 200},
+        {**good, "text": text + "\nCheck: 2 + 2 = 5 N."},
+    ):
+        assert elaborate.problem(case, bad) is not None
+    row = elaborate.training_row(case, text)
+    assert row["messages"][0]["content"] == case.item.prompt
