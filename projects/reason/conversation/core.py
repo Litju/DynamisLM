@@ -142,7 +142,9 @@ def _pair(family: str, domain: int, build: Family, key: str, attempt: int) -> tu
 
 # --- Mechanical checks -----------------------------------------------------------------------
 
-_UNITS = r"(?:kg·m/s²|kg·m/s|N·s|N/kg|N/m|W/kg|m²/s²|m/s²|m/s|N/V|kN|kg|cm|mm|ms|Hz|N|W|J|V|m|s|%)"
+_UNITS = (
+    r"(?:N/s|kg·m/s²|kg·m/s|N·s|N/kg|N/m|W/kg|m²/s²|m/s²|m/s|N/V|kN|kg|cm|mm|ms|Hz|N|W|J|V|m|s|%)"
+)
 _NUMBER = re.compile(r"(?<![\w.])[+-]?\d+(?:\.\d+)?")
 _OPS: dict[type, Callable[[float, float], float]] = {
     ast.Add: operator.add,

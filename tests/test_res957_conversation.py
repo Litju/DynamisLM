@@ -11,8 +11,10 @@ import pytest
 from projects.reason.conversation import core, corpus
 from projects.reason.conversation.baseline import baseline_cases
 from projects.reason.conversation.families_a import FAMILIES_A, UNSEEN_A
+from projects.reason.conversation.families_b import FAMILIES_B
+from projects.reason.conversation.families_dev import FAMILIES_DEV
 
-ALL = {**FAMILIES_A, **UNSEEN_A}
+ALL = {**FAMILIES_A, **UNSEEN_A, **FAMILIES_B, **FAMILIES_DEV}
 
 
 def test_diagnostic_cohorts_are_separate_balanced_and_verified() -> None:

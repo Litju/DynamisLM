@@ -12,6 +12,8 @@ from typing import Any
 from projects.reason.conversation.baseline import baseline_cases
 from projects.reason.conversation.core import VERSION, Case, make, shingles, verify
 from projects.reason.conversation.families_a import FAMILIES_A, UNSEEN_A
+from projects.reason.conversation.families_b import FAMILIES_B
+from projects.reason.conversation.families_dev import FAMILIES_DEV
 
 
 def _pairs(families: dict[str, Any], names: Iterable[str], key: str) -> tuple[Case, ...]:
@@ -38,6 +40,13 @@ def diagnostic_dev() -> tuple[Case, ...]:
     return _pairs(FAMILIES_A, ("shared-offset", "supported-system-mass"), "dev-0") + _pairs(
         UNSEEN_A, UNSEEN_A, "dev-0"
     )
+
+
+def structural_dev() -> tuple[Case, ...]:
+    """32 cases in 16 counterfactual pairs from families that never enter training."""
+    if set(FAMILIES_DEV) & (set(FAMILIES_A) | set(UNSEEN_A) | set(FAMILIES_B)):
+        raise ValueError("a held-out family is also a training family")
+    return _pairs(FAMILIES_DEV, FAMILIES_DEV, "dev-0")
 
 
 def prior_public_texts() -> tuple[str, ...]:
@@ -121,12 +130,27 @@ def write_diagnostic(output: Path) -> dict[str, Any]:
     return report
 
 
+def write_structural_dev(output: Path) -> dict[str, Any]:
+    dev = structural_dev()
+    report = audit(diagnostic_train(), (*diagnostic_dev(), *baseline_cases(), *dev))
+    (output / "remote").mkdir(parents=True)
+    report["sha256"] = {
+        "remote/structural-dev.jsonl": write_jsonl(
+            output / "remote/structural-dev.jsonl", (c.visible() for c in dev)
+        ),
+        "references.jsonl": write_jsonl(output / "references.jsonl", (reference(c) for c in dev)),
+    }
+    (output / "manifest.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    return report
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cohort", choices=("diagnostic",))
+    parser.add_argument("cohort", choices=("diagnostic", "structural-dev"))
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    print(json.dumps(write_diagnostic(args.output), indent=1, sort_keys=True))
+    write = write_diagnostic if args.cohort == "diagnostic" else write_structural_dev
+    print(json.dumps(write(args.output), indent=1, sort_keys=True))
 
 
 if __name__ == "__main__":
