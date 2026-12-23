@@ -114,7 +114,7 @@ def _pilot_case(case: Case) -> Case:
         if case.variant == "base":
             question += (
                 " Assume the stated shift and deviation bound apply to these measurements "
-                "within the study conditions."
+                "within the study conditions. Give the range of changes implied by the bridge."
             )
         question += " If the bridge is inapplicable, give the arithmetic difference only."
     elif case.family == "null-result":

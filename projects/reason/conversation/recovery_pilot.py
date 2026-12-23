@@ -260,6 +260,31 @@ def read_review(root: Path, stage: str, raw: bytes) -> list[dict[str, Any]]:
     return results
 
 
+def _generation_usage(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    by_job: dict[str, list[dict[str, Any] | None]] = defaultdict(list)
+    for row in rows:
+        by_job[row["job"]].append(row["output"])
+    usage = {}
+    for job, slots in by_job.items():
+        receipts = [r for r in slots if r is not None]
+        batch_seconds = sum(
+            next((r["batch_seconds"] for r in slots[i : i + native.BATCH] if r is not None), 0.0)
+            for i in range(0, len(slots), native.BATCH)
+        )
+        usage[job] = {
+            "outputs_retained": len(receipts),
+            "terminated": sum(r["complete"] for r in receipts),
+            "used_generated_tokens": sum(r["work_tokens"] + r["final_tokens"] for r in receipts),
+            "observed_generation_seconds": round(
+                batch_seconds + sum(r["final_seconds"] for r in receipts),
+                3,
+            )
+            if receipts
+            else None,
+        }
+    return usage
+
+
 def choose_budget(root: Path, results: list[dict[str, Any]]) -> dict[str, Any]:
     paired = _paired(results, "budget-2048", "budget-4096")
     if any(row["joint"] is None or row["severe"] is None for pair in paired for row in pair):
@@ -267,7 +292,12 @@ def choose_budget(root: Path, results: list[dict[str, Any]]) -> dict[str, Any]:
     better = sum(int(right["joint"]) - int(left["joint"]) for left, right in paired)
     safe = not any(right["severe"] and not left["severe"] for left, right in paired)
     budget = 4096 if better > 0 and safe else 2048
-    outcome = {"budget": budget, "net_joint_4096": better, "no_new_severe": safe}
+    outcome = {
+        "budget": budget,
+        "net_joint_4096": better,
+        "no_new_severe": safe,
+        "generation": _generation_usage(results),
+    }
     publish(root / "budget.json", _json(outcome))
     return outcome
 
@@ -492,6 +522,7 @@ def comparison(rows: list[dict[str, Any]]) -> dict[str, Any]:
             )
             for a, b in (("A", "B"), ("B", "C"), ("A", "C"))
         },
+        "generation": _generation_usage(rows),
         "slots": [
             {k: v for k, v in row.items() if k not in {"case", "output"}} | {"id": row["case"].id}
             for row in rows
@@ -542,6 +573,22 @@ def main() -> None:
         outcome = selection_gate(root, results)
     else:
         outcome = comparison(results)
+        ledger = Ledger(root / "ledger.jsonl")
+        outcome["resource_receipts"] = [
+            {
+                "stage": row["stage"],
+                "elapsed_seconds": row["elapsed_seconds"],
+                "after": row["after"],
+            }
+            for row in ledger.of("finished")
+        ]
+        if closed := ledger.of("finished", stage="comparison"):
+            if closed[0]["after"] is not None:
+                initial = ledger.of("dispatch")[0]["before"]["balance"]
+                outcome["observed_balance_decrease_cu"] = round(
+                    initial - closed[0]["after"]["balance"],
+                    4,
+                )
         publish(root / f"comparison-report-{receipt}.json", _json(outcome))
     if (
         args.stage == "budget"

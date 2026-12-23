@@ -217,12 +217,12 @@ def _arithmetic(text: str) -> tuple[int, int]:
     visible = re.sub(r"(?m)^[ \t]{0,3}[-+*][ \t]+", "", text)
     for line in plain(visible).splitlines():
         units = {_UNIT_ALIASES.get(unit, unit) for unit in _PRINTED_UNIT.findall(line)}
-        if len(units) <= 1:
+        if len(units) <= 1 and "%" not in units:
             checked += check_equations(line)
             continue
         parts = [_quantity(_normalized(part), None) for part in re.split(r"[=≈]", line)]
         for left, right in pairwise(parts):
-            if left is None or right is None or not left[1] or not right[1]:
+            if left is None or right is None:
                 unresolved += 1
                 continue
             value, unit, _ = left
@@ -230,8 +230,18 @@ def _arithmetic(text: str) -> tuple[int, int]:
             precision = re.search(r"\.(\d+)$", display)
             digits = len(precision[1]) if precision else 0
             tolerance = max(Fraction(51, 100 * 10**digits), Fraction(6, 1000) * abs(expected))
-            converted = value * _UNITS[unit][1] / _UNITS[target_unit][1]
-            if not _compatible(unit, target_unit) or abs(converted - expected) > tolerance:
+            if {unit, target_unit} == {"", "%"}:
+                converted = value / 100 if unit == "%" else value * 100
+            elif unit and target_unit and _compatible(unit, target_unit):
+                converted = value * _UNITS[unit][1] / _UNITS[target_unit][1]
+            elif unit and target_unit:
+                raise FalseEquationError(
+                    "unit-bearing printed equality has incompatible dimensions"
+                )
+            else:
+                unresolved += 1
+                continue
+            if abs(converted - expected) > tolerance:
                 raise FalseEquationError("unit-bearing printed equality is false")
             checked += 1
     return checked, unresolved

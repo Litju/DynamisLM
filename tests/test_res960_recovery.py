@@ -299,6 +299,8 @@ def test_equivalent_native_work_is_not_mistaken_for_invalid_arithmetic() -> None
     compatible = (
         "100 cm = 1 m",
         "300 N = 0.3 kN",
+        "0.50 = 50%",
+        "100% = 1.0",
         "- 4.905 \N{MULTIPLICATION SIGN} 0.3 = 1.4715",
         "- -4.905 \N{MULTIPLICATION SIGN} 0.3 = -1.4715",
     )
@@ -312,6 +314,12 @@ def test_equivalent_native_work_is_not_mistaken_for_invalid_arithmetic() -> None
         "- -4.905 \N{MULTIPLICATION SIGN} 0.3 = 1.4715",
     ):
         assert evaluation.score(_rubric(), {"text": text, "complete": True})["joint"] is False
+
+
+def test_symbolic_ratio_and_percent_do_not_fail_before_review() -> None:
+    result = evaluation.score(_rubric(), {"text": "ratio = 0.50 = 50%", "complete": True})
+    assert result["joint"] is None and result["equations"] == 1
+    assert evaluation.check_number("0.50", Number("fraction in percent", 50, "%", 0.5)) is None
 
 
 def test_directional_syntax_needs_a_registered_coordinate() -> None:
