@@ -151,7 +151,11 @@ def carried_use(prior: Path | None) -> dict[str, Any]:
         path.name
         for stage in ("teacher", "selection", "comparison")
         for job in jobs(stage, max(native.BUDGETS))
-        for path in (*prior.glob(f"{job.name}.jsonl"), *prior.glob(f"{job.name}.r*.jsonl"))
+        for pattern in ("", "live/*/")
+        for path in (
+            *prior.glob(f"{pattern}{job.name}.jsonl"),
+            *prior.glob(f"{pattern}{job.name}.r*.jsonl"),
+        )
         if path.stat().st_size
     }
     if later or any(item["plan"] != _sha(plan) for item in allocations):

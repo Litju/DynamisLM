@@ -18,7 +18,7 @@ BUDGETS = (2048, 4096)
 SEEDS = (960, 961)
 # Concurrent slots. A T4 step has a large fixed cost, so 2 could not finish in time.
 BATCH = 16
-CLOSING_ROOM = 256
+CLOSING_ROOM = 128
 TRAIN_SEED = 960
 PROMPT_LIMIT = 512
 CLOSING_REQUEST = (

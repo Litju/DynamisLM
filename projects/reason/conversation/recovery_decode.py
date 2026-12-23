@@ -67,23 +67,37 @@ class SlotCache:
 
 @contextmanager
 def grouped_attention() -> Iterator[None]:
-    """Query heads that share a key head attend as extra queries, so no key is copied."""
+    """Keep both decoder steps on kernels a T4 has.
+
+    In a one-token step, query heads that share a key head attend as extra queries, so no key is
+    copied. In an unmasked prefill the library would ask for grouped-query mode, which a T4 only
+    serves by building the full score matrix. Expanding one row's keys avoids that.
+    """
     functional = import_module("torch").nn.functional
     registry = import_module("transformers.modeling_utils").ALL_ATTENTION_FUNCTIONS
-    original = registry["sdpa"]
 
     def attention(
-        module: Any, query: Any, key: Any, value: Any, mask: Any, scaling: Any = None, **kwargs: Any
+        module: Any, query: Any, key: Any, value: Any, mask: Any, scaling: Any = None, **_: Any
     ) -> tuple[Any, None]:
-        if query.shape[2] != 1 or mask is None:
-            result: tuple[Any, None] = original(
-                module, query, key, value, mask, scaling=scaling, **kwargs
+        rows, heads, length, size = query.shape
+        groups = heads // key.shape[1]
+        if mask is None:
+            output = functional.scaled_dot_product_attention(
+                query,
+                key.repeat_interleave(groups, 1),
+                value.repeat_interleave(groups, 1),
+                is_causal=length > 1,
+                scale=scaling,
             )
-            return result
-        rows, heads, _, size = query.shape
-        shared = query.reshape(rows, key.shape[1], heads // key.shape[1], size)
+            return output.transpose(1, 2).contiguous(), None
+        if length != 1:
+            raise ValueError("the slot decoder advances one token per slot")
         output = functional.scaled_dot_product_attention(
-            shared, key, value, attn_mask=mask, scale=scaling
+            query.reshape(rows, key.shape[1], groups, size),
+            key,
+            value,
+            attn_mask=mask,
+            scale=scaling,
         )
         return output.reshape(rows, 1, heads, size), None
 
@@ -107,6 +121,44 @@ def choose(logits: Any, uniforms: Any, temperature: float, top_p: float, top_k: 
     return tokens.gather(-1, torch.minimum(pick, last))[:, 0]
 
 
+def _prefill(model: Any, cache: SlotCache, slot: int, tokens: list[int]) -> Any:
+    """Read one whole sequence into a slot and return the scores of its next token."""
+    torch = import_module("torch")
+    cache.prefill, cache.width = slot, 0
+    logits = model(
+        input_ids=torch.tensor([tokens], device=model.device),
+        attention_mask={"full_attention": None},
+        position_ids=torch.arange(len(tokens), device=model.device)[None],
+        past_key_values=cache,
+        use_cache=True,
+        logits_to_keep=1,
+    ).logits[:, -1]
+    cache.prefill = None
+    return logits
+
+
+def _reserve(model: Any, slots: int, capacity: int) -> SlotCache:
+    """Prove the longest prefill fits beside the full cache before any reply depends on it.
+
+    Fewer slots change only the speed, because every row has its own random stream.
+    """
+    torch = import_module("torch")
+    while True:
+        # The cache takes most of the free memory, so return an earlier job's blocks first.
+        gc.collect()
+        torch.cuda.empty_cache()
+        cache = SlotCache(model.config.num_hidden_layers, slots, capacity)
+        try:
+            with torch.inference_mode(), grouped_attention():
+                _prefill(model, cache, 0, [0] * capacity)
+            return cache
+        except torch.cuda.OutOfMemoryError:
+            if slots <= 4:
+                raise
+            slots -= 4
+            del cache
+
+
 def run(
     model: Any,
     requests: list[Request],
@@ -124,10 +176,9 @@ def run(
     queue = deque(requests)
     active: list[Request] = []
     slots = min(slots, len(requests))
-    # The buffer takes most of the free memory, so return an earlier job's blocks first.
-    gc.collect()
-    torch.cuda.empty_cache()
-    cache = SlotCache(model.config.num_hidden_layers, slots, capacity)
+    cache = _reserve(model, slots, capacity)
+    slots = cache.shape[0]
+    print(f"{label}: {slots} slots of {capacity} tokens", flush=True)
     began = reported = time.monotonic()
     steps = done = 0
 
@@ -152,17 +203,7 @@ def run(
                 raise ValueError("request exceeds the preallocated cache")
             generator = torch.Generator().manual_seed(request.seed)
             request.uniforms = torch.rand(request.limit, generator=generator).to(model.device)
-            cache.prefill, cache.width = slot, 0
-            ids = torch.tensor([request.tokens], device=model.device)
-            logits = model(
-                input_ids=ids,
-                attention_mask={"full_attention": None},
-                position_ids=torch.arange(request.length, device=model.device)[None],
-                past_key_values=cache,
-                use_cache=True,
-                logits_to_keep=1,
-            ).logits[:, -1]
-            cache.prefill = None
+            logits = _prefill(model, cache, slot, request.tokens)
             token = int(choose(logits, request.uniforms[:1], **sampling))
             if not accept(request, token):
                 return request

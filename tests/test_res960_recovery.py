@@ -298,7 +298,7 @@ def test_reserved_final_delivery_is_bounded_and_resumable(
         )
 
 
-def test_slot_decoding_matches_a_plain_forward_pass() -> None:
+def test_slot_decoding_matches_a_plain_forward_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     """Needs the worker environment. Refilled and moved slots must not change any token."""
     torch = pytest.importorskip("torch")
     transformers = pytest.importorskip("transformers")
@@ -314,6 +314,18 @@ def test_slot_decoding_matches_a_plain_forward_pass() -> None:
     )
     torch.manual_seed(0)
     model = transformers.AutoModelForCausalLM.from_config(config, dtype=torch.float32).eval()
+    # A T4 has no efficient kernel for unequal head counts.
+    attend = torch.nn.functional.scaled_dot_product_attention
+    calls = []
+
+    def spy(query: Any, key: Any, value: Any, **options: Any) -> Any:
+        assert query.shape[1] == key.shape[1] and not options.get("enable_gqa")
+        calls.append(query.shape[0])
+        if len(calls) == 1:
+            raise torch.cuda.OutOfMemoryError
+        return attend(query, key, value, **options)
+
+    monkeypatch.setattr(torch.nn.functional, "scaled_dot_product_attention", spy)
     replies = []
 
     def finished(request: Any) -> Any:
@@ -329,14 +341,16 @@ def test_slot_decoding_matches_a_plain_forward_pass() -> None:
             decode.Request((i, False), list(range(9, 14 + 3 * i)), 20 + i % 4 * 9, 2 * i)
             for i in range(9)
         ],
-        slots=4,
+        slots=8,
         capacity=120,
         stop_ids=(7, 8),
         sampling={"do_sample": True, "temperature": 0.7, "top_p": 0.8, "top_k": 20},
         finished=finished,
         label="test",
     )
-    assert sum(not r.key[1] for r in replies) == 9
+    monkeypatch.undo()
+    # The first allocation ran out of memory, so four of the eight slots were given up.
+    assert max(calls) == 4 and sum(not r.key[1] for r in replies) == 9
     for reply in replies:
         generator = torch.Generator().manual_seed(reply.seed)
         uniforms = torch.rand(reply.limit, generator=generator)[: len(reply.reply)]
@@ -599,6 +613,12 @@ def test_completed_calibration_is_carried_without_a_second_dispatch(
     assert colab._bundle(root, "teacher", Ledger(root / "ledger.jsonl"), None)
 
     # Later results, or evidence the ledger does not bind, cannot be carried.
+    uncollected = prior / "live/teacher.0/teacher-960.jsonl"
+    uncollected.parent.mkdir(parents=True)
+    uncollected.write_text("{}\n")
+    with pytest.raises(ValueError, match="only a completed calibration"):
+        pilot.freeze(tmp_path / "second", prior)
+    uncollected.unlink()
     (prior / "teacher-960.jsonl").write_text("{}\n")
     with pytest.raises(ValueError, match="only a completed calibration"):
         pilot.freeze(tmp_path / "third", prior)
