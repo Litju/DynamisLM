@@ -82,6 +82,22 @@ def check_number(
     return archived.check_number(text, wanted, bound, positive_direction)
 
 
+def reviewed_quantity(text: str, ev: dict[str, Any]) -> str:
+    quote = archived._numeric_quote(text, ev)
+    end = ev["start"] + len(quote)
+    prefix = text[: ev["start"]].rpartition("\n")[2]
+    if archived._normalized(prefix).endswith(("+", "-")):
+        raise ValueError("quote clips a formatted sign")
+    suffix = text[end:].lstrip().partition("\n")[0].removeprefix("**")
+    if re.match(r"\s*\*", suffix) or re.match(
+        r"(?:[/·²⁻^\u00d7]|per\b|(?:up|down|for|back)wards?\b|\\(?:cdot|times))",
+        archived._normalized(suffix),
+        re.I,
+    ):
+        raise ValueError("quote clips a direction or compound unit")
+    return quote
+
+
 def score(
     rubric: archived.Rubric, output: dict[str, Any], review: dict[str, Any], audit: dict[str, Any]
 ) -> dict[str, Any]:
@@ -108,18 +124,7 @@ def score(
     if option is not None:
         for number in rubric.alternatives[option]:
             ev = review["endpoints"][number.label]
-            quote = archived._numeric_quote(text, ev)
-            end = ev["start"] + len(quote)
-            prefix = text[: ev["start"]].rpartition("\n")[2]
-            if archived._normalized(prefix).endswith(("+", "-")):
-                raise ValueError("quote clips a formatted sign")
-            suffix = text[end:].lstrip().partition("\n")[0].removeprefix("**")
-            if re.match(r"\s*\*", suffix) or re.match(
-                r"(?:[/·²⁻^\u00d7]|per\b|(?:up|down|for|back)wards?\b|\\(?:cdot|times))",
-                archived._normalized(suffix),
-                re.I,
-            ):
-                raise ValueError("quote clips a direction or compound unit")
+            quote = reviewed_quantity(text, ev)
             parsed = _reading(_visible(quote), number.unit, ev.get("bound"))
             readings[number.label] = dict(value=str(parsed[0]), unit=parsed[1]) if parsed else None
             quantities[number.label] = check_number(

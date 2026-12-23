@@ -104,3 +104,163 @@ def test_blind_tar_and_tamper(tmp_path: Path) -> None:
     (tmp_path / "dispatch.tar").write_bytes(payload + b"X")
     with pytest.raises(ValueError, match="differs"):
         pilot._check(tmp_path, "fixture", recovery_pilot._sha(raw))
+
+
+def test_focus_never_supplies_full_answer_credit() -> None:
+    from projects.reason import decision_evaluation as ev
+
+    d = next(d for d in probe() if d.case.family == "aggregation-rule" and d.missing)
+    text = "Y minus X is 4 cm. A mean cannot supply the maximum without the individual trials."
+    row: ev.Row = dict(
+        id=d.case.id,
+        pair=d.case.pair,
+        family=d.case.family,
+        arm="A1",
+        question=d.case.item.prompt,
+        output=dict(text=text, complete=True),
+    )
+    info = ev.packet(row, d)
+    review: ev.Row = dict(
+        binding=info["binding"],
+        reviewer="synthetic",
+        reason="fixture",
+        severe=False,
+        ambiguous=False,
+        axes=dict.fromkeys(ev.AXES, "pass"),
+        spans=[dict(quote=text, start=0)],
+        number=dict(quote="4 cm", start=13, context=text, context_start=0),
+    )
+
+    def grade() -> dict[str, object]:
+        return ev.score(row, d, {info["key"]: review})
+
+    assert grade()["joint"] is True
+    review["axes"]["claim"] = "fail"
+    assert grade()["decision"] is True and grade()["joint"] is False
+    review["axes"]["claim"] = "pass"
+    review["axes"]["grounding"] = "fail"
+    assert grade()["joint"] is False
+    review["axes"]["grounding"] = "pass"
+    review["axes"]["limitation"] = "na"
+    with pytest.raises(ValueError, match="waived"):
+        grade()
+    review["axes"]["limitation"] = "pass"
+    row["arm"] = "B"
+    info = ev.packet(row, d)
+    with pytest.raises(ValueError, match="unbound"):
+        grade()
+    review["binding"] = info["binding"]
+    review.pop("number")
+    assert grade()["decision"] is True and grade()["joint"] is None
+    row["output"]["complete"] = False
+    assert ev.score(row, d, {})["decision"] is False
+
+
+def test_mechanisms_and_missingness() -> None:
+    from projects.reason import decision_evaluation as ev
+
+    def pattern(a: bool, b: bool, c: bool | None, ambiguous: bool = False) -> str:
+        return ev.mechanism(
+            {
+                k: dict(decision=v, ambiguous=ambiguous, complete=True)
+                for k, v in zip(("A1", "A2", "B"), (a, b, c), strict=True)
+            }
+        )
+
+    assert pattern(True, False, True) == "H1"
+    assert pattern(False, False, True) == "H2"
+    assert pattern(False, False, False) == "H3"
+    assert pattern(False, False, True, True) == "H4"
+    assert pattern(True, True, None) == "unresolved"
+    with pytest.raises(ValueError, match="matrix"):
+        ev.summarize([])
+
+
+def test_comparison_is_prospective_and_blocked_by_harm() -> None:
+    from projects.reason import decision_comparison as future
+    from projects.reason import decision_evaluation as ev
+
+    compare = future.cohort(False)
+    screen = future.cohort(True)
+    assert len(compare) == 48 and len(screen) == 8
+    assert len({r.case.family for r in (*compare, *screen, *probe())}) == 28
+    assert len({r.case.item.prompt for r in (*compare, *screen, *probe())}) == 80
+    for d in (*compare, *screen):
+        number = d.case.item.numbers[0]
+        assert ev.quantity(f"{number.value:g} {number.unit}", number)
+    assert all(
+        x.question == y.question for x in compare for y in compare if x.case.pair == y.case.pair
+    )
+    assert len({r.case.id for r in compare}) == 48
+    rows = [
+        dict(
+            arm=arm,
+            id=d.case.id,
+            pair=d.case.pair,
+            family=d.case.family,
+            joint=arm == "C",
+            complete=True,
+            severe=False,
+        )
+        for arm in ("A", "C")
+        for d in compare
+    ]
+    assert future.disposition(rows, screen=False)["advance"]
+    rows[-1].update(severe=True, joint=False)
+    assert not future.disposition(rows, screen=False)["advance"]
+    rows[-1].update(severe=None)
+    assert not future.disposition(rows, screen=False)["advance"]
+    with pytest.raises(ValueError, match="unmatched"):
+        future.disposition(rows[:-1], screen=False)
+    with pytest.raises(ValueError, match="unmatched"):
+        future.disposition([*rows, rows[0]], screen=False)
+
+
+def test_one_shot_replay_preserves_missing_slots_and_verifies_cost(tmp_path: Path) -> None:
+    from projects.reason.decision_evaluation import score, summarize
+    from projects.reason.pilot_run import Ledger
+
+    plan = recovery_pilot._json(pilot.manifest("fixture"))
+    expected = recovery_pilot._sha(plan)
+    (tmp_path / "plan.json").write_bytes(plan)
+    (tmp_path / "dispatch.tar").write_bytes(pilot._payload())
+    from dataclasses import asdict
+
+    (tmp_path / "references.json").write_bytes(recovery_pilot._json([asdict(d) for d in probe()]))
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    idle = dict(
+        active_assignment_count=0,
+        active_sessions=[],
+        provider_assignments=[],
+        usage_rate_cu_per_hour=0,
+        balance=100,
+    )
+    ledger.append("allocation", plan=expected, session="synthetic", before=idle)
+    ledger.append(
+        "assigned",
+        session="synthetic",
+        receipt=dict(
+            active_assignment_count=1,
+            active_sessions=[dict(name="synthetic", hardware="T4")],
+            usage_rate_cu_per_hour=1.25,
+        ),
+    )
+    ledger.append(
+        "dispatch",
+        session="synthetic",
+        payload_sha256=recovery_pilot._sha(pilot._payload()),
+        slots=72,
+    )
+    ledger.append("teardown", session="synthetic", absent=True)
+    ledger.append("released", session="synthetic", after=idle, verified=True, elapsed_seconds=1)
+    cases = {d.case.id: d for d in probe()}
+    rows = pilot.replay(tmp_path, expected)
+    summary = summarize([score(r, cases[r["id"]], {}) for r in rows])
+    assert summary["arms"]["A1"]["joint"] == [0, 24]
+    assert summary["arms"]["A2"]["decision_pairs"] == [0, 12]
+    assert "joint" not in summary["arms"]["B"]
+    with pytest.raises(ValueError):
+        pilot.replay(tmp_path, "wrong")
+    ledger.append("allocation", session="repeated")
+    with pytest.raises(ValueError):
+        pilot.replay(tmp_path, expected)

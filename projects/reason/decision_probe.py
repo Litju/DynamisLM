@@ -218,25 +218,62 @@ def dispatch(expected: str) -> None:
         raise RuntimeError("release or cost outside approved envelope")
 
 
+def _validate_session(root: Path, ledger: Ledger, expected: str, payload: bytes) -> None:
+    (allocation,) = ledger.of("allocation")
+    (assigned,) = ledger.of("assigned")
+    (dispatch_row,) = ledger.of("dispatch")
+    (teardown,) = ledger.of("teardown")
+    (release,) = ledger.of("released")
+    before, after, active = allocation["before"], release["after"], assigned["receipt"]
+    session = allocation["session"]
+    if (
+        allocation["plan"] != expected
+        or dispatch_row["payload_sha256"] != pilot._sha(payload)
+        or dispatch_row["slots"] != 72
+        or not teardown["absent"]
+        or not release["verified"]
+        or not after
+        or not 0 < release["elapsed_seconds"] <= 3600
+        or before["balance"] - after["balance"] > 1.50
+        or any(r["session"] != session for r in (assigned, dispatch_row, teardown, release))
+        or any(
+            s["active_assignment_count"]
+            or s["active_sessions"]
+            or s["provider_assignments"]
+            or s["usage_rate_cu_per_hour"]
+            for s in (before, after)
+        )
+        or not 0 < active["usage_rate_cu_per_hour"] <= 1.5
+        or active["active_assignment_count"] != 1
+        or len(active["active_sessions"]) != 1
+        or active["active_sessions"][0]["name"] != session
+        or active["active_sessions"][0]["hardware"].upper() != "T4"
+    ):
+        raise ValueError("unverified dispatch or release")
+    seen = set()
+    for item in ledger.of("artifact"):
+        name = item["name"]
+        if (
+            Path(name).name != name
+            or name in seen
+            or pilot._sha(read_bytes(root / name)) != item["sha256"]
+        ):
+            raise ValueError("artifact identity differs")
+        seen.add(name)
+    if any(j.name + ".jsonl" in seen for j in JOBS):
+        if (
+            not {"runtime.json", "snapshot.json"} <= seen
+            or json.loads(read_bytes(root / "snapshot.json"))["revision"] != worker.REVISION
+            or "T4" not in json.loads(read_bytes(root / "runtime.json"))["device"]
+        ):
+            raise ValueError("missing or incorrect device or model identity")
+
+
 def replay(root: Path, expected: str) -> list[Row]:
     head = json.loads(read_bytes(root / "plan.json"))["source"]
     payload = _check(root, head, expected)
     ledger = Ledger(root / "ledger.jsonl")
-    (allocation,) = ledger.of("allocation", plan=expected)
-    (release,) = ledger.of("released", session=allocation["session"])
-    if (
-        len(ledger.of("allocation")) != 1
-        or len(ledger.of("dispatch")) != 1
-        or not ledger.of("dispatch", payload_sha256=pilot._sha(payload), slots=72)
-        or not release["verified"]
-        or not release["after"]
-        or release["after"]["active_assignment_count"]
-        or not ledger.of("teardown", absent=True)
-    ):
-        raise ValueError("unverified dispatch or release")
-    for item in ledger.of("artifact"):
-        if pilot._sha(read_bytes(root / item["name"])) != item["sha256"]:
-            raise ValueError("artifact digest differs")
+    _validate_session(root, ledger, expected, payload)
     slots = []
     for job in JOBS:
         cases = _cohort(job)
