@@ -27,6 +27,12 @@ ROOT = Path(__file__).resolve().parents[3]
 # The monthly balance has settlement lag. The ceiling below is the proposed owner limit.
 MINUTES = {"budget": 20, "teacher": 65, "selection": 40, "comparison": 90}
 CU_CEILING = 5.5
+ALLOCATIONS = 4
+# Installing the reviewed RES-416 grant needs a commit after teacher selection. Nothing else may
+# differ from the frozen source at dispatch.
+ADMISSION_PATHS = frozenset(
+    {"registries/training_authority.json", "src/dynamislm/training_data/admission.py"}
+)
 RETENTION = frozenset({"position-during-flight", "coefficient-units", "sum-of-terms"})
 
 
@@ -95,8 +101,35 @@ def source_binding() -> str:
     return evaluator.digest({p.name: _sha(p.read_bytes()) for p in paths})
 
 
-def freeze(root: Path) -> dict[str, Any]:
+def changed_since(head: str) -> set[str]:
+    """Paths whose committed bytes differ from the frozen source, across squash merges."""
+    raw = subprocess.check_output(
+        ["git", "diff", "--name-only", "--no-renames", head, "HEAD"], cwd=ROOT, text=True
+    )
+    return set(raw.splitlines())
+
+
+def carried_use(prior: Path | None) -> dict[str, Any]:
+    """Charge a sealed earlier attempt to this run. Its files are only read."""
+    if prior is None:
+        return {"allocations": 0, "elapsed_seconds": 0.0, "initial_balance": None}
+    raw = read_bytes(prior / "ledger.jsonl")
+    ledger = Ledger(prior / "ledger.jsonl")
+    dispatches, finished = ledger.of("dispatch"), ledger.of("finished")
+    if len(dispatches) != len(finished) or ledger.of("artifact"):
+        raise ValueError("only a sealed attempt without results can be carried")
+    return {
+        "allocations": len(dispatches),
+        "elapsed_seconds": sum(item["elapsed_seconds"] for item in finished),
+        "initial_balance": dispatches[0]["before"]["balance"],
+        "plan": dispatches[0]["plan"],
+        "ledger_sha256": _sha(raw),
+    }
+
+
+def freeze(root: Path, prior: Path | None = None) -> dict[str, Any]:
     splits = cases()
+    carried = carried_use(prior)
     audit = data.split_audit({key: value for key, value in splits.items() if key != "budget"})
     root.mkdir(mode=0o700)
     manifest = {
@@ -124,9 +157,10 @@ def freeze(root: Path) -> dict[str, Any]:
             for stage in MINUTES
             for job in jobs(stage, max(native.BUDGETS))
         ),
-        "allocations": len(MINUTES),
+        "allocations": ALLOCATIONS,
         "minutes": MINUTES,
         "cu_ceiling": CU_CEILING,
+        "carried": carried,
         "history_for_budget_only": [case.id for case in splits["budget"]],
         "retention_families": sorted(RETENTION),
         "decision": {
@@ -146,16 +180,22 @@ def freeze(root: Path) -> dict[str, Any]:
     return manifest
 
 
+def output_name(job: str, attempt: int) -> str:
+    return f"{job}.jsonl" if not attempt else f"{job}.r{attempt}.jsonl"
+
+
 def _output_rows(root: Path, job: Job, cohort: tuple[Case, ...]) -> dict[str, Any]:
-    path = root / f"{job.name}.jsonl"
-    if not path.is_file():
-        return {}
-    # The ledger binds any retrieved file, including a prefix recovered after interruption.
-    raw = read_bytes(path)
-    if not Ledger(root / "ledger.jsonl").of("artifact", name=path.name, sha256=_sha(raw)):
-        raise ValueError(f"unbound generation artifact: {path.name}")
-    # A killed runtime can leave one torn final line. Keep its bytes in the receipt.
-    rows = [json.loads(line) for line in raw.splitlines(keepends=True) if line.endswith(b"\n")]
+    paths = [root / f"{job.name}.jsonl", *sorted(root.glob(f"{job.name}.r*.jsonl"))]
+    rows = []
+    for path in paths:
+        if not path.is_file():
+            continue
+        # The ledger binds any retrieved file, including a prefix recovered after interruption.
+        raw = read_bytes(path)
+        if not Ledger(root / "ledger.jsonl").of("artifact", name=path.name, sha256=_sha(raw)):
+            raise ValueError(f"unbound generation artifact: {path.name}")
+        # A killed runtime can leave one torn final line. Keep its bytes in the receipt.
+        rows += [json.loads(line) for line in raw.splitlines(keepends=True) if line[-1:] == b"\n"]
     by_case = {case.id: case for case in cohort}
     result = {}
     for row in rows:
@@ -190,6 +230,16 @@ def _budget(root: Path, stage: str) -> int:
     if stage == "budget":
         return max(native.BUDGETS)
     return int(json.loads(read_bytes(root / "budget.json"))["budget"])
+
+
+def missing(root: Path, stage: str) -> dict[str, tuple[str, ...]]:
+    """Registered slots without a retained reply, by job. A resumed stage sends only these."""
+    cohort = cases()[stage]
+    result = {}
+    for job in jobs(stage, _budget(root, stage)):
+        done = _output_rows(root, job, cohort)
+        result[job.name] = tuple(case.id for case in cohort if case.id not in done)
+    return result
 
 
 def evaluate(
@@ -267,18 +317,13 @@ def _generation_usage(rows: list[dict[str, Any]]) -> dict[str, Any]:
     usage = {}
     for job, slots in by_job.items():
         receipts = [r for r in slots if r is not None]
-        batch_seconds = sum(
-            next((r["batch_seconds"] for r in slots[i : i + native.BATCH] if r is not None), 0.0)
-            for i in range(0, len(slots), native.BATCH)
-        )
+        # Every row of a batch repeats that batch's two timings.
+        batches = {(r["batch"], r["batch_seconds"], r["final_batch_seconds"]) for r in receipts}
         usage[job] = {
             "outputs_retained": len(receipts),
             "terminated": sum(r["complete"] for r in receipts),
             "used_generated_tokens": sum(r["work_tokens"] + r["final_tokens"] for r in receipts),
-            "observed_generation_seconds": round(
-                batch_seconds + sum(r["final_seconds"] for r in receipts),
-                3,
-            )
+            "observed_generation_seconds": round(sum(work + final for _, work, final in batches), 3)
             if receipts
             else None,
         }
@@ -534,7 +579,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("freeze")
+    commands.add_parser("freeze").add_argument("--prior", type=Path)
     for name in ("packets", "review"):
         command = commands.add_parser(name)
         command.add_argument("stage", choices=MINUTES)
@@ -545,7 +590,7 @@ def main() -> None:
     root = args.root.resolve()
     _outside_repository(root, ROOT)
     if args.command == "freeze":
-        manifest = freeze(root)
+        manifest = freeze(root, args.prior)
         print(json.dumps({"plan_sha256": _sha(_json(manifest)), **manifest}, indent=2))
         return
     if args.command == "packets":
@@ -574,21 +619,20 @@ def main() -> None:
     else:
         outcome = comparison(results)
         ledger = Ledger(root / "ledger.jsonl")
-        outcome["resource_receipts"] = [
-            {
-                "stage": row["stage"],
-                "elapsed_seconds": row["elapsed_seconds"],
-                "after": row["after"],
-            }
-            for row in ledger.of("finished")
-        ]
-        if closed := ledger.of("finished", stage="comparison"):
-            if closed[0]["after"] is not None:
-                initial = ledger.of("dispatch")[0]["before"]["balance"]
-                outcome["observed_balance_decrease_cu"] = round(
-                    initial - closed[0]["after"]["balance"],
-                    4,
-                )
+        carried = json.loads(read_bytes(root / "plan.json"))["carried"]
+        released = ledger.of("released")
+        outcome["resource_receipts"] = released
+        outcome["allocations"] = carried["allocations"] + len(ledger.of("allocation"))
+        outcome["allocated_seconds"] = round(
+            carried["elapsed_seconds"] + sum(item["elapsed_seconds"] for item in released), 3
+        )
+        if released and released[-1]["after"] is not None:
+            initial = carried["initial_balance"]
+            if initial is None:
+                initial = ledger.of("allocation")[0]["before"]["balance"]
+            outcome["observed_balance_decrease_cu"] = round(
+                initial - released[-1]["after"]["balance"], 4
+            )
         publish(root / f"comparison-report-{receipt}.json", _json(outcome))
     if (
         args.stage == "budget"

@@ -16,7 +16,8 @@ RESERVE = 384
 TRAIN_LIMIT = 4608
 BUDGETS = (2048, 4096)
 SEEDS = (960, 961)
-BATCH = 2
+# T4 decoding costs about the same per step at any batch that fits, so 2 could not finish in time.
+BATCH = 16
 TRAIN_SEED = 960
 PROMPT_LIMIT = 512
 CLOSING_REQUEST = (
@@ -131,10 +132,18 @@ def generate(
     label: str,
     budget: int,
     seed: int,
+    order: list[str],
 ) -> None:
-    """Use a shared, bounded continuation only when ordinary native delivery reaches its cap."""
-    if budget not in BUDGETS or seed not in SEEDS or len({r["id"] for r in rows}) != len(rows):
+    """Use a shared, bounded continuation only when ordinary native delivery reaches its cap.
+
+    ``order`` is the whole registered cohort. A resumed job sends only its missing rows, which
+    keep the batch and seed of their registered position. Rows of a batch are written together.
+    """
+    by_id = {row["id"]: row for row in rows}
+    if budget not in BUDGETS or seed not in SEEDS or len(by_id) != len(rows):
         raise ValueError("unregistered budget, seed or duplicated prompt")
+    if len(set(order)) != len(order) or not set(by_id) <= set(order):
+        raise ValueError("prompt rows are outside the registered order")
     for row in rows:
         if set(row) != {"id", "messages"} or [m["role"] for m in row["messages"]] != ["user"]:
             raise ValueError("generation accepts only registered prompt rows")
@@ -151,25 +160,37 @@ def generate(
         ):
             raise ValueError("prompt exceeds the registered cap")
     with output.open("x", encoding="utf-8") as stream:
-        for start in range(0, len(rows), BATCH):
-            batch = rows[start : start + BATCH]
+        for start in range(0, len(order), BATCH):
+            batch = [by_id[key] for key in order[start : start + BATCH] if key in by_id]
+            if not batch:
+                continue
             decoded, elapsed = _decode(
                 tokenizer, model, [r["messages"] for r in batch], budget - RESERVE, seed + start
             )
-            for offset, (row, (work, work_stop, work_tokens)) in enumerate(
+            capped = [index for index, (_, stop, _) in enumerate(decoded) if stop == "limit"]
+            finals: dict[int, tuple[str, str, int]] = {}
+            final_elapsed = 0.0
+            if capped:
+                delivered, final_elapsed = _decode(
+                    tokenizer,
+                    model,
+                    [
+                        [
+                            *batch[index]["messages"],
+                            {"role": "assistant", "content": decoded[index][0]},
+                            {"role": "user", "content": CLOSING_REQUEST},
+                        ]
+                        for index in capped
+                    ],
+                    RESERVE,
+                    seed + start + 1000,
+                )
+                finals = dict(zip(capped, delivered, strict=True))
+            lines = []
+            for index, (row, (work, work_stop, work_tokens)) in enumerate(
                 zip(batch, decoded, strict=True)
             ):
-                final, final_stop, final_tokens, final_seconds = "", None, 0, 0.0
-                if work_stop == "limit":
-                    messages = [
-                        *row["messages"],
-                        {"role": "assistant", "content": work},
-                        {"role": "user", "content": CLOSING_REQUEST},
-                    ]
-                    delivered, final_seconds = _decode(
-                        tokenizer, model, [messages], RESERVE, seed + start + offset + 1000
-                    )
-                    final, final_stop, final_tokens = delivered[0]
+                final, final_stop, final_tokens = finals.get(index, ("", None, 0))
                 complete = (
                     bool(final.strip()) and final_stop != "limit"
                     if final_stop is not None
@@ -180,6 +201,7 @@ def generate(
                     "label": label,
                     "seed": seed,
                     "budget": budget,
+                    "batch": start // BATCH,
                     "prompt_sha256": hashlib.sha256(
                         row["messages"][0]["content"].encode()
                     ).hexdigest(),
@@ -190,10 +212,12 @@ def generate(
                     "work_tokens": work_tokens,
                     "final_tokens": final_tokens,
                     "batch_seconds": round(elapsed, 3),
-                    "final_seconds": round(final_seconds, 3),
+                    "final_batch_seconds": round(final_elapsed, 3),
                 }
-                stream.write(json.dumps(report, ensure_ascii=False) + "\n")
-                stream.flush()
+                lines.append(json.dumps(report, ensure_ascii=False) + "\n")
+            stream.write("".join(lines))
+            stream.flush()
+            print(f"{label}: batch {start // BATCH} {len(batch)} rows {elapsed:.0f}s", flush=True)
 
 
 def train(tokenizer: Any, model: Any, rows: list[dict[str, Any]], output: Path) -> dict[str, Any]:
