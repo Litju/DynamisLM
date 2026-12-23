@@ -227,3 +227,4 @@ projects/action/README.md	documentation	-	RES-933 research project ownership and
 projects/reason/README.md	documentation	-	RES-933 research project ownership and migration documentation
 projects/MIGRATION.md	documentation	-	RES-933 research project ownership and migration documentation
 docs/research/RES-957-CONVERSATIONAL-SFT-DIAGNOSTIC.md	documentation	-	RES-957 conversational baseline, failed 32-row SFT diagnostic, failure classification and resource record
+docs/research/RES-960-VERIFIER-GUIDED-RECOVERY.md	documentation	-	RES-960 bounded synthetic protocol, historical replay and review instructions

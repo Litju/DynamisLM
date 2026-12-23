@@ -1,0 +1,69 @@
+# RES-960 verifier-guided Reason recovery
+
+CPU engineering and public synthetic development protocol. The experiment compares scientific reasoning on ordinary native Qwen conversation. GPU dispatch and real-weight inference require the owner's bounded authorization for the private plan on the reviewed branch. TRAIN byte release also requires the existing live RES-416 grant after teacher selection. The RES-957 stop, historical scores and protected qualification custody retain their original status.
+
+## Scientific measurement and historical replay
+
+`verified_evaluation.py` defines `reason-conversation-evaluator/2.0.0`. It validates signed quantities and explicit dimensional conversions as exact rationals using the existing Reason algebra evaluator. Each numerical check consumes a visible quote and its role context. Scientific review binds the quantity to the requested endpoint, subject, trial, interval, measurement or derived result. The numeric result is accepted only after the role and operand review passes. The verifier reuses arithmetic checks on visible equations. Equivalent numerical notation can pass within the registered task tolerance. Omitted units, unresolved expressions and ambiguous roles go to review.
+
+Applicability, endpoint identity, operand grounding, calculation, uncertainty, comparability, claim support and valid refusal are recorded independently. The reviewer reads the full public-facing answer, including contradictions and qualifiers. A correct number cannot override an incorrect method, trial, unsupported comparison, causal claim or refusal. Mechanical failures can settle a case. Natural-language success needs the appropriate independent scientific review. A held-out synthetic scenario does not confer an authority grant for empirical measurement or claims.
+
+The archived evaluator and data remain available for byte-exact replay. The CPU rehearsal reproduced all 112 round-one scores and the 240 round-two outcome rows including 82 missing verdicts. A separate V2 scan tracked 76 completions and 12 capped attempts over 88 native replies. It checks supported arithmetic and retains unresolved outcomes without importing the prior verdicts as V2 science grades. Positive and negative controls include sign, conversion, interval endpoints, wrong trial, untranslated numerical evidence, causal overreach and ambiguous responses.
+
+The retained force-gap case now permits valid partial results. The old gross/net direction prompt no longer requires an unstated subtraction, and the predicted/tested comparison no longer requires an unasked numerical difference. A supported numerical prediction never supplies evidence for agreement with direct tests.
+
+## Native termination and targets
+
+The checkpoint is `Qwen/Qwen3-4B-Instruct-2507` at `cdbee75f17c01a7cc42f958dc650907174af0554`. The pinned tokenizer uses chat EOS 151645 and pad ID 151643, while the pinned generation config lists both IDs as stops. The old worker explicitly dispatched only 151645. That mismatch is reproducible from the pinned files. Historical decoded text and token counts do not reveal the missing stop-token events. The V2 dispatcher passes both registered IDs and records the stop path, charged tokens and completion. Padding after a stop is excluded.
+
+A CPU replay of the exact pinned chat template and tokenizer reproduced 4,939 supervised tokens for the first 32 targets (longest native row 354 tokens) and 12,880 for the curated targets (longest 701). Neither exceeded the historical 1,536 limit. Future TRAIN fails before SFT if any entire native chat exceeds 4,608 or the prompt exceeds 512 tokens. The assistant body and EOS must survive both pre-tokenization and the existing trainer's real tensor check. A separate CPU smoke used the pinned TRL and Transformers versions with a tiny randomly initialized model, without a training step. The corrective inputs reproduced 12,880 supervised tokens in TRL preprocessing, and the collator kept the assistant EOS in its unmasked labels. The exporter preserves whole verified answers. It does not shorten them to fit.
+
+The generation audit compares 2,048 and 4,096 total new tokens on the same eight retained public diagnostic prompts, including earlier caps and completed controls. It holds the pin, instructions, sampling, seed and batch order fixed. Both limits reserve the final 384 tokens. A native answer can end early at either stop ID. If its first segment exhausts its allocation, a fixed native continuation requests only the requested conclusion and units using the visible partial answer. This fallback is identical across all arms, and the full visible working and final answer are reviewed. Neither generated segment receives gold. Select 4,096 only with a positive net joint gain and no new severe error under fully adjudicated budget controls. Otherwise use 2,048 once fully adjudicated. Missing grades prevent a budget choice.
+
+## Registered design
+
+| Stage | Exact registration | Wall-clock limit |
+| --- | --- | ---: |
+| Budget and T4 calibration | Eight existing public diagnostic prompts under each budget. One seed 960 | 20 min |
+| Answer-blind teacher | 48 new TRAIN questions from 16 families, 24 paired problems, seeds 960 and 961 | 65 min |
+| Checkpoint screening | One fresh QLoRA fit on 24 to 48 selected examples, then B and C on eight separate cases in four families | 40 min |
+| Comparative evaluation | A, B and C on the same 48 questions. Twelve previously unscored generator families, two counterfactual pairs per family | 90 min |
+
+The 272 generation slots have an upper token reservation of 1,097,728 before application of the independent wall-clock limits. A is untouched native. B is untouched with a targeted instruction about named operands, units, scientific applicability and evidence-qualified claims. C uses the same B prompts, budget, sampling, batching and seed with the fresh adapter. A→B estimates prompting and B→C estimates the additional training effect. The compare and selection generators are distinct from each other, from all teacher generators, and from the previously evaluated RES-957 families. Three comparison families track retention. The generator split checks earlier public corpora and never instantiates the sealed reserve.
+
+Teacher attempts receive only the relevant original questions. References are used locally after sampling. Admit the first independently verified, complete, non-severe answer in seed order for each case. Both members must survive for a pair to enter TRAIN. The experiment stops before training if fewer than 24 cases or any of the eight domains are uncovered. Retain the raw rejected and incomplete replies and family coverage. Training prompts use B's instruction, while the answer is the exact verified visible teacher output. No gold conditioning, length-based preference, extra samples or curriculum expansion is registered.
+
+Train a fresh PEFT rank-16 adapter for one epoch at 5e-5, batch size one. Reuse the assistant-only TRL worker, NF4 FP16 base and optimizer setup. The stage can perform at most 48 updates. No prior checkpoint initializes training and no second epoch or hyperparameter search is registered. Reload the checkpoint and verify its adapter tensor digest before C. Screening on the separate eight-case panel requires complete adapted replies and full known joint and severity statuses with no new severe error. Comparative outputs do not select a checkpoint.
+
+Report all registered slots, capture outcome components and completion separately, and report both members of each successful counterfactual pair. Report B→C case and pair delta bounds, discordances, within-family contrasts, and family-cluster uncertainty from the existing Reason evaluation statistics. A positive decision requires at least four net joint cases, at least two net pairs, gains in at least three families, no new severe errors and at most one net retention case lost. Require a positive net joint gain over A as well so a harmful prompting intervention cannot alone produce an apparent recovery. Use conservative missingness bounds against these thresholds. Report `NO_CANDIDATE` when improvement cannot meet the gate and `INCONCLUSIVE` when missing evidence prevents a decision. No additional tune on the comparison cohort.
+
+## Review and execution
+
+Run the CPU preparation on the reviewed head. Use private paths outside Git.
+
+```bash
+uv run --group tokenizer-check python -m projects.reason.conversation.recovery_replay "$res960_history" "$res960_tokenizer"
+uv run python -m projects.reason.conversation.recovery_pilot "$res960_run" freeze
+```
+
+The tokenizer directory contains `config.json`, `generation_config.json`, `tokenizer.json` and `tokenizer_config.json` from the exact Hugging Face revision. Their hashes are checked before loading. The freeze command writes `plan.json` with the reviewed source head, split evidence and slots, and prints its SHA-256. Only that exact plan is eligible for the following bounded dispatches.
+
+```bash
+uv run python -m projects.reason.conversation.recovery_colab "$res960_run" budget --approved-plan-sha256 "$res960_plan" --owner-authorization "$res960_approval"
+uv run python -m projects.reason.conversation.recovery_pilot "$res960_run" packets budget > "$res960_review_packets"
+uv run --group tokenizer-check python -m projects.reason.conversation.recovery_pilot "$res960_run" review budget "$res960_verdicts"
+```
+
+Repeat the same dispatch and review commands in order for `teacher`, `selection` and `comparison`. Teacher review additionally receives `--tokenizer "$res960_tokenizer"`. Selection dispatch additionally receives `--training-grant "$res960_grant"`. The grant must cover the exact verified TRAIN hash, version `reason-conversation-res960/1.0.0` and source `reason-res960-verified-answer-blind`. The dispatcher replays preceding decisions, verifies the live grant and transfers only the inputs needed by that stage. The approval argument records the owner's explicit authority. It has no ability to grant rights.
+
+Review packets omit arm and seed. Split them into small batches of visible answers and compare them against the supplied question and rubric. Reviewers examine the answer and public worked explanation and leave any unresolved outcome unknown. They never request hidden reasoning. Independent review is required for a scientific pass. A blocked, missing or ambiguous review stays ungraded.
+
+The verdict JSON has `reviewer`, `reviewer_authority`, `packet_sha256` and a `verdicts` object keyed by packet key. Each verdict copies the packet's `binding`, supplies boolean `severe`, and sets `alternative` to the accepted option index or null. Its `axes` object uses every evaluator axis. Each decision uses `status` (`pass`, `fail`, `unknown` or `inapplicable`) and a reason for any resolved decision. Pass and fail cite a visible `quote` at character `start`. `endpoints` maps every selected option's registered label to the exact quantity `quote` and `start`, plus an enclosing `context` and `context_start` showing the role. For two values in one printed interval, use `bound: 0` for the first component and `bound: 1` for the second. Offsets come from the original visible text, for example via Python string indexing. Review records and output receipts stay private and digest-bound. Retain each partial submission as an immutable receipt. A later authorized submission can resolve its missing grades before the applicable decision is bound.
+
+## Resources and recovery
+
+The retained RES-957 T4 receipts support roughly 1.2 to 1.25 CU per allocated hour. The logged generation throughput varied from 17 to 103 visible tokens per second with prior batching and adapters. Planning at 1,000 generated tokens per slot and 30 tokens/s gives about 151 minutes for 272 slots. Allowing about 20 minutes for stage setup and about three minutes of training gives a directional estimate of 3.6 CU. The proposed maximum is **one T4 at a time, four allocations, 215 minutes, 5.50 existing CU**, with a 1.50 CU/hour observed-rate limit. The reserved time corresponds to 5.375 CU at that rate. Provider billing settlement can lag the release receipt. The old 2-CU permission supplies no budget to this run. Actual T4 memory, startup, throughput and settlement measurements are pending authorization.
+
+The dispatcher uses the existing personal Colab CLI, provider verification, independent watchdog and append-only Reason ledger. The first stage captures the pinned stack, T4 identity, peak memory, completion and per-batch time. Preserve transmitted bytes and outputs under the plan, and capture measured balances plus zero-assignment teardown for every stage. A timeout or interruption seals the attempt. The known available transcript prefix can be read and other planned slots remain missing. Reconcile provider assignment and watchdog receipts before any separately authorized recovery. No automatic reallocation, purchase, reserve access or later curriculum run is permitted.
+
+Answer-blind sampling is a falsifiable design choice. Reported results from verifier-filtered self-training and answer-conditioning experiments motivate the paired control. They provide no result for this scientific cohort. [ReST-style verified sampling](https://arxiv.org/abs/2312.06585) · [Answer-conditioned distillation](https://arxiv.org/abs/2607.14552) · [Self-distillation and uncertainty](https://arxiv.org/abs/2603.24472) · [Physics reasoning benchmark](https://arxiv.org/abs/2502.12054)
