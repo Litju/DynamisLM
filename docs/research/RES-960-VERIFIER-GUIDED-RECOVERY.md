@@ -14,6 +14,7 @@ The registered experiment is complete. All 144 comparison slots have a retained 
 | Mean generated tokens | 975 | 1,747 | 871 |
 | Failed: mathematics | 6 | 3 | 9 |
 | Failed: operand grounding | 2 | 5 | 0 |
+| Failed: endpoint identity | 2 | 3 | 2 |
 | Failed: applicability | 2 | 7 | 1 |
 | Failed: comparability | 2 | 4 | 0 |
 | Failed: uncertainty | 3 | 6 | 1 |
@@ -37,16 +38,16 @@ Against B, the adapter wins nine cases, loses six and has two unknown. Family-cl
 
 These checks were made after unblinding and change nothing above.
 
-- Eight replies (A 4, B 1, C 3) fail only in the evaluator's automatic scan for false equations, on an axis their reviewer had not failed. Some hits are loose notation or parsing artefacts, for example reading "t = 10 = …" as an equation. Without the scan the net gain over B would be 3 to 5, so **the case-count failure alone is not robust**.
+- In eight replies (A 4, B 1, C 3) the mathematics failure comes only from the evaluator's automatic scan for false equations. Six of them (A 2, B 1, C 3) would otherwise pass. Some hits are loose notation or parsing artefacts, for example reading "t = 10 = …" as an equation. Without the scan the net gain over B would be 3 to 5, so **the case-count failure alone is not robust**.
 - The severe error remains in either version. It gives an exact drift correction although the time course was not recorded, and refuses to give the bounds the question asks for. B's reply to the same case is truncated and also wrong, but was not marked severe. The new-severe criterion fails on this single reply.
-- Without the scan C is still not shown to beat A (-3 to 2).
+- Without the scan C is still not shown to beat A (-3 to 2). The five unknown "watts" replies all give the correct power and failed no axis. If they are counted as correct, C is 2 cases behind A with the scan and 1 behind without it. The criterion against A then fails without relying on the severe error.
 - Reviewers differed on whether a wrong statement that the same reply later corrects is a failure. If every non-severe complete reply that failed one axis is treated as unknown, the net gain over B could be anywhere from -4 to 13. The NO_CANDIDATE decision then rests on the severe error alone.
 
 ### Supported failure mechanism
 
-- The targeted prompt did not help the untouched model. Replies were longer, and severe errors rose from 2 to 7, mostly by applying a correction or model outside its stated conditions.
+- The targeted prompt did not help the untouched model. Replies were longer, and severe errors rose from 2 to 7. Four of the seven apply a correction or model whose conditions are not met. The others use total force as net force, reject a correction that does apply, and state without support that no real change occurred.
 - Training on verified solutions removed most of that extra harm. Compared with B, the adapter had fewer applicability and claim-support failures, and its replies were half as long and always complete. Against the untouched model without the prompt, no gain is shown.
-- The remaining failures are mostly arithmetic. Three of four percentage-bound cases use the right method and reach the right verdict but print a wrong product, such as 1850 × 1.02 = 1897. Two target-height cases miscompute 2 × 9.81 × 0.43. Shorter working is a possible cause, but this design cannot test it.
+- Of the adapter's 12 known failures, five are confirmed wrong products, one omits a required division by g, three come only from the scan, and three are unsupported reasoning or claims, including the severe one. Three of four percentage-bound cases use the right method and reach the right verdict but print a wrong product, such as 1850 × 1.02 = 1897. Two target-height cases miscompute 2 × 9.81 × 0.43. Shorter working is a possible cause, but this design cannot test it.
 
 ### Training and screening
 
@@ -55,7 +56,7 @@ One fresh adapter was trained for one epoch of 42 updates on 42 rows (36,109 tar
 ### Limitations
 
 - **Not all training targets were independently verified.** The third amendment describes the 24 teacher replies graded by the coordinating agent, the 12 TRAIN rows that rest on them, and the five rows with defects in their working. The rows do not meet the registered coverage rule without those grades.
-- Screening and comparison replies were graded blind by AI review agents, one per reply, with no human or second grader. No reviewer was stopped.
+- Screening and comparison replies were graded blind by AI review agents, one per reply, with no human or second grader. No reviewer was stopped. Arm labels were hidden, but all 48 B replies use the subject and trial layout that the prompt requests and no A or C reply does, so B could be recognised by style.
 - There is one training seed and one sampled reply per case. The cases are synthetic and answer-checkable, and come from 12 families.
 - RES-957 diagnostic development cases are not held-out evidence for this adapter. The protected qualification reserve was not accessed.
 
