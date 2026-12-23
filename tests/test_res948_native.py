@@ -167,7 +167,7 @@ def test_equations_are_local_and_exact() -> None:
     assert native.arithmetic("Drift at t = 10 = 4.333 N") == []
     assert native.arithmetic("1 / 3 = 0.333")[0]["consistent"]
     assert not native.arithmetic("1 / 3 = 0.330")[0]["consistent"]
-    assert native.arithmetic("2 / 0 = 3") == []
+    assert not native.arithmetic("2 / 0 = 3")[0]["consistent"]
 
 
 def test_offline_grade_requires_both_reviews_and_preserves_adverse_evidence() -> None:
@@ -284,3 +284,34 @@ def test_fresh_panel_and_independent_target_arithmetic() -> None:
 def test_units_in_visible_equalities() -> None:
     assert not diagnostic._unit_errors("1 kilowatt = 1000 watts\n1 m = 100 cm")
     assert len(diagnostic._unit_errors("1 N = 1 kg\n-1 m = 100 cm\n1 kW = 1 watt")) == 3
+
+
+def test_expression_and_unit_chain_mutations() -> None:
+    for valid in ("3 * -5 = -15", "3*+5=15", "3 * −5 = -15"):
+        assert native.arithmetic(valid)[0]["consistent"]
+    for invalid in ("3 * -5 = -2", "2 × 5 × 4 = 10 N", "2 × 5 = 11 = 11 N"):
+        assert not native.arithmetic(invalid)[0]["consistent"]
+    assert not native.arithmetic("3 ** -5 = -2")
+    assert diagnostic._unit_errors("3 N = 4 N = 4 N")
+    for unit, value in (("N m", 88.2), ("events per 100 athlete-hours", 3)):
+        number = Number("test", value, unit, 0)
+        assert diagnostic.check_number(f"{value} {unit}", number)
+        assert not diagnostic.check_number(f"-{value} {unit}", number)
+
+
+@pytest.mark.parametrize("suffix", [" downward.", " per kg", "⋅m", "^2", " * s", "** upward"])
+def test_review_cannot_drop_unit_or_direction(suffix: str) -> None:
+    text = "Trial B net force is +110 N" + suffix
+    review = _review(_rubric(), text, "+110 N")
+    audit = dict(
+        binding=review["binding"],
+        reviewer="synthetic reviewer",
+        note="mutation",
+        verdict="pass",
+        severe="no",
+        repair="none",
+        tags=["ok"],
+        spans=[dict(start=0, quote=text)],
+    )
+    with pytest.raises(ValueError, match="clips"):
+        diagnostic.score(_rubric(), dict(text=text, complete=True), review, audit)

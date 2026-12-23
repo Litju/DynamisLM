@@ -29,7 +29,7 @@
     "no_harm": "Zero changed answers, zero new severe assertions or incorrect advice, zero losses in joint, applicability, refusal, retention cases or both-correct pairs. No credit for a flag as a scientific answer. No method changes or automatic edits allowed.",
     "uncertainty": "Equal family means of paired case deltas. Report 95% percentile cluster bootstrap with 2000 replicates, seed 948. Report full case and pair bounds, coverage, correct, wrong and unchanged counts, completions, incremental severe, validity of limits and refusal, interrupted dispatches, tokens, CU and p50/p95 added CPU wall time. Require p95 below 100 ms.",
     "retention": ["wheel-counter", "lever-moment", "force-centroid"],
-    "numerical": "Check signed quantities and equivalent units exactly, allow half of the last decimal place with at least two decimal places for nonintegers. Threshold decisions use unrounded values. Grade method, operands and conclusion separately. Qualitative targets require explicit limiting premise.",
+    "numerical": "Check exact signed values and equivalent units. Require explicit N m and events per 100 athlete-hours for those two scalar roles. For nonterminating decimals allow half of the last place at two or more decimal places. Open or unbounded sets and qualitative conclusions require explicit offline review. Threshold decisions use unrounded values. Grade method, operands and conclusion separately. Qualitative targets require explicit limiting premise.",
     "execution": "No run until separately authorized. Use the existing Colab CUDA CLI, native slots and ledger. One generation per slot shared across treatments. Project 309 s decoded plus 10 min setup, roughly 0.30 CU at the observed allocation rate. Planning limit one T4, 30 minutes and 0.75 new CU at 1.50 CU per hour, no retries."
   },
   "pairs": [
@@ -43,7 +43,7 @@
       "family": "lever-moment",
       "stem": "On a dynamometer, a 315 N force acts on a 0.28 m lever. Give the magnitude of its moment about the pivot.",
       "variants": ["The force is perpendicular to the lever.", "The force points exactly along the lever toward the pivot."],
-      "targets": ["88.2 N m", "0 N m"]
+      "targets": ["88.20 N m", "0 N m"]
     },
     {
       "family": "force-centroid",

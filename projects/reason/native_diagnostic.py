@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from fractions import Fraction
+from itertools import pairwise
 from typing import Any
 
 from projects.reason.conversation import verified_evaluation as archived
@@ -39,16 +41,17 @@ def _unit_errors(text: str) -> list[dict[str, Any]]:
     errors = []
     offset = 0
     for raw in text.splitlines(keepends=True):
-        if raw.count("=") == 1 and len(raw) <= 256:
-            left, right = (archived._quantity(_visible(part), None) for part in raw.split("="))
-            if left and right and left[1] and right[1]:
-                x, a, _ = left
-                y, b, _ = right
-                if (
-                    not archived._compatible(a, b)
-                    or x * archived._UNITS[a][1] != y * archived._UNITS[b][1]
-                ):
-                    errors.append(dict(quote=raw.rstrip(), start=offset))
+        if "=" in raw and len(raw) <= 256:
+            parts = (archived._quantity(_visible(part), None) for part in raw.split("="))
+            for left, right in pairwise(parts):
+                if left and right and left[1] and right[1]:
+                    x, a, _ = left
+                    y, b, _ = right
+                    if (
+                        not archived._compatible(a, b)
+                        or x * archived._UNITS[a][1] != y * archived._UNITS[b][1]
+                    ):
+                        errors.append(dict(quote=raw.rstrip(), start=offset))
         offset += len(raw)
     return errors
 
@@ -61,6 +64,14 @@ def check_number(
     text = _visible(quote)
     if re.search(r"\d\s*[-+]\s*\d", text) or re.search(r"\s[-+]\s+\d", text):
         return None
+    if wanted.unit in {"N m", "events per 100 athlete-hours"}:
+        # Explicit labels only for the synthetic prospective panel, with no unit inference.
+        match = re.fullmatch(
+            r"([+-]?\d{1,8}(?:\.\d{1,6})?) " + re.escape(wanted.unit) + r"\.?", text
+        )
+        if not match or bound is not None:
+            return None
+        return Fraction(match[1]) == Fraction(str(wanted.value))
     return archived.check_number(text, wanted, bound, positive_direction)
 
 
@@ -92,8 +103,16 @@ def score(
             ev = review["endpoints"][number.label]
             quote = archived._numeric_quote(text, ev)
             end = ev["start"] + len(quote)
-            if re.match(r"\s*(?:/|·|²|⁻)", text[end:]):
-                raise ValueError("quote clips a compound unit")
+            prefix = text[: ev["start"]].rpartition("\n")[2]
+            if archived._normalized(prefix).endswith(("+", "-")):
+                raise ValueError("quote clips a formatted sign")
+            suffix = text[end:].lstrip().partition("\n")[0].removeprefix("**")
+            if re.match(r"\s*\*", suffix) or re.match(
+                r"(?:[/·²⁻^\u00d7]|per\b|(?:up|down|for|back)wards?\b|\\(?:cdot|times))",
+                archived._normalized(suffix),
+                re.I,
+            ):
+                raise ValueError("quote clips a direction or compound unit")
             parsed = archived._quantity(_visible(quote), ev.get("bound"))
             readings[number.label] = dict(value=str(parsed[0]), unit=parsed[1]) if parsed else None
             quantities[number.label] = check_number(

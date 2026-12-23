@@ -58,7 +58,7 @@ def _rounded(value: Fraction, shown: str) -> bool:
 
 # Standalone substitutions only. An assignment such as "drift at t = 10 = ..." is not one.
 _TWO = rf"({_SIGNED}) ([-+×*/]) ({_SIGNED})"
-_BINARY = re.compile(_TWO + rf" = ({_SIGNED})(?: (?:N|kg|m|cm|m/s|W|s))?\.?")
+_SCALAR = re.compile(rf"({_SIGNED})(?: (?:N|kg|m|cm|m/s|W|s))?\.?")
 _INTERVAL = re.compile(
     rf"\[(?P<reading>{_DECIMAL}) × \(1 - (?P<error>{_DECIMAL})\), "
     r"(?P=reading) × \(1 \+ (?P=error)\)\] "
@@ -79,10 +79,13 @@ def arithmetic(text: str) -> list[dict[str, Any]]:
         if len(raw) > 1024:
             previous = None
             continue
-        line = plain(re.sub(r"(?<=\d)\s*\*(?=\s*\d)", " × ", raw)).strip()
+        # Preserve stars as operators unless they are paired Markdown emphasis.
+        visible = re.sub(r"(?<!\w)\*\*(\S(?:[^*\n]*?\S)?)\*\*(?!\w)", r"\1", raw)
+        line = plain(visible.replace("*", "×")).strip()
         if not line:
             continue
-        line = re.sub(r"(?<=\d)\s*([+×*/=−-])\s*(?=[+−-]?\d)", r" \1 ", line)
+        line = re.sub(r"\s*=\s*", " = ", line)
+        line = re.sub(r"(?<=\d)\s*([+×*/−-])\s*(?=[+−-]?\d)", r" \1 ", line)
         line = line.replace("−", "-").replace("–", "-")
 
         def record(value: Fraction, shown: str, pos: int = start, end: int = offset) -> None:
@@ -115,13 +118,28 @@ def arithmetic(text: str) -> list[dict[str, Any]]:
                 )
         parts = line.split(" = ")
         for left, right in pairwise(parts):
+            scalar = _SCALAR.fullmatch(right)
+            binary = re.fullmatch(_TWO, left)
+            if binary and scalar:
+                if binary[2] == "/" and not _value(binary[3]):
+                    readings.append(
+                        dict(
+                            start=start,
+                            quote=raw.rstrip(),
+                            exact="undefined",
+                            printed=scalar[1],
+                            consistent=False,
+                        )
+                    )
+                else:
+                    record(_calculate(_value(binary[1]), binary[2], _value(binary[3])), scalar[1])
             triple = _PRODUCT.fullmatch(left)
             if triple:
                 shown_product = re.fullmatch(_TWO, right)
-                if re.fullmatch(_SIGNED, right):
+                if scalar:
                     record(
                         _calculate(_value(triple[1]) * _value(triple[2]), "×", _value(triple[3])),
-                        right,
+                        scalar[1],
                     )
                 elif shown_product and shown_product[2] == "×":
                     # A chained equality that drops a factor is false even if later restored.
@@ -136,10 +154,6 @@ def arithmetic(text: str) -> list[dict[str, Any]]:
                             consistent=actual == expected,
                         )
                     )
-        if len(parts) >= 2:
-            binary = _BINARY.fullmatch(" = ".join(parts[-2:]))
-            if binary and (binary[2] != "/" or _value(binary[3])):
-                record(_calculate(_value(binary[1]), binary[2], _value(binary[3])), binary[4])
     return readings
 
 

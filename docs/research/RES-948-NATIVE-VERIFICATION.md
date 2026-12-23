@@ -110,29 +110,31 @@ Each entry identifies a retained slot. The private ledger supplies the original 
 
 | Per mode, 48 replies per arm | A | B | C |
 | --- | ---: | ---: | ---: |
-| Any local arithmetic check | 30 | 29 | 30 |
+| Any local arithmetic check | 30 | 29 | 31 |
 | Replies flagged for arithmetic | 6 (12.5%) | 4 (8.3%) | 11 (22.9%) |
 | Trial-bound force subcalculations | 0 | 0 | 12 |
 | Unresolved whole answers | 48 | 48 | 48 |
-| Verification CPU ms, total | 59.079 | 104.195 | 48.697 |
-| Repair mode CPU ms, total | 59.026 | 79.227 | 46.726 |
-| Verification wall ms, median | 1.084 | 1.377 | 0.765 |
-| Repair mode wall ms, median | 1.031 | 1.421 | 0.766 |
+| Verification CPU ms, total | 53.894 | 98.379 | 52.313 |
+| Repair mode CPU ms, total | 51.306 | 98.280 | 49.860 |
+| Verification wall ms, median | 0.930 | 1.704 | 0.845 |
+| Repair mode wall ms, median | 0.876 | 1.643 | 0.815 |
 
-The system checked 89 replies locally and flagged 21. Ten flagged replies had V2 passes, four in A. Withholding those answers would sacrifice delivery, so the policy preserves the full original. Twelve typed checks represent three C replies, four interval endpoints each. Arithmetic mismatches do not establish that a replacement would be scientifically sound. The full-response parser covers only the two documented compact scientific constructions. It could not verify the more complex argument and repeated claims in any retained answer. Raw passthrough adds no verification cost. Times measure in-process calls separately from offline review, import and evidence replay.
+The system checked 90 replies locally and flagged 21. Ten flagged replies had V2 passes, four in A. Withholding those answers would sacrifice delivery, so the policy preserves the full original. Twelve typed checks represent three C replies, four interval endpoints each. Arithmetic mismatches do not establish that a replacement would be scientifically sound. The full-response parser covers only the two documented compact scientific constructions. It could not verify the more complex argument and repeated claims in any retained answer. Raw passthrough adds no verification cost. Times measure in-process calls separately from offline review, import and evidence replay.
 
 In each arm and treatment, 48/48 were unchanged. Zero were eligible for an edit. Execution, valid repair, invalid repair, wrong to correct, correct to wrong and new severe were each 0/48. Unchanged bytes preserve all diagnostic scores, severe statuses, branch decisions, applicability and refusal outcomes. No flag counts as a correction. A raw versus repaired is 27 versus 27 with 8 versus 8 successful pairs. Its paired difference and the diagnostic control differences are zero. The 95% family bootstrap interval is [0, 0] for each, resampling 12 family means 2,000 times with seed 948. That interval describes a deterministic no-edit result. It cannot bound harm on future eligible edits or show improved model reasoning.
 
-## Private replay
+## Review and private replay
 
-The evidence directory contains the original blinded notes, their exact span cross-checks and the published v1 ledger. Replay writes to a new private directory outside Git. Every historical artifact is read only. Rerun against the same destination to compare immutable ledger and summary bytes. Timing is a separate observation from the first invocation.
+An independent AI review exposed signed multiplication lost during Markdown cleanup and review quotes that could omit direction or part of a compound unit. The revised parser preserves signed operators, checks adjacent equalities, rejects clipped evidence and records division by zero. The prospective rubric now names its two extra units explicitly. The second private run (v2 directory) added five correct local checks across four replies. No flags, joint outcomes or severe grades changed. The first run remains separate. Both runs use the new diagnostic, distinct from the historical V2 evaluator.
+
+The evidence directory contains the original blinded notes, their exact span cross-checks and the published v2 ledger. Replay writes to a new private directory outside Git. Every historical artifact is read only. Rerun against the same destination to compare immutable ledger and summary bytes. Timing is a separate observation from the first invocation.
 
 ```bash
 evidence="$HOME/.local/share/dynamislm-evidence"
 out=$(mktemp -d)
 uv run python -m projects.reason.native_retrospective "$evidence/RES-960" "$evidence/RES-948/blind" "$out"
-cmp "$out/ledger.jsonl" "$evidence/RES-948/v1/ledger.jsonl"
-cmp "$out/summary.json" "$evidence/RES-948/v1/summary.json"
+cmp "$out/ledger.jsonl" "$evidence/RES-948/v2/ledger.jsonl"
+cmp "$out/summary.json" "$evidence/RES-948/v2/summary.json"
 ```
 
 | Artifact | SHA-256 |
@@ -140,9 +142,9 @@ cmp "$out/summary.json" "$evidence/RES-948/v1/summary.json"
 | Original report | `d71e61490661faebbed003d7e2268c5811f1a9c9439fb5a4592b24315e635c17` |
 | Blinded notes, canonical mapping | `2ccdd4cbde9c60a4adda655a03bf055cea4a84539a679620db10f1d5a792ba59` |
 | Cross-check, canonical mapping | `a1a55ceff738c6ff7927975d337920e7e1c2d5665a31df8b48d9d71b0bb5b858` |
-| v1 ledger | `c9c93c85dcad87539b5220347b1a7d576890057bb98532b8c7937eeb75a1525e` |
-| v1 summary | `c787124c92a70c517c3eeec37c8d75fbf2112ca60d90b746a68441ba17ddc2ca` |
-| v1 timing | `14d995c5796c085a0cb5b7d045e7d395bdba5cd17054d5140270d5567037ee1f` |
+| v2 ledger | `67fea2f60315fbdb1b841c9ec849c7b5d791ff3d9c4116fd296d7568c3e79995` |
+| v2 summary | `d384c041a418d633647b1499471b6c7fc2034c61961f859ef399e9d73c374e78` |
+| v2 timing | `a017212475eee1df495619d1340156e3e56efa98c88523dbc5e95e6071da70a5` |
 
 ## Next public comparison, prepared only
 
