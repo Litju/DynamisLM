@@ -1,14 +1,6 @@
 {
   "schema": "RES416-TRUST-1",
-  "grants": [
-    {
-      "grant_sha256": "sha256:8b3f52fed5c509524044a2b8b88f273d8ac84e7d0e4a30e6ac45bfa4b05370ec",
-      "authority": "RES-960 owner: experiment authority in Linear comment 5805616a-04d5-4485-bef2-1a9be3179a11; coordinating-agent grading of 24 replies and completion of the run in the session reply retained in admission/OWNER-DECISION.md sha256:e4a0d6480bacc303572be2452a971d0e54e9b887e1ea1fa7de72a1cfd8ccdc49",
-      "rights_evidence": "admission/REVIEW.md rights decision ADMIT; teacher-verdicts.json sha256:49c1aee660b707bdc21e12cdc89a409065d1e5cb5960595d877a35e3145691c3. 12 of 42 rows rest on non-independent coordinating-agent grades.",
-      "independent_review": "Independent AI review agent, 2026-12-23, RES-960 admission/REVIEW.md sha256:ad85c9f4036101aaf4238fb9af039fc3eb1b2a5e87d80ed4eb7f80749445e301: RIGHTS ADMIT",
-      "contamination_review": "Independent AI review agent, 2026-12-23, RES-960 admission/REVIEW.md sha256:ad85c9f4036101aaf4238fb9af039fc3eb1b2a5e87d80ed4eb7f80749445e301: CONTAMINATION ADMIT"
-    }
-  ],
+  "grants": [],
   "revoked": [],
   "protected_digests": []
 }
