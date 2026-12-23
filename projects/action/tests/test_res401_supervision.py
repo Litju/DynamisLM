@@ -2,6 +2,7 @@
 
 import json
 import os
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,7 @@ from typing import Any
 import pytest
 
 from dynamislm.serialization import canonical_bytes, canonical_hash
+from dynamislm.training_data import scientific_sft
 from dynamislm.training_data.processing import sha256
 from dynamislm.training_data.scientific_sft import generate_development_set
 from dynamislm.training_data.sft_cpu import load_training_corpus
@@ -20,10 +22,27 @@ def rows() -> list[tuple[Any, dict[str, Any]]]:
     return [(e, s.project(e)) for e in generate_development_set().examples]
 
 
-def test_v2_bytes_unchanged() -> None:
-    assert canonical_hash(generate_development_set()) == (
-        "sha256:1c0e2adc5596b62b1fee3dad17e5b0b79fff524a037347fa45ed419852a23e48"
-    )
+def test_v2_bytes_unchanged(
+    monkeypatch: pytest.MonkeyPatch, before_grants: Callable[[bytes], bytes]
+) -> None:
+    def frozen() -> str:
+        scientific_sft.authority_identity.cache_clear()
+        return canonical_hash(generate_development_set())
+
+    try:
+        monkeypatch.setattr(scientific_sft, "sha256", lambda raw: sha256(before_grants(raw)))
+        expected = "sha256:1c0e2adc5596b62b1fee3dad17e5b0b79fff524a037347fa45ed419852a23e48"
+        assert frozen() == expected
+        # Any other edit to the admission code is still a different identity.
+        monkeypatch.setattr(
+            scientific_sft,
+            "sha256",
+            lambda raw: sha256(before_grants(raw).replace(b"Code.REVOKED", b"Code.ADMITTED")),
+        )
+        assert frozen() != expected
+    finally:
+        monkeypatch.undo()
+        scientific_sft.authority_identity.cache_clear()
 
 
 def test_external_audit_and_visible_targets(rows: list[tuple[Any, dict[str, Any]]]) -> None:

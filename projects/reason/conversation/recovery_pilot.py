@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import subprocess
 from collections import defaultdict
 from dataclasses import asdict, dataclass
@@ -30,10 +29,11 @@ MINUTES = {"budget": 20, "teacher": 65, "selection": 40, "comparison": 90}
 CU_CEILING = 5.5
 ALLOCATIONS = 4
 _CALIBRATION = ("budget-2048.jsonl", "budget-4096.jsonl", "budget-verdicts.json", "budget.json")
-# Installing the reviewed RES-416 grant needs a commit after teacher selection. Nothing else may
-# differ from the frozen source at dispatch.
-ADMISSION_PATHS = frozenset(
-    {"registries/training_authority.json", "src/dynamislm/training_data/admission.py"}
+_TEACHER = (
+    *(f"teacher-{seed}.jsonl" for seed in native.SEEDS),
+    "teacher-verdicts.json",
+    "teacher-report.json",
+    "train.jsonl",
 )
 RETENTION = frozenset({"position-during-flight", "coefficient-units", "sum-of-terms"})
 
@@ -111,20 +111,6 @@ def changed_since(head: str) -> set[str]:
     return set(raw.splitlines())
 
 
-def _admission_source(revision: str) -> str:
-    """The admission code with only its registry commitment removed."""
-    path = "src/dynamislm/training_data/admission.py"
-    text = subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=ROOT, text=True)
-    return re.sub(r'(?m)^(_PRODUCTION_TRUST_SHA256 = )"sha256:[0-9a-f]{64}"$', r"\1", text)
-
-
-def only_admission_changed(head: str) -> bool:
-    changed = changed_since(head)
-    return not changed or (
-        changed <= ADMISSION_PATHS and _admission_source(head) == _admission_source("HEAD")
-    )
-
-
 def carried_use(prior: Path | None) -> dict[str, Any]:
     """Charge a closed earlier run to this one. Its files are only read."""
     if prior is None:
@@ -147,9 +133,10 @@ def carried_use(prior: Path | None) -> dict[str, Any]:
         raise ValueError("an open or unverified allocation cannot be carried")
     plan = read_bytes(prior / "plan.json")
     before = json.loads(plan)["carried"]
+    reviewed = (prior / "teacher-report.json").is_file()
     later = {
         path.name
-        for stage in ("teacher", "selection", "comparison")
+        for stage in (() if reviewed else ("teacher",)) + ("selection", "comparison")
         for job in jobs(stage, max(native.BUDGETS))
         for pattern in ("", "live/*/")
         for path in (
@@ -159,7 +146,7 @@ def carried_use(prior: Path | None) -> dict[str, Any]:
         if path.stat().st_size
     }
     if later or any(item["plan"] != _sha(plan) for item in allocations):
-        raise ValueError("only a completed calibration can be carried")
+        raise ValueError("only completed reviewed stages can be carried")
     initial = before["initial_balance"]
     return {
         "allocations": before["allocations"] + len(allocations),
@@ -170,23 +157,33 @@ def carried_use(prior: Path | None) -> dict[str, Any]:
         "plan": _sha(plan),
         "ledger_sha256": _sha(raw),
         "calibration": {name: _sha(read_bytes(prior / name)) for name in _CALIBRATION},
+        **(
+            {"teacher": {name: _sha(read_bytes(prior / name)) for name in _TEACHER}}
+            if reviewed
+            else {}
+        ),
     }
 
 
-def _carry_calibration(root: Path, prior: Path, digests: dict[str, str]) -> None:
-    """Keep the completed calibration, its review and its decision without a second dispatch."""
+def _carry(root: Path, prior: Path, stage: str, digests: dict[str, str]) -> None:
+    """Keep a completed stage, its review and its decision without a second dispatch."""
     source, ledger = Ledger(prior / "ledger.jsonl"), Ledger(root / "ledger.jsonl")
+    generated = {f"{job.name}.jsonl" for job in jobs(stage, max(native.BUDGETS))}
     for name, digest in digests.items():
         raw = read_bytes(prior / name)
-        generated = name.startswith("budget-") and name.endswith(".jsonl")
         if _sha(raw) != digest or (
-            generated and not source.of("artifact", name=name, sha256=digest)
+            name in generated and not source.of("artifact", name=name, sha256=digest)
         ):
-            raise ValueError(f"calibration evidence differs: {name}")
+            raise ValueError(f"{stage} evidence differs: {name}")
         publish(root / name, raw)
-        ledger.append("artifact", stage="budget", name=name, sha256=digest, carried=True)
-    # Replays the review of every reply. A different decision cannot replace budget.json.
-    choose_budget(root, read_review(root, "budget", read_bytes(root / "budget-verdicts.json")))
+        ledger.append("artifact", stage=stage, name=name, sha256=digest, carried=True)
+    if any(missing(root, stage).values()):
+        raise ValueError(f"{stage} is incomplete and cannot be carried")
+    # Replays the review of every reply. A different decision cannot replace the carried one.
+    if stage == "budget":
+        choose_budget(root, read_review(root, stage, read_bytes(root / "budget-verdicts.json")))
+    else:
+        verified_train(root)
 
 
 def freeze(root: Path, prior: Path | None = None) -> dict[str, Any]:
@@ -241,7 +238,9 @@ def freeze(root: Path, prior: Path | None = None) -> dict[str, Any]:
     }
     publish(root / "plan.json", _json(manifest))
     if prior is not None and "calibration" in carried:
-        _carry_calibration(root, prior, carried["calibration"])
+        _carry(root, prior, "budget", carried["calibration"])
+        if "teacher" in carried:
+            _carry(root, prior, "teacher", carried["teacher"])
     return manifest
 
 
@@ -478,7 +477,8 @@ def select_training(root: Path, results: list[dict[str, Any]], tokenizer: Path) 
     return report
 
 
-def admit_train(root: Path, grant: Path) -> bytes:
+def verified_train(root: Path) -> bytes:
+    """The TRAIN export, only if it still replays from the reviewed teacher replies."""
     raw = read_bytes(root / "train.jsonl")
     report = json.loads(read_bytes(root / "teacher-report.json"))
     if report["status"] != "READY_FOR_RIGHTS_ADMISSION" or _sha(raw) != report["train_sha256"]:
@@ -487,6 +487,11 @@ def admit_train(root: Path, grant: Path) -> bytes:
     rows, _ = _training_rows(results)
     if not rows or raw != b"".join(_json(row) for row in rows):
         raise ValueError("TRAIN export no longer replays from verified answers")
+    return raw
+
+
+def admit_train(root: Path, grant: Path) -> bytes:
+    raw = verified_train(root)
     request = Request(
         Source(
             "reason-res960-verified-answer-blind",
