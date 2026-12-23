@@ -99,14 +99,15 @@ def _fast_watchdog_retry(monkeypatch: Any) -> None:
 
 @pytest.fixture
 def before_grants() -> Callable[[bytes], bytes]:
-    """Undo only the RES-416 registry commitment, which changes with every reviewed grant.
+    """Undo only the RES-416 registry commitment, and only for the reviewed RES-960 grant.
 
     Frozen Action evidence hashes every source file, including ``admission.py``, from when the
     registry was empty. With that one digest restored, the live file must still have exactly its
     historical bytes, so any other edit fails against the unchanged frozen hash.
     """
-    commitment = re.compile(rb'(?m)^(_PRODUCTION_TRUST_SHA256 = "sha256:)[0-9a-f]{64}"$')
     empty = b"24ad3b963cfe0243bd779647a9b02d4ea293190ffacdf2e52f42acdee57151df"
+    res960 = b"3f799822e794ee7bc33791a4e51cd260d273483eb25b1b749fa2f64b3c5d23b0"
+    commitment = re.compile(rb'(?m)^(_PRODUCTION_TRUST_SHA256 = "sha256:)' + res960 + rb'"$')
 
     def restore(source: bytes) -> bytes:
         return commitment.sub(lambda match: match[1] + empty + b'"', source)
