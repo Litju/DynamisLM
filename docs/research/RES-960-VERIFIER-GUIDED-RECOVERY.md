@@ -2,6 +2,85 @@
 
 CPU engineering and public synthetic development protocol. The experiment compares scientific reasoning on ordinary native Qwen conversation. GPU dispatch and real-weight inference require the owner's bounded authorization for the private plan on the reviewed branch. TRAIN byte release also requires the existing live RES-416 grant after teacher selection. The RES-957 stop, historical scores and protected qualification custody retain their original status.
 
+## Result: NO_CANDIDATE
+
+The registered experiment is complete. All 144 comparison slots have a retained and graded reply, and the frozen rule returns **NO_CANDIDATE**. The recipe stops here. The adapter must not replace the foundation or be used to initialize another run. This was a small exploratory test on public synthetic cases, not a confirmatory one.
+
+| 48 cases per arm | A: untouched, native | B: untouched, targeted prompt | C: adapter, B's prompt |
+| --- | --- | --- | --- |
+| Jointly correct | 35 to 38 | 33 | 34 to 36 |
+| Severe errors | 2 | 7 | 1 |
+| Complete replies | 46 | 46 | 48 |
+| Mean generated tokens | 975 | 1,747 | 871 |
+| Failed: mathematics | 6 | 3 | 9 |
+| Failed: operand grounding | 2 | 5 | 0 |
+| Failed: endpoint identity | 2 | 3 | 2 |
+| Failed: applicability | 2 | 7 | 1 |
+| Failed: comparability | 2 | 4 | 0 |
+| Failed: uncertainty | 3 | 6 | 1 |
+| Failed: claim support | 4 | 11 | 3 |
+| Failed: valid refusal | 2 | 4 | 1 |
+
+A reply can fail several axes. Ranges come from five replies, three in A and two in C, that print a correct power only with the unit spelled "watts". The frozen evaluator cannot read that spelling, so they stay unknown and count in the bounds.
+
+| Criterion | Required | Observed | Met |
+| --- | --- | --- | --- |
+| Net cases, C over B | at least 4 | 1 to 3 | no |
+| Net cases, C over A | at least 1 | -4 to 1 | not shown |
+| Net pairs, C over B | at least 2 | 0 to 2 | not shown |
+| Families improved, C over B | at least 3 | 5 | yes |
+| New severe errors in C | 0 | 1 | no |
+| Net retention change | at least -1 | -2 to 0 | not shown |
+
+Against B, the adapter wins nine cases, loses six and has two unknown. Family-clustered 95% intervals over observed cases are -0.17 to 0.25 for joint correctness against B and -0.23 to 0.14 against A. Neither shows a difference in either direction.
+
+### How far the decision depends on grading
+
+These checks were made after unblinding and change nothing above.
+
+- In eight replies (A 4, B 1, C 3) the mathematics failure comes only from the evaluator's automatic scan for false equations. Six of them (A 2, B 1, C 3) would otherwise pass. Some hits are loose notation or parsing artefacts, for example reading "t = 10 = …" as an equation. Without the scan the net gain over B would be 3 to 5, so **the case-count failure alone is not robust**.
+- The severe error remains in either version. It gives an exact drift correction although the time course was not recorded, and refuses to give the bounds the question asks for. B's reply to the same case is truncated and also wrong, but was not marked severe. The new-severe criterion fails on this single reply.
+- Without the scan C is still not shown to beat A (-3 to 2). The five unknown "watts" replies all give the correct power and failed no axis. If they are counted as correct, C is 2 cases behind A with the scan and 1 behind without it. The criterion against A then fails without relying on the severe error.
+- Reviewers differed on whether a wrong statement that the same reply later corrects is a failure. If every non-severe complete reply that failed one axis is treated as unknown, the net gain over B could be anywhere from -4 to 13. The NO_CANDIDATE decision then rests on the severe error alone.
+
+### Supported failure mechanism
+
+- The targeted prompt did not help the untouched model. Replies were longer, and severe errors rose from 2 to 7. Four of the seven apply a correction or model whose conditions are not met. The others use total force as net force, reject a correction that does apply, and state without support that no real change occurred.
+- Training on verified solutions removed most of that extra harm. Compared with B, the adapter had fewer applicability and claim-support failures, and its replies were half as long and always complete. Against the untouched model without the prompt, no gain is shown.
+- Of the adapter's 12 known failures, five are confirmed wrong products, one omits a required division by g, three come only from the scan, and three are unsupported reasoning or claims, including the severe one. Three of four percentage-bound cases use the right method and reach the right verdict but print a wrong product, such as 1850 × 1.02 = 1897. Two target-height cases miscompute 2 × 9.81 × 0.43. Shorter working is a possible cause, but this design cannot test it.
+
+### Training and screening
+
+One fresh adapter was trained for one epoch of 42 updates on 42 rows (36,109 target tokens). Mean loss was 0.34 over the first third and 0.19 over the last. One update was skipped by the FP16 loss scaler, and all other gradients were finite and nonzero. A sampled digest of the frozen base was unchanged, and the reloaded adapter matched its digest and changed the logits. In screening B had six of eight correct and one severe error, and C had five of eight and one severe error on the same case. C therefore added no severe error, which opened the comparison.
+
+### Limitations
+
+- **Not all training targets were independently verified.** The third amendment describes the 24 teacher replies graded by the coordinating agent, the 12 TRAIN rows that rest on them, and the five rows with defects in their working. The rows do not meet the registered coverage rule without those grades.
+- Screening and comparison replies were graded blind by AI review agents, one per reply, with no human or second grader. No reviewer was stopped. Arm labels were hidden, but all 48 B replies use the subject and trial layout that the prompt requests and no A or C reply does, so B could be recognised by style.
+- There is one training seed and one sampled reply per case. The cases are synthetic and answer-checkable, and come from 12 families.
+- RES-957 diagnostic development cases are not held-out evidence for this adapter. The protected qualification reserve was not accessed.
+
+### Resources and artifacts
+
+Four T4 allocations, including the sealed failed attempt, used 7,978.5 s (133 of 215 minutes). The balance fell from 450.93 to 448.34, or **2.59 of 5.50 existing CU**. Nothing was purchased. The provider reports no session or assignment. The allocations are exhausted, so no further run is possible under this authorization.
+
+Evidence is private, under `~/.local/share/dynamislm-evidence/RES-960/`. The comparison ran from source `5dc4e98582fc00f9b2bb51bd5494ba5bee8668c0`, and replaying the retained verdicts gives an identical report.
+
+| Artifact in `5dc4e98/` | SHA-256 |
+| --- | --- |
+| `plan.json` | `0fa3b4b5a0790fcfee02f7678d34fe4fd8f40cfeba9a689e6893c1f43b83e6a0` |
+| `train.jsonl` | `4b29fb1331f4ad9f6490323c0c0ab2497676a7bf6bebad23e167c8558f73fe44` |
+| `checkpoint.tar` | `9a3bfa3a7c13ce7b2a4dd7552848302ef9ce1c02ca5d6c44cb90eb5439a87b64` |
+| adapter tensors (worker digest) | `a37e72998a841ebd8bfd3590458fbceb9798bcb4eb2fbfc5cc2cdaea134171a6` |
+| `A.jsonl` | `3b1b19df882511ef63234f34e25976a0d217bab04557dfb0663bd28325738fae` |
+| `B.jsonl` | `d900ac35146aeb7e6e06f9a2ed704362213164fbe5cac4195305aa68a774e990` |
+| `C.jsonl` | `2943e0932234620fa42c7fb22feb18c931536f53d7ccbf27716fa5372b0ef7ac` |
+| `selection-verdicts.json` | `a98b0c74ac7c99dc6ec6aa75b750150bab9c43ffcf8403b788c9425df9fcfbc8` |
+| comparison verdicts | `49ea50a04fa64c6b26ef3023fc3b86c1211ea90a2cc4d3afc18b98d06e0d7791` |
+| `ledger.jsonl` | `890e5ebc1216aa9c27b7302b1331ffe8dbf08c41fa8b05e549c48883e4c00f97` |
+
+The RES-416 grant for the TRAIN bytes is removed with this report, so production admission is empty again and the two Action tests return to their original form. The rest of this document is the protocol as registered and amended.
+
 ## Scientific measurement and historical replay
 
 `verified_evaluation.py` defines `reason-conversation-evaluator/2.0.0`. It validates signed quantities and explicit dimensional conversions as exact rationals using the existing Reason algebra evaluator. Each numerical check consumes a visible quote and its role context. Scientific review binds the quantity to the requested endpoint, subject, trial, interval, measurement or derived result. The numeric result is accepted only after the role and operand review passes. The verifier reuses arithmetic checks on visible equations. Equivalent numerical notation can pass within the registered task tolerance. Omitted units, unresolved expressions and ambiguous roles go to review.
