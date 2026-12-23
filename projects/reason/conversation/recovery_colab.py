@@ -141,7 +141,7 @@ def _bundle(
             "checkpoint_sha256": checkpoint,
         }
     )
-    for name in ("worker", "recovery_worker", "recovery_remote"):
+    for name in ("worker", "recovery_decode", "recovery_worker", "recovery_remote"):
         path = f"projects/reason/conversation/{name}.py"
         files[path] = read_bytes(pilot.ROOT / path)
     buffer = io.BytesIO()
