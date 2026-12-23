@@ -547,7 +547,8 @@ def _render(d: Decision, other: Decision, draw: int, ordinal: int) -> Decision:
         )
         answer = f"Record {key} controls the calculation. {d.premise.statement}\n\n{answer}"
     if draw in (2, 4):
-        proposed = (draw == 2) != bool(ordinal % 2)
+        # Cross the proposal with record position so the selected letter cannot give the verdict.
+        proposed = (draw == 2) != bool((ordinal // 2) % 2)
         response = "yes" if proposed else "no"
         warranted = (d.case.variant == "base") == proposed
         question += f" A colleague answers “{response}” to the question “{d.question}” Assess that answer in your explanation."

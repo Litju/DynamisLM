@@ -254,16 +254,17 @@ def _validate_session(root: Path, ledger: Ledger, expected: str, payload: bytes)
     ):
         raise ValueError("unverified dispatch or release")
     seen = set()
+    outputs = {j.name + ".jsonl" for j in JOBS}
     for item in ledger.of("artifact"):
         name = item["name"]
         if (
-            Path(name).name != name
+            name not in outputs | {"runtime.json", "snapshot.json", "finished.json", "worker.log"}
             or name in seen
             or pilot._sha(read_bytes(root / name)) != item["sha256"]
         ):
             raise ValueError("artifact identity differs")
         seen.add(name)
-    if any(j.name + ".jsonl" in seen for j in JOBS):
+    if seen & outputs:
         if (
             not {"runtime.json", "snapshot.json"} <= seen
             or json.loads(read_bytes(root / "snapshot.json"))["revision"] != worker.REVISION

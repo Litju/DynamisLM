@@ -261,6 +261,10 @@ def test_one_shot_replay_preserves_missing_slots_and_verifies_cost(tmp_path: Pat
     assert "joint" not in summary["arms"]["B"]
     with pytest.raises(ValueError):
         pilot.replay(tmp_path, "wrong")
+    ledger.append("artifact", name="A1.r1.jsonl", sha256=recovery_pilot._sha(b""))
+    (tmp_path / "A1.r1.jsonl").write_bytes(b"")
+    with pytest.raises(ValueError, match="artifact"):
+        pilot.replay(tmp_path, expected)
     ledger.append("allocation", session="repeated")
     with pytest.raises(ValueError):
         pilot.replay(tmp_path, expected)
@@ -277,6 +281,7 @@ def test_supervision_bindings_and_authority(tmp_path: Path) -> None:
     assert all([m["role"] for m in r["messages"]] == ["user", "assistant"] for r in rows)
     matched: Counter[tuple[str, str]] = Counter()
     challenge: Counter[tuple[bool, bool]] = Counter()
+    joint: Counter[tuple[str, bool]] = Counter()
     for d in decisions:
         item = d.case.item
         (other,) = (x for x in decisions if x.case.pair == d.case.pair and x != d)
@@ -301,8 +306,11 @@ def test_supervision_bindings_and_authority(tmp_path: Path) -> None:
             supported = "is supported by the stated evidence" in item.solution
             assert supported == (yes == (d.case.variant == "base"))
             challenge[yes, supported] += 1
+            if "Use only record" in item.prompt:
+                joint[item.prompt.split("Use only record ")[1][0], supported] += 1
     assert sorted(matched.values()) == [36] * 4
     assert sorted(challenge.values()) == [18] * 4
+    assert sorted(joint.values()) == [9] * 4
     with pytest.raises(ValueError, match="procedure"):
         branch("synthetic", "velocity", "5 / 2", 2.4, "m/s", "deliberate mutation")
     raw = b"".join(recovery_pilot._json(row) for row in rows)
@@ -315,3 +323,11 @@ def test_supervision_bindings_and_authority(tmp_path: Path) -> None:
     path.write_bytes(raw + b" ")
     with pytest.raises(ValueError, match="unreviewed"):
         training.admitted(tmp_path, grant)
+
+
+def test_review_duplicates_fail_closed() -> None:
+    from projects.reason import decision_evaluation as ev
+
+    for raw in ('{"id":{},"id":{}}', '{"id":{"severe":true,"severe":false}}'):
+        with pytest.raises(ValueError, match="duplicate review"):
+            json.loads(raw, object_pairs_hook=ev._unique)

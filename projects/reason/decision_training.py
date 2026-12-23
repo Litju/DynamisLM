@@ -186,7 +186,7 @@ def prepare(root: Path, tokenizer: Path) -> dict[str, Any]:
         scheduler="cosine",
         max_grad_norm=1.0,
         sequence_cap=worker.TRAIN_LIMIT,
-        loss="assistant body and EOS only",
+        loss="completion mask including assistant body, chat EOS and trailing newline",
         training_authorization=None,
         release="not admitted, requires specific owner authority and an applicable admission route",
         provenance="original synthetic text, no teacher or prior replies",

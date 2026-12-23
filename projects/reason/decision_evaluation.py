@@ -249,6 +249,12 @@ def summarize(rows: list[Row]) -> Row:
     )
 
 
+def _unique(items: list[tuple[str, Any]]) -> Row:
+    if len(dict(items)) != len(items):
+        raise ValueError("duplicate review key or field")
+    return dict(items)
+
+
 def evaluate(root: Path, plan: str, review_path: Path | None) -> Row:
     _outside_repository(root, experiment.ROOT)
     slots = experiment.replay(root, plan)
@@ -257,7 +263,7 @@ def evaluate(root: Path, plan: str, review_path: Path | None) -> Row:
         (packet(s, cases[s["id"]]) for s in slots if s["output"]), key=lambda x: x["key"]
     )
     publish(root / "packets.json", _json(packets))
-    reviews = json.loads(read_bytes(review_path)) if review_path else {}
+    reviews = json.loads(read_bytes(review_path), object_pairs_hook=_unique) if review_path else {}
     if set(reviews) - {p["key"] for p in packets}:
         raise ValueError("unknown review key")
     results = [score(s, cases[s["id"]], reviews) for s in slots]

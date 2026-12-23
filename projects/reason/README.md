@@ -1440,10 +1440,10 @@ The corpus compiler itself needs just the pinned tokenizer files.
 
 ```bash
 set -eu
-evidence="$HOME/.local/share/dynamislm-evidence/RES-965"
+evidence="$HOME/.local/share/dynamislm-evidence/RES-965/v1"
 plan=4a96531fac3f87bf2ed9a22a1618ee8017cd21b25a0bb44769cd8c2488cf3b28
 out=$(mktemp -d)
-(cd "$evidence" && sha256sum --check --quiet SHA256SUMS)
+(cd "$evidence" && echo '0748b9ad467aaf65ad17bac0a0205e699fc926a87da7dfb2ac43ac20b7778e4c  SHA256SUMS' | sha256sum --check - && sha256sum --check --quiet SHA256SUMS)
 cp -R "$evidence/exploration" "$out/run"
 uv run python -m projects.reason.decision_probe replay "$plan" --root "$out/run"
 uv run python -m projects.reason.decision_evaluation "$plan" --root "$out/run" --review "$evidence/reviews.json" > "$out/result.json"
