@@ -423,7 +423,7 @@ def _authorized(root: Path, approved_plan: str, authorization: str) -> dict[str,
     if (
         live
         or manifest["source_sha256"] != pilot.source_binding()
-        or not pilot.only_admission_changed(manifest["source_head"])
+        or pilot.changed_since(manifest["source_head"])
         or manifest["run_binding"] != pilot._sha(str(root.resolve()).encode())
     ):
         raise ValueError("dispatch requires the frozen clean reviewed source")

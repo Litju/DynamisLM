@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import time
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -618,13 +619,47 @@ def test_completed_calibration_is_carried_without_a_second_dispatch(
     uncollected = prior / "live/teacher.0/teacher-960.jsonl"
     uncollected.parent.mkdir(parents=True)
     uncollected.write_text("{}\n")
-    with pytest.raises(ValueError, match="only a completed calibration"):
+    with pytest.raises(ValueError, match="only completed reviewed stages"):
         pilot.freeze(tmp_path / "second", prior)
     uncollected.unlink()
     (prior / "teacher-960.jsonl").write_text("{}\n")
-    with pytest.raises(ValueError, match="only a completed calibration"):
+    with pytest.raises(ValueError, match="only completed reviewed stages"):
         pilot.freeze(tmp_path / "third", prior)
     (prior / "teacher-960.jsonl").unlink()
+
+    # A reviewed teacher stage is carried with its exact TRAIN bytes.
+    for job in pilot.jobs("teacher", decision["budget"]):
+        raw = "".join(
+            _reply(prior, asdict(job), curriculum.prompt(case, False))
+            for case in pilot.cases()["teacher"]
+        ).encode()
+        (prior / f"{job.name}.jsonl").write_bytes(raw)
+        ledger.append("artifact", name=f"{job.name}.jsonl", sha256=pilot._sha(raw), stage="teacher")
+    (prior / "teacher-verdicts.json").write_bytes(b"{}\n")
+    rows, report = pilot._training_rows(pilot.read_review(prior, "teacher", b""))
+    train = b"".join(pilot._json(row) for row in rows)
+    report |= {"status": "READY_FOR_RIGHTS_ADMISSION", "train_sha256": pilot._sha(train)}
+    (prior / "train.jsonl").write_bytes(train)
+    with pytest.raises(ValueError, match="only completed reviewed stages"):
+        pilot.freeze(tmp_path / "unreviewed", prior)
+    (prior / "teacher-report.json").write_bytes(pilot._json(report))
+    trained = tmp_path / "trained"
+    pilot.freeze(trained, prior)
+    assert pilot.verified_train(trained) == train
+    assert colab._complete(trained, "teacher") and not colab._complete(trained, "selection")
+    # A TRAIN file and report that agree with each other but not with the review are refused.
+    altered = train.replace(b"Visible.", b"Altered.", 1)
+    (prior / "train.jsonl").write_bytes(altered)
+    report["train_sha256"] = pilot._sha(altered)
+    (prior / "teacher-report.json").write_bytes(pilot._json(report))
+    with pytest.raises(ValueError, match="no longer replays"):
+        pilot.freeze(tmp_path / "altered", prior)
+    screened = prior / "live/selection.0/select-B.jsonl"
+    screened.parent.mkdir(parents=True)
+    screened.write_text("{}\n")
+    with pytest.raises(ValueError, match="only completed reviewed stages"):
+        pilot.freeze(tmp_path / "screened", prior)
+    screened.unlink()
     with (prior / "budget-4096.jsonl").open("a") as stream:
         stream.write("\n")
     with pytest.raises(ValueError, match="evidence differs"):
@@ -934,33 +969,20 @@ def test_gate_hold_ends_on_review_release_or_time(
     assert not colab._wait_for_gate(tmp_path, "budget", "teacher", time.monotonic())
 
 
-def test_only_the_reviewed_grant_may_follow_the_frozen_source(
+def test_dispatch_requires_the_frozen_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = tmp_path / "private"
     pilot.freeze(root)
     plan = pilot._sha((root / "plan.json").read_bytes())
     monkeypatch.setattr(subprocess, "check_output", lambda *_, **__: "")
+    # A squash merge has another commit identity but the same bytes.
     monkeypatch.setattr(pilot, "source_head", lambda: "later commit")
-    code = '_PRODUCTION_TRUST_SHA256 = "sha256:{}"\ndef authorize(): {}\n'
-    shown = {"HEAD": code.format("b" * 64, "check()"), "frozen": code.format("a" * 64, "check()")}
-
-    def output(command: list[str], **_: Any) -> str:
-        if command[1] == "show":
-            revision = command[2].split(":")[0]
-            return shown.get(revision, shown["frozen"])
-        return ""
-
-    monkeypatch.setattr(subprocess, "check_output", output)
-    monkeypatch.setattr(pilot, "changed_since", lambda _: set(pilot.ADMISSION_PATHS))
     assert colab._authorized(root, plan, "owner")["batch"] == 16
-    # The same file may not also weaken the check itself.
-    shown["HEAD"] = code.format("b" * 64, "pass")
-    with pytest.raises(ValueError, match="frozen clean"):
-        colab._authorized(root, plan, "owner")
-    monkeypatch.setattr(pilot, "changed_since", lambda _: {"projects/reason/algebra.py"})
-    with pytest.raises(ValueError, match="frozen clean"):
-        colab._authorized(root, plan, "owner")
+    for path in ("registries/training_authority.json", "projects/reason/algebra.py"):
+        monkeypatch.setattr(pilot, "changed_since", lambda _, path=path: {path})
+        with pytest.raises(ValueError, match="frozen clean"):
+            colab._authorized(root, plan, "owner")
 
 
 def test_training_gain_must_also_beat_the_untouched_foundation() -> None:

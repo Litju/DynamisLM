@@ -71,7 +71,7 @@ The first authorized attempt ended after 94 seconds in `python -m venv`, before 
 - One allocation can run consecutive stages, so the sealed attempt and the rest of the plan fit in four. It may keep the GPU for at most 20 minutes while a short gate review is completed.
 - An interrupted stage resumes only slots without a retained reply. They keep the random stream of their registered position.
 - The plan carries the sealed attempt's allocation, time and starting balance. Every earlier allocation is charged before a new one is requested. An allocation left open by a dead controller is charged in full.
-- The grant commit has to follow teacher selection. Dispatch now accepts a later commit only if it differs from the frozen source in the training registry and in the commitment line of `admission.py`.
+- The grant commit has to follow teacher selection. The third amendment replaces the first solution to this.
 - The whole Python 3.13 package resolution is pinned. Imports, CUDA, 4-bit arithmetic and disk are checked before any model weight is read. Checkpoints move in 16 MB parts, and the reloaded adapter must match its digest and change the logits.
 
 ### Second amendment, after calibration and before any teacher output
@@ -84,6 +84,14 @@ The calibration ran in allocation 2 under plan `20057908…`. The frozen rule se
 `recovery_decode.py` reads a preallocated cache in place and gives a finished slot to the next prompt, at a concurrency of 16. Each job first proves that its longest prefill fits beside the full cache, and otherwise uses fewer slots. That keeps the sampling rule and random streams, although FP16 rounding can change an individual token as with any batch size. On CPU its tokens equal those chosen from a plain full forward pass of each sequence, with and without an adapter, and its sampling probabilities equal those of the library's temperature, top-k and top-p steps, except that exact ties at rank 20 keep 20 tokens. Every registered row now has its own random stream, shared by the three arms, so its draw does not depend on its neighbours or on an interruption. Weights, prompts, sampling parameters, token budget, seeds, slots, thresholds and training are unchanged.
 
 `freeze --prior` carries the completed calibration by digest, replays its review and charges both earlier allocations. The calibration replies were decoded by the earlier path and are not used in any arm comparison.
+
+### Third amendment, after teacher selection and before training
+
+The teacher stage finished in allocation 3 under plan `01f2b51b…`: 96 replies, all ended naturally, 73 fully correct and four severe. Selection kept 42 rows in 21 complete pairs over all eight domains (TRAIN `4b29fb13…`).
+
+- **Deviation from independent review.** A safety classifier stopped the two review agents assigned 24 of the 96 replies. The owner was told that domain 4 depended on some of them and directed the coordinating agent to grade them. That agent built the run and had seen the provisional tally, so those grades are not independent. The question to the owner did not spell that out. 12 of the 42 TRAIN rows rest on them. Without them selection gives 28 rows in seven domains, below the registered coverage rule.
+- An independent AI review cleared the exact TRAIN bytes for rights and contamination, and noted wrong or unsupported statements in the working of five rows (`67f76e8cd89c`, `148ec4c35c79`, `b9ca616ed617`, `92ffc89e9ef6`, `cf8218c4ad4d`). No final answer contradicts its reference.
+- The first amendment's exception for a later grant commit could not work, because the repository inventory pins the same registry in a third file. It is removed. Dispatch again requires the exact frozen source. The grant is merged first, and `freeze --prior` then carries the reviewed teacher stage by digest, replays its review and TRAIN export, and charges all three allocations. The design, prompts, references, thresholds and slots are unchanged.
 
 The dispatcher uses the existing personal Colab CLI, provider verification, independent watchdog and append-only Reason ledger. The first stage captures the pinned stack, T4 identity, peak memory, completion and per-batch time. Preserve transmitted bytes and outputs under the plan, and capture measured balances plus zero-assignment teardown for every stage. A timeout or interruption ends the allocation and keeps every reply already copied. A further allocation is a separate command within the same envelope, after the account is verified idle. No automatic reallocation, purchase, reserve access or later curriculum run is permitted.
 
