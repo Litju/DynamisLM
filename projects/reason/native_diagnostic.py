@@ -56,6 +56,18 @@ def _unit_errors(text: str) -> list[dict[str, Any]]:
     return errors
 
 
+_PANEL_UNITS = {"N m", "events per 100 athlete-hours"}
+
+
+def _reading(text: str, unit: str, bound: int | None) -> tuple[Fraction, str, str] | None:
+    if unit not in _PANEL_UNITS:
+        return archived._quantity(text, bound)
+    match = re.fullmatch(r"([+-]?\d{1,8}(?:\.\d{1,6})?) " + re.escape(unit) + r"\.?", text)
+    if match and bound is None:
+        return Fraction(match[1]), unit, match[1]
+    return None
+
+
 def check_number(
     quote: str, wanted: Number, bound: int | None = None, positive_direction: str = ""
 ) -> bool | None:
@@ -64,14 +76,9 @@ def check_number(
     text = _visible(quote)
     if re.search(r"\d\s*[-+]\s*\d", text) or re.search(r"\s[-+]\s+\d", text):
         return None
-    if wanted.unit in {"N m", "events per 100 athlete-hours"}:
-        # Explicit labels only for the synthetic prospective panel, with no unit inference.
-        match = re.fullmatch(
-            r"([+-]?\d{1,8}(?:\.\d{1,6})?) " + re.escape(wanted.unit) + r"\.?", text
-        )
-        if not match or bound is not None:
-            return None
-        return Fraction(match[1]) == Fraction(str(wanted.value))
+    if wanted.unit in _PANEL_UNITS:
+        parsed = _reading(text, wanted.unit, bound)
+        return None if parsed is None else parsed[0] == Fraction(str(wanted.value))
     return archived.check_number(text, wanted, bound, positive_direction)
 
 
@@ -113,7 +120,7 @@ def score(
                 re.I,
             ):
                 raise ValueError("quote clips a direction or compound unit")
-            parsed = archived._quantity(_visible(quote), ev.get("bound"))
+            parsed = _reading(_visible(quote), number.unit, ev.get("bound"))
             readings[number.label] = dict(value=str(parsed[0]), unit=parsed[1]) if parsed else None
             quantities[number.label] = check_number(
                 quote, number, ev.get("bound"), rubric.positive_direction

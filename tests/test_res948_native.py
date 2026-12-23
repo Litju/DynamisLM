@@ -315,3 +315,30 @@ def test_review_cannot_drop_unit_or_direction(suffix: str) -> None:
     )
     with pytest.raises(ValueError, match="clips"):
         diagnostic.score(_rubric(), dict(text=text, complete=True), review, audit)
+
+
+@pytest.mark.parametrize(
+    ("unit", "value", "exact"), [("N m", 88.2, "441/5"), ("events per 100 athlete-hours", 3, "3")]
+)
+def test_panel_units_preserve_exact_reading(unit: str, value: float, exact: str) -> None:
+    from dataclasses import replace
+
+    original = _rubric()
+    number = Number("result", value, unit, 0)
+    rubric = replace(original, question="Give the synthetic result.", alternatives=((number,),))
+    text = f"Result is {value} {unit}."
+    review = _review(rubric, text, f"{value} {unit}")
+    review["endpoints"] = {"result": review["endpoints"]["trial B net force"]}
+    audit = dict(
+        binding=review["binding"],
+        reviewer="synthetic reviewer",
+        note="explicit quantity",
+        verdict="pass",
+        severe="no",
+        repair="none",
+        tags=["ok"],
+        spans=[dict(start=0, quote=text)],
+    )
+    grade = diagnostic.score(rubric, dict(text=text, complete=True), review, audit)
+    assert grade["readings"]["result"] == dict(value=exact, unit=unit)
+    assert grade["joint"] is True
