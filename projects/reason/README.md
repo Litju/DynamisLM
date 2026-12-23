@@ -1377,3 +1377,54 @@ Only a fully qualifying common quantized profile is selected. The native
 profile requires exact repeated scores and greedy output after reload,
 demonstrable adapter application, and calibrated timing. The report gives
 development teacher-forced loss on common typed-answer and worked targets.
+
+## Native verification on public synthetic problems
+
+`uv run python -m projects.reason native` checks the visible user question and native
+reply locally. It accepts no case ID, reference, rubric, model or tool program.
+Omit `--complete` for interrupted or uncertain delivery. The response stays
+unverified. Supply `--complete` only with a confirmed native stop. Verification
+leaves the original answer unchanged. `--repair` opts into a bounded replacement
+of a single displayed number. The original reply remains in the receipt.
+
+```bash
+q='Mira, trial 3: mass 48 kg, net vertical impulse 162 N·s from rest. Find the final vertical velocity (upward positive).'
+a='For Mira, trial 3, the final vertical velocity is 162 N·s / 48 kg = 3.725 m/s. The motion is upward.'
+out=$(mktemp -d)
+uv run python -m projects.reason native "$q" "$a" --complete
+uv run python -m projects.reason native "$q" "$a" --complete --repair --receipt "$out/receipt.json"
+uv run python -m projects.reason native "$q" "$a" --complete --repair --replay "$out/receipt.json"
+uv run python -m projects.reason native "$q" "${a/3.725/3.375}" --complete --repair
+uv run python -m projects.reason native "$q" "${a/\/ 48/× 48}" --complete --repair
+uv run python -m projects.reason native "$q" "${a/3.725/-3.725}" --complete --repair
+uv run python -m projects.reason native "$q" "${a/48 kg/48 N}" --complete --repair
+uv run python -m projects.reason native "$q" "${a/trial 3/trial 4}" --complete --repair
+q='Otto, trial 8: force sensor reads 940 N with a known additive offset of 35 N. Calculate the corrected force.'
+a='For Otto, trial 8, the corrected force is 940 N - 35 N = 915 N.'
+uv run python -m projects.reason native "$q" "$a" --complete --repair
+uv run python -m projects.reason native "${q/known/unknown}" "$a" --complete --repair
+uv run python -m projects.reason native "$q" "$a The intervention worked." --complete --repair
+```
+
+The two positive examples yield 3.375 m/s and 905 N. A correct answer is
+retained. Method, sign, unit, trial, missing-offset and unsupported-claim
+mutations all preserve the raw text with a diagnostic. Receipt publication is
+immutable. Replaying with a changed input, mode or byte fails. Keep receipts
+private and outside Git.
+
+The API is `projects.reason.native_response.verify(question, reply, complete=True,
+repair=False)`. Its `answer`, `raw`, `endpoint`, `claim`, `reason` and `changed`
+fields distinguish the delivered text from its assessment. `serialize` returns
+sorted UTF-8 JSON with one trailing newline. `replay` takes the same arguments
+plus `raw=receipt_bytes`. It recomputes every field, including SHA-256 bindings,
+the C06 request and provenance, original decimal and exact rational result.
+
+Only the two explicit single-trial constructions above support whole-answer
+verification. They require a single named subject, trial, matching operands
+and units, a positive mass and net impulse from rest or a known additive
+sensor offset. A stated vertical direction must follow from the signed result.
+A sign or zero change, an inexact decimal, another assertion or an unresolved
+dependency blocks the edit. General prose can receive local arithmetic flags
+and some trial-bound force calculations. Those checks do not certify the
+endpoint, a measurement, a group comparison or any causal claim. See the
+[retrospective and CPU replay](../../docs/research/RES-948-NATIVE-VERIFICATION.md).

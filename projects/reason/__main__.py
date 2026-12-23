@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from projects.reason import reserve_isolation, sft, supervision
+from projects.reason import native_response, reserve_isolation, sft, supervision
 from projects.reason.evaluation import public_cases
 from projects.reason.experiment import Assets, finish, generate
 from projects.reason.experiment_ledger import init, read_bytes
@@ -23,6 +23,11 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("cases", help="list the public synthetic case inventory")
+    native_response.arguments(
+        commands.add_parser(
+            "native", help="verify a visible native answer or replay a bounded repair"
+        )
+    )
     prepare = commands.add_parser("prepare", help="freeze an experiment manifest")
     prepare.add_argument("--output", type=Path, required=True)
     mode = prepare.add_mutually_exclusive_group(required=True)
@@ -112,6 +117,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     try:
+        if args.command == "native":
+            native_response.respond(args)
+            return 0
         if args.command == "cases":
             output: object = [
                 {"id": case.task.id, "cluster": case.scenario.cluster} for case in public_cases()

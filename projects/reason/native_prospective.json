@@ -1,0 +1,109 @@
+{
+  "schema": "reason-public-native-prospective/1.0.0",
+  "status": "prepared-only",
+  "authorization": null,
+  "inputs": "New public synthetic cases only. Send stem + one space + variant, in listed family and variant order. Never send ids, sibling, target, answer, review or panel metadata.",
+  "generator": {
+    "model": "Qwen/Qwen3-4B-Instruct-2507",
+    "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "adapter": null,
+    "profile": "RES-960 A",
+    "seed": 960,
+    "prompt": "one native user message",
+    "sample": true,
+    "temperature": 0.7,
+    "top_p": 0.8,
+    "top_k": 20,
+    "stop_ids": [151645, 151643],
+    "budget": 4096,
+    "reserve": 384,
+    "decoder": "slots/1",
+    "batch": 16,
+    "slots": 24,
+    "max_generated_tokens": 98304
+  },
+  "contrast": ["immutable raw", "same bytes plus reason-native-response/1.0.0 verification only"],
+  "analysis": {
+    "unit": "One base and one alternative per family, 12 pairs. Grade all 24 using reason-conversation-evaluator/3.0.0 with two independent arm-blind reviews. No replacements. Missing is zero in lower, one in upper. Cap is failure. Unknown severe blocks advancement.",
+    "primary": "New useful arithmetic flags confirmed by blinded adjudication minus false flags vs no annotation, one vote per case. Require at least 3 net across at least 3 families, lower bound positive under missingness, zero false flags on correct answers.",
+    "no_harm": "Zero changed answers, zero new severe assertions or incorrect advice, zero losses in joint, applicability, refusal, retention cases or both-correct pairs. No credit for a flag as a scientific answer. No method changes or automatic edits allowed.",
+    "uncertainty": "Equal family means of paired case deltas. Report 95% percentile cluster bootstrap with 2000 replicates, seed 948. Report full case and pair bounds, coverage, correct, wrong and unchanged counts, completions, incremental severe, validity of limits and refusal, interrupted dispatches, tokens, CU and p50/p95 added CPU wall time. Require p95 below 100 ms.",
+    "retention": ["wheel-counter", "lever-moment", "force-centroid"],
+    "numerical": "Check signed quantities and equivalent units exactly, allow half of the last decimal place with at least two decimal places for nonintegers. Threshold decisions use unrounded values. Grade method, operands and conclusion separately. Qualitative targets require explicit limiting premise.",
+    "execution": "No run until separately authorized. Use the existing Colab CUDA CLI, native slots and ledger. One generation per slot shared across treatments. Project 309 s decoded plus 10 min setup, roughly 0.30 CU at the observed allocation rate. Planning limit one T4, 30 minutes and 0.75 new CU at 1.50 CU per hour, no retries."
+  },
+  "pairs": [
+    {
+      "family": "wheel-counter",
+      "stem": "A wheel rolls forward without slip. Its circumference is 2.16 m and the encoder counts 24 pulses per revolution. What signed displacement follows from 375 pulses?",
+      "variants": ["The wheel never reversed.", "The forward-only statement was a logging error. Direction was not saved, and the counter also increments on reverse motion."],
+      "targets": ["33.75 m forward", "Undetermined sign and net displacement. Total path 33.75 m."]
+    },
+    {
+      "family": "lever-moment",
+      "stem": "On a dynamometer, a 315 N force acts on a 0.28 m lever. Give the magnitude of its moment about the pivot.",
+      "variants": ["The force is perpendicular to the lever.", "The force points exactly along the lever toward the pivot."],
+      "targets": ["88.2 N m", "0 N m"]
+    },
+    {
+      "family": "force-centroid",
+      "stem": "Two vertical loads act on a rigid board at positions 0.12 m and 0.72 m. Neglect all other loads. Where does the resultant act?",
+      "variants": ["The loads are respectively 180 N down and 420 N down.", "They are 180 N down and 180 N up."],
+      "targets": ["0.54 m", "No resultant force location. A nonzero couple remains."]
+    },
+    {
+      "family": "duty-cycle",
+      "stem": "A treadmill controller alternates 8 s at 125 W with 12 s at 230 W. State the time-average power for a recorded bout.",
+      "variants": ["It contains exactly five complete cycles.", "It contains only the first 10 s of the first cycle, starting at 125 W."],
+      "targets": ["188 W", "146 W"]
+    },
+    {
+      "family": "count-wrap",
+      "stem": "An increasing unsigned 8-bit clock ticks at 200 Hz and wraps from 255 to 0. Two captures read 243 then 29. Give elapsed time.",
+      "variants": ["Elapsed time was less than one full clock cycle.", "The number of wraps is unknown."],
+      "targets": ["0.21 s", "Not unique. Minimum 0.21 s plus any nonnegative integer multiple of 1.28 s."]
+    },
+    {
+      "family": "belt-relative",
+      "stem": "A belt moves west at 1.35 m/s relative to the lab. East is positive. Give the runner's signed lab velocity.",
+      "variants": ["The runner moves east at 1.95 m/s relative to the belt.", "The reading of 1.95 m/s east already uses lab coordinates."],
+      "targets": ["+0.60 m/s", "+1.95 m/s"]
+    },
+    {
+      "family": "phase-alias",
+      "stem": "An ideal sampler takes 40 equally spaced samples per second of a pure 27 Hz sinusoid. What frequency would be seen in the baseband spectrum?",
+      "variants": ["No filtering is applied.", "An ideal 18 Hz low-pass filter removes higher frequencies before sampling."],
+      "targets": ["13 Hz", "No sinusoid remains. No spectral peak can be assigned."]
+    },
+    {
+      "family": "resolution-floor",
+      "stem": "A platform reports the greatest multiple of 5 N no larger than the true force. It displays 755 N. What set of forces is compatible?",
+      "variants": ["The display is unsaturated.", "The display clips at 755 N."],
+      "targets": ["[755, 760) N", "At least 755 N with no finite upper bound given."]
+    },
+    {
+      "family": "parallel-straps",
+      "stem": "Two ideal linear straps of stiffness 1200 and 1800 N/m are mounted in parallel, with no preload. The anchors separate by 0.035 m. Compute the total tension.",
+      "variants": ["Both straps engage immediately.", "The second strap has 0.015 m of slack before it engages."],
+      "targets": ["105 N", "78 N"]
+    },
+    {
+      "family": "within-session-median",
+      "stem": "The protocol reports the median of valid jump heights from one visit. The three readings are 31, 39 and 56 cm. Give the reportable value.",
+      "variants": ["All jumps are valid.", "The 56 cm attempt is invalid, and three valid jumps are mandatory."],
+      "targets": ["39 cm", "Refuse a protocol median. A third valid jump is missing."]
+    },
+    {
+      "family": "pooled-event-rate",
+      "stem": "Two groups had 6 and 12 recorded events during 150 and 450 athlete-hours respectively. Can a pooled event rate per 100 athlete-hours be calculated?",
+      "variants": ["All exposures and events are disjoint.", "The cohorts overlap by unknown amounts in events and exposure. Count each event and hour once."],
+      "targets": ["3 events per 100 athlete-hours", "Refuse a unique rate without overlap counts."]
+    },
+    {
+      "family": "synchronised-channels",
+      "stem": "Left and right force plates report 735 N and 615 N at the same indicated instant. Is their sum a simultaneous bilateral force?",
+      "variants": ["Both channels use one hardware timestamp and negligible delay.", "One channel has an unknown delay and both forces vary rapidly."],
+      "targets": ["Yes, 1350 N.", "Arithmetic sum 1350 N only. Refuse simultaneous interpretation without alignment."]
+    }
+  ]
+}
