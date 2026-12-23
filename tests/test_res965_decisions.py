@@ -264,3 +264,54 @@ def test_one_shot_replay_preserves_missing_slots_and_verifies_cost(tmp_path: Pat
     ledger.append("allocation", session="repeated")
     with pytest.raises(ValueError):
         pilot.replay(tmp_path, expected)
+
+
+def test_supervision_bindings_and_authority(tmp_path: Path) -> None:
+    from projects.reason import decision_training as training
+    from projects.reason.decision_panels import branch
+
+    decisions, cases = training.build()
+    assert len(decisions) == 256 and len(cases) == 288
+    assert len({d.case.family for d in decisions}) == 18
+    rows = training.rows(cases)
+    assert all([m["role"] for m in r["messages"]] == ["user", "assistant"] for r in rows)
+    matched: Counter[tuple[str, str]] = Counter()
+    challenge: Counter[tuple[bool, bool]] = Counter()
+    for d in decisions:
+        item = d.case.item
+        (other,) = (x for x in decisions if x.case.pair == d.case.pair and x != d)
+        assert d.decision.statement in item.solution
+        assert d.premise.statement in item.prompt
+        assert item.disqualifier == other.decision.statement
+        assert d.procedure in item.solution
+        if d.missing:
+            assert d.missing in item.solution
+        if "Use only record" in item.prompt:
+            key = item.prompt.split("Use only record ")[1][0]
+            assert item.prompt.replace(f"record {key}.", "record ?.") == (
+                other.case.item.prompt.replace("record R.", "record ?.").replace(
+                    "record L.", "record ?."
+                )
+            )
+            assert f"{key}. {d.premise.statement}" in item.prompt
+            assert f"Record {key} controls" in item.solution
+            matched[key, d.case.variant] += 1
+        if "A colleague answers" in item.prompt:
+            yes = "answers “yes”" in item.prompt
+            supported = "is supported by the stated evidence" in item.solution
+            assert supported == (yes == (d.case.variant == "base"))
+            challenge[yes, supported] += 1
+    assert sorted(matched.values()) == [36] * 4
+    assert sorted(challenge.values()) == [18] * 4
+    with pytest.raises(ValueError, match="procedure"):
+        branch("synthetic", "velocity", "5 / 2", 2.4, "m/s", "deliberate mutation")
+    raw = b"".join(recovery_pilot._json(row) for row in rows)
+    path = tmp_path / "train.jsonl"
+    path.write_bytes(raw)
+    grant = tmp_path / "missing-authority.json"
+    grant.write_text("{}")
+    with pytest.raises(PermissionError):
+        training.admitted(tmp_path, grant)
+    path.write_bytes(raw + b" ")
+    with pytest.raises(ValueError, match="unreviewed"):
+        training.admitted(tmp_path, grant)

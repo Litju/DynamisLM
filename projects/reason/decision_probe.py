@@ -147,6 +147,9 @@ def _check(root: Path, head: str, expected: str) -> bytes:
 
 def dispatch(expected: str) -> None:
     _outside_repository(RUN, ROOT)
+    # The sole allocation is spent. A fresh checkout must not inherit dispatch permission.
+    if _clean() != "05e50c9e05bd8969270439514d82808bcc9d7503":
+        raise ValueError("RES-965 authorization was confined to the original probe commit")
     bundle = _check(RUN, _clean(), expected)
     before = transport._snapshot()
     if (
@@ -300,16 +303,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("prepare").add_argument("tokenizer", type=Path)
-    for name in ("dispatch", "replay"):
-        commands.add_parser(name).add_argument("plan_sha256")
+    commands.add_parser("dispatch").add_argument("plan_sha256")
+    read = commands.add_parser("replay")
+    read.add_argument("plan_sha256")
+    read.add_argument("--root", type=Path, default=RUN)
     args = parser.parse_args()
     if args.action == "prepare":
         print(prepare(args.tokenizer))
         return
     if args.action == "dispatch":
         dispatch(args.plan_sha256)
-    slots = replay(RUN, args.plan_sha256)
-    publish(RUN / "slots.json", pilot._json(slots))
+    root = getattr(args, "root", RUN)
+    _outside_repository(root, ROOT)
+    slots = replay(root, args.plan_sha256)
+    publish(root / "slots.json", pilot._json(slots))
     print("retained", sum(bool(x["output"]) for x in slots), "of", len(slots))
 
 

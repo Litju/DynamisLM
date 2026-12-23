@@ -20,6 +20,7 @@ from projects.reason.decision_cases import Decision, probe
 from projects.reason.evaluation_statistics import _cluster_bootstrap_ci
 from projects.reason.experiment_ledger import publish, read_bytes
 from projects.reason.pilot_run import Ledger
+from projects.reason.supervision import _outside_repository
 
 VERSION = "reason-decision-evaluator/1.0.0"
 AXES = (
@@ -52,9 +53,11 @@ def packet(row: Row, d: Decision) -> Row:
     return dict(key=key, binding=v2.digest([key, data]), **data)
 
 
-def quantity(quote: str, wanted: Number, bound: int | None = None) -> bool | None:
+def quantity(
+    quote: str, wanted: Number, bound: int | None = None, direction: str = ""
+) -> bool | None:
     if wanted.unit != "kPa":
-        return native_diagnostic.check_number(quote, wanted, bound)
+        return native_diagnostic.check_number(quote, wanted, bound, direction)
     match = re.fullmatch(r"([+-]?\d{1,8}(?:\.\d{1,6})?)\s*(kPa|Pa)\.?", v2._normalized(quote))
     if not match or bound is not None:
         return None
@@ -133,7 +136,12 @@ def score(row: Row, d: Decision, reviews: dict[str, Row]) -> Row:
     if review.get("number"):
         ev = review["number"]
         quote = native_diagnostic.reviewed_quantity(text, ev)
-        numeric = quantity(quote, d.case.item.numbers[0], ev.get("bound"))
+        direction = ""
+        if "forward push supplies +" in d.observations:
+            direction = "forward"
+        elif "upward speed" in d.observations:
+            direction = "upward"
+        numeric = quantity(quote, d.case.item.numbers[0], ev.get("bound"), direction)
     result["numeric"] = numeric
     if (
         not complete
@@ -242,6 +250,7 @@ def summarize(rows: list[Row]) -> Row:
 
 
 def evaluate(root: Path, plan: str, review_path: Path | None) -> Row:
+    _outside_repository(root, experiment.ROOT)
     slots = experiment.replay(root, plan)
     cases = {d.case.id: d for d in probe()}
     packets = sorted(
@@ -279,5 +288,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan")
     parser.add_argument("--review", type=Path)
+    parser.add_argument("--root", type=Path, default=experiment.RUN)
     args = parser.parse_args()
-    print(json.dumps(evaluate(experiment.RUN, args.plan, args.review), indent=2))
+    print(json.dumps(evaluate(args.root, args.plan, args.review), indent=2))

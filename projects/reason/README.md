@@ -1428,3 +1428,36 @@ dependency blocks the edit. General prose can receive local arithmetic flags
 and some trial-bound force calculations. Those checks do not certify the
 endpoint, a measurement, a group comparison or any causal claim. See the
 [retrospective and CPU replay](../../docs/research/RES-948-NATIVE-VERIFICATION.md).
+
+## Scientific decision learning
+
+The [RES-965 report](../../docs/research/RES-965-SCIENTIFIC-DECISIONS.md)
+records both native samples, the short decision diagnostic, experimental
+limits and the proposed supervised comparison. The one-shot inference
+authorization has been spent. These commands use CPU only. They require the
+retained owner-local synthetic package to replay the observed results.
+The corpus compiler itself needs just the pinned tokenizer files.
+
+```bash
+set -eu
+evidence="$HOME/.local/share/dynamislm-evidence/RES-965"
+plan=4a96531fac3f87bf2ed9a22a1618ee8017cd21b25a0bb44769cd8c2488cf3b28
+out=$(mktemp -d)
+(cd "$evidence" && sha256sum --check --quiet SHA256SUMS)
+cp -R "$evidence/exploration" "$out/run"
+uv run python -m projects.reason.decision_probe replay "$plan" --root "$out/run"
+uv run python -m projects.reason.decision_evaluation "$plan" --root "$out/run" --review "$evidence/reviews.json" > "$out/result.json"
+cmp "$out/result.json" "$evidence/result.json"
+uv run --group tokenizer-check python -m projects.reason.decision_training "$out/corpus" "$evidence/tokenizer"
+diff --recursive --brief "$evidence/training" "$out/corpus"
+```
+
+`decision_cases.probe()` supplies 12 public scientific contrasts.
+`Decision.visible()` projects the ordinary question and
+`Decision.visible(focused=True)` projects its short diagnostic.
+The decision evaluator requires bound visible review evidence. Omitting the
+review argument produces an ungraded inventory. Keep output and training
+artifacts outside Git. `decision_training.prepare` creates a proposal and an
+admission request. Neither permits training. `decision_comparison.disposition`
+takes reviewed full-answer A and C grades and checks the frozen progression
+criteria. A missing arm or case blocks the comparison.
