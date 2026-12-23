@@ -37,8 +37,14 @@ work = pathlib.Path('/content/res960')
 work.mkdir()
 with tarfile.open(bundle) as payload:
     payload.extractall(work, filter='data')
-subprocess.run([sys.executable, '-m', 'venv', str(work / '.venv')], check=True)
+subprocess.run([sys.executable, '-m', 'venv', '--without-pip', str(work / '.venv')], check=True)
 python = str(work / '.venv/bin/python')
+# Colab's system Python can lack ensurepip. Seed only the isolated environment.
+subprocess.run(
+    [sys.executable, '-m', 'pip', '--python', python, 'install',
+     '--disable-pip-version-check', '--no-deps', 'pip==25.3'],
+    check=True,
+)
 subprocess.run(
     [python, '-m', 'pip', 'install', '--index-url',
      'https://download.pytorch.org/whl/cu126', 'torch==2.7.1'],

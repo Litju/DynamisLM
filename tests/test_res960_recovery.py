@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import subprocess
+import sys
 import tarfile
 from pathlib import Path
 from typing import Any
@@ -18,6 +20,55 @@ from projects.reason.conversation import recovery_worker as native
 from projects.reason.conversation import verified_evaluation as evaluation
 from projects.reason.conversation.core import Number, number_present
 from projects.reason.pilot_run import Ledger
+
+
+def test_colab_bootstrap_seeds_pip_without_ensurepip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle = tmp_path / "dispatch.tar"
+    work = tmp_path / "work"
+    with tarfile.open(bundle, "w") as archive:
+        member = tarfile.TarInfo("dispatch.json")
+        member.size = 2
+        archive.addfile(member, io.BytesIO(b"{}"))
+    monkeypatch.setenv("RES960_PAYLOAD_SHA256", hashlib.sha256(bundle.read_bytes()).hexdigest())
+    commands = []
+
+    def run(command: list[str], *, check: bool, cwd: Path | None = None) -> None:
+        assert check
+        commands.append((command, cwd))
+
+    monkeypatch.setattr(subprocess, "run", run)
+    boot = colab._BOOT.replace("/content/res960-dispatch.tar", str(bundle))
+    boot = boot.replace("/content/res960", str(work))
+    exec(compile(boot, "<colab bootstrap>", "exec"), {})
+    venv = str(work / ".venv")
+    python = str(work / ".venv/bin/python")
+    assert commands[0] == ([sys.executable, "-m", "venv", "--without-pip", venv], None)
+    assert commands[1] == (
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "--python",
+            python,
+            "install",
+            "--disable-pip-version-check",
+            "--no-deps",
+            "pip==25.3",
+        ],
+        None,
+    )
+    assert commands[2][0][:3] == [python, "-m", "pip"]
+    assert commands[3] == (
+        [
+            python,
+            "-m",
+            "projects.reason.conversation.recovery_remote",
+            str(work),
+        ],
+        work,
+    )
 
 
 @pytest.mark.parametrize(
