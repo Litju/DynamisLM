@@ -174,6 +174,8 @@ def train(
     learning_rate: float = 1e-4,
     fp16: bool = True,
     on_epoch: Any = None,
+    max_train_tokens: int = MAX_TRAIN_TOKENS,
+    seed: int = SEED,
 ) -> dict[str, Any]:
     """Fit a fresh rank-16 adapter with TRL. Fails on any non-finite or empty update."""
     torch, trl = import_module("torch"), import_module("trl")
@@ -217,13 +219,13 @@ def train(
             fp16=fp16,
             bf16=False,
             gradient_checkpointing=True,
-            max_length=MAX_TRAIN_TOKENS,
+            max_length=max_train_tokens,
             packing=False,
             logging_steps=1,
             save_strategy="no",
             report_to="none",
-            seed=SEED,
-            data_seed=SEED,
+            seed=seed,
+            data_seed=seed,
         ),
         callbacks=[Watch()],
     )
