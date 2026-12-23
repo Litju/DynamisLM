@@ -19,6 +19,7 @@ from projects.action.operations import a02_execution
 from projects.action.operations.a02_dev_execution import ColabCommandError
 from projects.reason.conversation import recovery_colab as colab
 from projects.reason.conversation import recovery_curriculum as curriculum
+from projects.reason.conversation import recovery_decode as decode
 from projects.reason.conversation import recovery_pilot as pilot
 from projects.reason.conversation import recovery_remote as remote
 from projects.reason.conversation import recovery_worker as native
@@ -225,7 +226,7 @@ class _Tokenizer:
     def apply_chat_template(self, messages: Any, **_: Any) -> list[int]:
         return [1, 2] if len(messages) == 1 else [1, 2, 3, 151645]
 
-    def decode(self, ids: list[int]) -> str:
+    def decode(self, ids: list[int], **_: Any) -> str:
         return "Worked answer." + self.eos_token
 
 
@@ -251,48 +252,98 @@ def test_train_token_boundary_and_resize(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_reserved_final_delivery_is_bounded_and_resumable(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    seen: list[tuple[int, int, int]] = []
+    seen: list[tuple[Any, int, int]] = []
+    stop = native.STOP_IDS[0]
 
-    def decode(_tokenizer: Any, _model: Any, rows: Any, cap: int, seed: int) -> Any:
-        seen.append((len(rows), cap, seed))
-        if cap == native.RESERVE:
-            assert all(len(messages) == 3 for messages in rows)
-            return [("End result.", "chat_end", 4) for _ in rows], 0.1
-        return [
-            ("Partial working", "limit", cap) if i % 2 == 0 else ("Done natively", "end_of_text", 4)
-            for i in range(len(rows))
-        ], 0.2
+    def run(_model: Any, requests: list[Any], **options: Any) -> int:
+        assert options["slots"] == 16 and options["stop_ids"] == native.STOP_IDS
+        queue = list(requests)
+        while queue:
+            request = queue.pop(0)
+            seen.append((request.key, request.limit, request.seed))
+            assert len(request.tokens) + request.limit <= options["capacity"]
+            position, closing = request.key
+            capped = not closing and position % 2 == 0
+            request.reply = [5] * request.limit if capped else [5, stop]
+            follow_up = options["finished"](request)
+            if follow_up is not None:
+                queue.insert(0, follow_up)
+        return 1
 
-    monkeypatch.setattr(native, "_decode", decode)
-    monkeypatch.setattr(native, "BATCH", 4)
-    monkeypatch.setattr(native, "FINAL_BATCH", 1)
-    rows = [{"id": str(i), "messages": [{"role": "user", "content": "Solve."}]} for i in range(6)]
+    monkeypatch.setattr(native, "run", run)
+    rows = [{"id": str(i), "messages": [{"role": "user", "content": "Solve."}]} for i in range(3)]
     order = [row["id"] for row in rows]
     options: dict[str, Any] = {"label": "B", "budget": 2048, "seed": 960, "order": order}
     path = tmp_path / "delivered.jsonl"
     native.generate(_Tokenizer(), object(), rows, path, **options)
     result = [json.loads(line) for line in path.read_bytes().splitlines()]
-    assert seen == [
-        (4, 1664, 960),
-        (1, 384, 1960),
-        (1, 384, 1961),
-        (2, 1664, 964),
-        (1, 384, 1964),
-    ]
-    assert result[0]["final_batch_seconds"] == 0.2
+    assert [key for key, _, _ in seen] == [(0, False), (0, True), (1, False), (2, False), (2, True)]
+    assert [limit for _, limit, _ in seen] == [1664, 384, 1664, 1664, 384]
+    assert len({value for _, _, value in seen}) == 5
     assert [row["id"] for row in result] == order
     a, b = result[:2]
-    assert a["complete"] and a["text"].endswith("End result.")
-    assert a["final_tokens"] + a["work_tokens"] <= a["budget"]
-    assert b["complete"] and b["final_stop"] is None
-    # A resumed job keeps the registered batch and seed of its missing rows.
+    assert (a["work_stop"], a["work_tokens"], a["final_stop"]) == ("limit", 1664, "chat_end")
+    assert a["complete"] and a["final_tokens"] + a["work_tokens"] <= a["budget"]
+    assert b["complete"] and b["final_stop"] is None and b["final_tokens"] == 0
+    # A resumed job keeps the registered random stream of its missing rows.
+    first = {key: value for key, _, value in seen}
     seen.clear()
-    native.generate(_Tokenizer(), object(), rows[4:], tmp_path / "resumed.jsonl", **options)
-    assert seen[0] == (2, 1664, 964)
+    native.generate(_Tokenizer(), object(), rows[2:], tmp_path / "resumed.jsonl", **options)
+    assert {key: value for key, _, value in seen} == {
+        key: value for key, value in first.items() if key[0] == 2
+    }
     with pytest.raises(ValueError, match="registered order"):
         native.generate(
-            _Tokenizer(), object(), rows, tmp_path / "x", **{**options, "order": order[:5]}
+            _Tokenizer(), object(), rows, tmp_path / "x", **{**options, "order": order[:2]}
         )
+
+
+def test_slot_decoding_matches_a_plain_forward_pass() -> None:
+    """Needs the worker environment. Refilled and moved slots must not change any token."""
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    config = transformers.Qwen3Config(
+        vocab_size=300,
+        hidden_size=64,
+        intermediate_size=96,
+        num_hidden_layers=2,
+        num_attention_heads=8,
+        num_key_value_heads=2,
+        head_dim=16,
+        attn_implementation="sdpa",
+    )
+    torch.manual_seed(0)
+    model = transformers.AutoModelForCausalLM.from_config(config, dtype=torch.float32).eval()
+    replies = []
+
+    def finished(request: Any) -> Any:
+        replies.append(request)
+        if request.key[1] or request.reply[-1] in (7, 8):
+            return None
+        tokens = [*request.tokens, *request.reply, 9]
+        return decode.Request((request.key[0], True), tokens, 10, request.seed + 1)
+
+    decode.run(
+        model,
+        [
+            decode.Request((i, False), list(range(9, 14 + 3 * i)), 20 + i % 4 * 9, 2 * i)
+            for i in range(9)
+        ],
+        slots=4,
+        capacity=120,
+        stop_ids=(7, 8),
+        sampling={"do_sample": True, "temperature": 0.7, "top_p": 0.8, "top_k": 20},
+        finished=finished,
+        label="test",
+    )
+    assert sum(not r.key[1] for r in replies) == 9
+    for reply in replies:
+        generator = torch.Generator().manual_seed(reply.seed)
+        uniforms = torch.rand(reply.limit, generator=generator)[: len(reply.reply)]
+        with torch.inference_mode():
+            logits = model(input_ids=torch.tensor([reply.tokens + reply.reply[:-1]])).logits[0]
+        expected = decode.choose(logits[len(reply.tokens) - 1 :], uniforms, 0.7, 0.8, 20)
+        assert expected.tolist() == reply.reply
 
 
 def test_frozen_splits_and_answer_blind_dispatch(tmp_path: Path) -> None:
@@ -492,6 +543,72 @@ def test_sealed_attempt_is_carried_without_changing_it(tmp_path: Path) -> None:
     assert (prior / "ledger.jsonl").read_bytes() == raw
 
 
+def test_completed_calibration_is_carried_without_a_second_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prior = tmp_path / "prior"
+    pilot.freeze(prior)
+    plan = pilot._sha((prior / "plan.json").read_bytes())
+    ledger = Ledger(prior / "ledger.jsonl")
+    ledger.append("allocation", number=1, before=IDLE, plan=plan)
+    for job in pilot.jobs("budget", 4096):
+        lines = []
+        for case in pilot.cases()["budget"]:
+            text = curriculum.prompt(case, False)["messages"][0]["content"]
+            row = {
+                "id": case.id,
+                "label": job.name,
+                "seed": 960,
+                "budget": job.budget,
+                "batch": 0,
+                "prompt_sha256": hashlib.sha256(text.encode()).hexdigest(),
+                "text": " ",
+                "complete": False,
+                "work_stop": "chat_end",
+                "final_stop": None,
+                "work_tokens": 1,
+                "final_tokens": 0,
+                "batch_seconds": 2.0,
+                "final_batch_seconds": 1.0,
+            }
+            lines.append(json.dumps(row) + "\n")
+        raw = "".join(lines).encode()
+        (prior / f"{job.name}.jsonl").write_bytes(raw)
+        ledger.append("artifact", name=f"{job.name}.jsonl", sha256=pilot._sha(raw), stage="budget")
+    raw = b"{}\n"
+    (prior / "budget-verdicts.json").write_bytes(raw)
+    monkeypatch.setattr(
+        pilot,
+        "read_review",
+        lambda root, stage, _: [
+            {**row, "joint": True, "severe": False} for row in pilot.evaluate(root, stage, {})[1]
+        ],
+    )
+    decision = pilot.choose_budget(prior, pilot.read_review(prior, "budget", raw))
+    assert decision["generation"]["budget-2048"]["observed_generation_seconds"] == 3.0
+    with pytest.raises(ValueError, match="open or unverified"):
+        pilot.carried_use(prior)
+    ledger.append("released", verified=True, elapsed_seconds=2000.0)
+
+    root = tmp_path / "next"
+    carried = pilot.freeze(root, prior)["carried"]
+    assert (carried["allocations"], carried["elapsed_seconds"]) == (1, 2000.0)
+    assert carried["initial_balance"] == IDLE["balance"]
+    assert (root / "budget.json").read_bytes() == (prior / "budget.json").read_bytes()
+    assert colab._complete(root, "budget") and not colab._complete(root, "teacher")
+    assert colab._bundle(root, "teacher", Ledger(root / "ledger.jsonl"), None)
+
+    # Later results, or evidence the ledger does not bind, cannot be carried.
+    (prior / "teacher-960.jsonl").write_text("{}\n")
+    with pytest.raises(ValueError, match="only a completed calibration"):
+        pilot.freeze(tmp_path / "third", prior)
+    (prior / "teacher-960.jsonl").unlink()
+    with (prior / "budget-4096.jsonl").open("a") as stream:
+        stream.write("\n")
+    with pytest.raises(ValueError, match="evidence differs"):
+        pilot.freeze(tmp_path / "fourth", prior)
+
+
 class _VM:
     """A local stand-in for the CLI. It runs the real start and probe cells in process."""
 
@@ -557,7 +674,7 @@ def _reply(directory: Path, job: dict[str, Any], row: dict[str, Any]) -> str:
                 "label": job["name"],
                 "seed": job["seed"],
                 "budget": job["budget"],
-                "batch": 0,
+                "position": 0,
                 "prompt_sha256": hashlib.sha256(text.encode()).hexdigest(),
                 "text": "Visible.",
                 "complete": True,
@@ -565,8 +682,8 @@ def _reply(directory: Path, job: dict[str, Any], row: dict[str, Any]) -> str:
                 "final_stop": None,
                 "work_tokens": 4,
                 "final_tokens": 0,
-                "batch_seconds": 1.0,
-                "final_batch_seconds": 0.0,
+                "job_started": 1.0,
+                "job_seconds": 1.0,
             }
         )
         + "\n"

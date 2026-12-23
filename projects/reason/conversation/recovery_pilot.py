@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[3]
 MINUTES = {"budget": 20, "teacher": 65, "selection": 40, "comparison": 90}
 CU_CEILING = 5.5
 ALLOCATIONS = 4
+_CALIBRATION = ("budget-2048.jsonl", "budget-4096.jsonl", "budget-verdicts.json", "budget.json")
 # Installing the reviewed RES-416 grant needs a commit after teacher selection. Nothing else may
 # differ from the frozen source at dispatch.
 ADMISSION_PATHS = frozenset(
@@ -125,21 +126,63 @@ def only_admission_changed(head: str) -> bool:
 
 
 def carried_use(prior: Path | None) -> dict[str, Any]:
-    """Charge a sealed earlier attempt to this run. Its files are only read."""
+    """Charge a closed earlier run to this one. Its files are only read."""
     if prior is None:
         return {"allocations": 0, "elapsed_seconds": 0.0, "initial_balance": None}
     raw = read_bytes(prior / "ledger.jsonl")
     ledger = Ledger(prior / "ledger.jsonl")
-    dispatches, finished = ledger.of("dispatch"), ledger.of("finished")
-    if len(dispatches) != len(finished) or ledger.of("artifact"):
-        raise ValueError("only a sealed attempt without results can be carried")
-    return {
-        "allocations": len(dispatches),
-        "elapsed_seconds": sum(item["elapsed_seconds"] for item in finished),
-        "initial_balance": dispatches[0]["before"]["balance"],
-        "plan": dispatches[0]["plan"],
-        "ledger_sha256": _sha(raw),
+    allocations, released = ledger.of("allocation"), ledger.of("released")
+    if not allocations:
+        dispatches, finished = ledger.of("dispatch"), ledger.of("finished")
+        if len(dispatches) != len(finished) or ledger.of("artifact"):
+            raise ValueError("only a sealed attempt without results can be carried")
+        return {
+            "allocations": len(dispatches),
+            "elapsed_seconds": sum(item["elapsed_seconds"] for item in finished),
+            "initial_balance": dispatches[0]["before"]["balance"],
+            "plan": dispatches[0]["plan"],
+            "ledger_sha256": _sha(raw),
+        }
+    if len(allocations) != len(released) or not all(item["verified"] for item in released):
+        raise ValueError("an open or unverified allocation cannot be carried")
+    plan = read_bytes(prior / "plan.json")
+    before = json.loads(plan)["carried"]
+    later = {
+        path.name
+        for stage in ("teacher", "selection", "comparison")
+        for job in jobs(stage, max(native.BUDGETS))
+        for path in (*prior.glob(f"{job.name}.jsonl"), *prior.glob(f"{job.name}.r*.jsonl"))
+        if path.stat().st_size
     }
+    if later or any(item["plan"] != _sha(plan) for item in allocations):
+        raise ValueError("only a completed calibration can be carried")
+    initial = before["initial_balance"]
+    return {
+        "allocations": before["allocations"] + len(allocations),
+        "elapsed_seconds": round(
+            before["elapsed_seconds"] + sum(item["elapsed_seconds"] for item in released), 3
+        ),
+        "initial_balance": allocations[0]["before"]["balance"] if initial is None else initial,
+        "plan": _sha(plan),
+        "ledger_sha256": _sha(raw),
+        "calibration": {name: _sha(read_bytes(prior / name)) for name in _CALIBRATION},
+    }
+
+
+def _carry_calibration(root: Path, prior: Path, digests: dict[str, str]) -> None:
+    """Keep the completed calibration, its review and its decision without a second dispatch."""
+    source, ledger = Ledger(prior / "ledger.jsonl"), Ledger(root / "ledger.jsonl")
+    for name, digest in digests.items():
+        raw = read_bytes(prior / name)
+        generated = name.startswith("budget-") and name.endswith(".jsonl")
+        if _sha(raw) != digest or (
+            generated and not source.of("artifact", name=name, sha256=digest)
+        ):
+            raise ValueError(f"calibration evidence differs: {name}")
+        publish(root / name, raw)
+        ledger.append("artifact", stage="budget", name=name, sha256=digest, carried=True)
+    # Replays the review of every reply. A different decision cannot replace budget.json.
+    choose_budget(root, read_review(root, "budget", read_bytes(root / "budget-verdicts.json")))
 
 
 def freeze(root: Path, prior: Path | None = None) -> dict[str, Any]:
@@ -156,6 +199,7 @@ def freeze(root: Path, prior: Path | None = None) -> dict[str, Any]:
         "model": MODEL,
         "revision": REVISION,
         "batch": native.BATCH,
+        "decoder": "slots/1",
         "budget_candidates": native.BUDGETS,
         "reserve": native.RESERVE,
         "train_limit": native.TRAIN_LIMIT,
@@ -192,6 +236,8 @@ def freeze(root: Path, prior: Path | None = None) -> dict[str, Any]:
         "cpu_split_audit": audit,
     }
     publish(root / "plan.json", _json(manifest))
+    if prior is not None and "calibration" in carried:
+        _carry_calibration(root, prior, carried["calibration"])
     return manifest
 
 
@@ -332,15 +378,21 @@ def _generation_usage(rows: list[dict[str, Any]]) -> dict[str, Any]:
     usage = {}
     for job, slots in by_job.items():
         receipts = [r for r in slots if r is not None]
-        # Every row of a batch repeats that batch's two timings.
-        batches = {(r["batch"], r["batch_seconds"], r["final_batch_seconds"]) for r in receipts}
+        # A slot-decoded row carries its job's running time. The carried calibration rows
+        # instead repeat their batch's two timings.
+        clocks: dict[Any, float] = {}
+        for r in receipts:
+            key, seconds = (
+                (r["job_started"], r["job_seconds"])
+                if "job_started" in r
+                else (r["batch"], r["batch_seconds"] + r["final_batch_seconds"])
+            )
+            clocks[key] = max(seconds, clocks.get(key, 0.0))
         usage[job] = {
             "outputs_retained": len(receipts),
             "terminated": sum(r["complete"] for r in receipts),
             "used_generated_tokens": sum(r["work_tokens"] + r["final_tokens"] for r in receipts),
-            "observed_generation_seconds": round(sum(work + final for _, work, final in batches), 3)
-            if receipts
-            else None,
+            "observed_generation_seconds": round(sum(clocks.values()), 3) if receipts else None,
         }
     return usage
 
