@@ -140,7 +140,8 @@ def _prefill(model: Any, cache: SlotCache, slot: int, tokens: list[int]) -> Any:
 def _reserve(model: Any, slots: int, capacity: int) -> SlotCache:
     """Prove the longest prefill fits beside the full cache before any reply depends on it.
 
-    Fewer slots change only the speed, because every row has its own random stream.
+    Fewer slots keep the sampling rule and every row's random stream. As with any batch size,
+    FP16 rounding can still change an individual token.
     """
     torch = import_module("torch")
     while True:
@@ -151,6 +152,9 @@ def _reserve(model: Any, slots: int, capacity: int) -> SlotCache:
         try:
             with torch.inference_mode(), grouped_attention():
                 _prefill(model, cache, 0, [0] * capacity)
+                # A mask cannot hide a non-finite leftover, so clear what the check wrote.
+                for buffer in (*cache.keys, *cache.values):
+                    buffer[0].zero_()
             return cache
         except torch.cuda.OutOfMemoryError:
             if slots <= 4:

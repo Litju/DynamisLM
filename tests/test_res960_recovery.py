@@ -349,6 +349,8 @@ def test_slot_decoding_matches_a_plain_forward_pass(monkeypatch: pytest.MonkeyPa
         label="test",
     )
     monkeypatch.undo()
+    cache = decode._reserve(model, 2, 30)
+    assert not any(buffer.any() for buffer in (*cache.keys, *cache.values))
     # The first allocation ran out of memory, so four of the eight slots were given up.
     assert max(calls) == 4 and sum(not r.key[1] for r in replies) == 9
     for reply in replies:
