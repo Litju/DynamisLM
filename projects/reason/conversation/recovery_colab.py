@@ -15,6 +15,7 @@ import tempfile
 import time
 from dataclasses import asdict
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 from projects.action.operations import a02_execution as colab
@@ -99,8 +100,10 @@ def _bundle(
     return buffer.getvalue(), tuple(results)
 
 
-def _colab_read(command: list[str], *, timeout: int) -> subprocess.CompletedProcess[str]:
-    result = _run_colab(command, timeout=timeout)
+def _colab_read(
+    command: list[str], *, timeout: int, cancel_exec: Event | None = None
+) -> subprocess.CompletedProcess[str]:
+    result = _run_colab(command, timeout=timeout, cancel_exec=cancel_exec)
     reads = (["colab", "--auth=oauth2", "sessions"], ["colab", "--auth=oauth2", "usage"])
     if (command in reads or command == colab._assignment_command()) and result.returncode == 0:
         # CLI 0.8 can emit these keyring diagnostics before a successful provider response.
@@ -214,6 +217,7 @@ def dispatch(
         live
         or manifest["source_sha256"] != pilot.source_binding()
         or manifest["source_head"] != pilot.source_head()
+        or manifest["run_binding"] != pilot._sha(str(root.resolve()).encode())
     ):
         raise ValueError("dispatch requires the frozen clean reviewed source")
     lock = os.open(root / ".lock", os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600)
@@ -252,7 +256,9 @@ def _dispatch(
     cli.watchdog_module = "projects.reason.conversation.recovery_colab"  # type: ignore[attr-defined]
     cli.watchdog_seconds = pilot.MINUTES[stage] * 60  # type: ignore[attr-defined]
     name = f"res960-{stage}-{approved_plan[:8]}"
-    receipt = root / f"{stage}-watchdog.json"
+    watch_dir = root / f"{stage}-watchdog"
+    watch_dir.mkdir(mode=0o700)
+    receipt = watch_dir / "receipt.json"
     ledger.append(
         "dispatch",
         stage=stage,
@@ -268,7 +274,13 @@ def _dispatch(
     allocated = success = False
     try:
         allocated = True
-        if not cli.new(name) or cli.hardware(name) != "T4":
+        created = cli.new(name)
+        hardware = cli.hardware(name)
+        if cli.target_endpoint:
+            publish(
+                watch_dir / "control.json", pilot._json({"target_endpoint": cli.target_endpoint})
+            )
+        if not created or hardware != "T4" or not cli.target_endpoint:
             raise RuntimeError("exact T4 allocation did not verify")
         current = _snapshot()
         if (
@@ -326,9 +338,23 @@ def _dispatch(
         try:
             if allocated:
                 try:
-                    cli.stop(name)
+                    if not cli.target_endpoint:
+                        cli.hardware(name)
+                        if cli.target_endpoint:
+                            publish(
+                                watch_dir / "control.json",
+                                pilot._json(
+                                    {
+                                        "target_endpoint": cli.target_endpoint,
+                                    }
+                                ),
+                            )
                 finally:
-                    absent = cli.verify_absent(name)
+                    try:
+                        cli.stop(name)
+                    finally:
+                        if cli.target_endpoint:
+                            absent = cli.verify_absent(name)
         finally:
             ledger.append(
                 "teardown",
@@ -338,7 +364,14 @@ def _dispatch(
             )
             cli.finish_watchdog(watchdog, absent)
     after = _snapshot() if absent else None
-    success = bool(success and absent and after and not after["active_assignment_count"])
+    initial_balance = prior[0]["before"]["balance"] if prior else before["balance"]
+    success = bool(
+        success
+        and absent
+        and after
+        and not after["active_assignment_count"]
+        and initial_balance - after["balance"] <= pilot.CU_CEILING
+    )
     ledger.append(
         "finished",
         stage=stage,

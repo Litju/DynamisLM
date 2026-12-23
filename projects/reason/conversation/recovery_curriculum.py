@@ -70,7 +70,13 @@ def _pilot_case(case: Case) -> Case:
     """Make evidence and requested endpoints explicit in new prompts only."""
     item = case.item
     question, numbers, conclusion = item.prompt, item.numbers, item.conclusion
-    if case.family == "sensor-drift" and case.variant == "counterfactual":
+    if case.family == "estimator-switch" and case.variant == "base":
+        question += " Give the smallest true increase allowed by the bound."
+    elif case.family == "program-timeline":
+        question += " Give the signed difference between the two recorded speeds."
+    elif case.family == "before-after-or-randomized" and case.variant == "base":
+        question += " State the within-group mean change separately from the causal estimate."
+    elif case.family == "sensor-drift" and case.variant == "counterfactual":
         reading = re.search(r"push reads (\d+) N", question)
         if reading is None:
             raise ValueError("sensor drift reading is missing")
@@ -105,6 +111,11 @@ def _pilot_case(case: Case) -> Case:
         question = question.replace(
             "A sprinter scored", "An adult sprinter using the study protocol scored"
         )
+        if case.variant == "base":
+            question += (
+                " Assume the stated shift and deviation bound apply to these measurements "
+                "within the study conditions."
+            )
         question += " If the bridge is inapplicable, give the arithmetic difference only."
     elif case.family == "null-result":
         question = question.replace(
@@ -178,7 +189,13 @@ def rubric(case: Case) -> Rubric:
     ):
         required_axes.append("valid_refusal")
     return Rubric(
-        case.id, item.prompt, choices, item.conclusion, item.disqualifier, tuple(required_axes)
+        case.id,
+        item.prompt,
+        choices,
+        item.conclusion,
+        item.disqualifier,
+        tuple(required_axes),
+        "forward" if case.family == "step-with-drag" else "upward" if case.domain == 1 else "",
     )
 
 

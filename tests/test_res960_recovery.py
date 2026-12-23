@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from projects.action.operations.a02_dev_execution import ColabCommandError
 from projects.reason.conversation import recovery_colab as colab
 from projects.reason.conversation import recovery_curriculum as curriculum
 from projects.reason.conversation import recovery_pilot as pilot
@@ -292,3 +293,157 @@ def test_no_admission_or_cuda_before_registered_authority(tmp_path: Path) -> Non
     with pytest.raises(ValueError, match="idle"):
         colab._verify_preflight({"active_assignment_count": 1}, [], "budget")
     assert pilot._bounds([(None, True), (False, None), (True, False)]) == (-1, 1)
+
+
+def test_equivalent_native_work_is_not_mistaken_for_invalid_arithmetic() -> None:
+    compatible = (
+        "100 cm = 1 m",
+        "300 N = 0.3 kN",
+        "- 4.905 \N{MULTIPLICATION SIGN} 0.3 = 1.4715",
+        "- -4.905 \N{MULTIPLICATION SIGN} 0.3 = -1.4715",
+    )
+    for text in compatible:
+        result = evaluation.score(_rubric(), {"text": text, "complete": True})
+        assert result["joint"] is None
+        assert result["equations"] == 1
+    for text in (
+        "300 N = 0.6 kN",
+        "100 cm = 100 kg",
+        "- -4.905 \N{MULTIPLICATION SIGN} 0.3 = 1.4715",
+    ):
+        assert evaluation.score(_rubric(), {"text": text, "complete": True})["joint"] is False
+
+
+def test_directional_syntax_needs_a_registered_coordinate() -> None:
+    velocity = Number("end velocity", -0.07, "m/s", 0.001)
+    assert evaluation.check_number("0.07 m/s downward", velocity) is None
+    assert (
+        evaluation.check_number("0.07 m/s downward", velocity, positive_direction="upward") is True
+    )
+    assert evaluation.check_number(r"-0.07 \mathrm{m\,s^{-1}}", velocity) is True
+    assert (
+        evaluation.check_number("+0.07 m/s downward", velocity, positive_direction="upward")
+        is False
+    )
+
+
+def test_partial_review_receipt_does_not_seal_decision(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    import sys
+
+    root = tmp_path / "private"
+    pilot.freeze(root)
+    verdict = tmp_path / "review.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "recovery",
+            str(root),
+            "review",
+            "budget",
+            str(verdict),
+        ],
+    )
+    first = b'{"partial":true}'
+    verdict.write_bytes(first)
+    slots: list[dict[str, Any]] = [
+        {"job": job.name, "case": case, "joint": None, "severe": None}
+        for job in pilot.jobs("budget", 2048)
+        for case in pilot.cases()["budget"]
+    ]
+    monkeypatch.setattr(pilot, "read_review", lambda *_: slots)
+    with pytest.raises(ValueError, match="scientific review"):
+        pilot.main()
+    assert (root / f"budget-review-{pilot._sha(first)}.json").read_bytes() == first
+    assert not (root / "budget-verdicts.json").exists()
+    submitted = b'{"partial":false}'
+    for row in slots:
+        row.update(joint=True, severe=False, completion="complete", output=None)
+    verdict.write_bytes(submitted)
+    pilot.main()
+    assert (root / "budget-verdicts.json").read_bytes() == submitted
+
+
+def test_uncertain_allocation_binds_endpoint_before_stopping(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "private"
+    pilot.freeze(root)
+    events: list[str] = []
+
+    class _CLI:
+        target_endpoint: str | None = None
+
+        def start_watchdog(self, name: str, receipt: Path) -> str:
+            self.receipt = receipt
+            return name
+
+        def new(self, name: str) -> bool:
+            events.append("ambiguous allocation")
+            raise ColabCommandError(
+                ["colab", "new"], timed_out=True, timeout=30, stdout="", stderr=""
+            )
+
+        def hardware(self, name: str) -> str:
+            self.target_endpoint = "fake-endpoint"
+            events.append("bind endpoint")
+            return "T4"
+
+        def stop(self, name: str) -> bool:
+            assert json.loads((self.receipt.parent / "control.json").read_bytes()) == {
+                "target_endpoint": "fake-endpoint",
+            }
+            events.append("stop")
+            return True
+
+        def verify_absent(self, name: str) -> bool:
+            assert self.target_endpoint == "fake-endpoint"
+            events.append("verify absence")
+            return True
+
+        def finish_watchdog(self, watchdog: str, verified: bool) -> None:
+            assert verified
+            events.append("disarm")
+
+    monkeypatch.setattr(colab, "ColabCLI", _CLI)
+    monkeypatch.setattr(
+        colab,
+        "_snapshot",
+        lambda: {
+            "balance": 10,
+            "usage_rate_cu_per_hour": 0,
+            "active_assignment_count": 0,
+        },
+    )
+    with pytest.raises(ColabCommandError):
+        colab._dispatch(root, "budget", "test-plan", "fixture only", None)
+    assert events == ["ambiguous allocation", "bind endpoint", "stop", "verify absence", "disarm"]
+    assert Ledger(root / "ledger.jsonl").of("teardown")[0]["absent"]
+
+
+def test_training_gain_must_also_beat_the_untouched_foundation() -> None:
+    registered = pilot.cases()["comparison"][:10]
+    rows: list[dict[str, Any]] = [
+        {
+            "case": c,
+            "job": arm,
+            "output": None,
+            "axes": {},
+            "complete": True,
+            "numeric": None,
+            "severe": False,
+            "joint": arm != "B",
+            "completion": "complete",
+            "correctness": "pass" if arm != "B" else "fail",
+        }
+        for c in registered
+        for arm in ("A", "B", "C")
+    ]
+    report = pilot.comparison(rows)
+    assert report["case_delta_bounds"] == (10, 10)
+    assert report["case_delta_over_native_bounds"] == (0, 0)
+    assert report["decision"] == "NO_CANDIDATE"

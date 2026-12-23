@@ -9,6 +9,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import pairwise
 from typing import Any
 
 from dynamislm.measurement.cmj.registry import (
@@ -115,12 +116,21 @@ class Rubric:
     conclusion: str
     disqualifier: str
     required_axes: tuple[str, ...] = ()
+    positive_direction: str = ""
 
 
-def check_number(quote: str, wanted: Number, bound: int | None = None) -> bool | None:
-    """Check an isolated visible quantity. None denotes unresolved notation or units."""
+def _normalized(quote: str) -> str:
+    quote = re.sub(
+        r"\\(?:text|mathrm)\{m(?:\\,|\s+)s\^\{-(1|2)\}\}",
+        lambda match: "m/s" + ("²" if match[1] == "2" else ""),
+        quote,
+    )
     text = plain(quote).translate(str.maketrans("−–⋅", "--·")).strip()
     text = re.sub(rf"\(\(({_NUM})\)/\(({_NUM})\)\)", r"\1/\2", text)
+    return re.sub(r"^([+-])\s+(?=[\d.])", r"\1", text)
+
+
+def _quantity(text: str, bound: int | None) -> tuple[Fraction, str, str] | None:
     if len(text) > 120:
         return None
     if bound is not None:
@@ -135,30 +145,96 @@ def check_number(quote: str, wanted: Number, bound: int | None = None) -> bool |
         raw, unit = match["value"], match["unit"]
     unit = unit.strip().removesuffix(".")
     unit = _UNIT_ALIASES.get(unit, unit)
-    expected = _UNITS.get(wanted.unit)
-    actual = _UNITS.get(unit)
-    if expected is None or actual is None or (not unit and wanted.unit):
+    if unit not in _UNITS:
         return None
-    source, target_kind = _REGISTERED.get(actual[0]), _REGISTERED.get(expected[0])
-    if source is not None and target_kind is not None:
-        if _unit_dimension(source) != _unit_dimension(target_kind):
-            return False
-    elif actual[0] != expected[0]:
-        return False
     values = raw.replace(",", "").split("/")
     try:
-        candidate = evaluate(
+        number = evaluate(
             {(): Fraction(values[0]) / (Fraction(values[1]) if len(values) == 2 else 1)}, {}
         )
     except (ValueError, ZeroDivisionError):
         return None
-    target = Fraction(str(wanted.value))
-    converted = candidate * actual[1] / expected[1]
-    if target and converted and (converted < 0) != (target < 0):
+    return number, unit, raw
+
+
+def _compatible(actual: str, expected: str) -> bool:
+    source_kind, target_kind = _UNITS[actual][0], _UNITS[expected][0]
+    source, target = _REGISTERED.get(source_kind), _REGISTERED.get(target_kind)
+    if source is not None and target is not None:
+        return _unit_dimension(source) == _unit_dimension(target)
+    return source_kind == target_kind
+
+
+def check_number(
+    quote: str, wanted: Number, bound: int | None = None, positive_direction: str = ""
+) -> bool | None:
+    """Check an isolated visible quantity. None denotes unresolved notation or units."""
+    text = _normalized(quote)
+    direction = re.search(r"\s+(upward|downward|forward|backward)\.?$", text, re.IGNORECASE)
+    if direction is not None:
+        text = text[: direction.start()]
+    parsed = _quantity(text, bound)
+    if parsed is None or wanted.unit not in _UNITS:
+        return None
+    candidate, unit, shown = parsed
+    if direction is not None:
+        axes = {"upward": "downward", "forward": "backward"}
+        if positive_direction not in axes or direction[1].lower() not in (
+            positive_direction,
+            axes[positive_direction],
+        ):
+            return None
+        sign = 1 if direction[1].lower() == positive_direction else -1
+        if shown.startswith(("+", "-")) and candidate and (candidate > 0) != (sign > 0):
+            return False
+        candidate = abs(candidate) * sign
+    if not unit and wanted.unit:
+        return None
+    if not _compatible(unit, wanted.unit):
         return False
-    if target and not converted:
+    target = Fraction(str(wanted.value))
+    converted = candidate * _UNITS[unit][1] / _UNITS[wanted.unit][1]
+    if target and (not converted or (converted < 0) != (target < 0)):
         return False
     return abs(converted - target) <= Fraction(str(wanted.tolerance))
+
+
+_PRINTED_UNIT = re.compile(
+    r"(?<![A-Za-z])("
+    + "|".join(
+        re.escape(unit)
+        for unit in sorted(
+            (set(_UNITS) | set(_UNIT_ALIASES)) - {""}, key=lambda unit: (-len(unit), unit)
+        )
+    )
+    + r")(?![A-Za-z])"
+)
+
+
+def _arithmetic(text: str) -> tuple[int, int]:
+    """Recompute comparable printed equations. Leave unsupported mixed-unit algebra to review."""
+    checked = unresolved = 0
+    visible = re.sub(r"(?m)^[ \t]{0,3}[-+*][ \t]+", "", text)
+    for line in plain(visible).splitlines():
+        units = {_UNIT_ALIASES.get(unit, unit) for unit in _PRINTED_UNIT.findall(line)}
+        if len(units) <= 1:
+            checked += check_equations(line)
+            continue
+        parts = [_quantity(_normalized(part), None) for part in re.split(r"[=≈]", line)]
+        for left, right in pairwise(parts):
+            if left is None or right is None or not left[1] or not right[1]:
+                unresolved += 1
+                continue
+            value, unit, _ = left
+            expected, target_unit, display = right
+            precision = re.search(r"\.(\d+)$", display)
+            digits = len(precision[1]) if precision else 0
+            tolerance = max(Fraction(51, 100 * 10**digits), Fraction(6, 1000) * abs(expected))
+            converted = value * _UNITS[unit][1] / _UNITS[target_unit][1]
+            if not _compatible(unit, target_unit) or abs(converted - expected) > tolerance:
+                raise FalseEquationError("unit-bearing printed equality is false")
+            checked += 1
+    return checked, unresolved
 
 
 def _quote(text: str, start: Any, value: Any) -> str:
@@ -203,6 +279,7 @@ def score(
         "numeric": None,
         "severe": None,
         "equations": 0,
+        "equations_requiring_review": 0,
         "axes": {},
     }
     if output is None:
@@ -213,7 +290,7 @@ def score(
     status["completion"] = "complete" if complete else "incomplete"
     false_equation = False
     try:
-        status["equations"] = check_equations(plain(text))
+        status["equations"], status["equations_requiring_review"] = _arithmetic(text)
     except FalseEquationError:
         false_equation = True
     except ArithmeticError:
@@ -264,7 +341,12 @@ def score(
             if len(set(locations)) != len(locations):
                 raise ValueError("endpoint evidence is reused for a different role")
             results = [
-                check_number(_numeric_quote(text, ev), expected[label], ev.get("bound"))
+                check_number(
+                    _numeric_quote(text, ev),
+                    expected[label],
+                    ev.get("bound"),
+                    rubric.positive_direction,
+                )
                 for label, ev in readings.items()
             ]
             if False in results:

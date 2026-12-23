@@ -103,6 +103,7 @@ def freeze(root: Path) -> dict[str, Any]:
         "schema": data.VERSION,
         "source_sha256": source_binding(),
         "source_head": source_head(),
+        "run_binding": _sha(str(root.resolve()).encode()),
         "evaluator": evaluator.VERSION,
         "model": MODEL,
         "revision": REVISION,
@@ -130,6 +131,7 @@ def freeze(root: Path) -> dict[str, Any]:
         "retention_families": sorted(RETENTION),
         "decision": {
             "net_cases": 4,
+            "net_cases_over_native": 1,
             "net_pairs": 2,
             "improving_families": 3,
             "extra_severe": 0,
@@ -320,7 +322,6 @@ def _training_rows(results: list[dict[str, Any]]) -> tuple[list[dict[str, Any]],
 def select_training(root: Path, results: list[dict[str, Any]], tokenizer: Path) -> dict[str, Any]:
     rows, report = _training_rows(results)
     if not rows:
-        publish(root / "teacher-report.json", _json(report))
         return report
     report["tokens"] = native.audit_targets(native.tokenizer_audit(tokenizer), rows)
     raw = b"".join(_json(row) for row in rows)
@@ -373,7 +374,8 @@ def selection_gate(root: Path, rows: list[dict[str, Any]]) -> dict[str, Any]:
         for left, right in paired
     )
     outcome = {"ready": all_known and safe}
-    publish(root / "selection.json", _json(outcome))
+    if outcome["ready"]:
+        publish(root / "selection.json", _json(outcome))
     return outcome
 
 
@@ -434,6 +436,7 @@ def comparison(rows: list[dict[str, Any]]) -> dict[str, Any]:
         )
     verified = _paired(rows, "B", "C")
     wins = _bounds([(a["joint"], b["joint"]) for a, b in verified])
+    native_delta = _bounds([(a["joint"], c["joint"]) for a, c in _paired(rows, "A", "C")])
     pair_delta = _bounds([(p, pairs[("C", k)]) for (arm, k), p in pairs.items() if arm == "B"])
     by_family: dict[str, list[tuple[bool | None, bool | None]]] = defaultdict(list)
     for a, b in verified:
@@ -446,6 +449,7 @@ def comparison(rows: list[dict[str, Any]]) -> dict[str, Any]:
     )
     thresholds = (
         wins[0] >= 4,
+        native_delta[0] > 0,
         pair_delta[0] >= 2,
         sum(v[0] > 0 for v in family.values()) >= 3,
         severe_known and not new_severe,
@@ -453,6 +457,7 @@ def comparison(rows: list[dict[str, Any]]) -> dict[str, Any]:
     )
     impossible = (
         wins[1] < 4
+        or native_delta[1] <= 0
         or pair_delta[1] < 2
         or sum(v[1] > 0 for v in family.values()) < 3
         or new_severe > 0
@@ -461,6 +466,7 @@ def comparison(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "decision": "GO" if all(thresholds) else "NO_CANDIDATE" if impossible else "INCONCLUSIVE",
         "case_delta_bounds": wins,
+        "case_delta_over_native_bounds": native_delta,
         "pair_delta_bounds": pair_delta,
         "family_delta_bounds": family,
         "retention_delta_bounds": retention,
@@ -484,7 +490,7 @@ def comparison(rows: list[dict[str, Any]]) -> dict[str, Any]:
                     (r for r in table if r.arm in (a, b)), control_arm=a, treatment_arm=b
                 )
             )
-            for a, b in (("A", "B"), ("B", "C"))
+            for a, b in (("A", "B"), ("B", "C"), ("A", "C"))
         },
         "slots": [
             {k: v for k, v in row.items() if k not in {"case", "output"}} | {"id": row["case"].id}
@@ -523,8 +529,9 @@ def main() -> None:
         return
     raw = read_bytes(args.verdicts)
     results = read_review(root, args.stage, raw)
-    # Preserve adjudication bytes before deriving any decision.
-    publish(root / f"{args.stage}-verdicts.json", raw)
+    # Preserve every validated review submission, including incomplete submissions.
+    receipt = _sha(raw)
+    publish(root / f"{args.stage}-review-{receipt}.json", raw)
     if args.stage == "budget":
         outcome = choose_budget(root, results)
     elif args.stage == "teacher":
@@ -535,7 +542,13 @@ def main() -> None:
         outcome = selection_gate(root, results)
     else:
         outcome = comparison(results)
-        publish(root / "comparison-report.json", _json(outcome))
+        publish(root / f"comparison-report-{receipt}.json", _json(outcome))
+    if (
+        args.stage == "budget"
+        or outcome.get("ready") is True
+        or outcome.get("status") == "READY_FOR_RIGHTS_ADMISSION"
+    ):
+        publish(root / f"{args.stage}-verdicts.json", raw)
     print(json.dumps(outcome, indent=2))
 
 

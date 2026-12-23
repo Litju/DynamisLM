@@ -37,7 +37,7 @@ def replay(root: Path, tokenizer: Path) -> dict[str, Any]:
     corrective = root / "corrective"
     round2 = read_rows(corrective / "round2-outputs.jsonl")
     by_id = {case["id"]: case for case in references}
-    by_key = {}
+    by_key: dict[str, Any] = {}
     for index in range(8):
         packet = json.loads(read_bytes(corrective / "review" / f"packet-{index}.json"))
         path = corrective / "review" / f"verdict-{index}.json"
