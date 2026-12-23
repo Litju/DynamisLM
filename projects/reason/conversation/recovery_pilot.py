@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 from collections import defaultdict
 from dataclasses import asdict, dataclass
@@ -107,6 +108,20 @@ def changed_since(head: str) -> set[str]:
         ["git", "diff", "--name-only", "--no-renames", head, "HEAD"], cwd=ROOT, text=True
     )
     return set(raw.splitlines())
+
+
+def _admission_source(revision: str) -> str:
+    """The admission code with only its registry commitment removed."""
+    path = "src/dynamislm/training_data/admission.py"
+    text = subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=ROOT, text=True)
+    return re.sub(r'(?m)^(_PRODUCTION_TRUST_SHA256 = )"sha256:[0-9a-f]{64}"$', r"\1", text)
+
+
+def only_admission_changed(head: str) -> bool:
+    changed = changed_since(head)
+    return not changed or (
+        changed <= ADMISSION_PATHS and _admission_source(head) == _admission_source("HEAD")
+    )
 
 
 def carried_use(prior: Path | None) -> dict[str, Any]:

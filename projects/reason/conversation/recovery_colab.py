@@ -205,7 +205,13 @@ def _watchdog(name: str, receipt: Path, seconds: int) -> None:
     colab._run = _colab_read  # type: ignore[assignment]
     receipt.write_bytes(pilot._json({"session": name, "phase": "READY"}))
     colab._watchdog(name, receipt)
-    if json.loads(receipt.read_bytes()).get("phase") == "VERIFY_RETURNED":
+    state = json.loads(receipt.read_bytes())
+    if state.get("phase") == "VERIFY_RETURNED":
+        if state.get("target_absent") is not True and state.get("target_endpoint"):
+            try:
+                _colab_read(_unassign_command(state["target_endpoint"]), timeout=60)
+            except (RuntimeError, ColabCommandError):
+                pass  # The rounds below keep verifying and recording.
         watchdog_extra_rounds(name, receipt)
     if json.loads(receipt.read_bytes()).get("phase") == "READY":
         receipt.write_bytes(pilot._json({"session": name, "phase": "DISARMED"}))
@@ -397,7 +403,8 @@ def _reconcile(root: Path, ledger: Ledger, snapshot: dict[str, Any]) -> None:
 def _wait_for_gate(root: Path, stage: str, following: str, deadline: float) -> bool:
     """Keep the GPU only while the decision that opens the next stage is being reviewed."""
     limit = min(time.monotonic() + HOLD_SECONDS, deadline - 10 * 60)
-    print(f"HOLD {stage} -> {following}: waiting for {stage}-verdicts.json", flush=True)
+    print(f"HOLD {stage} -> {following}: waiting for {root / f'{stage}-verdicts.json'}", flush=True)
+    print(f"To release the GPU now: touch {root / f'{stage}-release'}", flush=True)
     while time.monotonic() < limit:
         if (root / f"{stage}-release").exists():
             return False
@@ -416,7 +423,7 @@ def _authorized(root: Path, approved_plan: str, authorization: str) -> dict[str,
     if (
         live
         or manifest["source_sha256"] != pilot.source_binding()
-        or not pilot.changed_since(manifest["source_head"]) <= pilot.ADMISSION_PATHS
+        or not pilot.only_admission_changed(manifest["source_head"])
         or manifest["run_binding"] != pilot._sha(str(root.resolve()).encode())
     ):
         raise ValueError("dispatch requires the frozen clean reviewed source")
@@ -502,12 +509,14 @@ def _allocate(
             if watchdog is not None:
                 cli.finish_watchdog(watchdog, absent)
             after = _settled_snapshot() if absent else None
+            elapsed = time.monotonic() - started
             ledger.append(
                 "released",
                 session=name,
                 verified=absent,
                 after=after,
-                elapsed_seconds=round(time.monotonic() - started, 3),
+                # An unverified end is charged at least the whole reservation.
+                elapsed_seconds=round(elapsed if absent else max(elapsed, seconds), 3),
             )
     if not succeeded or after is None or after["active_assignment_count"]:
         raise RuntimeError("allocation ended before its registered stages; inspect the ledger")
@@ -524,6 +533,19 @@ def _settled_snapshot() -> dict[str, Any] | None:
     return None
 
 
+def _snapshot_after_new() -> dict[str, Any]:
+    """The usage page can lag a new assignment. A failed read must not cost an allocation."""
+    current: dict[str, Any] | None = None
+    for _ in range(3):
+        current = _settled_snapshot()
+        if current and current["active_assignment_count"] and current["usage_rate_cu_per_hour"]:
+            return current
+        time.sleep(5)
+    if current is None:
+        raise RuntimeError("inventory after allocation could not be read")
+    return current
+
+
 def _bind(cli: ColabCLI, watch_dir: Path) -> None:
     if cli.target_endpoint:
         publish(watch_dir / "control.json", pilot._json({"target_endpoint": cli.target_endpoint}))
@@ -535,7 +557,7 @@ def _verify_allocation(cli: ColabCLI, name: str, watch_dir: Path, ledger: Ledger
     _bind(cli, watch_dir)
     if not created or hardware != "T4" or not cli.target_endpoint:
         raise RuntimeError("exact T4 allocation did not verify")
-    current = _snapshot()
+    current = _snapshot_after_new()
     if (
         current["active_assignment_count"] != 1
         or not 0 < current["usage_rate_cu_per_hour"] <= MAX_RATE
@@ -545,7 +567,21 @@ def _verify_allocation(cli: ColabCLI, name: str, watch_dir: Path, ledger: Ledger
     ledger.append("assigned", session=name, receipt=current)
 
 
+def _unassign_command(endpoint: str) -> list[str]:
+    source = "import sys; from colab_cli.common import State; State().client.unassign(sys.argv[1])"
+    return [colab._colab_python(), "-c", source, endpoint]
+
+
+def _absent(cli: ColabCLI, name: str) -> bool:
+    try:
+        return cli.verify_absent(name)
+    except (RuntimeError, ValueError, ColabCommandError) as error:
+        print(f"absence not verified: {type(error).__name__}", flush=True)
+        return False
+
+
 def _teardown(cli: ColabCLI, name: str, watch_dir: Path, ledger: Ledger) -> bool:
+    """Stop by name, then by endpoint: the CLI can forget a name while its VM keeps running."""
     absent = False
     try:
         if not cli.target_endpoint:
@@ -553,23 +589,35 @@ def _teardown(cli: ColabCLI, name: str, watch_dir: Path, ledger: Ledger) -> bool
             _bind(cli, watch_dir)
     finally:
         try:
-            cli.stop(name)
-        finally:
             try:
-                if cli.target_endpoint:
-                    absent = cli.verify_absent(name)
-                else:
-                    # No endpoint was ever visible. The account was idle before this request, so
-                    # any assignment now could be an unnamed VM of ours. Require none at all.
-                    settled = _settled_snapshot()
-                    absent = settled is not None and not settled["active_assignment_count"]
-            finally:
-                ledger.append(
-                    "teardown",
-                    session=name,
-                    absent=absent,
-                    receipt=getattr(cli, "teardown_receipt", {}),
-                )
+                cli.stop(name)
+            except ColabCommandError:
+                print("stop by name failed", flush=True)
+            if cli.target_endpoint:
+                absent = _absent(cli, name)
+                for _ in range(3):
+                    if absent:
+                        break
+                    try:
+                        cli._run(_unassign_command(cli.target_endpoint), timeout=60)
+                    except ColabCommandError:
+                        print("stop by endpoint failed", flush=True)
+                    absent = _absent(cli, name)
+            else:
+                # No endpoint was ever visible. The account was idle before this request, so any
+                # assignment now could be an unnamed VM of ours. It could also be a notebook the
+                # owner just opened, so report it instead of stopping it.
+                settled = _settled_snapshot()
+                absent = settled is not None and not settled["active_assignment_count"]
+                if not absent:
+                    print("ALERT: an unbound Colab assignment may be running", flush=True)
+        finally:
+            ledger.append(
+                "teardown",
+                session=name,
+                absent=absent,
+                receipt=getattr(cli, "teardown_receipt", {}),
+            )
     return absent
 
 

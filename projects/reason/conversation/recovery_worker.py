@@ -18,6 +18,8 @@ BUDGETS = (2048, 4096)
 SEEDS = (960, 961)
 # T4 decoding costs about the same per step at any batch that fits, so 2 could not finish in time.
 BATCH = 16
+# A continuation reads up to 4,000 tokens per row at once, which 16 rows cannot fit.
+FINAL_BATCH = 8
 TRAIN_SEED = 960
 PROMPT_LIMIT = 512
 CLOSING_REQUEST = (
@@ -170,8 +172,9 @@ def generate(
             capped = [index for index, (_, stop, _) in enumerate(decoded) if stop == "limit"]
             finals: dict[int, tuple[str, str, int]] = {}
             final_elapsed = 0.0
-            if capped:
-                delivered, final_elapsed = _decode(
+            for group in range(0, len(capped), FINAL_BATCH):
+                members = capped[group : group + FINAL_BATCH]
+                delivered, seconds = _decode(
                     tokenizer,
                     model,
                     [
@@ -180,12 +183,13 @@ def generate(
                             {"role": "assistant", "content": decoded[index][0]},
                             {"role": "user", "content": CLOSING_REQUEST},
                         ]
-                        for index in capped
+                        for index in members
                     ],
                     RESERVE,
-                    seed + start + 1000,
+                    seed + start + group + 1000,
                 )
-                finals = dict(zip(capped, delivered, strict=True))
+                finals.update(zip(members, delivered, strict=True))
+                final_elapsed += seconds
             lines = []
             for index, (row, (work, work_stop, work_tokens)) in enumerate(
                 zip(batch, decoded, strict=True)

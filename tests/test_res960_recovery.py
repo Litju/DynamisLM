@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from projects.action.operations import a02_execution
 from projects.action.operations.a02_dev_execution import ColabCommandError
 from projects.reason.conversation import recovery_colab as colab
 from projects.reason.conversation import recovery_curriculum as curriculum
@@ -264,13 +265,21 @@ def test_reserved_final_delivery_is_bounded_and_resumable(
 
     monkeypatch.setattr(native, "_decode", decode)
     monkeypatch.setattr(native, "BATCH", 4)
+    monkeypatch.setattr(native, "FINAL_BATCH", 1)
     rows = [{"id": str(i), "messages": [{"role": "user", "content": "Solve."}]} for i in range(6)]
     order = [row["id"] for row in rows]
     options: dict[str, Any] = {"label": "B", "budget": 2048, "seed": 960, "order": order}
     path = tmp_path / "delivered.jsonl"
     native.generate(_Tokenizer(), object(), rows, path, **options)
     result = [json.loads(line) for line in path.read_bytes().splitlines()]
-    assert seen == [(4, 1664, 960), (2, 384, 1960), (2, 1664, 964), (1, 384, 1964)]
+    assert seen == [
+        (4, 1664, 960),
+        (1, 384, 1960),
+        (1, 384, 1961),
+        (2, 1664, 964),
+        (1, 384, 1964),
+    ]
+    assert result[0]["final_batch_seconds"] == 0.2
     assert [row["id"] for row in result] == order
     a, b = result[:2]
     assert a["complete"] and a["text"].endswith("End result.")
@@ -695,6 +704,62 @@ def test_unseen_allocation_keeps_the_watchdog_until_the_account_is_empty(
     assert events == ["watchdog", "new", "stop", "watchdog keeps running"]
     ledger = Ledger(root / "ledger.jsonl")
     assert not ledger.of("teardown")[0]["absent"] and not ledger.of("released")[0]["verified"]
+    assert ledger.of("released")[0]["elapsed_seconds"] == 20 * 60
+
+
+def test_forgotten_session_is_stopped_by_its_endpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CLI 0.8 can drop a name, after which stop exits 0 and the VM keeps billing."""
+    running = {"endpoint"}
+
+    class _Forgotten:
+        target_endpoint = "endpoint"
+
+        def stop(self, name: str) -> bool:
+            return True
+
+        def verify_absent(self, name: str) -> bool:
+            return not running
+
+        def _run(self, command: list[str], *, timeout: int) -> None:
+            running.discard(command[-1])
+
+    monkeypatch.setattr(a02_execution, "_colab_python", lambda: "python")
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    machine: Any = _Forgotten()
+    assert colab._teardown(machine, "name", tmp_path, ledger)
+    assert not running and ledger.of("teardown")[0]["absent"]
+
+    receipt = tmp_path / "receipt.json"
+    calls: list[list[str]] = []
+
+    def fired(name: str, path: Path) -> None:
+        state = {"phase": "VERIFY_RETURNED", "target_endpoint": "endpoint", "target_absent": False}
+        path.write_text(json.dumps(state))
+
+    monkeypatch.setattr(a02_execution, "_watchdog", fired)
+    monkeypatch.setattr(colab, "_colab_read", lambda command, **_: calls.append(command))
+    monkeypatch.setattr(colab, "watchdog_extra_rounds", lambda *_: calls.append(["rounds"]))
+    monkeypatch.setattr(a02_execution, "_run", a02_execution._run)
+    monkeypatch.setattr(a02_execution, "MAX_SESSION_SECONDS", 900)
+    colab._watchdog("name", receipt, 1200)
+    assert calls[0][-1] == "endpoint" and calls[1] == ["rounds"]
+
+
+def test_lagging_inventory_does_not_burn_an_allocation(monkeypatch: pytest.MonkeyPatch) -> None:
+    ready = {**IDLE, "active_assignment_count": 1, "usage_rate_cu_per_hour": 1.32}
+    reads: list[Any] = [RuntimeError("counts disagree"), IDLE, ready]
+
+    def snapshot() -> dict[str, Any]:
+        value = reads.pop(0)
+        if isinstance(value, Exception):
+            raise value
+        return dict(value)
+
+    monkeypatch.setattr(colab, "_snapshot", snapshot)
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    assert colab._snapshot_after_new() == ready
 
 
 def test_checkpoint_parts_must_reassemble_exactly(tmp_path: Path) -> None:
@@ -738,8 +803,22 @@ def test_only_the_reviewed_grant_may_follow_the_frozen_source(
     plan = pilot._sha((root / "plan.json").read_bytes())
     monkeypatch.setattr(subprocess, "check_output", lambda *_, **__: "")
     monkeypatch.setattr(pilot, "source_head", lambda: "later commit")
+    code = '_PRODUCTION_TRUST_SHA256 = "sha256:{}"\ndef authorize(): {}\n'
+    shown = {"HEAD": code.format("b" * 64, "check()"), "frozen": code.format("a" * 64, "check()")}
+
+    def output(command: list[str], **_: Any) -> str:
+        if command[1] == "show":
+            revision = command[2].split(":")[0]
+            return shown.get(revision, shown["frozen"])
+        return ""
+
+    monkeypatch.setattr(subprocess, "check_output", output)
     monkeypatch.setattr(pilot, "changed_since", lambda _: set(pilot.ADMISSION_PATHS))
     assert colab._authorized(root, plan, "owner")["batch"] == 16
+    # The same file may not also weaken the check itself.
+    shown["HEAD"] = code.format("b" * 64, "pass")
+    with pytest.raises(ValueError, match="frozen clean"):
+        colab._authorized(root, plan, "owner")
     monkeypatch.setattr(pilot, "changed_since", lambda _: {"projects/reason/algebra.py"})
     with pytest.raises(ValueError, match="frozen clean"):
         colab._authorized(root, plan, "owner")
