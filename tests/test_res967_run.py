@@ -439,6 +439,8 @@ def test_interrupted_dispatch_still_releases_and_retains(
 
     monkeypatch.setattr(run, "RUN", root)
     monkeypatch.setattr(run, "ColabCLI", Client)
+    clock = iter([1000.0])
+    monkeypatch.setattr(time, "time", lambda: next(clock, 4000.0))
     monkeypatch.setattr(run, "_clean", lambda: "f")
     monkeypatch.setattr(run, "_stage_payload", lambda *_: b"screen")
     for name, value in dict(
@@ -455,6 +457,7 @@ def test_interrupted_dispatch_still_releases_and_retains(
             signal.signal(number, handler)
     ledger = Ledger(root / "selection/ledger.jsonl")
     assert events == ["teardown", "watchdog True"]
+    assert ledger.of("released")[0]["elapsed_seconds"] == 3000
     assert ledger.of("released", verified=True) and ledger.of("artifact", name="worker.log")
 
 
@@ -543,3 +546,13 @@ def test_an_ignored_hangup_stays_ignored(root: Path, monkeypatch: pytest.MonkeyP
     finally:
         for number, handler in zip((signal.SIGTERM, signal.SIGHUP), previous, strict=True):
             signal.signal(number, handler)
+
+
+def test_grading_waits_for_complete_retention(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(run, "RUN", root)
+    expected = _expected(root)
+    (root / "selection/live/worker.log").write_text("late")
+    with pytest.raises(ValueError, match="not all retained"):
+        run.evaluate(root, "selection", expected, None)
+    run.reconcile("selection", expected)
+    assert run.evaluate(root, "selection", expected, None)["arms"]["C"]["complete"] == 8

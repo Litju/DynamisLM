@@ -232,7 +232,7 @@ def _stage_payload(root: Path, stage: str, plan: Row, expected: str, a: Path, g:
     return payload(stage, None, read_bytes(root / "selection/checkpoint.tar"))
 
 
-def _retain(root: Path, live: Path, ledger: Ledger) -> None:
+def _files(live: Path) -> dict[str, bytes]:
     files = {p.name: read_bytes(p) for p in sorted(live.glob("[!.]*")) if ".part" not in p.name}
     if "checkpoint.json" in files:
         document = json.loads(files["checkpoint.json"])
@@ -242,7 +242,11 @@ def _retain(root: Path, live: Path, ledger: Ledger) -> None:
             if pilot._sha(raw) != document["sha256"]:
                 raise ValueError("checkpoint parts differ from the remote artifact")
             files["checkpoint.tar"] = raw
-    for name, raw in files.items():
+    return files
+
+
+def _retain(root: Path, live: Path, ledger: Ledger) -> None:
+    for name, raw in _files(live).items():
         publish(root / name, raw)
         if ledger.of("artifact", name=name):
             continue
@@ -337,6 +341,7 @@ def _dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
     cli._run = transport._colab_read
     cli.watchdog_module = transport.__name__  # type: ignore[attr-defined]
     cli.watchdog_seconds = seconds  # type: ignore[attr-defined]
+    started = time.time()
     ledger.append(
         "allocation",
         plan=expected,
@@ -344,7 +349,7 @@ def _dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
         session=name,
         before=before,
         seconds=seconds,
-        started=time.time(),
+        started=started,
     )
     start = time.monotonic()
     deadline = start + seconds - LAST_POLL
@@ -370,7 +375,8 @@ def _dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
                 if watchdog is not None:
                     cli.finish_watchdog(watchdog, absent)
             finally:
-                elapsed = time.monotonic() - start
+                # The monotonic clock stops while the host sleeps, but the allocation is billed.
+                elapsed = max(time.monotonic() - start, time.time() - started)
                 after = _settle() if absent else None
                 ledger.append(
                     "released",
@@ -405,6 +411,8 @@ def _session(root: Path, stage: str, expected: str) -> Ledger:
         != [(session, "T4")]
     ):
         raise ValueError("unverified allocation or release")
+    if any(not ledger.of("artifact", name=n) for n in _files(root / stage / "live")):
+        raise ValueError("received files are not all retained; run reconcile")
     allowed = RECEIPTS | {j.name + ".jsonl" for j in jobs(stage)}
     if stage == "selection":
         allowed |= CHECKPOINT
