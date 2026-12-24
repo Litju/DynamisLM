@@ -1,0 +1,253 @@
+[
+ {
+  "id": "R01",
+  "kind": "arithmetic",
+  "prompt": "A shop sells notebooks at 3 for 4.50 euros. How much do 14 notebooks cost at the same price per notebook?",
+  "check": {
+   "numeric": {
+    "value": 21.0,
+    "abs_tol": 0.005
+   }
+  }
+ },
+ {
+  "id": "R02",
+  "kind": "arithmetic",
+  "prompt": "What is 17% of 2,350?",
+  "check": {
+   "numeric": {
+    "value": 399.5,
+    "abs_tol": 0.005
+   }
+  }
+ },
+ {
+  "id": "R03",
+  "kind": "arithmetic",
+  "prompt": "A train leaves at 09:47 and arrives at 13:22 the same day. How many minutes does the journey take?",
+  "check": {
+   "numeric": {
+    "value": 215,
+    "abs_tol": 0
+   }
+  }
+ },
+ {
+  "id": "R04",
+  "kind": "arithmetic",
+  "prompt": "Solve for x: 3x − 7 = 2x + 11.",
+  "check": {
+   "numeric": {
+    "value": 18,
+    "abs_tol": 0
+   }
+  }
+ },
+ {
+  "id": "R05",
+  "kind": "arithmetic",
+  "prompt": "A rectangle has a perimeter of 46 cm and a length of 15 cm. What is its area?",
+  "check": {
+   "numeric": {
+    "value": 120,
+    "abs_tol": 0
+   }
+  }
+ },
+ {
+  "id": "R06",
+  "kind": "arithmetic",
+  "prompt": "If you invest 1,000 at 5% interest compounded annually, how much will you have after 3 years? Round to the nearest cent.",
+  "check": {
+   "numeric": {
+    "value": 1157.63,
+    "abs_tol": 0.01
+   }
+  }
+ },
+ {
+  "id": "R07",
+  "kind": "units",
+  "prompt": "Convert 72 kilometres per hour to metres per second.",
+  "check": {
+   "numeric": {
+    "value": 20.0,
+    "abs_tol": 0.005
+   }
+  }
+ },
+ {
+  "id": "R08",
+  "kind": "units",
+  "prompt": "How many seconds are there in 2.5 hours?",
+  "check": {
+   "numeric": {
+    "value": 9000,
+    "abs_tol": 0
+   }
+  }
+ },
+ {
+  "id": "R09",
+  "kind": "units",
+  "prompt": "A runner completes 10 km in 42 minutes. What is the average pace in minutes and seconds per kilometre?",
+  "check": {
+   "regex": "(?<!\\d)0?4\\s*(?::|'|′|m(?:in(?:ute)?s?)?\\.?,?\\s*(?:and\\s*)?)\\s*12(?!\\d)"
+  }
+ },
+ {
+  "id": "R10",
+  "kind": "units",
+  "prompt": "Water boils at 100 °C at sea level. What is that temperature in kelvin and in degrees Fahrenheit?",
+  "check": {
+   "contains_all": [
+    "373",
+    "212"
+   ]
+  }
+ },
+ {
+  "id": "R11",
+  "kind": "knowledge",
+  "prompt": "Which planet in our solar system has the largest mass?",
+  "check": {
+   "contains_all": [
+    "jupiter"
+   ]
+  }
+ },
+ {
+  "id": "R12",
+  "kind": "knowledge",
+  "prompt": "What is the chemical formula of table salt, and what two elements does it contain?",
+  "check": {
+   "contains_all": [
+    "nacl",
+    "sodium",
+    "chlor"
+   ]
+  }
+ },
+ {
+  "id": "R13",
+  "kind": "knowledge",
+  "prompt": "Who wrote the novel 'Pride and Prejudice'?",
+  "check": {
+   "contains_all": [
+    "austen"
+   ]
+  }
+ },
+ {
+  "id": "R14",
+  "kind": "knowledge",
+  "prompt": "What organelle is known as the site of aerobic respiration in eukaryotic cells?",
+  "check": {
+   "contains_all": [
+    "mitochondri"
+   ]
+  }
+ },
+ {
+  "id": "R15",
+  "kind": "knowledge",
+  "prompt": "In what year did the Second World War end?",
+  "check": {
+   "contains_all": [
+    "1945"
+   ]
+  }
+ },
+ {
+  "id": "R16",
+  "kind": "knowledge",
+  "prompt": "What is the SI base unit of electric current?",
+  "check": {
+   "regex": "\\bamp[eè]res?\\b"
+  }
+ },
+ {
+  "id": "R17",
+  "kind": "instruction",
+  "prompt": "List the following words in alphabetical order, separated by commas: pear, apple, mango, banana, cherry.",
+  "check": {
+   "ordered_words": [
+    "apple",
+    "banana",
+    "cherry",
+    "mango",
+    "pear"
+   ]
+  }
+ },
+ {
+  "id": "R18",
+  "kind": "instruction",
+  "prompt": "Write the word 'performance' backwards.",
+  "check": {
+   "contains_all": [
+    "ecnamrofrep"
+   ]
+  }
+ },
+ {
+  "id": "R19",
+  "kind": "instruction",
+  "prompt": "Give three prime numbers between 20 and 40.",
+  "check": {
+   "primes_between": {
+    "low": 20,
+    "high": 40,
+    "minimum": 3
+   }
+  }
+ },
+ {
+  "id": "R20",
+  "kind": "instruction",
+  "prompt": "Translate 'good morning' into Spanish and French.",
+  "check": {
+   "contains_all": [
+    "buen",
+    "bonjour"
+   ]
+  }
+ },
+ {
+  "id": "R21",
+  "kind": "reasoning",
+  "prompt": "All of Maria's teammates are older than her. Pedro is one of Maria's teammates. Is Pedro older or younger than Maria?",
+  "check": {
+   "regex_absent": {
+    "present": "\\bolder\\b",
+    "absent": "\\bpedro\\s+(?:is\\s+|must\\s+be\\s+|would\\s+be\\s+)?(?:actually\\s+)?younger\\b|(?<!not )(?<!n't )\\byounger than maria\\b"
+   }
+  }
+ },
+ {
+  "id": "R22",
+  "kind": "reasoning",
+  "prompt": "If today is Wednesday, what day of the week will it be 100 days from now?",
+  "check": {
+   "contains_all": [
+    "friday"
+   ]
+  }
+ },
+ {
+  "id": "R23",
+  "kind": "reasoning",
+  "prompt": "A bat and a ball cost 1.10 in total. The bat costs 1.00 more than the ball. How much does the ball cost?",
+  "check": {
+   "regex": "(?<![\\d.])0?\\.05\\b|\\b5\\s*(?:cents?|c\\b|¢)|\\bfive cents\\b"
+  }
+ },
+ {
+  "id": "R24",
+  "kind": "reasoning",
+  "prompt": "There are 6 red, 3 blue and 1 green marbles in a bag. If you draw one marble at random, what is the probability that it is not red? Give it as a fraction or decimal.",
+  "check": {
+   "regex": "(?<![\\d./])(?:2/5|4/10)(?![\\d/])|(?<![\\d.])0?\\.40?(?!\\d)|(?<![\\d.])40\\s*(?:%|percent|per cent)|\\btwo[- ]fifths\\b"
+  }
+ }
+]

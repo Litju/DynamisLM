@@ -172,6 +172,7 @@ projects/action/experiments/a0/a03/runner.md	documentation	-	Operational invocat
 projects/action/docs/operations/ALPHA-ADAPTER-BUNDLE.md	documentation	-	RES-772 offline adapter packaging and verification runbook; no model artifacts stored in Git
 projects/action/docs/RESEARCH-ASK.md	documentation	-	RES-430 installed research inference operations and claim boundaries
 docs/research/PROGRAM.md	documentation	-	Four-track research program, Track A dependency map and A0 historical study record; no historical result changed
+docs/research/RES-1027-SCIENCE-B0-PROTOCOL.md	documentation	-	RES-1027 Science B0 protocol: source audit, curriculum, development benchmark, B1 proposal and data-use decisions; no inference, training or acquisition
 docs/research/RES-947-SUPERVISION-REPRESENTATION-AND-NEXT-EXPERIMENT.md	documentation	-	RES-947 exploratory counterfactual diagnostic, supervision-order findings, opt-in representation measurements, curriculum and next-experiment design; no qualification or selection authority
 projects/action/docs/MANUSCRIPT.md	documentation	-	A6.1 manuscript draft: introduction, related work, environment, A0 methodology and results, A1 design and execution status, prospective sections and limitations; not for external submission
 projects/action/docs/A1-REPORT.md	documentation	-	A1 execution report: campaign execution status, CPU baselines with cluster-aware intervals, per-field baselines, hypothesis status and the recommended intervention; model arms are reported as not executed
@@ -233,3 +234,7 @@ docs/research/RES-948-NATIVE-VERIFICATION.md	documentation	-	RES-948 development
 docs/research/RES-950-REASON-V1-CLOSEOUT.md	documentation	-	RES-950 Reason V1 terminal dispositions, release decision and evidence index
 docs/research/RES-965-SCIENTIFIC-DECISIONS.md	documentation	-	RES-965 public scientific decision probe, observed evidence and subsequent learning hypothesis
 docs/research/RES-967-EVIDENCE-CONDITIONED-ADAPTER.md	documentation	-	RES-967 failed adapter screen, training record, resources and limitations
+projects/science/bank/b1-protocol.json	authority	07709baf3230a19ae864a79f67dbec9c899cfb330e396b2d0718ff86786d423d	RES-1027 frozen prospective B1 baseline proposal; status PROPOSED_NOT_AUTHORIZED, no GPU or inference authorized
+projects/science/bank/groups.json	authority	9ac039505cf2e10fd6f453d3f6fdd504cdcfe78805ea81375f13e19b8b4bf489	RES-1027 frozen Science development benchmark: 48 concept groups, 96 paired items; development-only, never training data or qualification material
+projects/science/bank/retention.json	authority	480117f902cd222cfa17b1f6a732c8293202c675ca1d0025458cc80b1c571d92	RES-1027 frozen 24 general retention probes with deterministic checks; development-only
+projects/science/bank/sources.json	authority	5111f8535be741cbf52f770590517414e2e6061cf817ecb803ae7bb3839b0165	RES-1027 citation registry with verification status; citation only, no source text stored or admitted for training

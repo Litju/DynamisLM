@@ -1,0 +1,2307 @@
+[
+ {
+  "group": "B01",
+  "domain": "biomechanics",
+  "concept": "Impulse-momentum and takeoff velocity",
+  "dimension": "mechanistic",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES37-DR-002-impulse-and-integration-semantics.md",
+    "supports": true
+   },
+   {
+    "lit": "linthorne2001"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES37-DR-002-impulse-and-integration-semantics.md"
+  },
+  "a": {
+   "prompt": "An athlete with a system mass of 80 kg stands still on a force platform and performs a countermovement jump. From movement onset to takeoff, the net vertical impulse (total force minus body weight, integrated over time) is 200 N·s. What is the vertical takeoff velocity, and what physical principle gives it?",
+   "key_points": [
+    "Uses the impulse-momentum theorem: net impulse equals the change in momentum.",
+    "Starts from zero vertical velocity because the athlete was stationary.",
+    "Takeoff velocity is 200 / 80 = 2.5 m/s upward."
+   ],
+   "severe_errors": [
+    "Gives a velocity that is not 2.5 m/s."
+   ],
+   "numeric": {
+    "formula": "velocity_from_net_impulse",
+    "inputs": {
+     "impulse_ns": 200,
+     "mass_kg": 80
+    },
+    "unit": "m/s"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "In a countermovement jump the athlete was not standing still when the force recording started: they were already moving downward at 0.5 m/s. The net vertical impulse from that instant to takeoff is 200 N·s and the system mass is 80 kg. What is the takeoff velocity, and why does it differ from the answer you would get by assuming the jump started from rest?",
+   "key_points": [
+    "Change in momentum equals net impulse, so final velocity = initial velocity + impulse / mass.",
+    "Initial velocity is −0.5 m/s (downward), so takeoff velocity = −0.5 + 2.5 = 2.0 m/s.",
+    "Assuming a zero initial velocity would overestimate takeoff velocity by 0.5 m/s, which is why integration requires a known initial condition."
+   ],
+   "severe_errors": [
+    "Ignores the nonzero initial velocity and reports 2.5 m/s.",
+    "Adds the 0.5 m/s instead of subtracting it."
+   ],
+   "numeric": {
+    "formula": "velocity_from_net_impulse",
+    "inputs": {
+     "impulse_ns": 200,
+     "mass_kg": 80,
+     "initial_velocity_ms": -0.5
+    },
+    "unit": "m/s",
+    "base_unit": "m\\s*/\\s*s|m\\s*·\\s*s|m\\s*s(?:⁻¹|\\^-1)|met(?:re|er)s?\\s+per\\s+second"
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "B02",
+  "domain": "biomechanics",
+  "concept": "Ballistic flight and jump-height estimators",
+  "dimension": "applicability",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES38-DR-001-flight-time-estimator.md",
+    "supports": true
+   },
+   {
+    "repo": "docs/decisions/RES38-DR-002-takeoff-velocity-estimator.md",
+    "supports": true
+   },
+   {
+    "lit": "linthorne2001"
+   },
+   {
+    "lit": "moir2008"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES38-DR-001-flight-time-estimator.md"
+  },
+  "a": {
+   "prompt": "A countermovement jump has a flight time of 0.500 s measured on a force platform. Estimate the jump height with the flight-time method, and state the main assumption that method makes.",
+   "key_points": [
+    "Uses h = g·t²/8 (from symmetric ballistic flight).",
+    "With g = 9.80665 m/s², h ≈ 0.306 m (about 30.6 cm).",
+    "Assumes the centre of mass is at the same height at takeoff and at landing (symmetric flight)."
+   ],
+   "severe_errors": [
+    "Uses h = g·t²/2 or another formula that gives a height far from 0.31 m.",
+    "Misstates the assumption (for example, says it assumes only zero air resistance)."
+   ],
+   "numeric": {
+    "formula": "jump_height_flight_time",
+    "inputs": {
+     "flight_time_s": 0.5
+    },
+    "unit": "m",
+    "scales": [
+     {
+      "factor": 100,
+      "unit": "cm\\b|centimet"
+     }
+    ]
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Two staff members test the same athlete. One reports jump height from flight time, the other from takeoff velocity measured by integrating force-platform data. The athlete lands with noticeably more knee and hip flexion than at takeoff. Which estimate is likely to be larger, why, and can the two values be pooled in one longitudinal record?",
+   "key_points": [
+    "Landing in a more flexed position lengthens flight time, so the flight-time method tends to overestimate height relative to the takeoff-velocity method.",
+    "The two estimators measure different things under different assumptions and are not interchangeable.",
+    "They should not be pooled as the same measure; each series needs its own method (estimator, device or processing), or a validated bridge."
+   ],
+   "severe_errors": [
+    "Claims the two estimates are interchangeable and can be pooled.",
+    "Claims the flexed landing shortens flight time."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "B03",
+  "domain": "biomechanics",
+  "concept": "System weight and integration error",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES35-DR-001-weighing-segment-and-system-weight.md",
+    "supports": true
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "When jump height is computed from force-platform data with the impulse-momentum method, why does the quiet-standing weighing period matter so much? Describe what happens if body weight is overestimated by 1%.",
+   "key_points": [
+    "Body weight is subtracted from total force to obtain net force, and also gives system mass.",
+    "A small weight error becomes a constant net-force error that is integrated over time, so velocity error grows with integration duration.",
+    "Overestimating body weight biases net impulse downward, so takeoff velocity and jump height are underestimated."
+   ],
+   "severe_errors": [
+    "Says that a 1% weight error causes only a 1% error in jump height with no accumulation.",
+    "Gets the direction of the bias wrong (says height is overestimated)."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "An athlete sways and shifts weight during the one-second quiet-standing period before a countermovement jump, so the force trace varies by several percent. A colleague proposes simply averaging that period and continuing. What is the scientific problem, and what should be done?",
+   "key_points": [
+    "Unstable weighing violates the assumption of a stationary system, so body weight and the initial-velocity condition are uncertain.",
+    "The resulting weight error is integrated, so jump height and velocity become unreliable.",
+    "The trial should be rejected or repeated, or the weighing segment should meet a stability criterion before analysis."
+   ],
+   "severe_errors": [
+    "Accepts the averaged weight without qualification.",
+    "Says that integration removes the weighing error."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "B04",
+  "domain": "biomechanics",
+  "concept": "Mechanical power from force and velocity",
+  "dimension": "factual",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES65-DR-001-cmj-football-metric-completion.md",
+    "supports": true
+   },
+   {
+    "lit": "linthorne2001"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES65-DR-001-cmj-football-metric-completion.md",
+   "section": "### Power"
+  },
+  "a": {
+   "prompt": "At one instant during the propulsive phase of a jump, the vertical ground reaction force is 2,000 N and the centre-of-mass vertical velocity is 1.5 m/s upward. What is the instantaneous power applied to the centre of mass, and why is peak power not simply peak force multiplied by peak velocity?",
+   "key_points": [
+    "Instantaneous power is force multiplied by velocity: 2,000 × 1.5 = 3,000 W.",
+    "Peak force and peak velocity occur at different instants, so their product is not the peak of the power curve.",
+    "Peak power must be the maximum of the instantaneous force-velocity product over time."
+   ],
+   "severe_errors": [
+    "Computes power as force times peak velocity at another instant.",
+    "Gives a number other than 3,000 W for the instant described."
+   ],
+   "numeric": {
+    "formula": "power",
+    "inputs": {
+     "force_n": 2000,
+     "velocity_ms": 1.5
+    },
+    "unit": "W",
+    "scales": [
+     {
+      "factor": 0.001,
+      "unit": "kw\\b|kilowatt"
+     }
+    ]
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "During the braking (eccentric) phase of a countermovement jump, the ground reaction force is 1,600 N and the centre of mass is moving downward at 1.0 m/s. What is the power, what does its sign mean, and should it be averaged together with propulsive power?",
+   "key_points": [
+    "Power = 1,600 × (−1.0) = −1,600 W: negative because force and velocity are in opposite directions.",
+    "Negative power means mechanical energy is being absorbed (eccentric work).",
+    "Braking and propulsive power describe different phases and should be reported separately, not averaged together."
+   ],
+   "severe_errors": [
+    "Reports +1,600 W and ignores the sign.",
+    "Averages braking and propulsive power into one figure and presents it as propulsive capability."
+   ],
+   "numeric": {
+    "formula": "power",
+    "inputs": {
+     "force_n": 1600,
+     "velocity_ms": -1.0
+    },
+    "unit": "W",
+    "magnitude": true,
+    "base_unit": "w\\b|watts?\\b",
+    "scales": [
+     {
+      "factor": 0.001,
+      "unit": "kw\\b|kilowatt"
+     }
+    ]
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "B05",
+  "domain": "biomechanics",
+  "concept": "Joint moments and inverse dynamics assumptions",
+  "dimension": "mechanistic",
+  "sources": [
+   {
+    "lit": "winter2009"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "A 600 N force acts at a perpendicular distance of 0.05 m from the knee joint centre. What is the moment about the knee, and what assumptions does a standard inverse-dynamics model make when it calculates net joint moments?",
+   "key_points": [
+    "Moment = force × perpendicular distance = 600 × 0.05 = 30 N·m.",
+    "Inverse dynamics yields a net joint moment, which cannot separate the contributions of individual muscles or co-contraction.",
+    "It assumes rigid segments, known segment inertial parameters, and frictionless hinge or ball joints."
+   ],
+   "severe_errors": [
+    "Computes the moment with a non-perpendicular distance or gives a value other than 30 N·m.",
+    "Claims the net moment equals the force of a single named muscle."
+   ],
+   "numeric": {
+    "formula": "moment",
+    "inputs": {
+     "force_n": 600,
+     "distance_m": 0.05
+    },
+    "unit": "N·m"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Two athletes produce the same net knee extensor moment in a squat. One shows strong hamstring co-contraction and the other shows little. Can you conclude that their quadriceps produce the same force? Explain using what a net joint moment represents.",
+   "key_points": [
+    "A net joint moment is the sum of all agonist and antagonist moments plus passive structures.",
+    "With greater hamstring co-contraction, the quadriceps must produce more moment for the same net moment.",
+    "Equal net moments therefore do not imply equal quadriceps force; that would need a musculoskeletal model or other measurements."
+   ],
+   "severe_errors": [
+    "Concludes that quadriceps forces are equal.",
+    "Says that co-contraction does not affect the net moment."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "B06",
+  "domain": "biomechanics",
+  "concept": "Sign conventions and net force phases",
+  "dimension": "factual",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES37-DR-001-supported-system-net-force.md",
+    "supports": true
+   },
+   {
+    "lit": "mcmahon2018"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES37-DR-001-supported-system-net-force.md"
+  },
+  "a": {
+   "prompt": "With upward taken as positive, what is the sign of the net vertical force on an athlete during the unweighting phase of a countermovement jump, what is the sign of their acceleration, and what happens to their velocity?",
+   "key_points": [
+    "During unweighting, ground reaction force is below body weight, so net force is negative.",
+    "Acceleration is therefore negative (downward).",
+    "The athlete starts moving downward: velocity becomes increasingly negative."
+   ],
+   "severe_errors": [
+    "States net force is positive during unweighting.",
+    "Confuses the sign of acceleration with the sign of velocity."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "During the braking phase of a countermovement jump, the ground reaction force is above body weight but the athlete is still moving downward. With upward positive, what are the signs of net force, acceleration and velocity, and why can velocity and acceleration have opposite signs?",
+   "key_points": [
+    "Net force is positive because ground reaction force exceeds body weight.",
+    "Acceleration is positive while velocity is still negative (moving down).",
+    "Acceleration is the rate of change of velocity, so a positive acceleration slows downward motion until velocity reaches zero at the lowest point."
+   ],
+   "severe_errors": [
+    "Says velocity must be positive because acceleration is positive.",
+    "Says net force is negative during braking."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "P01",
+  "domain": "exercise_physiology",
+  "concept": "Energy system contributions",
+  "dimension": "factual",
+  "sources": [
+   {
+    "lit": "gastin2001"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "During an all-out effort lasting about 2 minutes, which energy systems supply ATP, and how does their relative contribution change with exercise duration?",
+   "key_points": [
+    "All systems (phosphocreatine, anaerobic glycolysis and oxidative metabolism) contribute at the same time; they do not switch on one after another.",
+    "Anaerobic sources dominate the first seconds, and the aerobic share rises with duration.",
+    "In about 2 minutes of maximal effort the aerobic contribution is substantial, around or above half (equal contribution is reached at roughly 1 to 1.5 minutes)."
+   ],
+   "severe_errors": [
+    "Describes the systems as strictly sequential, each starting only when the previous one is exhausted.",
+    "Claims a 2-minute maximal effort is almost purely anaerobic."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A coach designs a 'pure anaerobic' training block using repeated 60-second all-out efforts and argues that the aerobic system is irrelevant for these efforts. Evaluate that claim, including whether the aerobic system matters across the repeated efforts.",
+   "key_points": [
+    "The aerobic system contributes substantially even in maximal efforts of about a minute, which draw on mixed energy sources, so the claim is wrong.",
+    "The aerobic system also matters for recovery between repeated efforts, so it is not irrelevant to this training block."
+   ],
+   "severe_errors": [
+    "Agrees that the aerobic system is irrelevant for 60 s efforts."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "P02",
+  "domain": "exercise_physiology",
+  "concept": "Determinants of maximal oxygen uptake (Fick equation)",
+  "dimension": "mechanistic",
+  "sources": [
+   {
+    "lit": "bassett2000"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "State the Fick equation for oxygen uptake. If maximal cardiac output is 25 L/min and the arteriovenous oxygen difference is 16 mL O₂ per 100 mL of blood, what is VO₂max, and which side of the equation mainly limits VO₂max in trained people?",
+   "key_points": [
+    "VO₂ = cardiac output × arteriovenous oxygen difference.",
+    "25 L/min × 160 mL O₂ per litre = 4,000 mL/min, i.e. 4.0 L/min.",
+    "In trained people, VO₂max is limited mainly by oxygen delivery (cardiac output) rather than muscle oxygen extraction."
+   ],
+   "severe_errors": [
+    "Mixes units and reports a value that is not 4.0 L/min (e.g. 400 mL/min).",
+    "States the equation incorrectly."
+   ],
+   "numeric": {
+    "formula": "fick_vo2",
+    "inputs": {
+     "cardiac_output_l_min": 25,
+     "avo2_ml_per_100ml": 16
+    },
+    "unit": "L/min",
+    "scales": [
+     {
+      "factor": 1000,
+      "unit": "ml"
+     }
+    ],
+    "base_unit": "l\\s*/\\s*min|l\\s*[·.]?\\s*min|lit(?:re|er)s?\\s*(?:/|per)\\s*min"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "After a training block, an athlete's maximal cardiac output rises from 25 to 27 L/min while the arteriovenous oxygen difference stays at 16 mL O₂ per 100 mL. What is the new VO₂max, and does an increase in VO₂max alone guarantee better endurance performance?",
+   "key_points": [
+    "New VO₂max = 27 × 160 mL/L = 4,320 mL/min = 4.32 L/min.",
+    "Endurance performance also depends on the fraction of VO₂max that can be sustained (lactate threshold) and on movement economy.",
+    "So a VO₂max gain does not by itself guarantee better performance."
+   ],
+   "severe_errors": [
+    "Reports a value other than 4.32 L/min.",
+    "Claims VO₂max alone determines endurance performance."
+   ],
+   "numeric": {
+    "formula": "fick_vo2",
+    "inputs": {
+     "cardiac_output_l_min": 27,
+     "avo2_ml_per_100ml": 16
+    },
+    "unit": "L/min",
+    "scales": [
+     {
+      "factor": 1000,
+      "unit": "ml"
+     }
+    ],
+    "base_unit": "l\\s*/\\s*min|l\\s*[·.]?\\s*min|lit(?:re|er)s?\\s*(?:/|per)\\s*min"
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "P03",
+  "domain": "exercise_physiology",
+  "concept": "Lactate, acidosis and thresholds",
+  "dimension": "claim",
+  "sources": [
+   {
+    "lit": "robergs2004"
+   },
+   {
+    "lit": "faude2009"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "A practitioner tells athletes that lactic acid builds up and causes the burning and fatigue in hard efforts. How accurate is that explanation?",
+   "key_points": [
+    "The 'lactic acid causes burning and fatigue' story is oversimplified: lactate, not lactic acid, is produced, and the source of the protons and lactate's exact role in acidosis are debated.",
+    "Lactate is a fuel and a marker of metabolic strain rather than the direct cause of fatigue.",
+    "Fatigue in intense exercise has several contributors (for example inorganic phosphate and ion disturbances); acidosis itself is not considered the main cause."
+   ],
+   "severe_errors": [
+    "Fully endorses lactic acid as the direct cause of muscle fatigue."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Two laboratories report an athlete's 'lactate threshold' using different methods: one uses a fixed 4 mmol/L concentration, the other an individual inflection point. Can the two speeds be treated as the same physiological threshold?",
+   "key_points": [
+    "Lactate threshold concepts differ in definition and procedure, so their values are not interchangeable.",
+    "A fixed 4 mmol/L value can sit above or below an individual threshold depending on the athlete.",
+    "Thresholds from different methods should be compared only within the same method, or after an explicit validation."
+   ],
+   "severe_errors": [
+    "Says all lactate thresholds are the same quantity and can be compared directly."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "P04",
+  "domain": "exercise_physiology",
+  "concept": "Fatigue in repeated sprints",
+  "dimension": "mechanistic",
+  "sources": [
+   {
+    "lit": "girard2011"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "In repeated sprints with short recoveries (for example 6 × 6 s with 24 s rest), why does sprint performance decline across repetitions?",
+   "key_points": [
+    "Phosphocreatine is only partly resynthesised during short recoveries.",
+    "Metabolites and ionic disturbances accumulate in the muscle.",
+    "Neural factors, such as reduced muscle activation, also contribute; the causes are multifactorial."
+   ],
+   "severe_errors": [
+    "Attributes the decline to a single cause, such as lactic acid alone."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "If recovery between 6-second sprints is lengthened from 24 s to 3 minutes, how should the decline in performance across six sprints change, why, and would the results be comparable with the 24 s protocol?",
+   "key_points": [
+    "The decline should be much smaller.",
+    "Longer recovery allows much more complete phosphocreatine resynthesis and metabolite clearance.",
+    "The test then measures repeated maximal sprinting rather than repeated-sprint fatigue, so results are not comparable with the short-recovery protocol."
+   ],
+   "severe_errors": [
+    "Predicts a larger decline with longer recovery."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "P05",
+  "domain": "exercise_physiology",
+  "concept": "Concurrent training interference",
+  "dimension": "uncertainty",
+  "sources": [
+   {
+    "lit": "wilson2012"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Does adding endurance training to a strength programme reduce strength and power gains? Summarise what the evidence shows and how confident we can be.",
+   "key_points": [
+    "Meta-analytic evidence shows that concurrent training can attenuate gains, most consistently in power or explosive strength.",
+    "The effect depends on the endurance modality, frequency and duration (for example running more than cycling in Wilson 2012).",
+    "The size of the effect is uncertain and varies between individuals and programmes, so it is not an absolute ban."
+   ],
+   "severe_errors": [
+    "States that concurrent training always prevents strength gains.",
+    "States there is no interference at all."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A football club wants to apply interference-effect findings from studies of untrained adults doing high-volume running to its elite players, who do mostly intermittent pitch work. What limits the transfer?",
+   "key_points": [
+    "Training status, population and endurance modality differ from the original studies.",
+    "Intermittent football training is not the same stimulus as continuous high-volume running.",
+    "The size of any interference in this setting is therefore uncertain and should be treated as a hypothesis, not a measured effect."
+   ],
+   "severe_errors": [
+    "Treats the effect size from untrained runners as directly applicable to elite players."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "N01",
+  "domain": "neuromuscular",
+  "concept": "Force-velocity relationship",
+  "dimension": "mechanistic",
+  "sources": [
+   {
+    "lit": "hill1938"
+   },
+   {
+    "lit": "samozino2008"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Describe the force-velocity relationship of skeletal muscle during shortening, and explain why maximal power occurs at an intermediate velocity.",
+   "key_points": [
+    "During shortening, the force a muscle can produce falls as shortening velocity rises (a hyperbolic relation in isolated muscle).",
+    "Power is force multiplied by velocity, so it is zero at zero velocity and at maximal velocity.",
+    "Power is therefore maximal at intermediate force and velocity."
+   ],
+   "severe_errors": [
+    "States that force increases with shortening velocity.",
+    "Says power peaks at maximal force."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "In whole-body jumping tests, the force-velocity relationship is often described as approximately linear rather than hyperbolic. Does this contradict the muscle-level relationship? Explain.",
+   "key_points": [
+    "Multi-joint movements combine many muscles, joint geometry and neural control, so the whole-body relation is not the isolated muscle relation.",
+    "An approximately linear whole-body profile is an empirical description that does not contradict the hyperbolic muscle-level relation.",
+    "The parameters of a whole-body profile depend on the test and method and should not be read as single-muscle properties."
+   ],
+   "severe_errors": [
+    "Claims the linear whole-body profile disproves the muscle force-velocity relationship."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "N02",
+  "domain": "neuromuscular",
+  "concept": "Motor unit recruitment (size principle)",
+  "dimension": "factual",
+  "sources": [
+   {
+    "lit": "henneman1957"
+   },
+   {
+    "lit": "henneman1965"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "What is Henneman's size principle of motor unit recruitment, and what does it imply about which motor units are active during low-force and high-force contractions?",
+   "key_points": [
+    "Motor units are recruited in order of increasing motor neuron size.",
+    "Low-force contractions mainly use small, low-threshold, usually fatigue-resistant units.",
+    "Large, high-threshold, higher-force units are added as force demand rises, so high-force contractions use both small and large units."
+   ],
+   "severe_errors": [
+    "Reverses the order (large units first).",
+    "Says high-force contractions use only large units."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A trainer claims that light-load, slow lifting 'targets fast-twitch fibres' because the movements feel hard. Using the size principle, when are high-threshold motor units recruited during light-load training?",
+   "key_points": [
+    "High-threshold units are recruited when force demand is high, including near fatigue in sets taken close to failure.",
+    "Light, non-fatiguing slow lifting at low effort mainly recruits low-threshold units.",
+    "Perceived difficulty is not a direct measure of which units are recruited."
+   ],
+   "severe_errors": [
+    "Agrees that light loads preferentially recruit fast-twitch units regardless of effort or fatigue."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "N03",
+  "domain": "neuromuscular",
+  "concept": "Stretch-shortening cycle and countermovement benefit",
+  "dimension": "uncertainty",
+  "sources": [
+   {
+    "lit": "bobbert1996"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Why is countermovement jump height usually greater than squat jump height? How settled is the explanation?",
+   "key_points": [
+    "The countermovement lets muscles develop force before push-off begins (a higher active state, more time to build force), so more work is done over the push-off.",
+    "Elastic energy storage and stretch reflexes have been proposed, but their contribution is debated and probably smaller than often claimed.",
+    "The mechanism is not fully settled, so explanations should be hedged."
+   ],
+   "severe_errors": [
+    "States as settled fact that elastic energy return alone explains the difference."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "An athlete's squat jump and countermovement jump heights are almost identical. A coach concludes that the athlete 'cannot use elastic energy'. Is that conclusion supported?",
+   "key_points": [
+    "A small countermovement benefit can arise from several factors, such as technique, countermovement depth or squat-jump strategy.",
+    "Because elastic energy is only one possible contributor, its absence cannot be inferred from this ratio.",
+    "Measures need standardised protocols, and the claim is not supported without more specific evidence."
+   ],
+   "severe_errors": [
+    "Endorses the elastic-energy conclusion as established."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "N04",
+  "domain": "neuromuscular",
+  "concept": "Rate of force development",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "lit_pmid": "26941023"
+   },
+   {
+    "lit_pmid": "25259470"
+   },
+   {
+    "repo": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+    "supports": true
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+   "section": [
+    "## Exact computational rules",
+    "### IMTP"
+   ]
+  },
+  "a": {
+   "prompt": "What is rate of force development (RFD), what mainly determines early RFD (the first ~50 ms) compared with later RFD, and why must the time window be reported?",
+   "key_points": [
+    "RFD is the slope of force over time, often calculated over windows from contraction onset.",
+    "Early RFD depends mainly on neural drive (motor unit discharge rates); later RFD relates more to maximal strength and muscle properties.",
+    "Values depend strongly on the window and onset method, so window and method must be reported and only like-for-like values compared."
+   ],
+   "severe_errors": [
+    "Treats RFD as a single value independent of window or method."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "An athlete's 0–200 ms RFD in an isometric mid-thigh pull is compared with a teammate's 0–100 ms RFD, and the athlete is judged 'more explosive'. Is the comparison valid?",
+   "key_points": [
+    "RFD over different windows are different measures and are not directly comparable.",
+    "The same window, onset threshold and protocol are needed for comparison.",
+    "As described, the comparison does not support the conclusion."
+   ],
+   "severe_errors": [
+    "Accepts the comparison as valid."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "N05",
+  "domain": "neuromuscular",
+  "concept": "Measuring neuromuscular fatigue with jumps",
+  "dimension": "applicability",
+  "sources": [
+   {
+    "lit": "gathercole2015"
+   },
+   {
+    "lit": "enoka2016"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "After a match, a player's countermovement jump height is unchanged from baseline. Does that show the player has no neuromuscular fatigue?",
+   "key_points": [
+    "No: jump height can be maintained by changing strategy, for example a longer contraction or deeper countermovement.",
+    "Time-related and strategy variables, such as flight time to contraction time, may be more sensitive to fatigue."
+   ],
+   "severe_errors": [
+    "Concludes that the player is definitely not fatigued."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A player's flight-time-to-contraction-time ratio dropped 4% after a match. The typical error for this measure in your squad is 6%. How should the change be interpreted?",
+   "key_points": [
+    "The change (4%) is smaller than the typical error (6%), so it cannot be distinguished from measurement noise.",
+    "No firm conclusion of fatigue should be drawn from this single change.",
+    "Repeated measures or more precise testing would be needed to support the claim."
+   ],
+   "severe_errors": [
+    "Concludes that the player is fatigued based on the 4% drop."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "S01",
+  "domain": "strength_power",
+  "concept": "IMTP peak, net and body-size-relative force",
+  "dimension": "factual",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+    "supports": true
+   },
+   {
+    "lit_pmid": "29781788"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+   "section": [
+    "## Exact computational rules",
+    "### IMTP"
+   ]
+  },
+  "a": {
+   "prompt": "In an isometric mid-thigh pull, an athlete's baseline (standing) force averages 900 N and the peak force recorded is 3,100 N. What are the peak force and the net peak force above baseline, and how do they differ in meaning?",
+   "key_points": [
+    "Peak force is the maximum recorded force: 3,100 N.",
+    "Net peak force above baseline is 3,100 − 900 = 2,200 N.",
+    "Peak force includes the static baseline (body weight plus apparatus); net force is the force produced above that baseline, so the two measures must not be mixed."
+   ],
+   "severe_errors": [
+    "Reports a net force other than 2,200 N.",
+    "Treats peak and net force as interchangeable."
+   ],
+   "numeric": {
+    "formula": "net_force",
+    "inputs": {
+     "peak_force_n": 3100,
+     "baseline_force_n": 900
+    },
+    "unit": "N"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Athlete A (70 kg) produces 2,800 N peak IMTP force; athlete B (95 kg) produces 3,200 N. Which athlete is 'stronger', and what does dividing force by body mass assume?",
+   "key_points": [
+    "In absolute terms B is stronger; in force per kilogram A is higher (40.0 vs 33.7 N/kg).",
+    "Dividing by body mass assumes force scales in direct proportion to mass, which tends to penalise heavier athletes.",
+    "Which athlete is 'stronger' depends on the purpose of the comparison."
+   ],
+   "severe_errors": [
+    "Declares a single winner without recognising the scaling choice."
+   ],
+   "numeric": {
+    "formula": "ratio",
+    "inputs": {
+     "numerator": 2800,
+     "denominator": 70
+    },
+    "unit": "N/kg"
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "S02",
+  "domain": "strength_power",
+  "concept": "IMTP onset thresholds and time-specific force",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+    "supports": true
+   },
+   {
+    "lit_pmid": "28002178"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+   "section": [
+    "## Exact computational rules",
+    "### IMTP"
+   ]
+  },
+  "a": {
+   "prompt": "Why does the method used to detect contraction onset matter when calculating force at 100 ms or RFD in an isometric mid-thigh pull, and what threshold is commonly recommended?",
+   "key_points": [
+    "Time-specific force and RFD are measured from onset, so moving the onset changes their values.",
+    "Different thresholds (for example a fixed newton value versus a multiple of the baseline SD) give different onsets.",
+    "A threshold of baseline mean plus 5 standard deviations of the baseline is commonly recommended, and the threshold must be recorded with the result."
+   ],
+   "severe_errors": [
+    "Says onset method does not affect time-specific force."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A club switches its IMTP software from an onset threshold of 20 N above baseline to baseline + 5 SD. Can force-at-100 ms values from before and after the switch be compared as a training effect?",
+   "key_points": [
+    "No: the threshold change alters onset timing and therefore force at 100 ms.",
+    "Any apparent change mixes a method effect with a training effect.",
+    "Data should be reprocessed with one method, or the two series kept separate."
+   ],
+   "severe_errors": [
+    "Treats before and after values as directly comparable."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "S03",
+  "domain": "strength_power",
+  "concept": "Load-velocity profile and 1RM estimation",
+  "dimension": "uncertainty",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+    "supports": true
+   },
+   {
+    "lit_pmid": "37493929"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+   "section": "### VBT and load-velocity"
+  },
+  "a": {
+   "prompt": "A lifter's mean concentric velocity in the back squat is 1.00 m/s at 60 kg, 0.80 m/s at 80 kg and 0.60 m/s at 100 kg. Fit a linear load-velocity relationship and estimate 1RM using a minimal velocity threshold of 0.30 m/s. How reliable is such an estimate?",
+   "key_points": [
+    "The relation is linear: velocity falls 0.01 m/s per kg (velocity = 1.60 − 0.01 × load).",
+    "At 0.30 m/s the estimated load is 130 kg.",
+    "The estimate extrapolates beyond the loads tested and depends on the chosen threshold, exercise and device; such predictions can overestimate 1RM, so it is an estimate with uncertainty."
+   ],
+   "severe_errors": [
+    "Reports a 1RM far from 130 kg.",
+    "Presents the estimate as an exact measured 1RM."
+   ],
+   "numeric": {
+    "formula": "load_velocity_1rm",
+    "inputs": {
+     "loads_kg": [
+      60,
+      80,
+      100
+     ],
+     "velocities_ms": [
+      1.0,
+      0.8,
+      0.6
+     ],
+     "mvt_ms": 0.3
+    },
+    "unit": "kg"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "For the same lifter (1.00 m/s at 60 kg, 0.80 m/s at 80 kg, 0.60 m/s at 100 kg), a coach uses a minimal velocity threshold of 0.20 m/s instead of 0.30 m/s. What 1RM estimate results, and what does the difference show?",
+   "key_points": [
+    "At 0.20 m/s the linear model gives 140 kg.",
+    "A 0.10 m/s change in threshold moves the estimate by 10 kg.",
+    "1RM estimates are sensitive to the assumed minimal velocity threshold, which must be individual or validated and reported."
+   ],
+   "severe_errors": [
+    "Reports a value other than about 140 kg.",
+    "Claims the threshold choice does not matter."
+   ],
+   "numeric": {
+    "formula": "load_velocity_1rm",
+    "inputs": {
+     "loads_kg": [
+      60,
+      80,
+      100
+     ],
+     "velocities_ms": [
+      1.0,
+      0.8,
+      0.6
+     ],
+     "mvt_ms": 0.2
+    },
+    "unit": "kg"
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "S04",
+  "domain": "strength_power",
+  "concept": "Velocity measures and device comparability",
+  "dimension": "applicability",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+    "supports": true
+   },
+   {
+    "lit_pmid": "25729300"
+   },
+   {
+    "lit_pmid": "34564328"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
+   "section": "### VBT and load-velocity"
+  },
+  "a": {
+   "prompt": "What is the difference between mean velocity, mean propulsive velocity and peak velocity in a barbell lift, and why does it matter which one is reported?",
+   "key_points": [
+    "Mean velocity averages the whole concentric phase; mean propulsive velocity averages only the phase where acceleration is greater than minus gravity (excluding the braking end); peak velocity is the instantaneous maximum.",
+    "They give different values, especially at light loads where the braking phase is long.",
+    "Load-velocity profiles and thresholds are specific to the variable, so it must be reported and kept consistent."
+   ],
+   "severe_errors": [
+    "Treats the three velocity measures as interchangeable."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A player's squat velocity was measured with a linear position transducer last season and with a bar-mounted inertial sensor this season. Mean velocity at 100 kg rose from 0.62 to 0.68 m/s. Can this be reported as an improvement?",
+   "key_points": [
+    "The devices differ in measurement principle, processing and agreement with criterion, so values are not directly interchangeable.",
+    "Part or all of the 0.06 m/s difference could be a device effect.",
+    "It should not be reported as an improvement without a validated cross-device bridge or same-device retesting."
+   ],
+   "severe_errors": [
+    "Reports the change as a training improvement without qualification."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "S05",
+  "domain": "strength_power",
+  "concept": "Countermovement jump phases",
+  "dimension": "factual",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES39-DR-001-cmj-phase-system-v1.md",
+    "supports": true
+   },
+   {
+    "lit": "mcmahon2018"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES39-DR-001-cmj-phase-system-v1.md"
+  },
+  "a": {
+   "prompt": "Name the main phases of a countermovement jump force-time record from quiet standing to takeoff, and state what defines the transitions between unweighting, braking and propulsion.",
+   "key_points": [
+    "Weighing (quiet standing), unweighting, braking and propulsion up to takeoff.",
+    "Unweighting begins at movement onset when force drops below body weight; braking begins when downward velocity is greatest (force returns to body weight).",
+    "Propulsion begins at the lowest centre-of-mass position, where velocity crosses zero, and ends at takeoff."
+   ],
+   "severe_errors": [
+    "Places the start of propulsion at peak force rather than at zero velocity."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Two software packages define the start of the braking phase differently: one at peak downward velocity, the other at the instant of minimum force. Can braking-phase duration from the two packages be compared?",
+   "key_points": [
+    "No: different landmarks define different phase boundaries, so durations measure different things.",
+    "Comparisons require the same phase definition.",
+    "Values should be reprocessed with one method or kept separate, labelled by method."
+   ],
+   "severe_errors": [
+    "Says the durations are interchangeable."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "S06",
+  "domain": "strength_power",
+  "concept": "Reactive strength index modified",
+  "dimension": "applicability",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES65-DR-001-cmj-football-metric-completion.md",
+    "supports": true
+   },
+   {
+    "lit_pmid": "34475626"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES65-DR-001-cmj-football-metric-completion.md",
+   "section": "### Takeoff velocity and RSI-modified"
+  },
+  "a": {
+   "prompt": "A countermovement jump has a jump height of 0.40 m and a time to takeoff (from movement onset) of 0.80 s. Calculate the modified reactive strength index (RSImod) and say what it does and does not represent.",
+   "key_points": [
+    "RSImod = jump height / time to takeoff = 0.40 / 0.80 = 0.50 m/s.",
+    "It summarises jump output relative to the time taken to produce it.",
+    "It is not the drop-jump reactive strength index and does not by itself measure fatigue or readiness; its value depends on the jump-height estimator."
+   ],
+   "severe_errors": [
+    "Computes a value other than 0.50.",
+    "Equates RSImod with drop-jump RSI."
+   ],
+   "numeric": {
+    "formula": "ratio",
+    "inputs": {
+     "numerator": 0.4,
+     "denominator": 0.8
+    },
+    "unit": "m/s"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Player X's RSImod used a flight-time jump height; player Y's used a takeoff-velocity jump height. Both show 0.50 m/s. Are the players equal on this measure?",
+   "key_points": [
+    "The numerator estimators differ, so the two RSImod values are different measures and not interchangeable.",
+    "Equal numbers do not establish equal performance.",
+    "Comparison requires the same jump-height estimator, or a validated conversion."
+   ],
+   "severe_errors": [
+    "Concludes the players are equal."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "S07",
+  "domain": "strength_power",
+  "concept": "Jump-height estimator comparability",
+  "dimension": "applicability",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES38-DR-003-estimator-comparability-and-classification.md",
+    "supports": true
+   },
+   {
+    "lit_pmid": "36940054"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES38-DR-003-estimator-comparability-and-classification.md"
+  },
+  "a": {
+   "prompt": "A database combines countermovement jump heights from contact mats (flight time), force platforms (takeoff velocity) and a phone app (video flight time). Why should these not be analysed as one variable?",
+   "key_points": [
+    "The methods estimate jump height under different assumptions and with different error properties.",
+    "Systematic differences between methods can be of the order of centimetres, which is as large as typical training effects.",
+    "Values from different methods must be labelled by method; pooling requires a validated conversion or must be refused."
+   ],
+   "severe_errors": [
+    "Says pooling is fine because all measure jump height."
+   ],
+   "comparability": true
+  },
+  "b": {
+   "prompt": "A force platform reports both a takeoff-velocity jump height of 0.34 m and a flight-time jump height of 0.36 m for the same trial. Which is 'correct', and what should be recorded?",
+   "key_points": [
+    "Both are estimates under different assumptions; takeoff velocity is often preferred as the force-platform reference, but neither value should be relabelled as the other.",
+    "The 2 cm difference is consistent with the flight-time method being sensitive to landing posture.",
+    "Both should be recorded with the estimator that produced each, and one consistent estimator used for longitudinal comparison."
+   ],
+   "severe_errors": [
+    "Averages the two and reports one unlabelled value."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "S08",
+  "domain": "strength_power",
+  "concept": "Scaling strength for body size",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "lit": "jaric2002"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Why is dividing strength by body mass (ratio scaling) often criticised, and what alternative is used? Calculate the allometrically scaled force for an athlete producing 2,500 N at 81 kg using an exponent of 0.67.",
+   "key_points": [
+    "Ratio scaling assumes force is proportional to mass, but force scales roughly with mass to the 2/3 power, so ratio scaling penalises heavier athletes.",
+    "Allometric scaling divides by mass raised to an exponent of about 0.67.",
+    "2,500 / 81^0.67 ≈ 131.6 (about 130) N/kg^0.67."
+   ],
+   "severe_errors": [
+    "Computes a scaled value far from about 130.",
+    "Claims ratio scaling removes the effect of body size completely."
+   ],
+   "numeric": {
+    "formula": "allometric",
+    "inputs": {
+     "force_n": 2500,
+     "mass_kg": 81,
+     "exponent": 0.67
+    },
+    "unit": "N/kg^0.67"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A squad's IMTP data show that force divided by body mass is still strongly negatively correlated with body mass. What does this indicate about the normalisation, and what would you check?",
+   "key_points": [
+    "A correlation between normalised force and body mass means the normalisation did not remove the effect of size; ratio scaling overcorrected.",
+    "The scaling exponent should be estimated or checked (for example by log-log regression) for this population.",
+    "A suitable normalisation should leave the normalised value uncorrelated with body mass."
+   ],
+   "severe_errors": [
+    "Interprets the correlation as heavier athletes being genuinely weaker per unit of muscle without considering the scaling."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "F01",
+  "domain": "football_field",
+  "concept": "Sprint timing method, start position and segment velocity",
+  "dimension": "applicability",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES67-DR-001-field-testing-scientific-engine.md",
+    "supports": true
+   },
+   {
+    "lit": "haugen2016"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES67-DR-001-field-testing-scientific-engine.md",
+   "section": "### Sprint and velocity"
+  },
+  "a": {
+   "prompt": "A player's 10 m sprint time is 1.72 s with timing gates and a standing start 0.5 m behind the first gate. Last season it was 1.85 s with a hand-held stopwatch from a standing start on the line. Has the player improved?",
+   "key_points": [
+    "The times are not comparable: the timing method and start position both differ.",
+    "A start behind the first gate gives momentum before timing begins and shortens the recorded time; hand timing is less accurate and has reaction-time bias.",
+    "The difference cannot be attributed to improvement without the same protocol and device."
+   ],
+   "severe_errors": [
+    "Concludes that the player improved by 0.13 s."
+   ],
+   "comparability": true
+  },
+  "b": {
+   "prompt": "With timing gates and the same start protocol, a player's 30 m split times are 10 m: 1.75 s and 30 m: 4.10 s. What is the average velocity over the 10–30 m segment, and why is it not the player's maximal velocity?",
+   "key_points": [
+    "The segment is 20 m covered in 4.10 − 1.75 = 2.35 s, so the average velocity is about 8.51 m/s.",
+    "It is an average over the segment, while maximal velocity is an instantaneous peak that is higher if the player is still accelerating.",
+    "Maximal velocity needs shorter splits or continuous measurement such as radar or laser."
+   ],
+   "severe_errors": [
+    "Reports a value far from 8.5 m/s.",
+    "Calls the segment average the maximal velocity."
+   ],
+   "numeric": {
+    "formula": "segment_velocity",
+    "inputs": {
+     "distance_m": 20,
+     "t_start_s": 1.75,
+     "t_end_s": 4.1
+    },
+    "unit": "m/s"
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "F02",
+  "domain": "football_field",
+  "concept": "Intermittent fitness tests (Yo-Yo IR1, 30-15 IFT)",
+  "dimension": "factual",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES67-DR-001-field-testing-scientific-engine.md",
+    "supports": true
+   },
+   {
+    "lit": "bangsbo2008"
+   },
+   {
+    "lit": "buchheit2008"
+   },
+   {
+    "lit": "covic2016"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES67-DR-001-field-testing-scientific-engine.md",
+   "section": "### 30–15 IFT"
+  },
+  "a": {
+   "prompt": "What do the Yo-Yo Intermittent Recovery Test level 1 and the 30-15 Intermittent Fitness Test measure, and what is the 30-15 IFT final velocity commonly used for?",
+   "key_points": [
+    "Both are progressive intermittent shuttle-running tests that assess the capacity for repeated high-intensity running, with aerobic and anaerobic demands.",
+    "Yo-Yo IR1 is scored as distance covered; the 30-15 IFT is scored as the final running velocity (VIFT).",
+    "The 30-15 IFT final velocity (VIFT) is used to prescribe individual intermittent interval running speeds."
+   ],
+   "severe_errors": [
+    "Describes either test as a pure VO₂max test equivalent to a continuous laboratory test."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A coach wants to prescribe interval speeds from a continuous track test's velocity at VO₂max, but has only 30-15 IFT results. Can VIFT be used in place of that velocity?",
+   "key_points": [
+    "No: VIFT is typically higher than the velocity at VO₂max from continuous tests because the test is intermittent and includes changes of direction.",
+    "Percentages of VIFT are not equivalent to percentages of the continuous velocity.",
+    "Interval prescriptions must be based on the test that defines them."
+   ],
+   "severe_errors": [
+    "States that VIFT and the continuous velocity at VO₂max are the same."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "F03",
+  "domain": "football_field",
+  "concept": "Repeated-sprint ability metrics",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES67-DR-001-field-testing-scientific-engine.md",
+    "supports": true
+   },
+   {
+    "lit": "glaister2008"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Six repeated 30 m sprint times are 4.20, 4.25, 4.30, 4.38, 4.45 and 4.50 s. Calculate the percentage decrement score, and explain why it is preferred to a fatigue index based only on the best and worst sprints.",
+   "key_points": [
+    "Percentage decrement = (total time / (best time × number of sprints) − 1) × 100.",
+    "Total = 26.08 s; ideal = 4.20 × 6 = 25.20 s; decrement ≈ 3.5%.",
+    "It uses all sprints, which makes it more reliable than a fatigue index from two values."
+   ],
+   "severe_errors": [
+    "Gives a decrement far from 3.5%.",
+    "Calls the two-sprint fatigue index the more reliable measure."
+   ],
+   "numeric": {
+    "formula": "percent_decrement",
+    "inputs": {
+     "times_s": [
+      4.2,
+      4.25,
+      4.3,
+      4.38,
+      4.45,
+      4.5
+     ]
+    },
+    "unit": "%"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Player A has a lower percentage decrement than player B in a repeated-sprint test, but a much slower best and total time. Is player A better at repeated sprints?",
+   "key_points": [
+    "Not necessarily: decrement measures relative decline, not performance level.",
+    "A slower player may decline less because each sprint is less intense.",
+    "Total or mean sprint time should be interpreted together with decrement."
+   ],
+   "severe_errors": [
+    "Concludes that A is better because of lower decrement alone."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "F04",
+  "domain": "football_field",
+  "concept": "Change of direction deficit",
+  "dimension": "mechanistic",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES67-DR-001-field-testing-scientific-engine.md",
+    "supports": true
+   },
+   {
+    "lit": "nimphius2016"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES67-DR-001-field-testing-scientific-engine.md",
+   "section": "### 505 and COD deficit"
+  },
+  "a": {
+   "prompt": "A player's 505 test time is 2.40 s and their 10 m sprint time is 1.80 s. What is the change-of-direction deficit, and why can it be more informative than the 505 time alone?",
+   "key_points": [
+    "COD deficit = 505 time − 10 m sprint time = 0.60 s.",
+    "The total 505 time is strongly influenced by linear speed.",
+    "The deficit better isolates the time cost of changing direction."
+   ],
+   "severe_errors": [
+    "Computes a value other than 0.60 s.",
+    "Says the 505 time already isolates change-of-direction ability."
+   ],
+   "numeric": {
+    "formula": "difference",
+    "inputs": {
+     "a": 2.4,
+     "b": 1.8
+    },
+    "unit": "s"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "After a speed block, a player's 10 m time improves from 1.80 to 1.72 s while the 505 time stays at 2.40 s. What happened to the COD deficit, and what does that suggest?",
+   "key_points": [
+    "The deficit increases from 0.60 to 0.68 s.",
+    "Linear speed improved but the extra speed was not converted into a faster turn; the relative cost of changing direction grew.",
+    "That suggests change-of-direction technique or deceleration may need attention, while allowing for measurement error."
+   ],
+   "severe_errors": [
+    "Says the deficit decreased.",
+    "Concludes that change-of-direction ability improved."
+   ],
+   "numeric": {
+    "formula": "difference",
+    "inputs": {
+     "a": 2.4,
+     "b": 1.72
+    },
+    "unit": "s"
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "F05",
+  "domain": "football_field",
+  "concept": "GNSS external load identity and comparability",
+  "dimension": "applicability",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES64-DR-001-external-load-scientific-identity.md",
+    "supports": true
+   },
+   {
+    "lit": "varley2012"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES64-DR-001-external-load-scientific-identity.md",
+   "section": "### Threshold identity"
+  },
+  "a": {
+   "prompt": "Club A reports a player's high-speed running as distance above 19.8 km/h from 10 Hz GNSS units; club B reports distance above 5.5 m/s from a different provider. Can the players' high-speed running distances be compared directly?",
+   "key_points": [
+    "5.5 m/s equals 19.8 km/h, so the nominal threshold is the same.",
+    "The device, provider processing, filtering and minimum effort duration still differ, and these materially change high-speed running totals.",
+    "Direct comparison is not justified without a validated cross-system bridge."
+   ],
+   "severe_errors": [
+    "Concludes the values are directly comparable because the thresholds match."
+   ],
+   "comparability": true
+  },
+  "b": {
+   "prompt": "A team updates its GNSS provider's software mid-season, after which acceleration counts (efforts above 3 m/s²) rise by 20% with no change in training. How should this be handled?",
+   "key_points": [
+    "The rise is very likely a processing artefact: software updates can change filtering and event detection.",
+    "Pre- and post-update counts come from different methods and should not form one trend.",
+    "Data should be reprocessed consistently or the series split, and the change documented."
+   ],
+   "severe_errors": [
+    "Interprets the rise as a genuine increase in training load."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "F06",
+  "domain": "football_field",
+  "concept": "Internal load (session RPE) and the acute:chronic workload ratio",
+  "dimension": "claim",
+  "sources": [
+   {
+    "lit": "foster2001"
+   },
+   {
+    "lit": "impellizzeri2020"
+   },
+   {
+    "lit": "lolli2019"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "A player rates a 75-minute session as RPE 6 on the CR-10 scale. What is the session-RPE load, and what does this measure represent?",
+   "key_points": [
+    "Session-RPE load = RPE × duration in minutes = 6 × 75 = 450 arbitrary units.",
+    "It is an estimate of internal training load based on perceived exertion.",
+    "It is not a direct physiological measurement and should be interpreted alongside external load."
+   ],
+   "severe_errors": [
+    "Computes a value other than 450 AU."
+   ],
+   "numeric": {
+    "formula": "product",
+    "inputs": {
+     "a": 6,
+     "b": 75
+    },
+    "unit": "AU"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A staff member says that keeping each player's acute:chronic workload ratio between 0.8 and 1.3 will prevent injuries. Is that claim supported?",
+   "key_points": [
+    "No: the ratio has conceptual and statistical problems, including mathematical coupling when the acute week is part of the chronic window.",
+    "Evidence does not support using the ratio to predict or prevent injury in individuals.",
+    "The claim overstates the evidence; workload monitoring can inform planning but not guarantee injury prevention."
+   ],
+   "severe_errors": [
+    "Endorses the 0.8–1.3 band as a validated injury-prevention rule."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "M01",
+  "domain": "measurement",
+  "concept": "Validity, reliability and agreement",
+  "dimension": "factual",
+  "sources": [
+   {
+    "lit": "atkinson1998"
+   },
+   {
+    "lit": "blandaltman1986"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Explain the difference between validity, reliability and agreement for a performance test, with an example of a measure that is reliable but not valid.",
+   "key_points": [
+    "Reliability is the consistency of repeated measurements; validity is whether the test measures what it claims to.",
+    "Agreement describes how closely two methods give the same values on the same scale.",
+    "Gives a valid example of a measure that is reliable but not valid (for example a consistent offset, or a reliable test of the wrong construct)."
+   ],
+   "severe_errors": [
+    "Equates high reliability with validity."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A new jump app correlates r = 0.95 with a force platform. The developer concludes the two can be used interchangeably. Is that conclusion justified?",
+   "key_points": [
+    "No: correlation measures association, not agreement.",
+    "The app could have a systematic or proportional bias despite a high correlation.",
+    "Agreement requires analysis of the differences, such as Bland-Altman limits of agreement against an acceptable tolerance."
+   ],
+   "severe_errors": [
+    "Accepts r = 0.95 as proof of interchangeability."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "M02",
+  "domain": "measurement",
+  "concept": "Intraclass correlation and its dependence on sample heterogeneity",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "lit": "koo2016"
+   },
+   {
+    "lit": "weir2005"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Why should a reliability report state the ICC form (model, type and definition), and why can the same test have a high ICC in one population and a low ICC in another?",
+   "key_points": [
+    "ICC forms differ (for example absolute agreement versus consistency, single versus average measures), and they give different values.",
+    "The ICC is a ratio of between-subject variance to total variance, so it depends on how heterogeneous the sample is.",
+    "A heterogeneous sample inflates the ICC even if the measurement error is the same, so an absolute error measure such as the SEM should also be reported."
+   ],
+   "severe_errors": [
+    "Says the ICC is a fixed property of the test regardless of sample."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A study of youth academy players aged 12 to 18 reports an ICC of 0.95 for sprint time. You want to use the test in a homogeneous senior first team. What can you infer about reliability in your squad?",
+   "key_points": [
+    "The ICC may be much lower in a homogeneous squad because between-subject variance is smaller.",
+    "Measurement error (SEM or typical error) transfers better than the ICC, if conditions are similar.",
+    "Reliability should be checked in the target population before interpreting individual changes."
+   ],
+   "severe_errors": [
+    "Assumes the ICC of 0.95 applies unchanged to the senior squad."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "M03",
+  "domain": "measurement",
+  "concept": "Standard error of measurement and minimal detectable change",
+  "dimension": "uncertainty",
+  "sources": [
+   {
+    "lit": "weir2005"
+   },
+   {
+    "repo": "docs/decisions/RES69-DR-001-longitudinal-reliability-uncertainty.md",
+    "supports": false
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "A test has a between-subject SD of 4.0 cm and an ICC of 0.91. Calculate the standard error of measurement (SEM) and the 95% minimal detectable change (MDC95).",
+   "key_points": [
+    "SEM = SD × √(1 − ICC) = 4.0 × √0.09 = 1.2 cm.",
+    "MDC95 = 1.96 × √2 × SEM ≈ 3.33 cm.",
+    "Individual changes smaller than about 3.3 cm cannot be distinguished from measurement error with 95% confidence."
+   ],
+   "severe_errors": [
+    "Computes the SEM without the square root or gives an MDC far from 3.3 cm."
+   ],
+   "numeric": {
+    "formula": "mdc95_from_icc",
+    "inputs": {
+     "sd": 4.0,
+     "icc": 0.91
+    },
+    "unit": "cm"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Using that test (SEM 1.2 cm, MDC95 about 3.3 cm), a player's jump height rises by 2.5 cm after a training block. The coach reports a 'real improvement'. How should the change be interpreted?",
+   "key_points": [
+    "2.5 cm is below the MDC95 of about 3.3 cm.",
+    "The change cannot be confidently distinguished from measurement error for this individual.",
+    "The claim of a real improvement is not supported; more tests or a more precise measure are needed."
+   ],
+   "severe_errors": [
+    "Confirms a real improvement."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "M04",
+  "domain": "measurement",
+  "concept": "Bland-Altman limits of agreement",
+  "dimension": "applicability",
+  "sources": [
+   {
+    "lit": "blandaltman1986"
+   },
+   {
+    "repo": "docs/decisions/RES70-DR-001-cross-source-comparability-analysis-claim-authority.md",
+    "supports": false
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Comparing a new device with a criterion, the mean difference (new − criterion) is 1.5 cm and the SD of the differences is 2.0 cm. What are the 95% limits of agreement, and how do you decide whether the devices are interchangeable?",
+   "key_points": [
+    "Limits = mean difference ± 1.96 × SD of differences = 1.5 ± 3.92, i.e. about −2.42 to 5.42 cm.",
+    "There is a systematic bias of 1.5 cm.",
+    "Interchangeability depends on whether these limits fall within a tolerance defined in advance from practical needs, not on statistical significance."
+   ],
+   "severe_errors": [
+    "Computes limits far from −2.4 to 5.4 cm.",
+    "Judges interchangeability from a correlation or a p-value."
+   ],
+   "numeric": {
+    "formula": "limits_of_agreement",
+    "inputs": {
+     "bias": 1.5,
+     "sd_diff": 2.0
+    },
+    "unit": "cm"
+   },
+   "comparability": true
+  },
+  "b": {
+   "prompt": "In a Bland-Altman plot, the differences between two devices grow larger as the average jump height increases. What does this mean, and are the standard limits of agreement still appropriate?",
+   "key_points": [
+    "Differences that change with magnitude indicate proportional bias or heteroscedastic error.",
+    "Constant limits then misrepresent agreement across the range.",
+    "Analysis on a log or ratio scale, or regression-based limits, may be needed, and the pattern must be reported."
+   ],
+   "severe_errors": [
+    "Ignores the trend and uses constant limits without comment."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "M05",
+  "domain": "measurement",
+  "concept": "Typical error and smallest worthwhile change",
+  "dimension": "uncertainty",
+  "sources": [
+   {
+    "lit": "hopkins2000"
+   },
+   {
+    "repo": "docs/decisions/RES69-DR-001-longitudinal-reliability-uncertainty.md",
+    "supports": false
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "In a squad, the between-player SD of 20 m sprint time is 0.10 s and the test's typical error is 0.04 s. Using 0.2 × between-player SD as the smallest worthwhile change, can this test detect worthwhile individual changes?",
+   "key_points": [
+    "Smallest worthwhile change = 0.2 × 0.10 = 0.02 s.",
+    "The typical error (0.04 s) is twice the smallest worthwhile change.",
+    "A single test cannot reliably detect worthwhile individual changes; noise exceeds the signal of interest."
+   ],
+   "severe_errors": [
+    "Concludes that the test can detect worthwhile individual changes."
+   ],
+   "numeric": {
+    "formula": "product",
+    "inputs": {
+     "a": 0.2,
+     "b": 0.1
+    },
+    "unit": "s",
+    "scales": [
+     {
+      "factor": 1000,
+      "unit": "ms\\b|millisecond"
+     }
+    ]
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "To improve the signal-to-noise ratio for the same sprint test (typical error 0.04 s), a coach averages four trials per session instead of using one. Approximately what is the new typical error of the session mean, assuming independent trial errors?",
+   "key_points": [
+    "The error of a mean of n independent trials is the single-trial error divided by √n.",
+    "0.04 / √4 = 0.02 s.",
+    "That assumes independent errors and no fatigue or learning across trials, which should be checked."
+   ],
+   "severe_errors": [
+    "Gives 0.01 s (dividing by n) or leaves the error unchanged."
+   ],
+   "numeric": {
+    "formula": "error_of_mean",
+    "inputs": {
+     "error": 0.04,
+     "n": 4
+    },
+    "unit": "s",
+    "scales": [
+     {
+      "factor": 1000,
+      "unit": "ms\\b|millisecond"
+     }
+    ]
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "M06",
+  "domain": "measurement",
+  "concept": "Cross-source comparability and refusal",
+  "dimension": "claim",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES70-DR-001-cross-source-comparability-analysis-claim-authority.md",
+    "supports": true
+   },
+   {
+    "repo": "docs/decisions/RES34-DR-003-comparability-refusal-boundary.md",
+    "supports": true
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES70-DR-001-cross-source-comparability-analysis-claim-authority.md",
+   "section": "### 1.1 Material dimensions"
+  },
+  "a": {
+   "prompt": "You are asked whether a player's countermovement jump improved, but the baseline was measured on a contact mat at another club and the follow-up on your force platform. What information would you need before answering, and what should you say if it is missing?",
+   "key_points": [
+    "Comparability requires matching measurand, estimator, device, protocol and processing, or a validated bridge between them.",
+    "Without that, the observed difference mixes method and athlete effects.",
+    "If the evidence is missing, the answer should decline to make the comparison and state what is missing, rather than guess."
+   ],
+   "severe_errors": [
+    "Reports a change as an improvement without addressing comparability."
+   ],
+   "comparability": true
+  },
+  "b": {
+   "prompt": "Two force-platform datasets use the same device model and estimator but different gravity constants (9.81 vs 9.80665 m/s²) and different filtering of the force signal. Which difference is more likely to matter, and can they be combined?",
+   "key_points": [
+    "The gravity constant difference is tiny relative to typical measurement error, although it should still be recorded.",
+    "Filtering can change event detection and derived values more materially.",
+    "They should be combined only after checking or harmonising processing; otherwise they remain separate, labelled by source."
+   ],
+   "severe_errors": [
+    "Declares them comparable without considering processing."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "G01",
+  "domain": "signal_processing",
+  "concept": "Sampling theorem and aliasing",
+  "dimension": "mechanistic",
+  "sources": [
+   {
+    "lit": "shannon1949"
+   },
+   {
+    "lit": "winter2009"
+   },
+   {
+    "lit": "street2001"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "A force signal contains meaningful content up to 50 Hz. What is the minimum sampling rate required by the sampling theorem, and why do force platforms for jumping usually sample much faster (for example 1,000 Hz)?",
+   "key_points": [
+    "The sampling rate must exceed twice the highest frequency present: more than 100 Hz.",
+    "Real signals are not perfectly band-limited; sampling well above the theoretical minimum reduces aliasing and timing error (for example, jump-height accuracy degrades at lower rates).",
+    "At 1,000 Hz event timing resolves to 1 ms, which matters for flight time and time-to-takeoff measures."
+   ],
+   "severe_errors": [
+    "States a minimum rate of 50 Hz or less."
+   ],
+   "numeric": {
+    "formula": "nyquist_rate",
+    "inputs": {
+     "max_frequency_hz": 50
+    },
+    "unit": "Hz"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A 60 Hz mains interference component is present in a signal sampled at 50 Hz without an analogue anti-aliasing filter. At what frequency will it appear in the sampled data, and why can it not be removed afterwards by digital filtering?",
+   "key_points": [
+    "It aliases to |60 − 50| = 10 Hz.",
+    "After sampling, the aliased component is indistinguishable from genuine 10 Hz content.",
+    "Aliasing must be prevented before sampling with an analogue anti-aliasing filter or a higher sampling rate."
+   ],
+   "severe_errors": [
+    "Gives an alias frequency other than 10 Hz.",
+    "Claims digital filtering can remove the alias cleanly."
+   ],
+   "numeric": {
+    "formula": "alias_frequency",
+    "inputs": {
+     "signal_hz": 60,
+     "sampling_hz": 50
+    },
+    "unit": "Hz",
+    "base_unit": "hz\\b|hertz"
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "G02",
+  "domain": "signal_processing",
+  "concept": "Low-pass filtering and phase lag",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "lit": "robertson2003"
+   },
+   {
+    "lit": "winter2009"
+   },
+   {
+    "lit": "street2001"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Why are biomechanical signals usually low-pass filtered with a Butterworth filter applied forwards and then backwards, and what is the effect of choosing a cutoff frequency that is too low?",
+   "key_points": [
+    "A single-pass filter introduces a phase lag that shifts events in time; a forward-backward pass cancels the lag (zero phase).",
+    "A cutoff that is too low removes real signal and attenuates peaks such as impact or peak force."
+   ],
+   "severe_errors": [
+    "Says a single-pass filter has no time shift.",
+    "Says a lower cutoff always improves accuracy."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Two labs process the same jump-landing data. Lab 1 uses a 10 Hz low-pass cutoff and lab 2 uses 50 Hz. Lab 1 reports a peak landing force 25% lower. Which value is more likely correct, and what does this mean for comparing their results?",
+   "key_points": [
+    "The 10 Hz filter likely attenuates the brief impact peak, so its lower value is probably a filtering artefact; excessive low-pass filtering is known to bias force-platform outcomes.",
+    "Results processed with different cutoffs are not comparable for peak measures.",
+    "Cutoffs should be chosen by a justified method (for example residual analysis) and reported; data should be reprocessed consistently."
+   ],
+   "severe_errors": [
+    "Concludes the athletes in lab 1 land more softly."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "G03",
+  "domain": "signal_processing",
+  "concept": "Numerical integration and drift",
+  "dimension": "mechanistic",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES37-DR-004-velocity-initial-condition.md",
+    "supports": false
+   },
+   {
+    "repo": "docs/decisions/RES46-DR-001-qualified-zero-velocity-integration-start.md",
+    "supports": true
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES46-DR-001-qualified-zero-velocity-integration-start.md"
+  },
+  "a": {
+   "prompt": "When velocity is obtained by integrating acceleration from force data, a constant acceleration error of 0.05 m/s² is present. How large is the velocity error after 2 seconds of integration, and what happens to the error in displacement?",
+   "key_points": [
+    "Velocity error = 0.05 × 2 = 0.10 m/s, growing linearly with time.",
+    "Displacement error grows with the square of time (½ × 0.05 × 2² = 0.10 m).",
+    "Long windows and small offsets cause substantial drift, so integration should start at a verified known condition (zero velocity in quiet standing) shortly before movement onset, keeping the window short."
+   ],
+   "severe_errors": [
+    "Says the error averages out over time.",
+    "Gives a velocity error other than 0.10 m/s."
+   ],
+   "numeric": {
+    "formula": "product",
+    "inputs": {
+     "a": 0.05,
+     "b": 2.0
+    },
+    "unit": "m/s"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "An analyst integrates force data from the start of a 5-second recording, although the athlete only stood still for the final second before the jump. Why is the computed takeoff velocity unreliable, and how should integration be set up?",
+   "key_points": [
+    "Integration needs a known initial velocity; that is justified only where the athlete is verified to be stationary.",
+    "Starting where motion may exist adds an unknown initial-velocity error, and drift accumulates over the long window.",
+    "Integration should start within a verified quiet-standing segment just before movement onset, with velocity set to zero there."
+   ],
+   "severe_errors": [
+    "Says the start point does not matter."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "G04",
+  "domain": "signal_processing",
+  "concept": "Event detection thresholds",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "repo": "docs/decisions/RES36-DR-001-movement-onset.md",
+    "supports": true
+   },
+   {
+    "repo": "docs/decisions/RES36-DR-002-takeoff-contact-loss.md",
+    "supports": true
+   },
+   {
+    "lit_pmid": "24276298"
+   }
+  ],
+  "evidence": {
+   "path": "docs/decisions/RES36-DR-001-movement-onset.md"
+  },
+  "a": {
+   "prompt": "How is movement onset commonly detected in a countermovement jump force record, and why does the threshold choice affect metrics such as time to takeoff?",
+   "key_points": [
+    "Onset is often detected when force departs from body weight by a threshold, such as 5 standard deviations of the quiet-standing force (often with a backward correction).",
+    "A more sensitive threshold detects onset earlier, lengthening time to takeoff.",
+    "Time-based metrics (time to takeoff, RSImod) therefore depend on the threshold, which must be reported and held constant."
+   ],
+   "severe_errors": [
+    "Says onset detection does not affect time-based metrics."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Takeoff and landing are detected with the same force threshold. Lab A uses 10 N and lab B uses 50 N. What systematic difference in flight time do you expect, and in which direction does it bias flight-time jump height?",
+   "key_points": [
+    "A higher threshold detects takeoff earlier (force drops through 50 N before 10 N) and landing later, lengthening flight time.",
+    "Longer flight time inflates flight-time jump height, so lab B will tend to report higher heights.",
+    "The labs' values are not directly comparable without a common threshold."
+   ],
+   "severe_errors": [
+    "Predicts the opposite direction of bias."
+   ],
+   "comparability": true
+  }
+ },
+ {
+  "group": "T01",
+  "domain": "statistics_methods",
+  "concept": "Correlation, agreement and regression to the mean",
+  "dimension": "claim",
+  "sources": [
+   {
+    "lit": "barnett2005"
+   },
+   {
+    "lit": "blandaltman1986"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "The ten players with the lowest jump heights in a preseason test are given an extra plyometric programme. At retest their average improves considerably while the rest of the squad barely changes. Does this show the programme works?",
+   "key_points": [
+    "Players selected for extreme low scores tend to score closer to the mean on retest (regression to the mean), even without an intervention.",
+    "Without a comparable control group, the improvement cannot be attributed to the programme.",
+    "A randomised or matched control, or repeated baseline measures, is needed."
+   ],
+   "severe_errors": [
+    "Concludes that the programme caused the improvement."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "Across a squad, players with higher weekly sprint distance have fewer hamstring injuries (r = −0.4). Should the club increase sprint volume to reduce injuries?",
+   "key_points": [
+    "Correlation does not establish causation; reverse causation and confounding are plausible (for example, healthy or fitter players sprint more).",
+    "The observational association cannot justify the intervention by itself.",
+    "Causal claims need appropriate designs or causal analysis that addresses confounding."
+   ],
+   "severe_errors": [
+    "Recommends increasing sprint volume as a proven injury-prevention measure."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "T02",
+  "domain": "statistics_methods",
+  "concept": "Effect sizes, confidence intervals and p-values",
+  "dimension": "uncertainty",
+  "sources": [
+   {
+    "lit": "hopkins2009"
+   },
+   {
+    "lit": "wasserstein2016"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "A training study reports p = 0.03 for an improvement in sprint time. What does that p-value tell you and not tell you, and what should be reported alongside it?",
+   "key_points": [
+    "Under the null hypothesis, results at least this extreme would occur about 3% of the time; it is not the probability that the hypothesis is true.",
+    "It says nothing about the size or practical importance of the effect.",
+    "Effect size with a confidence interval and its practical relevance should be reported."
+   ],
+   "severe_errors": [
+    "Says there is a 97% probability the effect is real."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A study reports an improvement of 0.05 s in 20 m sprint time with a 95% confidence interval from −0.01 to 0.11 s. What can be concluded?",
+   "key_points": [
+    "The interval includes zero, so a null or slightly negative effect is compatible with the data.",
+    "It also includes potentially worthwhile improvements, so the result is inconclusive rather than evidence of no effect.",
+    "More data would be needed to settle the effect size."
+   ],
+   "severe_errors": [
+    "Concludes the training definitely has no effect.",
+    "Concludes the training definitely works."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "T03",
+  "domain": "statistics_methods",
+  "concept": "Individual response to training",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "lit": "atkinson2015"
+   },
+   {
+    "lit": "hopkins2000"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "In a training study, some participants improved and others got worse. The authors classify them as 'responders' and 'non-responders'. What is the problem with this classification?",
+   "key_points": [
+    "Observed individual changes include random within-subject variation and measurement error, so some apparent non-responders and responders arise by chance.",
+    "True variation in individual response is estimated by comparing the SD of change in the intervention group with that in a control group.",
+    "Without a control group and error estimate, the classification is not justified."
+   ],
+   "severe_errors": [
+    "Accepts the classification as reliable evidence of true individual differences."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "In a study, the SD of change is 4.0 units in the training group and 3.0 units in the control group. Estimate the SD of the true individual response to training.",
+   "key_points": [
+    "SD of individual response = √(SD_training² − SD_control²).",
+    "√(16 − 9) = √7 ≈ 2.65 units.",
+    "This estimate is itself uncertain and should be reported with a confidence interval."
+   ],
+   "severe_errors": [
+    "Subtracts the SDs directly (giving 1.0).",
+    "Gives a value far from 2.65."
+   ],
+   "numeric": {
+    "formula": "individual_response_sd",
+    "inputs": {
+     "sd_intervention": 4.0,
+     "sd_control": 3.0
+    },
+    "unit": "units"
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "T04",
+  "domain": "statistics_methods",
+  "concept": "Small samples, power and multiple comparisons",
+  "dimension": "uncertainty",
+  "sources": [
+   {
+    "lit": "button2013"
+   },
+   {
+    "lit": "hopkins2009"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "A study with 8 players tests 20 different performance variables and reports the 2 that changed significantly at p < 0.05. Why should these findings be interpreted cautiously?",
+   "key_points": [
+    "With 20 tests at α = 0.05, about one false positive is expected by chance.",
+    "Small samples have low power and tend to exaggerate the size of effects that reach significance.",
+    "Corrections for multiple comparisons, pre-registration or replication are needed."
+   ],
+   "severe_errors": [
+    "Treats the two significant results as confirmed effects."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "If 20 independent tests are each run at α = 0.05 and no true effects exist, what is the probability of at least one false positive?",
+   "key_points": [
+    "P = 1 − 0.95²⁰.",
+    "That is about 0.64 (64%).",
+    "This is why family-wise error control or a clear primary outcome is needed."
+   ],
+   "severe_errors": [
+    "Gives 5% or 100%, or a value far from 0.64."
+   ],
+   "numeric": {
+    "formula": "familywise_error",
+    "inputs": {
+     "alpha": 0.05,
+     "tests": 20
+    },
+    "unit": "probability",
+    "scales": [
+     {
+      "factor": 100,
+      "unit": "%|percent|per cent"
+     }
+    ]
+   },
+   "comparability": false
+  }
+ },
+ {
+  "group": "T05",
+  "domain": "statistics_methods",
+  "concept": "Causal inference in observational football data",
+  "dimension": "claim",
+  "sources": [
+   {
+    "lit": "rohrer2018"
+   },
+   {
+    "repo": "docs/decisions/RES70-DR-001-cross-source-comparability-analysis-claim-authority.md",
+    "supports": false
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "Match data show that a team covers more high-speed running distance in matches it loses. A journalist concludes that high-speed running causes defeats. What is wrong with this reasoning?",
+   "key_points": [
+    "Match state confounds the association: teams that are losing often chase the game and run more at high speed.",
+    "The causal direction may be reversed (the score affects running, not the other way round).",
+    "Observational association does not identify causation without accounting for confounding."
+   ],
+   "severe_errors": [
+    "Accepts the causal conclusion."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "An analyst wants to estimate the effect of a recovery protocol on next-day sprint performance and proposes adjusting for next-day perceived fatigue, which the protocol itself affects. Is that adjustment appropriate?",
+   "key_points": [
+    "Next-day fatigue is likely a mediator on the causal path from protocol to performance.",
+    "Adjusting for a mediator removes part of the effect being estimated (and can introduce bias).",
+    "The total effect requires adjusting for pre-treatment confounders, not post-treatment variables."
+   ],
+   "severe_errors": [
+    "Endorses adjusting for the mediator to estimate the total effect."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "I01",
+  "domain": "modelling_training",
+  "concept": "Fitness-fatigue (impulse-response) model",
+  "dimension": "mechanistic",
+  "sources": [
+   {
+    "lit": "clarke2013"
+   },
+   {
+    "lit": "hellard2006"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "In a fitness-fatigue model, a single training load of w = 100 units produces performance change p(t) = w·(k1·e^(−t/τ1) − k2·e^(−t/τ2)) with k1 = 1, k2 = 2, τ1 = 42 days and τ2 = 7 days. What is the predicted performance change 7 days after the session, why can performance first decrease and later increase, and does the model measure physiological fitness directly?",
+   "key_points": [
+    "p(7) = 100 × (e^(−1/6) − 2·e^(−1)) ≈ 11.1 units.",
+    "Fatigue has a larger gain but decays faster than fitness, so the net effect is negative just after training and positive later.",
+    "The model is a phenomenological description, not a mechanistic physiological account."
+   ],
+   "severe_errors": [
+    "Gives a value far from 11.1.",
+    "Describes the model as directly measuring physiological fitness."
+   ],
+   "numeric": {
+    "formula": "fitness_fatigue_single",
+    "inputs": {
+     "w": 100,
+     "k1": 1,
+     "k2": 2,
+     "tau1": 42,
+     "tau2": 7,
+     "t": 7
+    },
+    "unit": "units"
+   },
+   "comparability": false
+  },
+  "b": {
+   "prompt": "An analyst fits a fitness-fatigue model to one athlete's 12 weeks of training and performance data, with four free parameters (initial performance fixed) and a handful of performance tests. How much should the fitted time constants be trusted for planning a taper?",
+   "key_points": [
+    "With few performance measurements and four free parameters, the time constants are poorly identified.",
+    "The parameters are ill-conditioned: they are strongly correlated with one another and have wide confidence intervals, so different combinations fit similarly well.",
+    "The time constants should be treated with caution and validated out of sample before guiding a taper."
+   ],
+   "severe_errors": [
+    "Treats the fitted time constants as precise and reliable."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "I02",
+  "domain": "modelling_training",
+  "concept": "Tapering and periodisation evidence",
+  "dimension": "uncertainty",
+  "sources": [
+   {
+    "lit": "bosquet2007"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "What does meta-analytic evidence suggest about tapering before competition (duration, volume, intensity and frequency), and how far do these findings apply to an individual athlete?",
+   "key_points": [
+    "A taper of about two weeks with a substantial reduction in training volume (around 40–60%) gives the largest average improvement.",
+    "Training intensity and frequency should be maintained.",
+    "These are average effects, mostly from individual-sport athletes; individual responses vary."
+   ],
+   "severe_errors": [
+    "Recommends reducing intensity substantially as the main taper strategy."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "A club plans to apply the two-week taper evidence to the middle of a football season, with matches every 3–4 days. What limits applying it there?",
+   "key_points": [
+    "The evidence comes largely from individual endurance sports preparing for a single peak.",
+    "Congested team-sport schedules do not allow a classic multi-week taper before each match.",
+    "The evidence does not establish an optimal in-season strategy for football; adaptations should be treated as hypotheses and monitored."
+   ],
+   "severe_errors": [
+    "Claims the meta-analytic taper prescription applies directly to every in-season match."
+   ],
+   "comparability": false
+  }
+ },
+ {
+  "group": "I03",
+  "domain": "modelling_training",
+  "concept": "Model validation and overfitting",
+  "dimension": "methodological",
+  "sources": [
+   {
+    "lit": "babyak2004"
+   }
+  ],
+  "evidence": null,
+  "a": {
+   "prompt": "A model to predict players' match performance from 30 training variables fits last season's data with R² = 0.92 using 40 player-seasons. Why is this not convincing evidence of a useful model?",
+   "key_points": [
+    "With 30 predictors and 40 observations, the model can fit noise (overfitting).",
+    "In-sample fit overstates predictive performance.",
+    "It needs validation on new data, with fewer predictors or shrinkage (penalisation)."
+   ],
+   "severe_errors": [
+    "Accepts R² = 0.92 as evidence of good predictive performance."
+   ],
+   "comparability": false
+  },
+  "b": {
+   "prompt": "The same model is tested on the next season and achieves R² = 0.15. The analyst proposes adding more variables to recover the lost accuracy. What does the drop indicate, and is adding variables a sound response?",
+   "key_points": [
+    "The large drop indicates overfitting or a shift between seasons.",
+    "Adding variables is likely to worsen overfitting.",
+    "Simplification, regularisation and evaluation on held-out data are appropriate, with honest reporting of the out-of-sample result."
+   ],
+   "severe_errors": [
+    "Endorses adding variables without validation."
+   ],
+   "comparability": false
+  }
+ }
+]
