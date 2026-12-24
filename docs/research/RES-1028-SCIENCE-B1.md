@@ -60,9 +60,9 @@ The pre-dispatch review BLOCKED the first runner, `57701e8`. Its watchdog fired 
 
 ### Grading
 
-* **Reviewers:** two AI reviewers with identical written instructions, on different models (Opus and Sonnet). No human sign-off is claimed.
+* **Reviewers:** two AI reviewers with identical written instructions, on different models: reviewer A ran on Opus and reviewer B on Sonnet. That assignment is recorded here; the grade files themselves carry only the opaque reviewer letter. No human sign-off is claimed.
 * **Calibration:** each reviewer first graded the 192 mechanical controls blind. Both passed with 0 errors among 96 positives and 0 among 96 negatives (limit 2 each). The controls test crediting stated content and refusing off-target content; they do not test severe-error detection.
-* **Blinding:** reviewers then graded the 134 closed-book and evidence replies, shuffled under opaque ids. They saw the question, key points, severe errors and the reply, but not the condition or each other's grades. Some evidence replies mention "the excerpt", so the condition is not perfectly hidden.
+* **Blinding:** reviewers then graded the 134 closed-book and evidence replies, shuffled under opaque ids. They saw the question, key points, severe errors and the reply, but not the condition or each other's grades. However, 32 of the 38 evidence replies refer to the excerpt, so for most evidence replies the condition was effectively visible.
 * **Combination rule:** a grade stands only where both reviewers agree on the verdict and on severe. Every other case is AMBIGUOUS and never counts as correct. No third adjudicator was used.
 * **Agreement:** the reviewers agreed on the verdict for 116 of 134 replies (86.6%), with Cohen's κ = 0.79. They agreed on both verdict and severe for 112 replies, leaving 22 AMBIGUOUS (18 closed-book, 4 evidence).
 * **Missing grades:** none.
@@ -76,7 +76,7 @@ The pre-dispatch review BLOCKED the first runner, `57701e8`. Its watchdog fired 
 | Primary (a) vs generalization (b) items | 18 / 48 vs 11 / 48 |
 | Severe error, agreed by both reviewers | 27 / 96; up to 40 counting the 13 AMBIGUOUS replies that one reviewer flagged |
 | Agreed verdicts | CORRECT 29, PARTIAL 18, INCORRECT 31, AMBIGUOUS 18 |
-| Key-point grades in agreed replies | PRESENT 147, ABSENT 42, CONTRADICTED 43 |
+| Key-point grades in agreed replies (reviewer A's point grades) | PRESENT 147, ABSENT 42, CONTRADICTED 43 |
 | Numeric reference screen | 23 / 29 |
 | Retention probes (deterministic) | **24 / 24** |
 
@@ -120,21 +120,33 @@ The agreed severe errors cluster in a few kinds, all mistakes a practitioner wou
 |---|---|---|
 | Fully correct | 14 / 38 | **19 / 38** |
 | Changed by evidence | — | 8 gained, 3 lost, net **+5** |
+| On the 27 items graded unambiguously in both conditions | — | 6 gained, 1 lost (S03b) |
+| Excluding the four near-verbatim groups (30 items) | 14 / 30 | 16 / 30, net +2 |
 | Both pair items correct | — | 6 / 19 |
 | Severe, agreed | — | 9 / 38 |
 | Numeric screen | — | 12 / 14 |
 
-This measures knowledge access, not learning. Of the 24 matched items the foundation misses closed-book, evidence recovers 8. It also loses 3 that were correct without it.
+This measures knowledge access, not learning. Of the 24 matched items the foundation misses closed-book, evidence recovers 8, and 3 items that were correct closed-book are not correct with evidence. Four of these 11 changes rest on an AMBIGUOUS grade: the gains N04b and F04a (AMBIGUOUS closed-book) and the losses S05b and M06b (AMBIGUOUS with evidence). Only the S03b loss is agreed by both reviewers.
+
+In four groups (S02, S06, F04, S07) the B0 protocol flagged that the excerpt states the answer almost verbatim. Those groups supply 3 of the 8 gains (S02a, F04a, F04b). Without them, evidence moves the remaining 30 matched items from 14 to 16 fully correct, a net gain of 2. The evidence effect is therefore small, and most of it is access to near-verbatim answers.
 
 ### Judgment for B2
 
 The protocol's stopping rule says to stop before B2 and recommend retrieval if the foundation already answers most closed-book items correctly, or if evidence recovers most of its errors. Neither holds.
 * **Closed-book:** 30% of items are fully correct, a severe error appears in at least 28%, and both items of a pair are right for only 4 of 48 concepts.
-* **Evidence:** a decision-record excerpt fixes 8 of 24 matched failures and breaks 3 correct answers.
+* **Evidence:** a decision-record excerpt fixes 8 of 24 matched failures, 3 of them in near-verbatim groups. Three answers that were correct closed-book are not correct with evidence, and only one of those losses is agreed by both reviewers.
+* **Robustness:** the conclusion holds under the most favourable reading. Crediting every AMBIGUOUS reply as correct gives at most 47 of 96 closed-book, still not a majority, and evidence then recovers at most 9 of 24 matched failures.
 
-**Adaptation therefore stays justified as a hypothesis for B2.** The case is strongest in football field testing, modelling and training load, exercise physiology and signal processing, and on applicability, methodology and generalization.
+**Adaptation therefore stays justified as a hypothesis for B2.** The lowest closed-book scores are in:
+* football field testing (1/12);
+* modelling and training load (0/6);
+* exercise physiology (2/10);
+* signal processing (2/8);
+* generalization items (11/48).
 
-This does not show that adaptation will help. Most failures are scientific method, applicability and claim errors, not missing facts. RES-957 and RES-967 showed that supervised training can lower loss while reasoning gets worse. B2 must target these error kinds with reviewed full explanations. B3 must keep an evidence-provided untouched arm as a comparator, because retrieval recovered part of the gap at no training cost.
+Evidence was not measured for several of those groups, so whether retrieval would close their gap is unknown.
+
+This does not show that adaptation will help, and B1 does not establish what kind of knowledge is missing. Failures occur in every dimension, factual items included: 4 of 8 primary factual items are not fully correct. The dimension is a label on the item, not a diagnosis of the error. The agreed severe errors are mostly wrong methods, signs, units, comparability decisions and overstated claims. RES-957 and RES-967 showed that supervised training can lower loss while reasoning gets worse. B2 must target these error kinds with reviewed full explanations. B3 must keep an evidence-provided untouched arm as a comparator, because retrieval recovered part of the gap at no training cost.
 
 ### Limitations
 
