@@ -1,0 +1,261 @@
+{
+  "blocking_decision": {
+    "current_disposition": "NO_GO",
+    "decision": "NO_GO is the current disposition. Any future execution requires a separately authorized mission after a qualifying corpus, rights, exclusion evidence, and runner are complete; this draft is not asking the owner to choose between preparation and closure.",
+    "reason": "The only B2 corpus rows were authored by Claude agents. Existing repository science examples are synthetic development examples explicitly not authorized for training. No independently authored, complete, source-native example set with exact permitted authorship and training rights has been qualified. The 96 retention prompts have unresolved exact authorship/rights evidence as well."
+  },
+  "compute_estimate": {
+    "conditional_formula": {
+      "CU": "CU = M*q/60. Use the live metered rate for estimate and the future owner-authorized q_max for any cap check; this draft sets no q_max.",
+      "minutes": "M = S + smoke_minutes + T/(240*60) + 2*V/(v_validation*60) + (Escience + Eretention + Ebehavior)/(79*60) + L/60. The 240 tokens/s and 79 tokens/s rates are historical observations, not guarantees. v_validation is unmeasured and must be benchmarked separately; do not assume it equals training throughput. Replace rate terms with measured seconds when available. Add any separately measured transfer/release time; do not hide it in S.",
+      "planning_cases": {
+        "observed_like_science_eval": "RES-1028 B1 emitted 123201 tokens for 158 requests in 1550 s, about 26 minutes at 79 tokens/s. This excludes the new independent behavior screen and is an observed-like planning reference, not a worst-case bound.",
+        "scope": "The prior 8/31-minute retention durations and 110-minute total were assumptions from the frozen protocol, not throughput guarantees, and are not reused in this replacement estimate. The recovered prose token count is bound below. Native instruction, retention and validation exposures remain unavailable. Recompute with qualified data and measured smoke before asking for any allocation.",
+        "theoretical_capped_generation": "At the observed 79 tokens/s alone, the 158 science slots at 4096 tokens each take 136.5 minutes; up to 96 retention generations at 1536 tokens add 31.1 minutes; 48 independent behavior generations at 1536 add 15.6 minutes. Total capped-generation exposure is about 183.2 minutes before setup, training, validation, or shutdown margin. At the historical observed 1.32 CU/hour this generation-only exposure is about 4.03 CU. Therefore prior 120-minute planning cannot certify completion at all request caps."
+      },
+      "symbols": {
+        "Ebehavior": "actual output tokens for 24 A plus 24 B independent behavior-screen generations; at a prospective 1536-token cap, theoretical bound is 48*1536=73728 tokens",
+        "Eretention": "actual output tokens for up to 96 pre-training A retention generations; theoretical request-cap bound is 96*1536=147456 tokens",
+        "Escience": "actual output tokens generated for the 158 B science/evaluation slots (96 closed-book, 24 bank-retention, 38 evidence); theoretical request-cap bound is 158*4096=647168 tokens",
+        "L": "shutdown/transfer/release margin; 240 seconds is a prospective planning assumption from the old transport constant, not a measured guarantee",
+        "S": "setup and model-load minutes; planning value 10 minutes is an assumption based on prior setup observation",
+        "T": "qualified corpus training-token count, including prompt, answer and EOS, computed from pinned native tokenizer bytes",
+        "V": "qualified validation-token count, computed with the same pinned tokenizer and assistant-only loss mask",
+        "q": "actual settled CU/hour; historical observed 1.32. A future conservative q_max must be explicitly authorized and is not set here."
+      }
+    },
+    "evidence_observed": {
+      "boundary": "The reported rates are historical observations. B3 has no measured throughput, live metered rate, or approved ceiling.",
+      "generation": "RES-1028 B1: 158 requests, 123,201 generated tokens in 1,550 seconds (~79 generated tokens/s aggregate); setup 98 seconds; verified T4 rate 1.32 CU/hour; peak reserved memory 13.3 GB.",
+      "training": "RES-967: 58,076 tokens in 241.6 seconds at batch 1 on the same model/trainer (~240 tokens/s)."
+    },
+    "raw_capacity_sensitivity": {
+      "illustrative_one_epoch_train_only_seconds_at_half_that_rate": 1376.28,
+      "illustrative_one_epoch_train_only_seconds_at_historical_sft_rate_240_tokens_per_second": 688.14,
+      "scope": "Arithmetic sensitivity for prose exposure, excluding packing, setup, validation, optimizer changes, checkpoints, matched direct SFT and evaluation. No DAPT throughput was measured and this is not a DAPT or SFT run envelope.",
+      "train_prose_tokens": 165153,
+      "validation_prose_tokens": 5013
+    },
+    "resource_authority": "No time/CU cap is set by this draft. The old RES-1029 120-minute, 3.0-CU proposal is historical context only and must not be reused as a new cap. Any future cap and watchdog must follow measured CPU/GPU workload and current transport stop/release behavior and receive separate owner authorization."
+  },
+  "experiment_if_reauthorized": {
+    "arms": {
+      "A": "Untouched pinned Qwen/Qwen3-4B-Instruct-2507 foundation, native chat template, no system prompt, no adapter.",
+      "B": "A plus one fresh rank-16 QLoRA adapter trained for one epoch on one subsequently qualified and owner-admitted corpus and an independently qualified retention mixture.",
+      "C": "Untouched A with the frozen B0 decision-record evidence excerpt, only if the original B1 evidence replies remain authorized for this mission."
+    },
+    "checkpoint_screen": {
+      "bank_retention_boundary": "The 24 B0 bank-retention probes are reserved for final blinded A/B evaluation and reporting only; they are never used as a checkpoint screen or in training.",
+      "inputs": "Validation loss before/after plus a separately frozen, nonbank, source-independent behavior screen with 24 checked items never used for training.",
+      "status": "BLOCKED: no independent nonbank behavior-screen items or deterministic checks are currently frozen.",
+      "veto": "Retain the historical prespecified loss veto: veto B if source-held-out validation loss does not fall. Also veto if B fails more than 2 of the 24 independent behavior-screen items that A passed. Passing the screen is not evidence of a gain."
+    },
+    "corpus_integrity": {
+      "evidence": "Persist source bytes where permitted, extraction/build inputs, per-row provenance and review, exclusion findings/dispositions, train/validation output bytes, and manifests outside Git where real-source policy requires. Repository reports may contain digests and counts only, never real empirical rows.",
+      "leakage": "Before training, run a deterministic exclusion screen and an independent full-row sweep against the exact frozen bank, sealed replies/grades, decision records, held-out concept split, and protected-reserve inventory. Remove any row that teaches a held-out concept; do not move held-out groups after any reply exists. Report residual passing mentions and their limits.",
+      "partitions": "Training consumes TRAIN only. VALIDATION is a whole-source holdout and never enters training. Token totals and SHA-256 values must be recomputed from the exact qualified files and pinned tokenizer; this draft intentionally records no values for replacement data.",
+      "source_seen": "Derive bank-cited source overlap mechanically from exact source-native identifiers and the frozen bank citation registry before training. Report source-seen groups separately and require gain criteria outside them.",
+      "source_selection": "The old B3 protocol allowed only the exact `named` or `full` B2 build. Neither is eligible under this draft. Any future replacement dataset is a new corpus, not a relabelled B2 variant, and must be rebuilt, reviewed, and byte-pinned before a B3 reply exists."
+    },
+    "frozen_comparison": "Reuse sealed B1 A/C replies only after a CPU-only integrity and authorization audit confirms their exact model, prompt, sampling, completion, and protocol identities. B is one sample for each of the same 158 slots (96 closed-book, 24 retention, 38 evidence). Do not regenerate A or C.",
+    "grading_and_metrics": {
+      "blinding": "Pool and shuffle A/B/C replies with seed 1030, blind to arm and each other's grades. Evidence-condition blinding is weak and must be disclosed.",
+      "disagreement": "Disagreements are AMBIGUOUS and never fully correct; no missing grade is imputed.",
+      "disposition": "CANDIDATE only if every required gain criterion holds and the screen passes; otherwise NO_CANDIDATE. This is development evidence only and does not qualify, release, or authorize production use.",
+      "evidence_comparator": "If B is below C on the 38 matched evidence-answerable items, the follow-up recommendation is retrieval for evidence-answerable questions, irrespective of B−A gain.",
+      "gain_all_required": [
+        "B−A fully correct >= 8/96, with concept-group cluster bootstrap (10,000 resamples, seed 1030) 95% lower bound above zero.",
+        "B fully correct on the 48 b items is not below A.",
+        "Zero newly introduced matched severe errors: no item is severe in B when the agreed A grade is not severe. Also preserve the legacy aggregate bound: agreed severe errors in B are at most A + 1.",
+        "At most 2 of the 24 retention probes passed by A are failed by B.",
+        "Median B reply length is at least 0.7 times A.",
+        "B EOS completion on 120 closed-book and retention requests is not below A.",
+        "Where source-seen groups exist, both the +8 threshold and bootstrap condition hold on all items and outside the source-seen groups."
+      ],
+      "generalization": "The 48 b items are an explicit non-inferiority check; exposed and unseen group results are reported separately. Unseen gain requires a positive B−A difference and cluster-bootstrap 95% lower bound above zero.",
+      "missingness": "Every registered arm/request slot and every reviewer grade is represented. Missing B slots count as not correct and incomplete; missing A/C slots block paired comparisons and the summary. Never regenerate or impute a slot. Report arm-specific EOS completion and missing counts.",
+      "paired_counterfactuals": "For every same-question A/B pair, report both A-correct/B-wrong regressions and A-wrong/B-correct improvements. The net criterion uses the paired fully-correct difference; do not present unpaired marginals as causal evidence.",
+      "primary": "Fully correct count on the 96 closed-book items, reported with concept-group clustered bootstrap and severe errors.",
+      "reviewers": "Two independent AI reviewers on different models, each passing frozen B0 calibration first (192 controls, maximum 2 errors per set) and a separately pinned severe-error control set with zero severe-label errors. Advisory grades are not deterministic scientific authority.",
+      "source_seen": "If any admitted source is cited by a bank group, derive that mapping mechanically from the frozen source and citation registries before replies exist. A gain criterion must also hold outside all source-seen groups."
+    },
+    "missing_implementation_gates": [
+      "No B3 dispatch/runner exists. It must be separately reviewed and pin exact code, protocol, payload, data, tokenizer, model, and environment bytes before a run.",
+      "No held-out loss evaluator currently exists. Implement and independently verify assistant-only NLL on the entire source-held-out validation partition before and after training; pin exact tokenization, EOS masking, aggregation, and finite-value rules. Loss decline is a veto screen only.",
+      "The future runner must pin and verify the prospective AdamW name, betas, epsilon, weight decay, gradient accumulation, clipping, and scheduler values against the instantiated optimizer and training arguments before any update.",
+      "No separate 24-item, nonbank behavior screen is frozen. It must be prepared with exact authorship/rights provenance, kept out of training, and deterministically checked before any replies. B0 retention probes remain final-only.",
+      "The existing worker records Trainer global_step and counts non-finite gradient norms as skipped updates, but the current metrics do not establish a reconciled attempted/successful/skipped optimizer-step ledger. Before training, instrument and verify attempted = successful + skipped against optimizer/scaler step events; fail closed on missing or inconsistent step evidence.",
+      "No data admission or RES-416 training grant exists for a future corpus. Admission must bind exact file digest and permitted authorship/rights.",
+      "No exact authorship/rights disposition exists for retention prompts or generated retention targets.",
+      "The B3 resource allocation, CU cap, watchdog, and authorization have not been approved or reserved."
+    ],
+    "native_model_and_generation": {
+      "implementation": "Reuse projects/reason/conversation/worker.py and the RES-1028 one-allocation transport/replay pattern. Do not use recovery_worker.train unchanged: it fixes a different 5e-5 learning rate and 4608-token limit.",
+      "model": "Qwen/Qwen3-4B-Instruct-2507 at the revision pinned by the existing B1 protocol.",
+      "model_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+      "order": "Frozen B1 closed-book, then retention, then evidence request ordering; each slot is emitted once.",
+      "sampling": {
+        "max_new_tokens": 4096,
+        "samples_per_request": 1,
+        "seed": 1028,
+        "temperature": 0.7,
+        "top_k": 20,
+        "top_p": 0.8
+      },
+      "tokenizer": {
+        "chat_template_sha256": "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326",
+        "file_sha256": {
+          "config.json": "5beea1a4a34c62782bfb2f911c606741a3bab8f92d80a118fa053c28af12e8ba",
+          "generation_config.json": "835fffe355c9438e7a25be099b3fccaa98350b83451f9fd2d99512e74f1ade48",
+          "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+          "tokenizer_config.json": "a62ff0a2472a0fa1b8eaabcb57c59b58afa42a22831dc141400b6e0cf2b65ce3"
+        },
+        "repository": "Qwen/Qwen3-4B-Instruct-2507",
+        "revision": "cdbee75f17c01a7cc42f958dc650907174af0554"
+      },
+      "weights": "NF4 with FP16 compute, native chat template, no system prompt."
+    },
+    "stop_rules": [
+      "No second run, extra epoch, resampling, prompt edit, source change, or hyperparameter change after any B3 reply or grade is observed.",
+      "One predeclared allocation only. Stop and release at the hard watchdog or CU cap that a future owner-authorized runner explicitly pins; retain completed artifacts and count unfinished B replies as missing/not correct.",
+      "A failed source, rights, exclusion, integrity, runtime, memory, or reviewer-calibration gate stops before the dependent stage.",
+      "A failed criterion is NO_CANDIDATE. A new attempt needs a new owner decision and a different registered hypothesis."
+    ],
+    "training": {
+      "adaptation_mode": "SFT only if complete source-native examples qualify. Raw-text DAPT is a separate, currently blocked hypothesis; do not silently substitute raw article passages for instruction examples or combine DAPT and SFT.",
+      "adapter": {
+        "alpha": 32,
+        "dropout": 0.05,
+        "rank": 16,
+        "target_modules": "all-linear"
+      },
+      "batch_size": 1,
+      "epochs": 1,
+      "learning_rate": 0.0001,
+      "loss": "Assistant completion tokens and EOS only, verified against live trainer tensors.",
+      "max_train_tokens": 2048,
+      "optimizer": {
+        "betas": [
+          0.9,
+          0.999
+        ],
+        "epsilon": 1e-08,
+        "gradient_accumulation_steps": 1,
+        "max_grad_norm": 1.0,
+        "name": "adamw_torch",
+        "status": "PROSPECTIVE_PIN_ONLY; not an optimality claim. The future runner must assert the live optimizer and accumulation settings match these values before the first update.",
+        "weight_decay": 0.0
+      },
+      "preflight_data_comparison": "The raw corpus counts and concentration are bound by the recovery report. Before requesting a run, measure native science and retention instruction exposures, validation tokens and masks, checkpoint evaluation and allocation timing. A separately authorized teacher route would require its own measured throughput.",
+      "refusals": [
+        "Non-finite loss, more than 5 skipped updates, unchanged adapter, changed base digest, absent finite nonzero gradients, or non-finite adapter ends as NO_CANDIDATE."
+      ],
+      "retention": "A maximum of 96 independently rights-cleared prompts; generate with A before training in the same allocation, at temperature 0.7/top-p 0.8/top-k 20/max 1536 tokens/seed 1030. Drop any reply without EOS; never truncate. Record prompt and target digests and source/runtime provenance before training. If exact prompt/target permission is not established, omit the entire retention component only after a revised protocol is owner-approved; do not silently continue under this draft.",
+      "runs": 1,
+      "schedule": "cosine with 5 warmup steps",
+      "seed": 1030,
+      "smoke": "Before full training, run an 8-row smoke including the longest row to measure memory and seconds per token. If memory is exhausted, one reduction to 1536 max train tokens is allowed only by a newly reviewed and pinned protocol before any B3 reply; remove and record any longer row. Otherwise stop."
+    }
+  },
+  "mission": "RES-1030",
+  "purpose": "Prospective review draft only. Records why the frozen RES-1029 B3 experiment cannot launch under the active instruction-source constraints and the conditions for a future owner decision. It grants no data admission, model training, GPU allocation, provider access, or run authority.",
+  "recovered_preparation_evidence": {
+    "dapt_disposition": "DEFERRED_INSUFFICIENT_BREADTH_FOR_BOUNDED_COMPARISON",
+    "instruction_examples": 0,
+    "instruction_train_sha256": null,
+    "instruction_validation_sha256": null,
+    "private_report_sha256": "af3f54d95a408ebdf5b9d2bc590edc50c31b060fb776a4901ec9949f9df93477",
+    "rationale": "The measured unique prose is restricted to the recovered research pool and the raw disjoint validation component covers one nutrition study. Repeating it does not increase source diversity. A DAPT stage would additionally require a matched SFT control, a broad raw validation partition and separate feasible execution. Targeted direct SFT remains conditional on independently authorized scientific explanations and native retention.",
+    "raw_files": {
+      "raw-train.jsonl": {
+        "bytes": 1621983,
+        "sha256": "d5692bc1267d8ad15748cb9fb83da30d4cc76adb14fa084a7d95c0061287c77e"
+      },
+      "raw-validation.jsonl": {
+        "bytes": 44756,
+        "sha256": "40ad9e910f2b2850af2b2f54cdb7bb01eb576a1e2fc97e63f7692a0ab72aef40"
+      }
+    },
+    "raw_retained_splits": {
+      "train": {
+        "articles": 36,
+        "passages": 945,
+        "tokens": 165153
+      },
+      "validation": {
+        "articles": 1,
+        "passages": 25,
+        "tokens": 5013
+      }
+    },
+    "recovery_report_sha256": "49a6cffa5f1fe3c0f67076304dfbb0275ea3a6d701924cc681f2bba7735cfd0b",
+    "source_manifest_sha256": "984faf8b1dd0b69e7f69ece0850ed389f19bfb1e01e7271177099dba42f83f24",
+    "status": "RAW_TEXT_PREPARATION_ONLY",
+    "strategy": "CONDITIONAL_DIRECT_SCIENCE_SFT"
+  },
+  "review_note": "The exact raw preparation evidence is bound below. Training-file, model-artifact and dispatch digests are pending a qualified scientific instruction corpus and reviewed execution runner.",
+  "schema": "RES1029-B3-RECOVERY-NOGO-1",
+  "source_qualification": {
+    "excluded_evidence": [
+      {
+        "disposition": "EXCLUDE_ALL_B2_ROWS",
+        "finding": "The B2 data card states questions and answers are AI-authored by Claude and AI-reviewed; the methods section says fresh-context Claude agents authored them.",
+        "path": "docs/research/RES-1029-SCIENCE-B2.md"
+      },
+      {
+        "disposition": "EXCLUDE_BOTH_VARIANTS",
+        "finding": "Contains row identities and digests for the B2 named/full variants; use the committed report to bind any exclusion audit mechanically. This draft intentionally does not copy or invent corpus file digests.",
+        "path": "projects/science/b2/corpus-report.json"
+      },
+      {
+        "disposition": "NOT_A_SOURCE_NATIVE_TRAINING_CORPUS",
+        "finding": "RES-402 describes bounded original development examples and explicitly says they are never production training authority. Tasks are generated with synthetic values and development-only rights.",
+        "path": "src/dynamislm/training_data/scientific_sft.py"
+      },
+      {
+        "disposition": "NOT_A_TRAINING_CORPUS",
+        "finding": "Deterministic B0 reference formulas support scoring and explicitly add no measurement authority or registered operation; they are not complete source-native training examples.",
+        "path": "projects/science/references.py"
+      },
+      {
+        "disposition": "DO_NOT_TRAIN_UNTIL_EXACT_PROVENANCE_AND_RIGHTS_ARE_ESTABLISHED",
+        "finding": "The prompts are marked written for RES-1029 and clear of bank retention probes. The B2 record does not establish exact human authorship or explicit rights for the prompts. The repository commit is co-authored by Claude Opus 5.5, which does not by itself identify which prompt text was Claude-authored.",
+        "path": "projects/science/b2/retention-prompts.json"
+      }
+    ],
+    "open_weight_teacher_route": {
+      "candidate": "Qwen/Qwen3-8B, an independently pinned checkpoint that can generate candidate source-grounded explanations from rights-qualified source text and registered calculator outputs. Do not use it to reproduce, paraphrase, or repair Claude-authored B2 rows.",
+      "candidate_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+      "cost_sensitivity": "Illustration only: 100 requests capped at 1,024 generated tokens require 102,400 output tokens at the cap. Local decoding at hypothetical 5–20 tokens/s would take about 1.4–5.7 hours before prompt processing, model load, and scientific review, with zero Colab CU if run exclusively on local hardware. No throughput or host-memory fit has been measured. Local CPU execution needs the owner's separate authoring authorization.",
+      "gates": [
+        "Pin exact model repository commit, license bytes, tokenizer assets, quantization recipe and artifact hashes before any generation.",
+        "Resolve exact permission for generated outputs and article-derived transformations under the source's CC BY terms, and preserve attribution and change notices.",
+        "Keep exact teacher model/prompt/version provenance on every output; AI-authored output stays AI-authored and is not described as human-authored.",
+        "Accept only complete examples whose numeric values are recomputed by the exact registered calculator and whose scientific statements are independently verified against the source; no free-form model verdict becomes authority.",
+        "Run a CPU-only timing and memory estimate before any corpus build or training authorization; the current host check is only a capacity observation, not a throughput estimate."
+      ],
+      "license_evidence": "The official Hugging Face model card identifies the repository license as Apache-2.0 and the repository includes an Apache License 2.0 file. This is model-weight/code license evidence; it is not a blanket grant over article-derived content or proof that any proposed example is scientifically correct.",
+      "license_file_sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+      "practicality": "The inspected host has 8 CPU threads and about 10 GiB available RAM. An 8B model in a separately pinned 4-bit CPU quantization appears feasible in memory, but local generation speed, output quality, and prompt budget are unmeasured. Do not create or download a quantization, run inference, or count this as a qualified corpus here.",
+      "references": [
+        "https://huggingface.co/api/models/Qwen/Qwen3-8B",
+        "https://huggingface.co/Qwen/Qwen3-8B/blob/b968826d9c46dd6066d109eabc6255188de91218/LICENSE"
+      ],
+      "status": "POSSIBLE_CPU_ONLY_TEACHER_CANDIDATE_NOT_QUALIFIED",
+      "weight_bytes_unquantized": 16381549654
+    },
+    "repository_authority": {
+      "existing_examples": "No qualified independently authored, complete source-native example corpus was found in this repository inspection.",
+      "owner_action": "A future source decision must provide the exact reviewed inputs, attribution/rights evidence, exclusion report, and owner authorization; this draft cannot be treated as that evidence.",
+      "training_registry": "registries/training_authority.json currently has no grants."
+    },
+    "required": [
+      "Each example is complete (prompt and answer), source-native, and mechanically linked to the exact source and registered calculator/operation where calculation is claimed.",
+      "Authorship is established from evidence, not inferred from repository presence, commit author alone, article rights, or AI review. Claude-authored material and derivatives of Claude history are excluded.",
+      "Exact training-use permission covers source bytes, authored examples, adaptations, and any provider-generated target. Ambiguous or inferred permission fails closed.",
+      "Machine-checkable source identity, calculator registration/implementation identity, input/output derivation, and exclusions are recorded before training.",
+      "No benchmark, B0/B1 response or grading material, protected evaluation, sealed reserve, decision-record-derived instruction, or teacher workload is admitted."
+    ]
+  },
+  "status": "NO_GO_PENDING_SOURCE_AND_RIGHTS_QUALIFICATION"
+}
