@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 8 December 2026. Scheduling authority lives in the Linear project
+Sequencing updated 24 December 2026. Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -25,16 +25,38 @@ The program keeps four things apart:
 
 ## Tracks
 
-The research sequence is **Action → Reason → Science → Unified**. Reason develops
-learned mathematical, scientific and computational reasoning before specialized
-knowledge adaptation in Science.
+The research sequence is **Science → Reason V2 → Action V2 → Unified**
+(owner decision, 24 December 2026). Science tests whether domain knowledge
+adaptation improves the foundation's scientific competence and, later, how
+well Reason and Action can be learned. That is a hypothesis to test, not an
+assumption.
 
 | Track | Status | Linear milestone |
 | --- | --- | --- |
-| A — DynamisLM-Action: scientific action selection and tool learning | Feasibility complete, scaling paused, manuscript prioritized | Track A — Scientific Action Selection and Tool Learning |
-| B — DynamisLM-Science: knowledge and domain adaptation | Deferred until after Reason | Track B — Scientific Knowledge and Domain Adaptation |
-| C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Roadmap approved | Track C — Scientific and Mathematical Reasoning |
-| D — DynamisLM-Unified: integration | Deferred until after Science. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
+| B — DynamisLM-Science: knowledge and domain adaptation | Active. B0 [RES-1027](https://linear.app/alignerr-cmj/issue/RES-1027) on CPU, then B1–B4 under hard sequential gates | Track B — Scientific Knowledge and Domain Adaptation |
+| C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: NO_CANDIDATE, release NO_GO ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). Reason V2 follows the Science decision. | Track C — Scientific and Mathematical Reasoning |
+| A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling PAUSE, A6.1 manuscript RES-836 still prioritized. Action V2 follows Reason V2. | Track A — Scientific Action Selection and Tool Learning |
+| D — DynamisLM-Unified: integration | Deferred. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
+
+### Owner sequencing decision (24 December 2026)
+
+This supersedes the 8 December order. Reason V1 closes through RES-950 with
+no candidate and no release, and Action A3 keeps its PAUSE. Science runs one
+bounded campaign:
+
+```text
+B0 RES-1027 protocol and asset audit (CPU)
+ └► B1 RES-1028 native baseline, closed book and evidence-provided
+     └► B2 RES-1029 admitted source-grounded corpus and splits
+         └► B3 RES-1030 one bounded adaptation study
+             └► B4 RES-1031 Science disposition and conditional transfer decision
+```
+
+A negative or inconclusive result does not start a replacement recipe. The
+approval covers the roadmap and B0 preparation. GPU use, training data
+admission, protected access, purchases and release each keep their own gates.
+Existing formal gates (RES-412, RES-416–418, RES-421, RES-423, RES-424) are
+unchanged.
 
 The tracks are capability programs. They do not assume separate architectures
 or permanently separate checkpoints. Experiments, datasets, checkpoints and
@@ -58,7 +80,9 @@ releases are separated by track, and shared code is reused.
 - **H6.** Scientific domain adaptation (Track B) may help action selection.
   This is optional and not a prerequisite.
 
-### Owner sequencing decision (8 December 2026)
+### Historical owner sequencing decision (8 December 2026)
+
+Superseded for program order by the 24 December decision, which replaces the earlier order **Action → Reason → Science → Unified**.
 
 [RES-935](https://linear.app/alignerr-cmj/issue/RES-935) approves independent Reason
 engineering after Action's completed A3 feasibility work and PAUSE decision.
@@ -207,6 +231,13 @@ blocked pending their scientific gates.
   its Track C formal verifier scope and RES-412 dependency.
 
 ## Track C — DynamisLM-Reason
+
+**Reason V1 is closed (24 December 2026).** Engineering readiness is complete
+and training is feasible, but no adapter improved learned scientific reasoning
+over the untouched `Qwen/Qwen3-4B-Instruct-2507`. The disposition is
+NO_CANDIDATE, independent qualification was not activated, and the release
+decision is NO_GO. The [Reason V1 closeout](RES-950-REASON-V1-CLOSEOUT.md)
+indexes the evidence. The text below describes the V1 design as approved.
 
 Reason V1 measures symbolic and algebraic derivation, inverse problems,
 identifiability, sensitivity, physical assumptions, counterexamples and
