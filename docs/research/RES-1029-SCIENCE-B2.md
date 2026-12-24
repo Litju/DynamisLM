@@ -39,7 +39,7 @@ The mission's target was "about 600–1,200 reviewed examples if source capacity
 | Path | What it is |
 |---|---|
 | `projects/science/b2_corpus.py` | The rights manifest check, JATS text extraction, row checks, RES-417 contamination screening, near-duplicate detection, review and disposition gating, the validation split, the deterministic build, and the CLI. It trains nothing and calls no model. |
-| `tests/test_res1029_science_b2.py` | 63 tests, including adversarial ones. They cover tampered bytes, licences outside the policy, inferred licences, undeclared or stale bank citations, brevity demands, empty questions, copying, all 17 held-out cue groups, equality with RES-417 screening on 400 random pairs (empty texts included), reviews bound to other bytes, stray dispositions, retention prompts copied from the bank, and CLI refusal of in-repository output, overwriting and a missing sealed screen. |
+| `tests/test_res1029_science_b2.py` | 66 tests, including adversarial ones. They cover tampered bytes, licences outside the policy, inferred licences, undeclared or stale bank citations, brevity demands, empty questions, copying, all 17 held-out cue groups, equality with RES-417 screening on 400 random pairs (empty texts included), reviews bound to other bytes, stray dispositions, retention prompts copied from the bank, CLI refusal of in-repository output, overwriting and a missing sealed screen, and manifest DOI/PMID that differ from the article's own JATS. |
 | `projects/science/b2/sources.json` | The source and attribution manifest (RES1029-SOURCES-1) for 43 sources. |
 | `projects/science/b2/concept-split.json` | The frozen held-out concept split (RES1029-SPLIT-1), SHA-256 `e82d1932…07ad`. |
 | `projects/science/b2/retention-prompts.json` | 96 general retention prompts (RES1029-RETENTION-1). A test shows they are clear of every bank text. |
@@ -59,7 +59,7 @@ uv run --frozen python -m projects.science.b2_corpus --store $E/store-all \
   --output /some/new/directory/outside/git
 ```
 
-A second build into a fresh directory reproduced all five output files byte for byte. The CLI requires `--sealed`, fails if the sealed files yield no text, records exclusion counts by kind (bank 553, decision records 55, sealed 542), refuses an output inside the repository, refuses to overwrite, and checks every source's XML and extracted-text SHA-256 against the manifest before reading it.
+With the final code, two further builds from the frozen inputs into fresh directories each reproduced all five `build-v2/` files byte for byte, and its report is the committed `corpus-report.json`. The CLI requires `--sealed`, fails if the sealed files yield no text, records exclusion counts by kind (bank 553, decision records 55, sealed 542), refuses an output inside the repository, refuses to overwrite, and checks every source's XML and extracted-text SHA-256 against the manifest before reading it.
 
 ## Sources and rights
 
@@ -242,7 +242,7 @@ An independent checker ruled on each finding.
 
 ### Sources the bank itself cites
 
-Text screening cannot see that a training source is the same article the bank cites. The final review found two, and `check_bank_citations` now checks this mechanically: every source's DOI, PMID and PMCID is matched against the bank's citation registry, and the build fails if the manifest's `bank_cited` field does not state exactly the matches.
+Text screening cannot see that a training source is the same article the bank cites. The final review found two, and `check_bank_citations` now checks this mechanically: every source's DOI, PMID and PMCID (the DOI and PMID checked against the article's own JATS at build time) is matched against the bank's citation registry, and the build fails if the manifest's `bank_cited` field does not state exactly the matches.
 
 * **PMC5112263** (Čović 2016) is bank source `covic2016`, cited by F02 (30–15 IFT). It contributes 7 full-variant train rows.
 * **PMC10115716** (Xu 2023) is bank source `pmid:36940054`, cited by S07 (jump-height estimators). It contributes 8 full-variant train rows.

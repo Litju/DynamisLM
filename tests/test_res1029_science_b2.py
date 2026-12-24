@@ -194,8 +194,13 @@ def test_load_texts_refuses_changed_bytes_and_changed_derivation(tmp_path: Path)
         "PMC9",
         xml_sha256=hashlib.sha256(JATS).hexdigest(),
         text_sha256=hashlib.sha256(text.encode()).hexdigest(),
+        doi="10.0/X",
+        pmid=None,
     )
     assert b2.load_texts({"PMC9": good}, tmp_path) == {"PMC9": text}
+    for wrong in ({"doi": "10.0/y"}, {"pmid": "123"}, {"doi": None}):
+        with pytest.raises(b2.CorpusError, match="DOI or PMID"):
+            b2.load_texts({"PMC9": {**good, **wrong}}, tmp_path)
     with pytest.raises(b2.CorpusError, match="stored bytes"):
         b2.load_texts({"PMC9": {**good, "xml_sha256": "2" * 64}}, tmp_path)
     with pytest.raises(b2.CorpusError, match="derived text"):
@@ -425,7 +430,7 @@ def _fixture_build(
         "PMC2": _source("PMC2", "CANDIDATE"),
     }
     texts = {"PMC1": SOURCE_TEXT, "PMC2": SOURCE_TEXT}
-    return b2.build(rows, sources, texts, {}, reviews, dispositions or {})
+    return b2.build(rows, sources, texts, {}, reviews, dispositions or {}, {})
 
 
 def test_build_variants_tiers_and_digests() -> None:
@@ -729,3 +734,33 @@ def test_cli_refuses_repository_output_existing_output_and_missing_sealed(tmp_pa
     (tmp_path / "exists").mkdir()
     with pytest.raises(b2.CorpusError, match="overwrite"):
         b2.main([*args, *sealed, "--output", str(tmp_path / "exists")])
+
+
+def test_build_requires_every_declared_bank_citation_to_name_groups() -> None:
+    row = _row()
+    with pytest.raises(b2.CorpusError, match="no bank group cites"):
+        b2.build(
+            [row],
+            {"PMC1": _source(bank_cited=["ghost"])},
+            {"PMC1": SOURCE_TEXT},
+            {},
+            {"PMC1-01": _review(row)},
+            {},
+            {},
+        )
+
+
+def test_cited_groups_refuses_an_empty_citation() -> None:
+    for source in ({}, {"supports": True}):
+        with pytest.raises(b2.CorpusError, match="citation form"):
+            b2.cited_groups([{"group": "Z1", "sources": [source]}])
+
+
+def test_sealed_files_must_have_distinct_names(tmp_path: Path) -> None:
+    for sub in ("a", "b"):
+        (tmp_path / sub).mkdir()
+        (tmp_path / sub / "same.jsonl").write_text(
+            '{"x": "one two three four five six seven eight"}\n'
+        )
+    with pytest.raises(b2.CorpusError, match="distinct"):
+        b2._sealed_records([tmp_path / "a" / "same.jsonl", tmp_path / "b" / "same.jsonl"])

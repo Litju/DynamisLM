@@ -325,12 +325,26 @@ def cited_groups(groups: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
                 key = source["lit"]
             elif "lit_pmid" in source:
                 key = f"pmid:{source['lit_pmid']}"
-            elif set(source) <= {"repo", "supports"}:
+            elif set(source) in ({"repo"}, {"repo", "supports"}):
                 continue
             else:
                 raise CorpusError(f"{group['group']}: unknown citation form {sorted(source)}")
             out.setdefault(key, set()).add(group["group"])
     return {key: sorted(found) for key, found in sorted(out.items())}
+
+
+def article_ids(xml: bytes) -> tuple[str | None, str | None]:
+    """The article's own DOI (lowercased) and PMID from its JATS article-meta."""
+    meta = ET.fromstring(xml.lstrip()).find("front/article-meta")
+    found: dict[str, list[str]] = {"doi": [], "pmid": []}
+    for node in [] if meta is None else meta.findall("article-id"):
+        kind = node.get("pub-id-type")
+        if kind in found and (node.text or "").strip():
+            found[kind].append((node.text or "").strip())
+    if any(len(v) > 1 for v in found.values()):
+        raise CorpusError("article carries more than one DOI or PMID")
+    doi = found["doi"][0].lower() if found["doi"] else None
+    return doi, found["pmid"][0] if found["pmid"] else None
 
 
 def load_texts(sources: Mapping[str, Mapping[str, Any]], store: Path) -> dict[str, str]:
@@ -340,6 +354,12 @@ def load_texts(sources: Mapping[str, Mapping[str, Any]], store: Path) -> dict[st
         raw = (store / f"{pmcid}.xml").read_bytes()
         if sha256(raw) != entry["xml_sha256"]:
             raise CorpusError(f"{pmcid}: stored bytes differ from the manifest")
+        # The identifiers the bank-citation check relies on come from the article's own bytes.
+        if article_ids(raw) != (
+            str(entry["doi"]).lower() if entry["doi"] else None,
+            str(entry["pmid"]) if entry["pmid"] else None,
+        ):
+            raise CorpusError(f"{pmcid}: manifest DOI or PMID differs from the article's own")
         text = source_text(raw, pmcid)
         if sha256(text.encode()) != entry["text_sha256"]:
             raise CorpusError(f"{pmcid}: derived text differs from the manifest")
@@ -635,7 +655,7 @@ def build(
     exclusions: Mapping[str, str],
     reviews: Mapping[str, Mapping[str, Any]],
     dispositions: Mapping[str, Mapping[str, Any]],
-    citations: Mapping[str, Sequence[str]] | None = None,
+    citations: Mapping[str, Sequence[str]],
 ) -> tuple[dict[str, Any], dict[str, bytes]]:
     """Report and training files.
 
@@ -656,6 +676,9 @@ def build(
     unknown = set(dispositions) - {finding_key(f) for f in findings}
     if unknown:
         raise CorpusError(f"dispositions for findings that do not exist: {sorted(unknown)[:5]}")
+    uncited = {k for e in sources.values() for k in e["bank_cited"]} - set(citations)
+    if uncited:
+        raise CorpusError(f"bank_cited keys that no bank group cites: {sorted(uncited)}")
     keep, blocked = accepted(rows, reviews, dispositions, findings)
     files: dict[str, bytes] = {}
     variants: dict[str, Any] = {}
@@ -685,7 +708,7 @@ def build(
                     group
                     for r in train + validation
                     for key in sources[r["source"]]["bank_cited"]
-                    for group in (citations or {}).get(key, [])
+                    for group in citations[key]
                 }
             ),
         }
@@ -759,6 +782,8 @@ def _long_strings(value: Any) -> list[str]:
 def _sealed_records(paths: Sequence[Path]) -> dict[str, str]:
     """Text of sealed B1 replies and reviewer judgments, keyed by file and position."""
     texts: dict[str, str] = {}
+    if len({path.name for path in paths}) != len(paths):
+        raise CorpusError("sealed files must have distinct names")
     for path in paths:
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines()):
             if not line.strip():
