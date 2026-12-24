@@ -21,8 +21,12 @@ Use Python 3.12 and uv. Before opening a pull request, run:
 ```bash
 uv sync --frozen
 ./scripts/install-hooks.sh
-./scripts/ci.sh
+./scripts/ci-push.sh
 ```
+
+This runs every static check and the tests related to the branch. Hosted `ci` runs the
+complete suite and must pass before merge. Use `./scripts/ci.sh` to run the complete suite
+locally. In the PR field `Local full QA`, state which of the two ran.
 
 Do not add model weights, datasets, corpus shards, credentials, or generated training artifacts to Git. Keep artifact licenses and provenance separate from the AGPL-licensed source tree.
 
@@ -74,7 +78,7 @@ protected material remain outside Git. No history rewriting is part of hygiene.
 Pre-commit inspects index blobs (so clean working copies cannot hide staged
 artifacts); commit-msg checks the mission subject; pre-push rejects direct main,
 force/deletion/ref-mismatch pushes and checks the exact clean current head before
-full QA. Hooks provide feedback and remain bypassable. Hosted `ci` separately
+the static checks and related tests. Hooks provide feedback and remain bypassable. Hosted `ci` separately
 checks the merged tree, PR metadata and every new mission commit tree, including
 artifacts added and later removed. Repository policy is artifact control plus
 known-secret detection, not proof that arbitrary text contains no sensitive data;
