@@ -39,10 +39,11 @@ def _pattern(path: str) -> str:
     module = file.parent if file.name == "__init__.py" else file.with_suffix("")
     name, package = re.escape(module.name), re.escape(module.parent.name)
     forms = [rf"(?<![\w-]){re.escape(file.name)}\b"] if file.name != "__init__.py" else []
-    if package:
+    if package and package != "src":
         forms += [rf"\b{package}\.{name}\b", rf"\b{package} import \(?[\w\s,]*\b{name}\b"]
-    else:
-        forms.append(rf"\b(?:import|from) {name}\b")
+    if package in {"", "src"} or file.parent.as_posix() in TEST_ROOTS:
+        # Pytest puts the test roots and ``src`` on the import path.
+        forms.append(rf"(?m:^\s*(?:import|from) {name}\b)")
     return "|".join(forms)
 
 

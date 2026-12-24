@@ -137,6 +137,8 @@ def test_related_tests_follow_paths_and_imports(tmp_path: Path) -> None:
         "test_path.py": "SOURCE = 'pkg/area/thing.py'",
         "test_data.py": "read('registries/authority.json')",
         "test_word.py": "thing = 1  # an unrelated name, something_thing.py and x-authority.json",
+        "test_top.py": "from thing import value",
+        "test_uses_helper.py": "from test_helper import build",
         "test_mission_policy.py": "",
     }
     (tmp_path / "tests").mkdir()
@@ -149,6 +151,8 @@ def test_related_tests_follow_paths_and_imports(tmp_path: Path) -> None:
     always = {"test_mission_policy"}
     imported = {"test_direct", "test_dotted", "test_wrapped", "test_path"}
     assert names("pkg/area/thing.py") == always | imported
+    assert names("src/thing/__init__.py") == always | {"test_top"}
+    assert names("tests/test_helper.py") == always | {"test_uses_helper"}
     assert names("registries/authority.json") == always | {"test_data"}
     assert names("tests/test_word.py") == always | {"test_word"}
     assert names() == always
@@ -159,6 +163,15 @@ def test_push_hook_keeps_static_checks_and_leaves_the_full_suite_to_ci() -> None
     hook = (root / ".githooks/pre-push").read_text()
     assert "scripts/mission_policy.py --pre-push\n" in hook
     assert hook.endswith("exec ./scripts/ci-push.sh\n")
+    # Git's recorded mode matters: a fresh checkout cannot run a script committed as 100644.
+    recorded = subprocess.run(
+        ["git", "ls-files", "-s", ".githooks/pre-push", "scripts/ci-push.sh"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    assert len(recorded) == 2 and all(line.startswith("100755 ") for line in recorded)
     push = (root / "scripts/ci-push.sh").read_text()
     for check in ("qa-fast.sh", "mypy .", "repository_policy.py", "test_shards.py --check"):
         assert check in push

@@ -14,7 +14,8 @@ Pre-push rejects direct main pushes, mismatched/untested refs, non-fast-forward
 updates and deletions, then runs `./scripts/ci-push.sh` on the clean committed head:
 Ruff, mypy, repository policy, the shard partition and the tests related to the branch.
 `scripts/related_tests.py` selects those by changed file and direct import, so it can miss
-indirect effects. Hosted `ci` runs the complete suite and is the merge gate.
+indirect effects. Shared settings such as `conftest.py`, `pyproject.toml` and `uv.lock`
+select almost nothing; run `./scripts/ci.sh` for those or rely on hosted CI. Hosted `ci` runs the complete suite and is the merge gate.
 Hooks are developer feedback and can be bypassed.
 
 `./scripts/ci.sh` runs frozen uv synchronization, Ruff lint/format, mypy,

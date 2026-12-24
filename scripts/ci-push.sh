@@ -14,7 +14,7 @@ related="$(uv run python -m scripts.related_tests)"
 mapfile -t related_modules <<<"$related"
 uv run --group tokenizer-check pytest -q --durations=5 "${related_modules[@]}"
 
-git diff --quiet HEAD -- || {
+[[ -z "$(git status --porcelain --untracked-files=no)" ]] || {
     printf 'QA_TRACKED_MUTATION=DETECTED\n' >&2
     exit 1
 }
