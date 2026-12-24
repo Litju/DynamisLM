@@ -4,7 +4,7 @@
 Every ``tests/test_*.py`` module belongs to exactly one shard. ``--check`` fails when a module
 is unassigned, assigned twice or no longer exists, so a new test cannot silently fall outside
 every required job. Shards run in separate hosted runners and share no filesystem state.
-Durations were balanced from ``pytest --durations`` profiling (RES-541).
+Durations were balanced from hosted per-module timings (RES-541, RES-1023).
 """
 
 from __future__ import annotations
@@ -15,18 +15,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Expensive integration and full-workload integrity qualification: the complete 581-item
-# campaign, real bounded subprocess children and complete CPU pipelines.
-INTEGRATION = (
+# Expensive full-workload qualification, split by duration. The complete 581-item campaign:
+CAMPAIGN = (
     "test_a03_internal_owner.py",
     "test_a03_internal_run.py",
+)
+
+# Its sealing and scoring:
+SCORING = (
     "test_a03_internal_score.py",
     "test_a03_internal_seal.py",
+)
+
+# Real bounded subprocess children and complete CPU pipelines.
+INTEGRATION = (
+    "test_a03_prospective_score.py",
     "test_res402_sft.py",
     "test_res541_a02_pipeline_rehearsal.py",
     "test_res541_a02_v3_bootstrap_integration.py",
     "test_res541_a02_v3_execution.py",
     "test_res541_a02_v3_worker.py",
+    "test_res947_pilot_run.py",
 )
 
 # Controller, safety and fault-injection regression: admission, cost, supervision, watchdogs,
@@ -54,7 +63,12 @@ CONTROLLER = (
     "test_res541_a1_campaign_binding.py",
 )
 
-SHARDS = {"integration": INTEGRATION, "controller": CONTROLLER}
+SHARDS = {
+    "campaign": CAMPAIGN,
+    "scoring": SCORING,
+    "integration": INTEGRATION,
+    "controller": CONTROLLER,
+}
 
 
 def modules(root: Path = ROOT) -> list[str]:
@@ -86,7 +100,7 @@ def partition(root: Path = ROOT) -> dict[str, list[str]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("shard", nargs="?", choices=["fast", "controller", "integration"])
+    parser.add_argument("shard", nargs="?", choices=["fast", *SHARDS])
     parser.add_argument("--check", action="store_true", help="validate the partition only")
     args = parser.parse_args(argv)
     shards = partition()

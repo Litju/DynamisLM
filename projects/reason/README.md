@@ -4,6 +4,8 @@ Reason is the research project for mathematical and multistep scientific reasoni
 
 The research direction includes reviewed theorem tasks, fixed statements and provenance, held-out theorem families, and kernel checking of proof candidates. A proof of a formal model does not establish empirical scientific validity or correctness of the full Python implementation. See the [formal pilot and adoption boundary](../../formal/README.md#adoption-and-cost) and [program roadmap](../../docs/research/PROGRAM.md).
 
+Reason V1 is closed: NO_CANDIDATE, independent qualification not activated, release NO_GO. The [closeout](../../docs/research/RES-950-REASON-V1-CLOSEOUT.md) indexes its evidence. Reason V2 follows the Science track's decision.
+
 The artifacts below cover synthetic development and local engineering. Scientific model evaluations follow the roadmap's separate gates. Run `./scripts/ci.sh` for shared repository QA and use the formal workspace commands for the optional build and finite correspondence checks.
 
 ## Reason V1 contracts

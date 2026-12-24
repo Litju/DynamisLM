@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-DynamisLM is a research program for scientific language models grounded in a shared deterministic scientific foundation. [DynamisLM-Action](projects/action/README.md) studies scientific action selection and tool use; [DynamisLM-Reason](projects/reason/README.md) studies mathematical and multistep scientific reasoning. Science and Unified are future tracks described in the [program roadmap](docs/research/PROGRAM.md). The [migration map](projects/MIGRATION.md) records project ownership and preserved historical paths.
+DynamisLM is a research program for scientific language models grounded in a shared deterministic scientific foundation. [DynamisLM-Action](projects/action/README.md) studies scientific action selection and tool use; [DynamisLM-Reason](projects/reason/README.md) studies mathematical and multistep scientific reasoning. The [program roadmap](docs/research/PROGRAM.md) orders the tracks Science → Reason V2 → Action V2 → Unified. Reason V1 is closed with no candidate and no release ([RES-950](docs/research/RES-950-REASON-V1-CLOSEOUT.md)). The [migration map](projects/MIGRATION.md) records project ownership and preserved historical paths.
 
 The shared scientific package is `src/dynamislm/`. Python retains authority for registered numerical operations, scientific identity, comparability and claims. Lean is an optional formal workspace with a separately stated proof and correspondence boundary. Research experiments and their evidence have their own gates; the A3 feasibility decision is PAUSE and full A3 qualification has not been evaluated.
 
@@ -163,8 +163,9 @@ uv run pytest
 
 The scientific kernel uses the Python standard library; XLSX ingestion uses
 `openpyxl`. Runtime and development dependencies are locked in `uv.lock`.
-Install local hooks with `./scripts/install-hooks.sh`; `./scripts/ci.sh` runs the
-complete local gate. See [contribution policy](CONTRIBUTING.md).
+Install local hooks with `./scripts/install-hooks.sh`. Before a push they run the static
+checks and related tests; hosted CI runs the complete suite, as `./scripts/ci.sh` does
+locally. See [contribution policy](CONTRIBUTING.md).
 
 ## Licensing and artifacts
 
