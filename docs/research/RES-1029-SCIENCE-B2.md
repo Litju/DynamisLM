@@ -31,6 +31,7 @@ The mission's target was "about 600–1,200 reviewed examples if source capacity
 
 * It did not inflate the count with paraphrases or numerical variants.
 * 90 of the 589 authored rows were removed: 29 for scientific errors, 61 for held-out leakage or benchmark contamination.
+  The 589 count includes 12 rows rejected at first review and deleted before the build, so the build report counts 577 authored rows (`rows_authored`), of which 499 were admitted.
 * The named sources alone support about 130 rows. They are mostly plyometric training studies, which explains why candidate sources were needed for the domains where B1 was weak.
 
 ## Code and committed artefacts
@@ -38,14 +39,14 @@ The mission's target was "about 600–1,200 reviewed examples if source capacity
 | Path | What it is |
 |---|---|
 | `projects/science/b2_corpus.py` | The rights manifest check, JATS text extraction, row checks, RES-417 contamination screening, near-duplicate detection, review and disposition gating, the validation split, the deterministic build, and the CLI. It trains nothing and calls no model. |
-| `tests/test_res1029_science_b2.py` | 53 tests, including adversarial ones. They cover tampered bytes, licences outside the policy, brevity demands, copying, held-out cues, equality with RES-417 screening on 400 random pairs, reviews bound to other bytes, stray dispositions, and retention prompts copied from the bank. |
+| `tests/test_res1029_science_b2.py` | 63 tests, including adversarial ones. They cover tampered bytes, licences outside the policy, inferred licences, undeclared or stale bank citations, brevity demands, empty questions, copying, all 17 held-out cue groups, equality with RES-417 screening on 400 random pairs (empty texts included), reviews bound to other bytes, stray dispositions, retention prompts copied from the bank, and CLI refusal of in-repository output, overwriting and a missing sealed screen. |
 | `projects/science/b2/sources.json` | The source and attribution manifest (RES1029-SOURCES-1) for 43 sources. |
 | `projects/science/b2/concept-split.json` | The frozen held-out concept split (RES1029-SPLIT-1), SHA-256 `e82d1932…07ad`. |
 | `projects/science/b2/retention-prompts.json` | 96 general retention prompts (RES1029-RETENTION-1). A test shows they are clear of every bank text. |
 | `projects/science/b2/corpus-report.json` | The build report (RES1029-CORPUS-1). It holds row ids, per-row SHA-256, findings, dispositions counts, statistics and digests, but no row text. |
 | `projects/science/b2/b3-protocol.json` | The frozen B3 comparison protocol, status `PROPOSED_NOT_AUTHORIZED`. |
 
-The rows, source bytes, extracted texts, reviews, dispositions and built files stay outside Git in the owner's evidence store at `~/.local/share/dynamislm-evidence/RES-1029/`. The exact build inputs are frozen in `build-v1-inputs/` with `SHA256SUMS` (42 files) and the outputs in `build-v1/`.
+The rows, source bytes, extracted texts, reviews, dispositions and built files stay outside Git in the owner's evidence store at `~/.local/share/dynamislm-evidence/RES-1029/`. The exact build inputs are frozen in `build-v1-inputs/` with `SHA256SUMS` (26 files: 15 row files, the reviews, the dispositions and 9 sweep files) and the outputs in `build-v2/`. `build-v1/` is the superseded first build: its four training and validation files are byte-identical to `build-v2/`, and only its report differs (it predates the bank-citation fields).
 
 ### Reproduction
 
@@ -58,7 +59,7 @@ uv run --frozen python -m projects.science.b2_corpus --store $E/store-all \
   --output /some/new/directory/outside/git
 ```
 
-A second build into a fresh directory reproduced all five output files byte for byte. The CLI refuses an output inside the repository, refuses to overwrite, and checks every source's XML and extracted-text SHA-256 against the manifest before reading it.
+A second build into a fresh directory reproduced all five output files byte for byte. The CLI requires `--sealed`, fails if the sealed files yield no text, records exclusion counts by kind (bank 553, decision records 55, sealed 542), refuses an output inside the repository, refuses to overwrite, and checks every source's XML and extracted-text SHA-256 against the manifest before reading it.
 
 ## Sources and rights
 
@@ -70,14 +71,14 @@ Every source went through the unchanged DynamisRAG rights gate (`corpus.rights`,
 * Europe PMC's repository metadata;
 * the scope rule, which requires original human evidence and a research or review article.
 
-`check_sources` accepts only CC BY 2.0/3.0/4.0 and CC0 URIs. The URI is kept verbatim; only `http`/`https` are treated as the same.
+`check_sources` accepts only CC BY 2.0/3.0/4.0 and CC0 URIs. `license_uri` is kept verbatim from the JATS; only `http`/`https` are treated as the same. Where the JATS carries no URI, `license_uri` is null and any URI inferred from elsewhere is recorded separately as `inferred_license_uri`; only a NAMED_MANUAL source may rest on an inferred URI.
 
 Gate outcomes:
 
 * **NAMED (11):** gate-verified.
 * **NAMED_MANUAL (2):** refused by the automatic gate. Both are flagged for independent rights review and shown in the decision below.
   * **PMC10680285:** its licence element carries two URIs. The article is CC BY 4.0; the second URI is the CC0 waiver for data.
-  * **PMC5263151:** "CC BY" with no version URI. The publisher's policy and DynamisRAG's research-edition licence record give CC BY 4.0.
+  * **PMC5263151:** "CC BY" with no URI in the JATS (`license_uri` null). The publisher's policy and DynamisRAG's research-edition licence record give CC BY 4.0, recorded as `inferred_license_uri`.
 * **CANDIDATE (30):** gate-verified, found by Europe PMC search (open access, full text, CC BY/CC0, English, 2010–2026). 56 candidates were fetched; 26 were refused and are excluded (listed below).
 
 ### Provenance
@@ -88,7 +89,7 @@ Gate outcomes:
 
 ### Admitted and proposed sources
 
-Rows are full-variant admitted rows. "Validation" marks a whole source family held out of training by salted hash (`RES-1029|validation|`), drawn within each variant. It is never chosen by content.
+Rows are full-variant admitted rows. "Validation" marks a whole source (every row of that PMCID, not a concept family) held out of training by salted hash (`RES-1029|validation|`), drawn within each variant. It is never chosen by content.
 
 | PMCID | Tier | First author, year | Title | Licence | Rows | Families |
 |---|---|---|---|---|---|---|
@@ -104,8 +105,8 @@ Rows are full-variant admitted rows. "Validation" marks a whole source family he
 | PMC13707224 | NAMED | Büyükkaya 2026 | Effects of Elastic-Band Resistance and Plyometric Training on Serum… | CC BY 4.0 | 8 | plyometric_training, exercise_biochemistry |
 | PMC9691012 | NAMED | Romero 2022 | Effects of Fatigue Induced by Repeated Sprints on Sprint Biomechani… | CC BY 4.0 | 10 | sprint_performance, fatigue |
 | PMC10680285 | NAMED_MANUAL | Ali 2023 | Effect of plyometric versus complex training on core strength, lowe… | CC BY 4.0 | 9 | plyometric_training, training_studies_methods |
-| PMC5263151 | NAMED_MANUAL | Hirayama 2017 | Plyometric Training Favors Optimizing Muscle–Tendon Behavior during… | CC BY 4.0 | 12 | plyometric_training, muscle_tendon_mechanics |
-| PMC10115716 | CANDIDATE | Xu 2023 | A Systematic Review of the Different Calculation Methods for Measur… | CC BY 4.0 | 8 | jump_testing, measurement_methods |
+| PMC5263151 | NAMED_MANUAL | Hirayama 2017 | Plyometric Training Favors Optimizing Muscle–Tendon Behavior during… | CC BY (no version in JATS; 4.0 inferred) | 12 | plyometric_training, muscle_tendon_mechanics |
+| PMC10115716 | CANDIDATE | Xu 2023 | A Systematic Review of the Different Calculation Methods for Measur… | CC BY 4.0 | 8, bank-cited (S07) | jump_testing, measurement_methods |
 | PMC10356687 | CANDIDATE | Thurlow 2023 | The Acute Demands of Repeated-Sprint Training on Physiological, Neu… | CC BY 4.0 | 14 | repeated_sprint, fatigue, meta_analysis_methods |
 | PMC11127892 | CANDIDATE | Hooren 2024 | The Relationship Between Running Biomechanics and Running Economy: … | CC BY 4.0 | 17 | running_biomechanics, running_economy, meta_analysis_methods |
 | PMC11561012 | CANDIDATE | Eythorsdottir 2024 | The Battle of the Equations: A Systematic Review of Jump Height Cal… | CC BY 4.0 | 12 | jump_testing, measurement_methods |
@@ -114,7 +115,7 @@ Rows are full-variant admitted rows. "Validation" marks a whole source family he
 | PMC12106594 | CANDIDATE | Asimakidis 2025 | Assessment of Aerobic Fitness and Repeated Sprint Ability in Elite … | CC BY 4.0 | 14 (full validation) | field_fitness_testing, repeated_sprint |
 | PMC13517217 | CANDIDATE | Adlou 2026 | A Multivariable Decision Rule for Weight-Rocking-Driven Onset Detec… | CC BY 4.0 | 12 | signal_processing, jump_testing |
 | PMC3916920 | CANDIDATE | Sinclair 2013 | Digital Filtering of Three-Dimensional Lower Extremity Kinematics: … | CC BY 3.0 | 10 | signal_processing |
-| PMC5112263 | CANDIDATE | Čović 2016 | Reliability, Validity and Usefulness of 30–15 Intermittent Fitness … | CC BY 4.0 | 7 | field_fitness_testing, reliability_validity |
+| PMC5112263 | CANDIDATE | Čović 2016 | Reliability, Validity and Usefulness of 30–15 Intermittent Fitness … | CC BY 4.0 | 7, bank-cited (F02) | field_fitness_testing, reliability_validity |
 | PMC5310862 | CANDIDATE | Iaia 2017 | Short- or long-rest intervals during repeated-sprint training in so… | CC BY 4.0 | 9 | repeated_sprint, training_studies_methods |
 | PMC5371646 | CANDIDATE | Jones 2017 | The ‘Critical Power’ Concept: Applications to Sports Performance wi… | CC BY 4.0 | 18 | energy_systems, modelling |
 | PMC5969005 | CANDIDATE | McMahon 2017 | Sex Differences in Countermovement Jump Phase Characteristics | CC BY 4.0 | 10 | jump_testing, sex_differences |
@@ -224,7 +225,7 @@ Every row part (question and answer) is screened against all of them with RES-41
 * length and multiset bounds go to NONE;
 * anything else goes to `processing._screen_pair`.
 
-A test checks that this equals RES-417 on 400 random pairs.
+A test checks that this equals RES-417 on 400 random pairs, empty texts included; a pair with an empty side goes to MANUAL_REVIEW, as in RES-417, and `check_row` refuses a question shorter than three words.
 
 | Screen | Findings | Outcome |
 |---|---|---|
@@ -238,6 +239,15 @@ An independent checker ruled on each finding.
 * **Overlaps:** the checker saw only the shared token run, never the sealed text.
 * **Cleared overlaps:** generic phrases ("the vertical velocity of the centre of mass", "(p = 0.03)"), test names (IMTP, 30–15 IFT), and standard formulas that each row derives from its own source. The formulas are the percentage sprint decrement, MDC95 = 1.96·√2·SEM, the allometric-scaling definition and the Banister model. All of these touch exposed bank groups, which B3 reports separately as exposed.
 * **Upheld overlaps:** PMC13416682-08 repeated the T02b key point "inconclusive rather than evidence of no effect", and PMC8950744-11 restated the N05a scenario. Both rows are removed.
+
+### Sources the bank itself cites
+
+Text screening cannot see that a training source is the same article the bank cites. The final review found two, and `check_bank_citations` now checks this mechanically: every source's DOI, PMID and PMCID is matched against the bank's citation registry, and the build fails if the manifest's `bank_cited` field does not state exactly the matches.
+
+* **PMC5112263** (Čović 2016) is bank source `covic2016`, cited by F02 (30–15 IFT). It contributes 7 full-variant train rows.
+* **PMC10115716** (Xu 2023) is bank source `pmid:36940054`, cited by S07 (jump-height estimators). It contributes 8 full-variant train rows.
+
+Both groups are exposed, so the unseen claim is unaffected, and no row copies a bank text. But B3 gain on F02 and S07 could come from studying the very articles the bank's answers rest on. The protocol therefore pre-registers them as source-seen: they are reported separately, and the net-gain criterion must also hold on the items outside them. The bank registry describes both as "citation only" for the bank itself; admitting them as B2 training sources is part of the owner decision below. The named variant contains no bank-cited source.
 
 Decision records are excluded from the corpus entirely. They are screened as contamination sources and are never authored from.
 
@@ -330,6 +340,7 @@ The named variant is narrower: 77 of its 123 train rows come from plyometric tra
   * Answers inherit the sources' study designs: many are small, short-duration or single-team studies, which the rows themselves point out.
   * AI review can miss errors. Roughly one first-pass REVISE or REJECT per four rows shows the error rate before review.
   * The held-out guarantee rests on AI judgment, with the residual M06 limit above.
+  * Dispositions are keyed by finding, not by row bytes. A row can only be admitted with an ACCEPT on its exact bytes, so a changed row needs a fresh review, but a cleared finding would carry over to that re-reviewed row.
 * **Not for:** retrieval evaluation on the B0 bank, any claim of human-verified correctness, or redistribution outside the source licences' attribution terms.
 
 ## B3 protocol (frozen, proposed)
@@ -344,13 +355,13 @@ The named variant is narrower: 77 of its 123 train rows come from plyometric tra
 
 **Training:** the unchanged `worker.train`, learning rate 1e-4 cosine, batch 1, `max_train_tokens` 2048, seed 1030. An 8-row smoke run comes first.
 
-**Checkpoint screen (veto only):** the variant's validation loss must fall, and the adapter may fail at most 2 more of the 24 bank retention probes than A.
+**Checkpoint screen (veto only):** the variant's validation loss must fall, and at most 2 of the 24 bank retention probes that A passes may fail for the adapter. Losses are counted, not netted against gains. The validation loss is source-held-out, not concept-held-out: concept families appear in both train and validation.
 
 **Grading:** two calibrated reviewers grade blind on pooled, shuffled replies. Exposed and unseen groups are reported separately.
 
 **Gain criteria** (all must hold, otherwise NO_CANDIDATE):
 
-* B − A fully correct ≥ +8 of 96, with the concept-group cluster-bootstrap 95% lower bound above 0;
+* B − A fully correct ≥ +8 of 96, with the concept-group cluster-bootstrap 95% lower bound above 0, and, for the full variant, the same on the items outside the source-seen groups F02 and S07;
 * B not below A on the 48 b items;
 * agreed severe errors in B at most A + 1;
 * at most 2 retention probes lost;
@@ -386,7 +397,7 @@ Longer rows than RES-967's are likely to train more efficiently per token, so th
 
 Memory: RES-967 peaked at 5.6 GB training on 340-token rows. B2's longest row is 1,003 tokens with gradient checkpointing, well inside a T4's 15 GB.
 
-**Proposed caps:** one existing T4 allocation, no purchase, at most 120 minutes and 3.0 CU (120 minutes at the highest accepted rate of 1.5 CU/h), and an independent watchdog at 110 minutes. These are estimates only; no allocation exists.
+**Proposed caps:** one existing T4 allocation, no purchase, at most 120 minutes and 3.0 CU (120 minutes at the highest accepted rate of 1.5 CU/h), and an independent watchdog at 118 minutes. The watchdog sits above the 110-minute worst case because B replies run last; any reply not finished by then counts as not correct, as in B1. These are estimates only; no allocation exists.
 
 ## Consolidated owner decision
 
@@ -395,8 +406,10 @@ B2 needs one decision covering the following. Nothing is admitted or trained unt
 1. **Variant.** Choose one:
    * **Full:** the 13 named plus 30 candidate sources. Recommended: it covers the field-testing, physiology, signal-processing, modelling and methods domains where B1 was weak.
    * **Named:** the 13 named sources only, 123 train rows, mostly plyometrics. It is likely too narrow to move the B1 bank.
-2. **Admit the 30 candidate sources.** All passed the automatic rights gate as CC BY 3.0/4.0 research or review articles with human evidence. Their full manifest entries are in `sources.json`.
+2. **Admit the 30 candidate sources.** All passed the automatic rights gate as CC BY 3.0/4.0 research or review articles with human evidence. Their full manifest entries are in `sources.json`. Two of them, PMC5112263 and PMC10115716, are articles the bank itself cites (F02 and S07); the protocol reports those groups as source-seen.
 3. **Confirm the two manual-rights named sources.** PMC10680285 (two licence URIs, the article CC BY 4.0) and PMC5263151 (CC BY without a version). Excluding them removes 21 rows from either variant.
+
+   Only `named` and `full` exactly as built are pinned. Any other choice, such as excluding these two sources, dropping the two bank-cited candidates, or admitting only some candidates, changes the training file. It needs a rebuild from the frozen inputs and a re-pinned protocol, reviewed and merged before any B3 reply exists.
 4. **AI-authored training rows.** The rows are written and reviewed by Claude. Whether the providers' terms allow training another model on them is not determined; B2 does not decide it.
 5. **Training and compute.** One B3 run under the frozen protocol, one T4 allocation, at most 120 minutes and 3.0 CU, no purchase. This needs a RES-416 grant pinned in `registries/training_authority.json` for the chosen variant's training file, which B2 did not install.
 

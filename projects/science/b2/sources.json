@@ -23,11 +23,16 @@
    "xml_sha256": "5124ee9c00e97f37342fc62ead03e6f8172254afb825667b7d7f07d4ea3f6e4c",
    "text_sha256": "f80fb78b1c78a4520b2a60e2f29beb2607bd533c0d16411dd0d2e9ec32840be1",
    "rights_gate": "RIGHTS_VERIFIED",
-   "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+   "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission. The RES-1027 bank cites this article (pmid:36940054); B3 reports the groups that cite it as source-seen.",
    "recorded_sha256": null,
    "families": [
     "jump_testing",
     "measurement_methods"
+   ],
+   "pmid": "36940054",
+   "inferred_license_uri": null,
+   "bank_cited": [
+    "pmid:36940054"
    ]
   },
   {
@@ -52,7 +57,10 @@
    "recorded_sha256": "a37bd4d8d25002ffa25c451bee01d34029d965a8eea5fdaf536737ef1879e7f7",
    "families": [
     "nutrition_health"
-   ]
+   ],
+   "pmid": "37090821",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC10356687",
@@ -80,7 +88,10 @@
     "repeated_sprint",
     "fatigue",
     "meta_analysis_methods"
-   ]
+   ],
+   "pmid": "37222864",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC10680285",
@@ -108,7 +119,10 @@
    "families": [
     "plyometric_training",
     "training_studies_methods"
-   ]
+   ],
+   "pmid": "38008712",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC10780924",
@@ -135,7 +149,10 @@
    "families": [
     "plyometric_training",
     "emg_biomechanics"
-   ]
+   ],
+   "pmid": "38202906",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC11127892",
@@ -163,7 +180,10 @@
     "running_biomechanics",
     "running_economy",
     "meta_analysis_methods"
-   ]
+   ],
+   "pmid": "38446400",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC11561012",
@@ -193,7 +213,10 @@
    "families": [
     "jump_testing",
     "measurement_methods"
-   ]
+   ],
+   "pmid": "39425876",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC11592714",
@@ -225,7 +248,10 @@
    "families": [
     "modelling",
     "injury_prediction"
-   ]
+   ],
+   "pmid": "39594182",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC11991301",
@@ -250,7 +276,10 @@
    "families": [
     "sprint_performance",
     "reliability_validity"
-   ]
+   ],
+   "pmid": "40218589",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC12106594",
@@ -275,7 +304,10 @@
    "families": [
     "field_fitness_testing",
     "repeated_sprint"
-   ]
+   ],
+   "pmid": "40220211",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC12640931",
@@ -297,7 +329,10 @@
    "families": [
     "sprint_performance",
     "modelling"
-   ]
+   ],
+   "pmid": "41293045",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC12791081",
@@ -326,7 +361,10 @@
    "families": [
     "sprint_performance",
     "injury_return_to_sport"
-   ]
+   ],
+   "pmid": "41521272",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC12819620",
@@ -353,7 +391,10 @@
    "families": [
     "sprint_performance",
     "running_biomechanics"
-   ]
+   ],
+   "pmid": "41573308",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC13042950",
@@ -378,7 +419,10 @@
     "plyometric_training",
     "jump_testing",
     "youth_development"
-   ]
+   ],
+   "pmid": "41904114",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC13364619",
@@ -401,7 +445,10 @@
    "families": [
     "plyometric_training",
     "meta_analysis_methods"
-   ]
+   ],
+   "pmid": "42454074",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC13375495",
@@ -428,7 +475,10 @@
    "families": [
     "plyometric_training",
     "emg_biomechanics"
-   ]
+   ],
+   "pmid": "42490875",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC13416682",
@@ -458,7 +508,10 @@
    "families": [
     "plyometric_training",
     "training_studies_methods"
-   ]
+   ],
+   "pmid": "42529172",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC13517217",
@@ -483,7 +536,10 @@
    "families": [
     "signal_processing",
     "jump_testing"
-   ]
+   ],
+   "pmid": "42655353",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC13707224",
@@ -513,7 +569,10 @@
    "families": [
     "plyometric_training",
     "exercise_biochemistry"
-   ]
+   ],
+   "pmid": "42941276",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC3916920",
@@ -536,7 +595,10 @@
    "recorded_sha256": null,
    "families": [
     "signal_processing"
-   ]
+   ],
+   "pmid": "24511338",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC5112263",
@@ -560,11 +622,16 @@
    "xml_sha256": "24def81c7be16be3ba63ad44a9b7a9e9da9f48e242f218547dacf84f7d3f27ca",
    "text_sha256": "c6ad7bc80116ccb0f99711488f4cf6e6d0a7fa74db9a2ef2daef533dabc386c3",
    "rights_gate": "RIGHTS_VERIFIED",
-   "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+   "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission. The RES-1027 bank cites this article (covic2016); B3 reports the groups that cite it as source-seen.",
    "recorded_sha256": null,
    "families": [
     "field_fitness_testing",
     "reliability_validity"
+   ],
+   "pmid": "27909408",
+   "inferred_license_uri": null,
+   "bank_cited": [
+    "covic2016"
    ]
   },
   {
@@ -582,17 +649,20 @@
    "year": "2017",
    "doi": "10.3389/fphys.2017.00016",
    "article_type": "research-article",
-   "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+   "license_uri": null,
    "tier": "NAMED_MANUAL",
    "xml_sha256": "339647fafae9fa0207ea35e425ec75a50666a9a3fd205f1fea5a2e10212d3a65",
    "text_sha256": "1799a44a51af6121d7a4c8bcf027373e293cc839f35f3b24f4856cb61dbec6b8",
    "rights_gate": "REJECTED: missing or ambiguous original license URI",
-   "rights_note": "Automatic gate refused: the JATS licence names 'Creative Commons Attribution License (CC BY)' without a version URI. DynamisRAG's research-edition LICENSES.md records the Frontiers article page and publisher policy as CC BY 4.0. Needs independent rights review.",
+   "rights_note": "Automatic gate refused: the JATS licence names 'Creative Commons Attribution License (CC BY)' without a version URI. DynamisRAG's research-edition LICENSES.md records the Frontiers article page and publisher policy as CC BY 4.0. Needs independent rights review. The JATS licence element carries no URI (license_uri is null); the CC BY 4.0 URI is inferred from the publisher's policy and is recorded separately as inferred_license_uri.",
    "recorded_sha256": "339647fafae9fa0207ea35e425ec75a50666a9a3fd205f1fea5a2e10212d3a65",
    "families": [
     "plyometric_training",
     "muscle_tendon_mechanics"
-   ]
+   ],
+   "pmid": "28179885",
+   "inferred_license_uri": "https://creativecommons.org/licenses/by/4.0/",
+   "bank_cited": []
   },
   {
    "pmcid": "PMC5310862",
@@ -619,7 +689,10 @@
    "families": [
     "repeated_sprint",
     "training_studies_methods"
-   ]
+   ],
+   "pmid": "28199402",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC5371646",
@@ -642,7 +715,10 @@
    "families": [
     "energy_systems",
     "modelling"
-   ]
+   ],
+   "pmid": "28332113",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC5969005",
@@ -667,7 +743,10 @@
    "families": [
     "jump_testing",
     "sex_differences"
-   ]
+   ],
+   "pmid": "29910368",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC6041409",
@@ -694,7 +773,10 @@
    "families": [
     "field_fitness_testing",
     "reliability_validity"
-   ]
+   ],
+   "pmid": "30026706",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC6132493",
@@ -719,7 +801,10 @@
    "families": [
     "change_of_direction",
     "running_biomechanics"
-   ]
+   ],
+   "pmid": "30094799",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC6238764",
@@ -747,7 +832,10 @@
    "families": [
     "force_velocity",
     "jump_testing"
-   ]
+   ],
+   "pmid": "30479900",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC6593051",
@@ -772,7 +860,10 @@
    "families": [
     "muscle_mechanics",
     "force_velocity"
-   ]
+   ],
+   "pmid": "31275173",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC6647095",
@@ -793,7 +884,10 @@
    "recorded_sha256": null,
    "families": [
     "energy_systems"
-   ]
+   ],
+   "pmid": "31076890",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC6851047",
@@ -817,7 +911,10 @@
    "families": [
     "match_demands",
     "meta_analysis_methods"
-   ]
+   ],
+   "pmid": "31506901",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC6872694",
@@ -842,7 +939,10 @@
    "families": [
     "sprint_performance",
     "sprint_training"
-   ]
+   ],
+   "pmid": "31754845",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC6923302",
@@ -866,7 +966,10 @@
    "families": [
     "change_of_direction",
     "training_studies_methods"
-   ]
+   ],
+   "pmid": "31858292",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC7367986",
@@ -891,7 +994,10 @@
    "families": [
     "reliability_validity",
     "strength_testing"
-   ]
+   ],
+   "pmid": "32681399",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC7824153",
@@ -916,7 +1022,10 @@
    "families": [
     "reliability_validity",
     "strength_testing"
-   ]
+   ],
+   "pmid": "33396304",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC7850492",
@@ -950,7 +1059,10 @@
    "families": [
     "force_velocity",
     "reliability_validity"
-   ]
+   ],
+   "pmid": "33524058",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC8046881",
@@ -976,7 +1088,10 @@
    "families": [
     "modelling",
     "injury_prediction"
-   ]
+   ],
+   "pmid": "33855647",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC8271607",
@@ -1000,7 +1115,10 @@
    "recorded_sha256": null,
    "families": [
     "signal_processing"
-   ]
+   ],
+   "pmid": "34283131",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC8799698",
@@ -1026,7 +1144,10 @@
    "families": [
     "modelling",
     "training_load_response"
-   ]
+   ],
+   "pmid": "35091649",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC8950744",
@@ -1051,7 +1172,10 @@
    "families": [
     "fatigue",
     "neuromuscular_monitoring"
-   ]
+   ],
+   "pmid": "35324642",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC9322915",
@@ -1079,7 +1203,10 @@
    "families": [
     "signal_processing",
     "wearable_sensors"
-   ]
+   ],
+   "pmid": "35890969",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC9691012",
@@ -1106,7 +1233,10 @@
    "families": [
     "sprint_performance",
     "fatigue"
-   ]
+   ],
+   "pmid": "36429363",
+   "inferred_license_uri": null,
+   "bank_cited": []
   },
   {
    "pmcid": "PMC9865236",
@@ -1134,7 +1264,10 @@
    "families": [
     "jump_testing",
     "neuromuscular_monitoring"
-   ]
+   ],
+   "pmid": "36676138",
+   "inferred_license_uri": null,
+   "bank_cited": []
   }
  ]
 }

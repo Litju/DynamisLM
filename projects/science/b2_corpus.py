@@ -69,6 +69,9 @@ SOURCE_KEYS = frozenset(
         "rights_note",
         "recorded_sha256",
         "families",
+        "pmid",
+        "bank_cited",
+        "inferred_license_uri",
     }
 )
 APPROVED_LICENCES = frozenset(
@@ -233,9 +236,28 @@ def check_sources(manifest: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
             raise CorpusError(f"{pmcid}: bad or duplicate PMCID")
         if entry["tier"] not in TIERS:
             raise CorpusError(f"{pmcid}: unknown tier")
-        # The URI is kept verbatim from the JATS; only its scheme is normalised for the check.
-        if re.sub(r"^http://", "https://", entry["license_uri"]) not in APPROVED_LICENCES:
+        # license_uri is verbatim from the JATS (null when the JATS carries none); only its
+        # scheme is normalised for the check. A URI inferred from outside the article is kept
+        # apart, and only a manually reviewed source may rest on one.
+        verbatim, inferred = entry["license_uri"], entry["inferred_license_uri"]
+        if verbatim is None:
+            if entry["tier"] != "NAMED_MANUAL" or inferred is None:
+                raise CorpusError(f"{pmcid}: no verbatim licence URI and no manual review")
+            licence = inferred
+        elif inferred is not None:
+            raise CorpusError(f"{pmcid}: an inferred URI must not shadow a verbatim one")
+        else:
+            licence = verbatim
+        if not isinstance(licence, str) or (
+            re.sub(r"^http://", "https://", licence) not in APPROVED_LICENCES
+        ):
             raise CorpusError(f"{pmcid}: licence outside the CC BY / CC0 policy")
+        if entry["pmid"] is not None and not re.fullmatch(r"\d+", str(entry["pmid"])):
+            raise CorpusError(f"{pmcid}: pmid must be digits or null")
+        if not isinstance(entry["bank_cited"], list) or entry["bank_cited"] != sorted(
+            set(entry["bank_cited"])
+        ):
+            raise CorpusError(f"{pmcid}: bank_cited must be a sorted list of bank source keys")
         for key in ("xml_sha256", "text_sha256"):
             if not re.fullmatch(r"[0-9a-f]{64}", entry[key]):
                 raise CorpusError(f"{pmcid}: {key} must be a SHA-256")
@@ -255,6 +277,60 @@ def check_sources(manifest: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
             raise CorpusError(f"{pmcid}: at least one concept family is required")
         sources[pmcid] = entry
     return sources
+
+
+def bank_citations(
+    sources: Mapping[str, Mapping[str, Any]], bank_sources: Mapping[str, Mapping[str, Any]]
+) -> dict[str, list[str]]:
+    """Bank citation keys that are the same article as each source, by DOI, PMID or PMCID."""
+
+    def ids(doi: Any, pmid: Any, pmcid: Any) -> set[str]:
+        found = set()
+        if doi:
+            found.add("doi:" + str(doi).strip().lower())
+        if pmid:
+            found.add("pmid:" + str(pmid).strip())
+        if pmcid:
+            found.add("pmcid:" + str(pmcid).strip().upper())
+        return found
+
+    cited = {
+        key: ids(entry.get("doi"), entry.get("pmid"), entry.get("pmcid"))
+        | ({"pmid:" + key.split(":", 1)[1]} if key.startswith("pmid:") else set())
+        for key, entry in bank_sources.items()
+    }
+    return {
+        pmcid: sorted(k for k, v in cited.items() if v & ids(e["doi"], e["pmid"], pmcid))
+        for pmcid, e in sources.items()
+    }
+
+
+def check_bank_citations(
+    sources: Mapping[str, Mapping[str, Any]], bank_sources: Mapping[str, Mapping[str, Any]]
+) -> dict[str, list[str]]:
+    """A source the bank itself cites must say so; a silent match or a stale claim fails."""
+    found = bank_citations(sources, bank_sources)
+    wrong = sorted(p for p, keys in found.items() if list(sources[p]["bank_cited"]) != keys)
+    if wrong:
+        raise CorpusError(f"bank_cited disagrees with the bank's citations for {wrong}")
+    return {p: keys for p, keys in found.items() if keys}
+
+
+def cited_groups(groups: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
+    """Bank citation key -> the concept groups whose sources cite it."""
+    out: dict[str, set[str]] = {}
+    for group in groups:
+        for source in group["sources"]:
+            if "lit" in source:
+                key = source["lit"]
+            elif "lit_pmid" in source:
+                key = f"pmid:{source['lit_pmid']}"
+            elif set(source) <= {"repo", "supports"}:
+                continue
+            else:
+                raise CorpusError(f"{group['group']}: unknown citation form {sorted(source)}")
+            out.setdefault(key, set()).add(group["group"])
+    return {key: sorted(found) for key, found in sorted(out.items())}
 
 
 def load_texts(sources: Mapping[str, Mapping[str, Any]], store: Path) -> dict[str, str]:
@@ -329,6 +405,8 @@ def check_row(row: Mapping[str, Any], text: str | None) -> list[str]:
     ):
         return [*failures, f"{rid}: messages must be one user turn then one assistant turn"]
     question, answer = messages[0]["content"], messages[1]["content"]
+    if len(question.split()) < 3:
+        failures.append(f"{rid}: question is empty or too short to screen")
     if SELF_REFERENCE.search(question):
         failures.append(f"{rid}: question refers to a document the user cannot see")
     if benchmark.FORMAT_DEMANDS.search(question) or BREVITY.search(question):
@@ -398,7 +476,8 @@ def screen(left: str | Prepared, right: str | Prepared) -> str:
     if a.digest == b.digest:
         return "EXACT"
     if not a.tokens or not b.tokens:
-        return "NONE"
+        # RES-417 defers a pair with an empty side to a person, and so does B2.
+        return "MANUAL_REVIEW"
     if a.grams & b.grams:
         return "MANUAL_REVIEW"
     total = len(a.tokens) + len(b.tokens)
@@ -556,8 +635,14 @@ def build(
     exclusions: Mapping[str, str],
     reviews: Mapping[str, Mapping[str, Any]],
     dispositions: Mapping[str, Mapping[str, Any]],
+    citations: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[dict[str, Any], dict[str, bytes]]:
-    """Report and training files. Structural failures stop the build; findings block rows."""
+    """Report and training files.
+
+    citations maps a bank citation key to the concept groups that cite it; each variant
+    records the groups whose cited articles it trains on (source-seen groups). Structural
+    failures stop the build; findings block rows.
+    """
     ids = [row.get("id") for row in rows]
     if len(ids) != len(set(ids)):
         raise CorpusError("duplicate row ids")
@@ -592,6 +677,17 @@ def build(
             "validation_sha256": sha256(files[f"{name}-validation.jsonl"]),
             "row_sha256": {r["id"]: row_sha256(r) for r in sorted(admitted, key=lambda r: r["id"])},
             "statistics": statistics_of(train, sources),
+            "bank_cited_sources": sorted(
+                {r["source"] for r in train + validation if sources[r["source"]]["bank_cited"]}
+            ),
+            "source_seen_groups": sorted(
+                {
+                    group
+                    for r in train + validation
+                    for key in sources[r["source"]]["bank_cited"]
+                    for group in (citations or {}).get(key, [])
+                }
+            ),
         }
     report = {
         "schema": "RES1029-CORPUS-1",
@@ -685,20 +781,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--rows", type=Path, nargs="+", required=True)
     parser.add_argument("--reviews", type=Path, required=True)
     parser.add_argument("--dispositions", type=Path, required=True)
-    parser.add_argument("--sealed", type=Path, nargs="*", default=[], help="B1 reply/grade JSONL")
+    parser.add_argument(
+        "--sealed", type=Path, nargs="+", required=True, help="B1 reply and grade JSONL"
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     output = processing.require_external(args.output)
     if output.exists():
         raise CorpusError("output exists; builds never overwrite")
     sources = check_sources(json.loads((DATA / "sources.json").read_text(encoding="utf-8")))
+    bank = benchmark.load()
+    check_bank_citations(sources, bank.sources)
+    citations = cited_groups(json.loads((benchmark.DATA / "groups.json").read_text("utf-8")))
     texts = load_texts(sources, args.store)
     rows = [row for path in args.rows for row in _jsonl(path)]
-    extra = {**_decision_records(benchmark.ROOT), **_sealed_records(args.sealed)}
-    exclusions = exclusion_texts(benchmark.load(), extra)
+    decisions, sealed = _decision_records(benchmark.ROOT), _sealed_records(args.sealed)
+    if not sealed:
+        raise CorpusError("the sealed B1 files gave no text to screen against")
+    exclusions = exclusion_texts(bank, {**decisions, **sealed})
     reviews = json.loads(args.reviews.read_text(encoding="utf-8"))
     dispositions = json.loads(args.dispositions.read_text(encoding="utf-8"))
-    report, files = build(rows, sources, texts, exclusions, reviews, dispositions)
+    report, files = build(rows, sources, texts, exclusions, reviews, dispositions, citations)
+    report["exclusions"]["by_kind"] = {
+        "bank": len(exclusions) - len(decisions) - len(sealed),
+        "decision": len(decisions),
+        "sealed": len(sealed),
+    }
     report["source_manifest_sha256"] = sha256((DATA / "sources.json").read_bytes())
     report["concept_split_sha256"] = sha256((DATA / "concept-split.json").read_bytes())
     output.mkdir(parents=True, mode=0o700)

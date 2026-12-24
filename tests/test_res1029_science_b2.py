@@ -101,6 +101,9 @@ def _source(pmcid: str = "PMC1", tier: str = "NAMED", **overrides: Any) -> dict[
         "rights_note": "Article-level JATS licence CC BY 4.0.",
         "recorded_sha256": None,
         "families": ["sprint_testing"],
+        "pmid": "1",
+        "bank_cited": [],
+        "inferred_license_uri": None,
     }
     entry.update(overrides)
     return entry
@@ -289,7 +292,17 @@ def test_held_out_cues_flag_each_concept_family() -> None:
         "P02": "the Fick equation",
         "T03": "responders and non-responders",
         "F05": "GPS units at 10 Hz",
+        "B03": "an error in system weight",
+        "B05": "inverse dynamics gives joint moments",
+        "G03": "numerical integration accumulates drift",
+        "I02": "a two-week taper",
+        "M06": "values are not comparable across devices",
+        "P05": "the interference effect of concurrent training",
+        "S03": "a load-velocity profile predicts 1RM",
+        "S04": "mean barbell velocity from a linear position transducer",
+        "T01": "regression to the mean",
     }
+    assert set(examples) == set(b2.HELD_OUT_CUES)
     for group, phrase in examples.items():
         row = _row(
             messages=[{"role": "user", "content": "Q?"}, {"role": "assistant", "content": phrase}]
@@ -305,8 +318,8 @@ def test_screen_matches_res417_on_random_pairs() -> None:
     rng = random.Random(1029)
     vocabulary = [chr(97 + i) for i in range(6)]
     for _ in range(400):
-        left = " ".join(rng.choice(vocabulary) for _ in range(rng.randint(1, 40)))
-        right = " ".join(rng.choice(vocabulary) for _ in range(rng.randint(1, 40)))
+        left = " ".join(rng.choice(vocabulary) for _ in range(rng.randint(0, 40)))
+        right = " ".join(rng.choice(vocabulary) for _ in range(rng.randint(0, 40)))
         direct = processing._screen_pair(
             processing._text(left.encode()),
             processing._text(right.encode()),
@@ -609,3 +622,110 @@ def test_b3_protocol_pins_the_committed_corpus_report() -> None:
     # no row is both admitted and blocked, and nothing blocked carries an ACCEPT-only reason
     admitted = set(report["variants"]["full"]["row_sha256"])
     assert admitted.isdisjoint(report["blocked"]) and report["rows_accepted"] == len(admitted)
+
+
+# ---------------------------------------------------------------- review fixes (ecbe8d0)
+
+
+def test_empty_side_goes_to_review_like_res417() -> None:
+    for left, right in (("", "some words here"), ("   ", "x"), ("a b c", "")):
+        direct = processing._screen_pair(
+            processing._text(left.encode()),
+            processing._text(right.encode()),
+            processing._ScreeningWork(),
+        )
+        assert b2.screen(left, right) == direct == "MANUAL_REVIEW"
+
+
+@pytest.mark.parametrize("question", ["", "   ", "Why?", "Why that?"])
+def test_row_refuses_an_empty_or_unscreenable_question(question: str) -> None:
+    row = _row(
+        messages=[
+            {"role": "user", "content": question},
+            {"role": "assistant", "content": _answer()},
+        ]
+    )
+    assert any("question is empty" in f for f in b2.check_row(row, SOURCE_TEXT))
+
+
+def test_licence_inference_is_kept_apart_and_only_for_manual_sources() -> None:
+    uri = "https://creativecommons.org/licenses/by/4.0/"
+    manual = _source(
+        "PMC2", "NAMED_MANUAL", rights_gate="REJECTED", license_uri=None, inferred_license_uri=uri
+    )
+    assert "PMC2" in b2.check_sources(_manifest(manual))
+    for bad in (
+        _source(license_uri=None, inferred_license_uri=uri),  # automatic tier cannot infer
+        _source("PMC2", "NAMED_MANUAL", rights_gate="REJECTED", license_uri=None),
+        _source(inferred_license_uri=uri),  # inference must not shadow a verbatim URI
+        _source(
+            "PMC2",
+            "NAMED_MANUAL",
+            rights_gate="REJECTED",
+            license_uri=None,
+            inferred_license_uri="https://creativecommons.org/licenses/by-nc/4.0/",
+        ),
+        _source(pmid="PMID12"),
+        _source(bank_cited=["b", "a"]),
+    ):
+        with pytest.raises(b2.CorpusError):
+            b2.check_sources(_manifest(bad))
+
+
+def test_bank_citations_must_be_declared_and_not_stale() -> None:
+    bank: dict[str, dict[str, Any]] = {
+        "smith2020": {"doi": "10.1/ABC", "pmid": None},
+        "pmid:42": {"doi": None, "pmid": "42"},
+        "other": {"doi": "10.9/zzz", "pmid": "7"},
+    }
+    sources = b2.check_sources(
+        _manifest(_source(doi="10.1/abc", pmid="5"), _source("PMC2", doi="10.2/x", pmid="42"))
+    )
+    assert b2.bank_citations(sources, bank) == {"PMC1": ["smith2020"], "PMC2": ["pmid:42"]}
+    with pytest.raises(b2.CorpusError, match="bank_cited"):
+        b2.check_bank_citations(sources, bank)  # silent match
+    declared = {
+        "PMC1": dict(sources["PMC1"], bank_cited=["smith2020"]),
+        "PMC2": dict(sources["PMC2"], bank_cited=["pmid:42"]),
+    }
+    assert b2.check_bank_citations(declared, bank) == {"PMC1": ["smith2020"], "PMC2": ["pmid:42"]}
+    stale = dict(declared, PMC2=dict(declared["PMC2"], bank_cited=["pmid:42", "other"]))
+    with pytest.raises(b2.CorpusError, match="bank_cited"):
+        b2.check_bank_citations(stale, bank)
+
+
+def test_cited_groups_reads_both_citation_forms_and_fails_on_others() -> None:
+    groups: list[dict[str, Any]] = [
+        {"group": "A1", "sources": [{"repo": "x", "supports": True}, {"lit": "k"}]},
+        {"group": "B1", "sources": [{"lit_pmid": "42"}, {"lit": "k"}]},
+    ]
+    assert b2.cited_groups(groups) == {"k": ["A1", "B1"], "pmid:42": ["B1"]}
+    with pytest.raises(b2.CorpusError, match="citation form"):
+        b2.cited_groups([{"group": "C1", "sources": [{"doi": "10.1/x"}]}])
+
+
+def test_committed_manifest_declares_exactly_the_bank_cited_sources() -> None:
+    sources = b2.check_sources(json.loads((b2.DATA / "sources.json").read_text(encoding="utf-8")))
+    cited = b2.check_bank_citations(sources, benchmark.load().sources)
+    assert cited == {"PMC10115716": ["pmid:36940054"], "PMC5112263": ["covic2016"]}
+    groups = json.loads((benchmark.DATA / "groups.json").read_text(encoding="utf-8"))
+    seen = b2.cited_groups(groups)
+    assert sorted({g for keys in cited.values() for k in keys for g in seen[k]}) == ["F02", "S07"]
+    protocol = json.loads((b2.DATA / "b3-protocol.json").read_text(encoding="utf-8"))
+    assert protocol["corpus"]["digests"]["full"]["source_seen_groups"] == ["F02", "S07"]
+    assert protocol["corpus"]["digests"]["named"]["source_seen_groups"] == []
+    assert "source_seen_rule" in protocol["criteria"]["gain"]
+
+
+def test_cli_refuses_repository_output_existing_output_and_missing_sealed(tmp_path: Path) -> None:
+    args = ["--store", str(tmp_path), "--rows", str(tmp_path / "r.jsonl")]
+    args += ["--reviews", str(tmp_path / "v.json"), "--dispositions", str(tmp_path / "d.json")]
+    with pytest.raises(SystemExit):
+        b2.main([*args, "--output", str(tmp_path / "out")])  # --sealed is required
+    sealed = ["--sealed", str(tmp_path / "s.jsonl")]
+    with pytest.raises(Exception, match="(?i)repositor|outside"):
+        b2.main([*args, *sealed, "--output", str(benchmark.ROOT / "b2-output-test")])
+    assert not (benchmark.ROOT / "b2-output-test").exists()
+    (tmp_path / "exists").mkdir()
+    with pytest.raises(b2.CorpusError, match="overwrite"):
+        b2.main([*args, *sealed, "--output", str(tmp_path / "exists")])
