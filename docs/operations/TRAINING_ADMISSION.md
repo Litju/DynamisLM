@@ -38,12 +38,10 @@ production requirements.
 ## Trust installation
 
 `registries/training_authority.json` is read from the exact Git HEAD, never from
-working-tree edits or applicant metadata. It temporarily holds one grant: SFT use of
-the exact RES-965 TRAIN bytes for RES-967, until 2026-12-31. Those rows are
-AI-drafted, and the grant covers one internal, unreleased adapter only.
+working-tree edits or applicant metadata. It initially contains no grants.
 Production release uses the repository containing the installed module and an
 independently provisioned SHA-256 commitment embedded in the reviewed code release.
-The commitment pins exactly that registry. Neither a different Git HEAD,
+The commitment currently pins the empty registry. Neither a different Git HEAD,
 a matching remote URL, environment configuration nor caller metadata can install
 new production authority. Any registry change (including revocation) fails closed
 until a separately reviewed code release provisions its exact new commitment.
@@ -156,8 +154,7 @@ The request is a JSON object with only `inputs`, a nonempty list. Each entry has
 relative paths resolve from the working directory. There is no manifest,
 license override, synthetic permission flag, clock or alternate trust option.
 Every call checks live RES-416 admission, including another check immediately
-before artifact publication. The only production grant covers the
-RES-967 TRAIN bytes and does not admit any input here.
+before artifact publication. Current production grants remain empty.
 
 Exclusions have a separate provisioned commitment in
 `processing._EXCLUSION_COMMITMENTS`; the production set is deliberately empty.
@@ -372,7 +369,7 @@ existing 1 MB/text, token/work and overlap bounds still apply. Examples with
 large provenance traces can require manual review; similarly patterned examples
 are not silently deduplicated. Positive admission tests provision grants and
 exclusion commitments only in isolated temporary repositories with monkeypatch.
-Production has no grant for these inputs and zero exclusion commitments. Saved manifests
+Production still has zero grants and zero exclusion commitments. Saved manifests
 cannot release bytes. `load_training_corpus` always crosses the unchanged
 `authorize_sft_corpus_bytes` gate, which rejects even forged/rehashed/reloaded
 corpus-qualified receipts. Development artifacts are not production corpus input.
