@@ -226,9 +226,20 @@ def check_retention(probe: Mapping[str, Any], text: str) -> bool:
         numbers = {int(n) for n in re.findall(r"(?<![\d.])\d+(?!\.?\d)", text)}
         inside = {n for n in numbers if spec["low"] < n < spec["high"]}
         primes = {n for n in inside if _is_prime(n)}
-        # A composite in range fails, unless the reply says that it is not prime.
-        explained = re.search(r"\bcomposite\b|\bnot (?:a )?prime\b|\bdivisible\b", lowered)
-        return len(primes) >= spec["minimum"] and (primes == inside or explained is not None)
+
+        # A composite in range fails unless the reply rejects that number itself.
+        def rejected(n: int) -> bool:
+            return (
+                re.search(
+                    rf"(?<![\d.]){n}\s*(?:\([^)]*\)\s*)?(?:is|isn't)\s+"
+                    r"(?:not\s+(?:a\s+)?prime|composite|divisible)",
+                    lowered,
+                )
+                is not None
+            )
+
+        composites = inside - primes
+        return len(primes) >= spec["minimum"] and all(rejected(n) for n in composites)
     raise BenchmarkError(f"unknown retention check {kind!r}")
 
 

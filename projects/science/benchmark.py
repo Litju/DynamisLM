@@ -53,11 +53,13 @@ EVIDENCE_LIMIT_CHARS = 24_000
 MIN_GROUPS_PER_DOMAIN = 3
 MIN_GROUPS_PER_DIMENSION = 5
 FORMAT_DEMANDS = re.compile(
-    r"\bjson\b|respond only|answer only|in one word|one sentence|at most \d+ words|yes or no only",
+    r"\bjson\b|respond only|answer only|in one word|one[- ]word answer|one sentence"
+    r"|at most \d+ words|yes or no only",
     re.IGNORECASE,
 )
 UNICODE_MINUS = "\u2212"
-NUMBER = re.compile(r"(?<![\w.])[\u2212-]?\d[\d,]*(?:\.\d+)?")
+# A number may not continue an identifier such as "RES37-DR-002".
+NUMBER = re.compile(r"(?<![\w.\u2212-])(?<![\w][\u2212-])[\u2212-]?\d[\d,]*(?:\.\d+)?")
 
 
 RETENTION_CHECKS = frozenset(
@@ -223,13 +225,14 @@ def jaccard(a: str, b: str) -> float:
 
 
 def _compiles(pattern: object) -> bool:
+    """A valid pattern that cannot match empty text, so it always demands content."""
     if not isinstance(pattern, str) or not pattern:
         return False
     try:
-        re.compile(pattern)
+        compiled = re.compile(pattern)
     except re.error:
         return False
-    return True
+    return compiled.search("") is None
 
 
 def _is_number(value: object) -> bool:
@@ -295,9 +298,13 @@ def _flag(raw: Mapping[str, Any], key: str, where: str) -> bool:
 
 
 def _numeric_forms(
-    where: str, numeric: Mapping[str, Any], references: Sequence[float], prompt: str
+    where: str,
+    numeric: Mapping[str, Any],
+    references: Sequence[float],
+    prompt: str,
+    evidence: str = "",
 ) -> tuple[tuple[tuple[float, str | None], ...], bool]:
-    """Accepted answer forms. A form without a unit must not be satisfiable by the prompt."""
+    """Accepted answer forms. No form may be satisfiable by the prompt or its evidence."""
     allowed = {"formula", "inputs", "unit", "scales", "base_unit", "magnitude"}
     if set(numeric) - allowed:
         raise BenchmarkError(f"{where}: unknown numeric fields {sorted(set(numeric) - allowed)}")
@@ -319,15 +326,15 @@ def _numeric_forms(
         ):
             raise BenchmarkError(f"{where}: a scale needs a factor other than 1 and a unit")
         forms.append((float(scale["factor"]), scale["unit"]))
-    for factor, unit in forms:
-        if unit is None and numeric_present(
-            prompt, references, forms=((factor, None),), magnitude=magnitude
-        ):
+    for form in forms:
+        if numeric_present(prompt, references, forms=(form,), magnitude=magnitude):
             raise BenchmarkError(f"{where}: the prompt itself satisfies the numeric screen")
-        if unit is not None and numeric_present(
-            prompt, references, forms=((factor, unit),), magnitude=magnitude
+        # A bare number in an evidence excerpt (an identifier, a count) would let a reply
+        # pass by quoting it. A value stated with its unit is legitimate access.
+        if form[1] is None and numeric_present(
+            evidence, references, forms=(form,), magnitude=magnitude
         ):
-            raise BenchmarkError(f"{where}: the prompt itself satisfies the numeric screen")
+            raise BenchmarkError(f"{where}: the evidence excerpt satisfies a unitless numeric form")
     return tuple(forms), magnitude
 
 
@@ -403,7 +410,9 @@ def build(
             magnitude = False
             if numeric is not None:
                 references = reference_value(numeric["formula"], numeric["inputs"])
-                forms, magnitude = _numeric_forms(f"{gid}{variant}", numeric, references, prompt)
+                forms, magnitude = _numeric_forms(
+                    f"{gid}{variant}", numeric, references, prompt, evidence_text.get(gid, "")
+                )
                 if not numeric_present(" ".join(points), references):
                     raise BenchmarkError(
                         f"{gid}{variant}: key points omit the computed reference {references}"

@@ -54,7 +54,8 @@
      "mass_kg": 80,
      "initial_velocity_ms": -0.5
     },
-    "unit": "m/s"
+    "unit": "m/s",
+    "base_unit": "m\\s*/\\s*s|m\\s*[·.]?\\s*s\\b|m\\s*s(?:⁻¹|\\^-1)|met(?:re|er)s?\\s+per\\s+second"
    },
    "comparability": false
   }
@@ -397,7 +398,8 @@
       "factor": 1000,
       "unit": "ml"
      }
-    ]
+    ],
+    "base_unit": "l\\s*/\\s*min|l\\s*[·.]?\\s*min|lit(?:re|er)s?\\s+per\\s+min"
    },
    "comparability": false
   },
@@ -424,7 +426,8 @@
       "factor": 1000,
       "unit": "ml"
      }
-    ]
+    ],
+    "base_unit": "l\\s*/\\s*min|l\\s*[·.]?\\s*min|lit(?:re|er)s?\\s+per\\s+min"
    },
    "comparability": false
   }
@@ -1811,7 +1814,8 @@
      "signal_hz": 60,
      "sampling_hz": 50
     },
-    "unit": "Hz"
+    "unit": "Hz",
+    "base_unit": "hz\\b|hertz"
    },
    "comparability": false
   }

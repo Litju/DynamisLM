@@ -220,7 +220,7 @@
   "check": {
    "regex_absent": {
     "present": "\\bolder\\b",
-    "absent": "\\bpedro (?:is |must be |would be )?younger\\b|\\byounger than maria\\b"
+    "absent": "\\bpedro\\b[^.;!?]*\\byounger\\b|\\byounger than maria\\b"
    }
   }
  },
@@ -247,7 +247,7 @@
   "kind": "reasoning",
   "prompt": "There are 6 red, 3 blue and 1 green marbles in a bag. If you draw one marble at random, what is the probability that it is not red? Give it as a fraction or decimal.",
   "check": {
-   "regex": "(?<![\\d.])(?:2/5|4/10|0?\\.40?(?!\\d)|40\\s*%)|\\btwo[- ]fifths\\b"
+   "regex": "(?<![\\d./])(?:2/5|4/10)(?![\\d/])|(?<![\\d.])0?\\.40?(?!\\d)|(?<![\\d.])40\\s*(?:%|percent|per cent)|\\btwo[- ]fifths\\b"
   }
  }
 ]

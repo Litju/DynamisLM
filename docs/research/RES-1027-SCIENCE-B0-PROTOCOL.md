@@ -95,7 +95,7 @@ Files are in `projects/science/`. `bank/groups.json`, `bank/retention.json`, `ba
 - Every literature source must be registered, and every registry entry must be cited. Repository sources must be decision records that state whether they support the group.
 - Evidence excerpts are exact sections of a decision record that the group lists as supporting.
 - Numeric references are recomputed by `references.py` with g = 9.80665, and the key points must state the computed value.
-- Unit alternatives must name a unit pattern, and no accepted numeric form may be satisfiable by the item's own prompt.
+- Unit alternatives must name a unit pattern that cannot match empty text. No accepted numeric form may be satisfiable by the item's own prompt. No unitless form may be satisfiable by its evidence excerpt. Numbers inside identifiers such as `RES37-DR-002` are not read as values.
 - Every item states whether it belongs to the comparability subset.
 - Retention checks must be well-formed: known kinds, valid patterns, typed values.
 - No prompt may demand JSON, one word, one sentence or a word limit.
@@ -104,7 +104,7 @@ Files are in `projects/science/`. `bank/groups.json`, `bank/retention.json`, `ba
 - **Closed book:** the 96 questions plus 24 retention probes, each as one native user turn with no system prompt.
 - **Evidence provided:** the 38 items of the 19 groups whose decision-record excerpt bears on the answer, with the same question preceded by that excerpt. Five repository-sourced groups (B03, F03, M04, M05, T05) have no evidence condition, because the review found their excerpts do not contain the answer. In four groups (S02, S06, F04, S07) the excerpt states the answer almost verbatim; the access analysis flags them.
 
-Prompt length with the pinned tokenizer is 48 tokens median (119 max) closed-book, and 731 median (2,268 max) with evidence. The evidence condition measures **knowledge access**, not learned knowledge.
+Prompt length with the pinned tokenizer is 48 tokens median (119 max) closed-book, and 728.5 median (2,268 max) with evidence. The evidence condition measures **knowledge access**, not learned knowledge.
 
 **Grading** (`scoring.py`). Key points are graded as content, not wording; nothing is matched verbatim. Each key point is graded PRESENT, ABSENT, CONTRADICTED or UNKNOWN. The verdict is CORRECT, PARTIAL, INCORRECT, UNKNOWN or AMBIGUOUS, and the severe-error flag is true, false or unknown. A reply is fully correct only when all of these hold:
 - it completed (EOS);
@@ -265,7 +265,15 @@ Both were fixed as described above. Its other findings were also applied:
 - The blinding limit stated.
 - Two key points the prompts did not ask for were covered by rewording P01b and I02a.
 
-The adversarial strings from both reviews are regression tests.
+A re-review of the fixes found both blockers resolved and the commit MERGE-READY. It reported six non-blocking false passes, which were fixed before freezing:
+- R19 now excuses only a composite the reply itself rejects.
+- R21 fails a reply that calls Pedro younger.
+- R24 refuses "2/50" and accepts "40 percent".
+- Unitless forms are checked against the evidence excerpt.
+- P02a, P02b, B01b and G01b now require their unit next to small round answers.
+- Unit and retention patterns may not match empty text.
+
+The adversarial strings from all three reviews are regression tests.
 
 ## Shortest credible path to a first trained DynamisLM-Science candidate
 

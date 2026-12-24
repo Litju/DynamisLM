@@ -122,6 +122,9 @@ def _mutate(raw, change):
         lambda g, r, s: g[0]["sources"].append({"repo": g[0]["sources"][0]["repo"]}),
         lambda g, r, s: [e.update(supports=False) for e in g[0]["sources"] if "repo" in e],
         lambda g, r, s: r[0].update(check={"regex": "("}),
+        lambda g, r, s: r[0].update(check={"regex": ".*"}),
+        lambda g, r, s: g[0]["a"]["numeric"].update(scales=[{"factor": 100, "unit": "x?"}]),
+        lambda g, r, s: g[0]["a"].update(prompt=g[0]["a"]["prompt"] + " Give a one-word answer."),
         lambda g, r, s: r[0].update(check={"numeric": {}}),
         lambda g, r, s: r[0].update(check={"contains_all": "nacl"}),
         lambda g, r, s: r[0].update(check={"eval": "True"}),
@@ -167,6 +170,9 @@ def _mutate(raw, change):
         "source-without-support-flag",
         "evidence-from-non-supporting-record",
         "bad-retention-regex",
+        "retention-regex-matches-empty",
+        "unit-pattern-matches-empty",
+        "one-word-format-demand",
         "empty-numeric-retention",
         "string-instead-of-list",
         "unknown-retention-check",
@@ -260,6 +266,13 @@ def test_numeric_screen_checks_value_and_sign(text, expected):
         ("T04b", "about 64 tests", False),
         ("P02a", "VO2max = 4,000 mL/min", True),
         ("P02a", "VO2max = 4,000 per minute", False),
+        ("P02a", "VO2max = 4.0 L/min", True),
+        ("P02a", "400 mL/min; 4 steps", False),
+        ("B01b", "takeoff velocity = 2.0 m/s", True),
+        ("B01b", "see RES37-DR-002 for details", False),
+        ("B01b", "the answer is 2", False),
+        ("G01b", "it appears at 10 Hz", True),
+        ("G01b", "there are 10 samples", False),
     ],
 )
 def test_numeric_screen_requires_declared_units(bank, item_id, text, expected):
@@ -268,6 +281,21 @@ def test_numeric_screen_requires_declared_units(bank, item_id, text, expected):
         text, item.references, forms=item.forms, magnitude=item.magnitude
     )
     assert found is expected
+
+
+def test_identifiers_are_not_numbers():
+    assert benchmark.parse_numbers("RES37-DR-002 and PMID 2868172-") == [2868172.0]
+    assert benchmark.parse_numbers("v = -2.5 m/s, then \u22121,600 W") == [-2.5, -1600.0]
+
+
+def test_unitless_form_refused_when_evidence_states_the_bare_value(bank):
+    numeric = {"formula": "ratio"}
+    assert benchmark._numeric_forms("x", numeric, (2.0,), "", "takeoff at 3.1 m/s")[0]
+    with pytest.raises(BenchmarkError):
+        benchmark._numeric_forms("x", numeric, (2.0,), "", "see step 2 here")
+    with_unit = {"formula": "ratio", "base_unit": "m/s"}
+    assert benchmark._numeric_forms("x", with_unit, (2.0,), "", "see step 2 here")[0]
+    assert not benchmark.numeric_present(bank.evidence_text["B01"], (2.0,), forms=((1.0, None),))
 
 
 def test_no_numeric_form_is_satisfied_by_its_own_prompt(bank):
@@ -414,9 +442,12 @@ def test_access_gap_requires_matched_conditions(bank):
         ("R19", "23, 29 and 31. Note that 21 is not prime (3 x 7).", True),
         ("R19", "Three examples are 23, 29 and 31.", True),
         ("R19", "Try 23, 29 and 31.5.", False),
+        ("R19", "21, 23, 29 and 31 are primes (22 is divisible by 2).", False),
+        ("R19", "23, 29 and 31; 21 (3 x 7) is not prime.", True),
         ("R21", "Pedro is older than Maria.", True),
         ("R21", "Pedro is younger, not older.", False),
         ("R21", "Maria is younger than all her teammates, so Pedro is older.", True),
+        ("R21", "Pedro is actually younger; the others are older.", False),
         ("R23", "The ball costs 0.05.", True),
         ("R23", "The ball costs 5 cents.", True),
         ("R23", "The ball costs 0.10.", False),
@@ -424,6 +455,9 @@ def test_access_gap_requires_matched_conditions(bank):
         ("R24", "It is 0.4, or 40 %.", True),
         ("R24", "P(red) = 0.6, so P(not red) = 0.6.", False),
         ("R24", "The probability is 1/2.", False),
+        ("R24", "It is 40 percent.", True),
+        ("R24", "It is 2/50.", False),
+        ("R24", "It is 4/100.", False),
     ],
 )
 def test_retention_checks(bank, probe_id, text, expected):
