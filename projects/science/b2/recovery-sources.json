@@ -1,0 +1,1562 @@
+{
+  "schema": "RES1029-RECOVERY-SOURCES-1",
+  "purpose": "Preparation-only source eligibility manifest; this is not a training authorization or grant.",
+  "source_manifest_schema": "RES1029-SOURCES-1",
+  "rights_gate": "DynamisRAG corpus.rights original-jats-cc-1 / human-performance-1 (unchanged code, Litju/DynamisRAG 78f1307)",
+  "inventory_sha256": "a404d976fb7182e39cd9fbf86a9595aef13ae2553077e8c7e4a27ba443a65102",
+  "inventory_count": 43,
+  "eligible_count": 37,
+  "eligible_sources": [
+    {
+      "pmcid": "PMC10117840",
+      "title": "Micronutrient supplement intakes among collegiate and masters athletes: A cross-sectional study",
+      "authors": [
+        "Quentin Z. Nichols",
+        "Rohit Ramadoss",
+        "Joseph R. Stanzione",
+        "Stella L. Volpe"
+      ],
+      "journal": "Frontiers in Sports and Active Living",
+      "year": "2023",
+      "doi": "10.3389/fspor.2023.854442",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "a37bd4d8d25002ffa25c451bee01d34029d965a8eea5fdaf536737ef1879e7f7",
+      "text_sha256": "f35c5f0641f72f626b6c305f3c9aebf29f1a8b3197e4d9b9a1b4b20f791166d7",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\".",
+      "recorded_sha256": "a37bd4d8d25002ffa25c451bee01d34029d965a8eea5fdaf536737ef1879e7f7",
+      "families": [
+        "nutrition_health"
+      ],
+      "pmid": "37090821",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC10356687",
+      "title": "The Acute Demands of Repeated-Sprint Training on Physiological, Neuromuscular, Perceptual and Performance Outcomes in Team Sport Athletes: A Systematic Review and Meta-analysis",
+      "authors": [
+        "Fraser Thurlow",
+        "Jonathon Weakley",
+        "Andrew D. Townshend",
+        "Ryan G. Timmins",
+        "Matthew Morrison",
+        "Shaun J. McLaren"
+      ],
+      "journal": "Sports Medicine (Auckland, N.z.)",
+      "year": "2023",
+      "doi": "10.1007/s40279-023-01853-w",
+      "article_type": "review-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "7f14bbf7812bdfceb887429f1f83f89e443b50c6dd83c6d1c3f4a406990c3482",
+      "text_sha256": "813005189e1557e12a1f423927b39d49205c06330b7ea9aa3c6eed1c256deba2",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "repeated_sprint",
+        "fatigue",
+        "meta_analysis_methods"
+      ],
+      "pmid": "37222864",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC10680285",
+      "title": "Effect of plyometric versus complex training on core strength, lower limb, and upper limb power in male cricketers: a randomized controlled trial",
+      "authors": [
+        "Kamran Ali",
+        "Shubham Gupta",
+        "Mohammad E. Hussain",
+        "Msaad Alzhrani",
+        "Md. Dilshad Manzar",
+        "Masood Khan",
+        "Ahmad H. Alghadir"
+      ],
+      "journal": "BMC Sports Science, Medicine and Rehabilitation",
+      "year": "2023",
+      "doi": "10.1186/s13102-023-00771-8",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED_MANUAL",
+      "xml_sha256": "b6b9627176702f66904fcd592c1f5ec4978a5db63f1f082477a40d71f7fe70e3",
+      "text_sha256": "0d67052113b6cc296dc8179b94f388470636002b368293a2680db8a1d18887d0",
+      "rights_gate": "REJECTED: missing or ambiguous original license URI",
+      "rights_note": "Independent manual review: publisher article is CC BY 4.0; the separate CC0 URI applies to deposited data only. JATS article-level two-URI ambiguity is retained in source evidence and not treated as automatic-gate passage. Springer article page: https://link.springer.com/article/10.1186/s13102-023-00771-8",
+      "recorded_sha256": "b6b9627176702f66904fcd592c1f5ec4978a5db63f1f082477a40d71f7fe70e3",
+      "families": [
+        "plyometric_training",
+        "training_studies_methods"
+      ],
+      "pmid": "38008712",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC10780924",
+      "title": "Impact of Starting Knee Flexion Angle on Muscle Activity and Performance during Plyometrics without Jumping",
+      "authors": [
+        "Maximiliano Torres-Banduc",
+        "Ignacio Chirosa-Ríos",
+        "Luis Chirosa-Ríos",
+        "Daniel Jerez-Mayorga",
+        "Hyungsoon Im",
+        "Georg Fischer"
+      ],
+      "journal": "Sensors (Basel, Switzerland)",
+      "year": "2023",
+      "doi": "10.3390/s24010044",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "1e21995a2aaf2c8444dd90d4295a0157097f74eab1f47b72f9666787a0c12477",
+      "text_sha256": "cbff5b1d9c398e26b50389b7c06cde618a598ab21df7b1214adc24e1396f9bd3",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\".",
+      "recorded_sha256": "1e21995a2aaf2c8444dd90d4295a0157097f74eab1f47b72f9666787a0c12477",
+      "families": [
+        "plyometric_training",
+        "emg_biomechanics"
+      ],
+      "pmid": "38202906",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC11561012",
+      "title": "The Battle of the Equations: A Systematic Review of Jump Height Calculations Using Force Platforms",
+      "authors": [
+        "Ingrid Eythorsdottir",
+        "Øyvind Gløersen",
+        "Hannah Rice",
+        "Amelie Werkhausen",
+        "Gertjan Ettema",
+        "Fredrik Mentzoni",
+        "Paul Solberg",
+        "Kolbjørn Lindberg",
+        "Gøran Paulsen"
+      ],
+      "journal": "Sports Medicine (Auckland, N.z.)",
+      "year": "2024",
+      "doi": "10.1007/s40279-024-02098-x",
+      "article_type": "review-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "a955f7ebddbc5b06ca319ebe837b78873eb4e89a8f4da5e8501eb4c5cca16a6d",
+      "text_sha256": "608877244792a7b0bef289b7982383617da7a7c65d65d8584cc2e24cfee75599",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "jump_testing",
+        "measurement_methods"
+      ],
+      "pmid": "39425876",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC11592714",
+      "title": "Diagnostic Applications of AI in Sports: A Comprehensive Review of Injury Risk Prediction Methods",
+      "authors": [
+        "Carmina Liana Musat",
+        "Claudiu Mereuta",
+        "Aurel Nechita",
+        "Dana Tutunaru",
+        "Andreea Elena Voipan",
+        "Daniel Voipan",
+        "Elena Mereuta",
+        "Tudor Vladimir Gurau",
+        "Gabriela Gurău",
+        "Luiza Camelia Nechita",
+        "Dechang Chen"
+      ],
+      "journal": "Diagnostics",
+      "year": "2024",
+      "doi": "10.3390/diagnostics14222516",
+      "article_type": "review-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "bbd0f9a243a3ee7da744662aa301cd7b87734568ffa8eabd43ad8974e386758a",
+      "text_sha256": "150b7fcc05004b61defa6267fcda0648b1f652d50eb5f4b07d7221d2a5aa21fc",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "modelling",
+        "injury_prediction"
+      ],
+      "pmid": "39594182",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC11991301",
+      "title": "The Reliability of 20 m Sprint Time Using a Novel Assessment Technique",
+      "authors": [
+        "Patrick M Holmberg",
+        "Mico H Olivier",
+        "Vincent G Kelly",
+        "Francisco Pinho"
+      ],
+      "journal": "Sensors (Basel, Switzerland)",
+      "year": "2025",
+      "doi": "10.3390/s25072077",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "a3783804a113e9a956d7f373e911506d979e1aa4888e22b91c9dfe386ae76e73",
+      "text_sha256": "b8843137d06a3d41ed4101da737063efd048248b10a3ab2f29d6c1a60ecd72b3",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "sprint_performance",
+        "reliability_validity"
+      ],
+      "pmid": "40218589",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC12106594",
+      "title": "Assessment of Aerobic Fitness and Repeated Sprint Ability in Elite Male Soccer: A Systematic Review of Test Protocols Used in Practice and Research",
+      "authors": [
+        "Nikolaos D Asimakidis",
+        "Chris Bishop",
+        "Marco Beato",
+        "Anthony N Turner"
+      ],
+      "journal": "Sports Medicine (Auckland, N.z.)",
+      "year": "2025",
+      "doi": "10.1007/s40279-025-02188-4",
+      "article_type": "review-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "4443c1a9a501def2ea86edb69882d57c472d472ab7d5b25ffc6a475e5f769065",
+      "text_sha256": "cbf2cf3a432873533ebcf6bdabf540e04faafc3dd61cf5b873a49ba0c2a92287",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "field_fitness_testing",
+        "repeated_sprint"
+      ],
+      "pmid": "40220211",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC12791081",
+      "title": "Exploring Sprint Kinematics in American Football Athletes After Anterior Cruciate Ligament Reconstruction",
+      "authors": [
+        "Naoaki Ito",
+        "Yi‐Chung Lin",
+        "Jack A. Martin",
+        "Silvia S. Blemker",
+        "David A. Opar",
+        "Stephanie A. Kliethermes",
+        "Bryan C. Heiderscheit",
+        "A. Wayne Johnson"
+      ],
+      "journal": "Scandinavian Journal of Medicine & Science in Sports",
+      "year": "2026",
+      "doi": "10.1111/sms.70200",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "c843b995551447f6e46e7df8956f15e7b731a54bcbbff33fbfd991319ba134d1",
+      "text_sha256": "51c8f41dbbe8232503fd4ce45f55ca04458e381eddb17efd74eb7cacd85c92e9",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\".",
+      "recorded_sha256": "c843b995551447f6e46e7df8956f15e7b731a54bcbbff33fbfd991319ba134d1",
+      "families": [
+        "sprint_performance",
+        "injury_return_to_sport"
+      ],
+      "pmid": "41521272",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC12819620",
+      "title": "Biomechanical insights into carbon plate geometry in running shoes in male runners: implications for sprint performance and ankle stability",
+      "authors": [
+        "Jin Teng",
+        "Meixi Pan",
+        "Yingfeng Han",
+        "Jorge Diaz-Cidoncha Garcia",
+        "Qing Yi",
+        "Siqin Shen"
+      ],
+      "journal": "Frontiers in Bioengineering and Biotechnology",
+      "year": "2026",
+      "doi": "10.3389/fbioe.2025.1735951",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "98a1a919e48b8da0622dfd0455f44bfe5b7fcb6daeb853ed21d11cbeb2fab0c3",
+      "text_sha256": "1aca8475a8311111edfa471f0e1690694886220180868f1d45f0cc38c00e6599",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\".",
+      "recorded_sha256": "98a1a919e48b8da0622dfd0455f44bfe5b7fcb6daeb853ed21d11cbeb2fab0c3",
+      "families": [
+        "sprint_performance",
+        "running_biomechanics"
+      ],
+      "pmid": "41573308",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC13042950",
+      "title": "Effect of Plyometric Training on Vertical Jump Height in Pre‐Peak Height Velocity Boys and Girls Aged 9–11 Years",
+      "authors": [
+        "Lee D. McGarrigal",
+        "Liangzhu Feng",
+        "Georgina K. Stebbings"
+      ],
+      "journal": "European Journal of Sport Science",
+      "year": "2026",
+      "doi": "10.1002/ejsc.70159",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "c1024fe79beff0751061d5bc914ec757c3aad17dc5aff153ec017edb58458ffc",
+      "text_sha256": "46960c98eafc6fcdd8c225d1d174b4806e08065e56ce1f2629da4525028a314a",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\".",
+      "recorded_sha256": "c1024fe79beff0751061d5bc914ec757c3aad17dc5aff153ec017edb58458ffc",
+      "families": [
+        "plyometric_training",
+        "jump_testing",
+        "youth_development"
+      ],
+      "pmid": "41904114",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC13375495",
+      "title": "Biomechanical adaptations of kicks following vertical and single-leg plyometric training in competitive Wushu sanda athletes: implications for lower-limb explosive power and balance",
+      "authors": [
+        "Guo Cheng",
+        "Gang Chen",
+        "Na Zang",
+        "Changwei Chen",
+        "Jianxin Zhou",
+        "Peng Liu"
+      ],
+      "journal": "Frontiers in Physiology",
+      "year": "2026",
+      "doi": "10.3389/fphys.2026.1888868",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "1dc893e38ec11e1b5912bd1a3477d280abef244d677446b5b84d44c035add695",
+      "text_sha256": "76cd20bb3fec5b3a16b5427d87d85b801fb8d076e4c17238439c5f1377e6044e",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\".",
+      "recorded_sha256": "1dc893e38ec11e1b5912bd1a3477d280abef244d677446b5b84d44c035add695",
+      "families": [
+        "plyometric_training",
+        "emg_biomechanics"
+      ],
+      "pmid": "42490875",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC13416682",
+      "title": "Effects of 8-week plyometric training program on balance, reaction time, and attention on elite adolescent female taekwondo athletes",
+      "authors": [
+        "Harun Genç",
+        "Mustafa Türkmen",
+        "İrem Tekin",
+        "Ali Erdem Cigerci",
+        "Veli Volkan Gürses",
+        "Oktay Kızar",
+        "Mehmet Şerif Ökmen",
+        "İsmail Polatcan",
+        "Serhat Doğu Gündoğdu"
+      ],
+      "journal": "Frontiers in Sports and Active Living",
+      "year": "2026",
+      "doi": "10.3389/fspor.2026.1838014",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "33a90452b9e2428cbe5f4b3db2857899393eefe4930557401f3e14c00c730787",
+      "text_sha256": "b6d786acc0828cafd098545dd651aca06eb8eded383b0cc5a7aed80a26948e84",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\".",
+      "recorded_sha256": "33a90452b9e2428cbe5f4b3db2857899393eefe4930557401f3e14c00c730787",
+      "families": [
+        "plyometric_training",
+        "training_studies_methods"
+      ],
+      "pmid": "42529172",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC13517217",
+      "title": "A Multivariable Decision Rule for Weight-Rocking-Driven Onset Detection Method Bias on Bilateral Force Plates Across 32,952 Countermovement Jump Trials",
+      "authors": [
+        "Bahman Adlou",
+        "Michael D. Goodlett",
+        "Christopher Wilburn",
+        "Wendi Weimar"
+      ],
+      "journal": "Sensors (Basel, Switzerland)",
+      "year": "2026",
+      "doi": "10.3390/s26165043",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "b81371e4edc310943674c38ec06d1b67bf11cc9351ffde4ea9ba549b10f0fedb",
+      "text_sha256": "28d2e1008f0ca7da0bc32086a13e97c0af93ff4eab811b4e7d7d9f881567b5e7",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "signal_processing",
+        "jump_testing"
+      ],
+      "pmid": "42655353",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC13707224",
+      "title": "Effects of Elastic-Band Resistance and Plyometric Training on Serum MMP-2, MMP-9, TIMPs and Coenzyme Q10 in Collegiate Tennis Players: An Exploratory, Non-Randomised Three-Arm Controlled Study",
+      "authors": [
+        "Emine Büyükkaya",
+        "Salih Öner",
+        "Yavuz Yasul",
+        "Hamit Hakan Alp",
+        "Vedat Çınar",
+        "Beyza Ertan",
+        "Mustafa Karadağ",
+        "Lijing Gong",
+        "Enming Zhang"
+      ],
+      "journal": "Metabolites",
+      "year": "2026",
+      "doi": "10.3390/metabo16100801",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "a83aa4ad760b8c31cf6744c8a6fe9f102dd9911834c0d884324d27051f0aa4c0",
+      "text_sha256": "10d937c9551c84a1c8d85fb0113defee2ab17c3239860c7b97ea5db7da40b67b",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Current Europe PMC bytes differ from the recorded RES-143 bytes (upstream revision); the original bytes are not on this machine, so the current revision is used and was re-gated.",
+      "recorded_sha256": "1a814d50a7e31bcf5400385c93055c15d993a3ca2627b684b528fd3acc4ee310",
+      "families": [
+        "plyometric_training",
+        "exercise_biochemistry"
+      ],
+      "pmid": "42941276",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC3916920",
+      "title": "Digital Filtering of Three-Dimensional Lower Extremity Kinematics: an Assessment",
+      "authors": [
+        "Jonathan Sinclair",
+        "Paul John Taylor",
+        "Sarah Jane Hobbs"
+      ],
+      "journal": "Journal of Human Kinetics",
+      "year": "2013",
+      "doi": "10.2478/hukin-2013-0065",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/3.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "78f4b55b37ce605ae16bc54e10075a8c60f7888c3db18587007e1b8ab0f22668",
+      "text_sha256": "2217071cc05e69504602e1d6e365bef1242b8cae8a7d431834997508ff8bd479",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "signal_processing"
+      ],
+      "pmid": "24511338",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC5263151",
+      "title": "Plyometric Training Favors Optimizing Muscle–Tendon Behavior during Depth Jumping",
+      "authors": [
+        "Kuniaki Hirayama",
+        "Soichiro Iwanuma",
+        "Naoki Ikeda",
+        "Ayumi Yoshikawa",
+        "Ryoichi Ema",
+        "Yasuo Kawakami"
+      ],
+      "journal": "Frontiers in Physiology",
+      "year": "2017",
+      "doi": "10.3389/fphys.2017.00016",
+      "article_type": "research-article",
+      "license_uri": null,
+      "tier": "NAMED_MANUAL",
+      "xml_sha256": "339647fafae9fa0207ea35e425ec75a50666a9a3fd205f1fea5a2e10212d3a65",
+      "text_sha256": "1799a44a51af6121d7a4c8bcf027373e293cc839f35f3b24f4856cb61dbec6b8",
+      "rights_gate": "REJECTED: missing or ambiguous original license URI",
+      "rights_note": "Independent manual review: JATS says CC BY but omits a URI; Frontiers publisher policy specifies current CC BY 4.0 for articles from July 2012 onward. JATS inferred URI is recorded separately. Article page: https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2017.00016/full",
+      "recorded_sha256": "339647fafae9fa0207ea35e425ec75a50666a9a3fd205f1fea5a2e10212d3a65",
+      "families": [
+        "plyometric_training",
+        "muscle_tendon_mechanics"
+      ],
+      "pmid": "28179885",
+      "inferred_license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC5310862",
+      "title": "Short- or long-rest intervals during repeated-sprint training in soccer?",
+      "authors": [
+        "F. Marcello Iaia",
+        "Matteo Fiorenza",
+        "Luca Larghi",
+        "Giampietro Alberti",
+        "Grégoire P. Millet",
+        "Olivier Girard"
+      ],
+      "journal": "PLoS ONE",
+      "year": "2017",
+      "doi": "10.1371/journal.pone.0171462",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "7b98171a5839f462a097b2fdaf46f3a64b6b00519f81212a7d20fcff7fbd68f4",
+      "text_sha256": "588d25ed6a9bf6e404656737cd719a3e59b6c55ba18f39948432a40d97c4b85c",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "repeated_sprint",
+        "training_studies_methods"
+      ],
+      "pmid": "28199402",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC5371646",
+      "title": "The ‘Critical Power’ Concept: Applications to Sports Performance with a Focus on Intermittent High-Intensity Exercise",
+      "authors": [
+        "Andrew M. Jones",
+        "Anni Vanhatalo"
+      ],
+      "journal": "Sports Medicine (Auckland, N.z.)",
+      "year": "2017",
+      "doi": "10.1007/s40279-017-0688-0",
+      "article_type": "review-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "0df1c41ad939c826f6db5b7472b1fd232dcd3ef64d90db520914b12572aa9db7",
+      "text_sha256": "2d5dab30d80451342015e8ed5f84321c342e7f2f7ed21b493c30ebc4f6aec934",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "energy_systems",
+        "modelling"
+      ],
+      "pmid": "28332113",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC5969005",
+      "title": "Sex Differences in Countermovement Jump Phase Characteristics",
+      "authors": [
+        "John J McMahon",
+        "Sophie J E Rej",
+        "Paul Comfort",
+        "Eling Douwe de Bruin"
+      ],
+      "journal": "Sports",
+      "year": "2017",
+      "doi": "10.3390/sports5010008",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "4279b58d81a34c408f824f925c53a94f70481c3320710daade3de682fbf5dcac",
+      "text_sha256": "1c50db7219f07298440cb9b8cd3b08b1bc263886a2576e92afb83b2af5f37058",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "jump_testing",
+        "sex_differences"
+      ],
+      "pmid": "29910368",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC6041409",
+      "title": "The Yo-Yo Intermittent Tests: A Systematic Review and Structured Compendium of Test Results",
+      "authors": [
+        "Boris Schmitz",
+        "Carina Pfeifer",
+        "Kiana Kreitz",
+        "Matthias Borowski",
+        "Andreas Faldum",
+        "Stefan-Martin Brand"
+      ],
+      "journal": "Frontiers in Physiology",
+      "year": "2018",
+      "doi": "10.3389/fphys.2018.00870",
+      "article_type": "systematic-review",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "b434f5245efb5f820a07d69ca110e1b65bffdb367f3a310a5201123334690b0f",
+      "text_sha256": "7d110d1f619a245b6005b293fbd9245979d025f4d92ab3096e6987edd6df0869",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "field_fitness_testing",
+        "reliability_validity"
+      ],
+      "pmid": "30026706",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC6132493",
+      "title": "The Effect of Angle and Velocity on Change of Direction Biomechanics: An Angle-Velocity Trade-Off",
+      "authors": [
+        "Thomas Dos’Santos",
+        "Christopher Thomas",
+        "Paul Comfort",
+        "Paul A. Jones"
+      ],
+      "journal": "Sports Medicine (Auckland, N.z.)",
+      "year": "2018",
+      "doi": "10.1007/s40279-018-0968-3",
+      "article_type": "review-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "ac555c63bcfdf2aff9fa90cc147ea61d0b30e55914d90472c5f7b3ac7e88cae3",
+      "text_sha256": "6824965715c5b1037d268dc48e2352836878b2b9255f42766037f22918d9b598",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "change_of_direction",
+        "running_biomechanics"
+      ],
+      "pmid": "30094799",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC6238764",
+      "title": "Relationship between vertical and horizontal force-velocity-power profiles in various sports and levels of practice",
+      "authors": [
+        "Pedro Jiménez-Reyes",
+        "Pierre Samozino",
+        "Amador García-Ramos",
+        "Víctor Cuadrado-Peñafiel",
+        "Matt Brughelli",
+        "Jean-Benoît Morin",
+        "Rodrigo Ramírez-Campillo"
+      ],
+      "journal": "PeerJ",
+      "year": "2018",
+      "doi": "10.7717/peerj.5937",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "929f44547ab2dcda49bf372a322784970499f593af852162b996ff33a9b0ba7d",
+      "text_sha256": "5b9143379df43dd983a8af2786f96e116b7b63e05aa3dd3179641dc7bbd49660",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "force_velocity",
+        "jump_testing"
+      ],
+      "pmid": "30479900",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC6593051",
+      "title": "On the Shape of the Force-Velocity Relationship in Skeletal Muscles: The Linear, the Hyperbolic, and the Double-Hyperbolic",
+      "authors": [
+        "Julian Alcazar",
+        "Robert Csapo",
+        "Ignacio Ara",
+        "Luis M. Alegre"
+      ],
+      "journal": "Frontiers in Physiology",
+      "year": "2019",
+      "doi": "10.3389/fphys.2019.00769",
+      "article_type": "review-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "40fff0ca2302517a24f688d98a2c9a0a4645291f78fd2e395fb4dfa0a15d85d3",
+      "text_sha256": "008edcaaec426a8ef7e50e8f4b31aa2137c4bffdc418fea0c5ac05eae7e62d24",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "muscle_mechanics",
+        "force_velocity"
+      ],
+      "pmid": "31275173",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC6647095",
+      "title": "Energy system contribution during competitive cross-country skiing",
+      "authors": [
+        "Thomas Losnegard"
+      ],
+      "journal": "European Journal of Applied Physiology",
+      "year": "2019",
+      "doi": "10.1007/s00421-019-04158-x",
+      "article_type": "review-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "fb020652a6a8951309126462ad1b3f63a4866bcebd4fd72f2678cccc2b8d259d",
+      "text_sha256": "320ec83a0be81dd9ba2a4842115f123baf5c9185774e4d79dbd2a89bc5b9b7a6",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "energy_systems"
+      ],
+      "pmid": "31076890",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC6851047",
+      "title": "High-Intensity Acceleration and Deceleration Demands in Elite Team Sports Competitive Match Play: A Systematic Review and Meta-Analysis of Observational Studies",
+      "authors": [
+        "Damian J. Harper",
+        "Christopher Carling",
+        "John Kiely"
+      ],
+      "journal": "Sports Medicine (Auckland, N.z.)",
+      "year": "2019",
+      "doi": "10.1007/s40279-019-01170-1",
+      "article_type": "review-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "6e21446afbf62fb486cef70307cd88b38f4f786c5d8c3970c314928a508255b2",
+      "text_sha256": "f3e52ea082d23619d7db4e90af5add73bd342b380a415e4a85ab5a8a1c302e66",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "match_demands",
+        "meta_analysis_methods"
+      ],
+      "pmid": "31506901",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC6872694",
+      "title": "The Training and Development of Elite Sprint Performance: an Integration of Scientific and Best Practice Literature",
+      "authors": [
+        "Thomas Haugen",
+        "Stephen Seiler",
+        "Øyvind Sandbakk",
+        "Espen Tønnessen"
+      ],
+      "journal": "Sports Medicine - Open",
+      "year": "2019",
+      "doi": "10.1186/s40798-019-0221-0",
+      "article_type": "review-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "35b563363fe09e6cace7f8738470f733378c9d8155392d27f0ee2a231701373f",
+      "text_sha256": "8b0ee8bb2c6d3a9b16bd2fa180e71a6da2e1f5c1c70b3d485b20da59005f2096",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "sprint_performance",
+        "sprint_training"
+      ],
+      "pmid": "31754845",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC6923302",
+      "title": "Effect of Different Physical Training Forms on Change of Direction Ability: a Systematic Review and Meta-analysis",
+      "authors": [
+        "Hallvard Nygaard Falch",
+        "Håvard Guldteig Rædergård",
+        "Roland van den Tillaar"
+      ],
+      "journal": "Sports Medicine - Open",
+      "year": "2019",
+      "doi": "10.1186/s40798-019-0223-y",
+      "article_type": "review-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "16326bace96b83648db3580663c2df882fa65674e2bc281df0b15a2c04f0e6ee",
+      "text_sha256": "51a5f3f1a04e26fd95e1e58e8ae6d0a0cdfcba5b94270188dbc2347860f1a258",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "change_of_direction",
+        "training_studies_methods"
+      ],
+      "pmid": "31858292",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC7367986",
+      "title": "Test–Retest Reliability of the One-Repetition Maximum (1RM) Strength Assessment: a Systematic Review",
+      "authors": [
+        "Jozo Grgic",
+        "Bruno Lazinica",
+        "Brad J Schoenfeld",
+        "Zeljko Pedisic"
+      ],
+      "journal": "Sports Medicine - Open",
+      "year": "2020",
+      "doi": "10.1186/s40798-020-00260-z",
+      "article_type": "review-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "4b3afeaa9041204f03246cda4935b38fea0898f05e06641bcf8ff321317dc859",
+      "text_sha256": "cee441a288105289c887d0327795009cb688627d5cf23734ced5e7185f267b8c",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "reliability_validity",
+        "strength_testing"
+      ],
+      "pmid": "32681399",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC7824153",
+      "title": "Identifying Reliable and Relatable Force–Time Metrics in Athletes—Considerations for the Isometric Mid-Thigh Pull and Countermovement Jump",
+      "authors": [
+        "Justin J Merrigan",
+        "Jason D Stone",
+        "W Guy Hornsby",
+        "Joshua A Hagen"
+      ],
+      "journal": "Sports",
+      "year": "2020",
+      "doi": "10.3390/sports9010004",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "f91b01afdc4c66fe79a50700e01aea3424f8db49dd1cd62431e7b95bab94fe94",
+      "text_sha256": "fcd232b42ff77da014925bcf63ee6c07734c9bed6a8b47228698f40f8cd2be0e",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "reliability_validity",
+        "strength_testing"
+      ],
+      "pmid": "33396304",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC7850492",
+      "title": "Force-velocity profiling in athletes: Reliability and agreement across methods",
+      "authors": [
+        "Kolbjørn Lindberg",
+        "Paul Solberg",
+        "Thomas Bjørnsen",
+        "Christian Helland",
+        "Bent Rønnestad",
+        "Martin Thorsen Frank",
+        "Thomas Haugen",
+        "Sindre Østerås",
+        "Morten Kristoffersen",
+        "Magnus Midttun",
+        "Fredrik Sæland",
+        "Gøran Paulsen",
+        "Daniel Boullosa"
+      ],
+      "journal": "PLoS ONE",
+      "year": "2021",
+      "doi": "10.1371/journal.pone.0245791",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "9592358a141b8c819bc7e53e4d01d000f6e21c569510a4ed44eff7c32ce8e555",
+      "text_sha256": "c4165bb613add15f546116abd5ea6b60eb08e2bed1cc4fef5964c69a445020ec",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "force_velocity",
+        "reliability_validity"
+      ],
+      "pmid": "33524058",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC8046881",
+      "title": "Machine learning methods in sport injury prediction and prevention: a systematic review",
+      "authors": [
+        "Hans Van Eetvelde",
+        "Luciana D Mendonça",
+        "Christophe Ley",
+        "Romain Seil",
+        "Thomas Tischer"
+      ],
+      "journal": "Journal of Experimental Orthopaedics",
+      "year": "2021",
+      "doi": "10.1186/s40634-021-00346-x",
+      "article_type": "review-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "4d5f0185a4d32642b038c2fa20ef86c5e0c675b997bf5752d99dcd056a237725",
+      "text_sha256": "cb4a57e8b32a4ccae5129aaba56e53ccda5038bf5580d50c490d4edc674f35d7",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "modelling",
+        "injury_prediction"
+      ],
+      "pmid": "33855647",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC8271607",
+      "title": "Filtering Biomechanical Signals in Movement Analysis",
+      "authors": [
+        "Francesco Crenna",
+        "Giovanni Battista Rossi",
+        "Marta Berardengo",
+        "Jaap van Dieën"
+      ],
+      "journal": "Sensors (Basel, Switzerland)",
+      "year": "2021",
+      "doi": "10.3390/s21134580",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "8cbd441078ae01a9d87339ebec12c612f87788f71859e2558b881205ce2dfff6",
+      "text_sha256": "019cd83728e56ec8f5ac0312475486fece5db21921ff9ad79130b0ca91c72352",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "signal_processing"
+      ],
+      "pmid": "34283131",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC8799698",
+      "title": "Training load responses modelling and model generalisation in elite sports",
+      "authors": [
+        "Frank Imbach",
+        "Stephane Perrey",
+        "Romain Chailan",
+        "Thibaut Meline",
+        "Robin Candau"
+      ],
+      "journal": "Scientific Reports",
+      "year": "2022",
+      "doi": "10.1038/s41598-022-05392-8",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "2bd5b8484d3592eed93be04853ed70c9f47201b91ddfc2ea5d6bcaa287b42bb4",
+      "text_sha256": "0e9433880a634b2d6b2bd55c1d6f270456187271bc4a0fac73f5f35916f61bf4",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "modelling",
+        "training_load_response"
+      ],
+      "pmid": "35091649",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC8950744",
+      "title": "Trends Assessing Neuromuscular Fatigue in Team Sports: A Narrative Review",
+      "authors": [
+        "Claudia Alba-Jiménez",
+        "Daniel Moreno-Doutres",
+        "Javier Peña",
+        "Antonio Tessitore"
+      ],
+      "journal": "Sports",
+      "year": "2022",
+      "doi": "10.3390/sports10030033",
+      "article_type": "review-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "2ce62d160de320440ff057b6bf48fce5e455c1ba9030ca29a631df110acbafb2",
+      "text_sha256": "c37ea638b9f94d075302833b200cc7a8bc5390ac6789df90174596fb3eccc1c2",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "fatigue",
+        "neuromuscular_monitoring"
+      ],
+      "pmid": "35324642",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC9691012",
+      "title": "Effects of Fatigue Induced by Repeated Sprints on Sprint Biomechanics in Football Players: Should We Look at the Group or the Individual?",
+      "authors": [
+        "Valentin Romero",
+        "Johan Lahti",
+        "Adrián Castaño Zambudio",
+        "Jurdan Mendiguchia",
+        "Pedro Jiménez Reyes",
+        "Jean-Benoît Morin"
+      ],
+      "journal": "International Journal of Environmental Research and Public Health",
+      "year": "2022",
+      "doi": "10.3390/ijerph192214643",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "f11112a8aedb19c8a01f9a3744fb4f1f895120cb78b11900c3c035754ff6c945",
+      "text_sha256": "14b52a9d2001786d93fd7837fff89c2e735c91d184191dae00fca9889fe7ec5d",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Current Europe PMC bytes differ from the recorded RES-143 bytes (upstream revision); the original bytes are not on this machine, so the current revision is used and was re-gated.",
+      "recorded_sha256": "3e486477d100fd623a02014af676950a4bd0f69a947ef724c909175508f5ea80",
+      "families": [
+        "sprint_performance",
+        "fatigue"
+      ],
+      "pmid": "36429363",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    },
+    {
+      "pmcid": "PMC9865236",
+      "title": "Assessment of Countermovement Jump: What Should We Report?",
+      "authors": [
+        "Zdravko Anicic",
+        "Danica Janicijevic",
+        "Olivera M. Knezevic",
+        "Amador Garcia-Ramos",
+        "Milos R. Petrovic",
+        "Dimitrije Cabarkapa",
+        "Dragan M. Mirkov"
+      ],
+      "journal": "Life",
+      "year": "2023",
+      "doi": "10.3390/life13010190",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "b134fa03b6d35561102b00564f54ced6c8796c80b5c3b0485ef15f3a46fad687",
+      "text_sha256": "dac3f1cc825bb36ca315b5b30a367ca950b129c4d87d7089f962949bb460b056",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "jump_testing",
+        "neuromuscular_monitoring"
+      ],
+      "pmid": "36676138",
+      "inferred_license_uri": null,
+      "bank_cited": []
+    }
+  ],
+  "excluded_sources": [
+    {
+      "pmcid": "PMC10115716",
+      "title": "A Systematic Review of the Different Calculation Methods for Measuring Jump Height During the Countermovement and Drop Jump Tests",
+      "authors": [
+        "Jiaqing Xu",
+        "Anthony Turner",
+        "Paul Comfort",
+        "John R Harry",
+        "John J McMahon",
+        "Shyam Chavda",
+        "Chris Bishop"
+      ],
+      "journal": "Sports Medicine (Auckland, N.z.)",
+      "year": "2023",
+      "doi": "10.1007/s40279-023-01828-x",
+      "article_type": "review-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "5124ee9c00e97f37342fc62ead03e6f8172254afb825667b7d7f07d4ea3f6e4c",
+      "text_sha256": "f80fb78b1c78a4520b2a60e2f29beb2607bd533c0d16411dd0d2e9ec32840be1",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission. The RES-1027 bank cites this article (pmid:36940054); B3 reports the groups that cite it as source-seen.",
+      "recorded_sha256": null,
+      "families": [
+        "jump_testing",
+        "measurement_methods"
+      ],
+      "pmid": "36940054",
+      "inferred_license_uri": null,
+      "bank_cited": [
+        "pmid:36940054"
+      ],
+      "decision": "excluded",
+      "reason": "Bank-cited source: PMID 36940054, cited by bank concept group S07. Excluded to prevent source-seen recovery claims."
+    },
+    {
+      "pmcid": "PMC11127892",
+      "title": "The Relationship Between Running Biomechanics and Running Economy: A Systematic Review and Meta-Analysis of Observational Studies",
+      "authors": [
+        "Bas Van Hooren",
+        "Ivan Jukic",
+        "Maartje Cox",
+        "Koen G. Frenken",
+        "Iker Bautista",
+        "Isabel S. Moore"
+      ],
+      "journal": "Sports Medicine (Auckland, N.z.)",
+      "year": "2024",
+      "doi": "10.1007/s40279-024-01997-3",
+      "article_type": "review-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "c9609d0e6bf5f27378a5043bac171a00acc5a1c33cd2c241261330a97babfd25",
+      "text_sha256": "d755c77158e8a99a77c7a4691804a30bd0b6518464a836dd6050165529456a81",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "running_biomechanics",
+        "running_economy",
+        "meta_analysis_methods"
+      ],
+      "pmid": "38446400",
+      "inferred_license_uri": null,
+      "bank_cited": [],
+      "decision": "quarantined",
+      "reason": "Quarantined: JATS has a correction-forward relation to PMC11985672; PubMed confirms this is a correction notice for this source (PMID 38446400). Correction scope and corrected-version effect have not yet been reviewed, so original JATS bytes are withheld."
+    },
+    {
+      "pmcid": "PMC12640931",
+      "title": "A mini-review of mathematical methods in sprint performance",
+      "authors": [
+        "Yuzhou Fan"
+      ],
+      "journal": "Frontiers in Sports and Active Living",
+      "year": "2025",
+      "doi": "10.3389/fspor.2025.1696505",
+      "article_type": "review-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "848fe68b22e84d96ea77d031f9bdf77f3526b14cfe49f65baf58ed64b027823c",
+      "text_sha256": "b93e64b267c6b44a7b45bc910715503462fd0da19b14c2c79eae15f529256077",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\".",
+      "recorded_sha256": "848fe68b22e84d96ea77d031f9bdf77f3526b14cfe49f65baf58ed64b027823c",
+      "families": [
+        "sprint_performance",
+        "modelling"
+      ],
+      "pmid": "41293045",
+      "inferred_license_uri": null,
+      "bank_cited": [],
+      "decision": "quarantined",
+      "reason": "Quarantined: full JATS back matter explicitly says OpenAI GPT-4o was used to improve manuscript language clarity and style. Original author prose cannot be separated mechanically from AI-edited prose."
+    },
+    {
+      "pmcid": "PMC13364619",
+      "title": "Effects of standalone plyometric training on vertical jump and linear sprint performance in handball athletes: a systematic review and meta-analysis",
+      "authors": [
+        "Chaonan Zhang",
+        "Qiang Wang"
+      ],
+      "journal": "Frontiers in Physiology",
+      "year": "2026",
+      "doi": "10.3389/fphys.2026.1863791",
+      "article_type": "systematic-review",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "NAMED",
+      "xml_sha256": "1696b15858e8e097b6571e7936ab18cbf8958abdca1ab6b1b89c6737ca6c06f7",
+      "text_sha256": "27d8f32fa112765781d47af4c59bcfaa1b13b271259f4664a1610edbf626ac89",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\".",
+      "recorded_sha256": "1696b15858e8e097b6571e7936ab18cbf8958abdca1ab6b1b89c6737ca6c06f7",
+      "families": [
+        "plyometric_training",
+        "meta_analysis_methods"
+      ],
+      "pmid": "42454074",
+      "inferred_license_uri": null,
+      "bank_cited": [],
+      "decision": "quarantined",
+      "reason": "Quarantined: JATS has a retraction-forward link to PMC12273694. PubMed identifies PMC12273694 as a retraction notice for PMID 36673993 (the 2023 article “Does Innovative City Pilot Policy Stimulate the Chinese Regional Innovation”), not this 2026 source. The source relation is inconsistent; retain quarantine until publisher/PMC resolves it."
+    },
+    {
+      "pmcid": "PMC5112263",
+      "title": "Reliability, Validity and Usefulness of 30–15 Intermittent Fitness Test in Female Soccer Players",
+      "authors": [
+        "Nedim Čović",
+        "Eldin Jelešković",
+        "Haris Alić",
+        "Izet Rađo",
+        "Erduan Kafedžić",
+        "Goran Sporiš",
+        "Daniel T. McMaster",
+        "Zoran Milanović"
+      ],
+      "journal": "Frontiers in Physiology",
+      "year": "2016",
+      "doi": "10.3389/fphys.2016.00510",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "24def81c7be16be3ba63ad44a9b7a9e9da9f48e242f218547dacf84f7d3f27ca",
+      "text_sha256": "c6ad7bc80116ccb0f99711488f4cf6e6d0a7fa74db9a2ef2daef533dabc386c3",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission. The RES-1027 bank cites this article (covic2016); B3 reports the groups that cite it as source-seen.",
+      "recorded_sha256": null,
+      "families": [
+        "field_fitness_testing",
+        "reliability_validity"
+      ],
+      "pmid": "27909408",
+      "inferred_license_uri": null,
+      "bank_cited": [
+        "covic2016"
+      ],
+      "decision": "excluded",
+      "reason": "Bank-cited source: source key covic2016, cited by bank concept group F02. Excluded to prevent source-seen recovery claims."
+    },
+    {
+      "pmcid": "PMC9322915",
+      "title": "Criterion Validity of Linear Accelerations Measured with Low-Sampling-Frequency Accelerometers during Overground Walking in Elderly Patients with Knee Osteoarthritis",
+      "authors": [
+        "Arash Ghaffari",
+        "Ole Rahbek",
+        "Rikke Emilie Kildahl Lauritsen",
+        "Andreas Kappel",
+        "Søren Kold",
+        "John Rasmussen",
+        "Andrea Cataldo"
+      ],
+      "journal": "Sensors (Basel, Switzerland)",
+      "year": "2022",
+      "doi": "10.3390/s22145289",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "c194b7ae9b39bb974ce01a2046ef35aa06da96baba3c9a59042cb473808424f2",
+      "text_sha256": "605983581e420670cb7a94ae97987068c880e1a5217b685b4b08790c39a3c36e",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Found in B2; pending the owner's consolidated admission.",
+      "recorded_sha256": null,
+      "families": [
+        "signal_processing",
+        "wearable_sensors"
+      ],
+      "pmid": "35890969",
+      "inferred_license_uri": null,
+      "bank_cited": [],
+      "decision": "quarantined",
+      "reason": "Quarantined: JATS has a retraction-forward link to PMC13504518. PubMed search evidence identifies that notice as retracting PMID 24761388 / PMC3980780, a different telephysiotherapy article. The source relation is inconsistent; retain quarantine until publisher/PMC resolves it."
+    }
+  ],
+  "source_bytes_root": "~/.local/share/dynamislm-evidence/RES-1029/store-all/<PMCID>.xml",
+  "split_lineage": {
+    "rule": "Before chunking, union sources transitively when any declared source family overlaps; all chunks from each connected component inherit one split. Components are keyed by SHA-256 of `RES-1029-RECOVERY-SPLIT-1|` plus sorted PMCID lines. Assign validation to the single component minimizing (source count, component digest); assign all other components to train.",
+    "assignments": {
+      "PMC10117840": {
+        "split": "validation",
+        "split_group": "55758d29ec94c04ad603f982cf9131d922d308f5770e66217e2c98348c65341b"
+      },
+      "PMC10356687": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC10680285": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC10780924": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC11561012": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC11991301": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC12106594": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC12791081": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC12819620": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC13042950": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC13375495": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC13416682": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC13517217": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC13707224": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC3916920": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC5263151": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC5310862": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC5969005": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC6041409": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC6132493": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC6238764": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC6593051": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC6851047": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC6872694": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC6923302": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC7367986": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC7824153": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC7850492": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC8271607": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC8950744": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC9691012": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC9865236": {
+        "split": "train",
+        "split_group": "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec"
+      },
+      "PMC11592714": {
+        "split": "train",
+        "split_group": "57b753d0c3bf6721000bf8c020d55a169736aede32b92a2803f5c0c2f3086339"
+      },
+      "PMC5371646": {
+        "split": "train",
+        "split_group": "57b753d0c3bf6721000bf8c020d55a169736aede32b92a2803f5c0c2f3086339"
+      },
+      "PMC6647095": {
+        "split": "train",
+        "split_group": "57b753d0c3bf6721000bf8c020d55a169736aede32b92a2803f5c0c2f3086339"
+      },
+      "PMC8046881": {
+        "split": "train",
+        "split_group": "57b753d0c3bf6721000bf8c020d55a169736aede32b92a2803f5c0c2f3086339"
+      },
+      "PMC8799698": {
+        "split": "train",
+        "split_group": "57b753d0c3bf6721000bf8c020d55a169736aede32b92a2803f5c0c2f3086339"
+      }
+    },
+    "components": {
+      "55758d29ec94c04ad603f982cf9131d922d308f5770e66217e2c98348c65341b": {
+        "split": "validation",
+        "sources": [
+          "PMC10117840"
+        ]
+      },
+      "1e213b010a9eefcf0d171e0a61c8a97cd2b0e09890054f9778e6b1c123cfbfec": {
+        "split": "train",
+        "sources": [
+          "PMC10356687",
+          "PMC10680285",
+          "PMC10780924",
+          "PMC11561012",
+          "PMC11991301",
+          "PMC12106594",
+          "PMC12791081",
+          "PMC12819620",
+          "PMC13042950",
+          "PMC13375495",
+          "PMC13416682",
+          "PMC13517217",
+          "PMC13707224",
+          "PMC3916920",
+          "PMC5263151",
+          "PMC5310862",
+          "PMC5969005",
+          "PMC6041409",
+          "PMC6132493",
+          "PMC6238764",
+          "PMC6593051",
+          "PMC6851047",
+          "PMC6872694",
+          "PMC6923302",
+          "PMC7367986",
+          "PMC7824153",
+          "PMC7850492",
+          "PMC8271607",
+          "PMC8950744",
+          "PMC9691012",
+          "PMC9865236"
+        ]
+      },
+      "57b753d0c3bf6721000bf8c020d55a169736aede32b92a2803f5c0c2f3086339": {
+        "split": "train",
+        "sources": [
+          "PMC11592714",
+          "PMC5371646",
+          "PMC6647095",
+          "PMC8046881",
+          "PMC8799698"
+        ]
+      }
+    },
+    "limitation": "Family overlap creates 3 components: 36 sources in train and 1 source(s) in validation. The declared families are disjoint across splits. Unrecorded concept overlap remains unverified. This validation partition supports only narrow nutrition-study coverage. The five-source modelling/energy component remains in training because it includes the sole `training_load_response` source family and contributes coverage to a B1 weak area; the nutrition-only validation component does not support coverage claims for those domains.",
+    "bank_concept_split": {
+      "path": "projects/science/b2/concept-split.json",
+      "sha256": "e82d19325ac2f118ff3b97cc2eb93d41aa31412098d041a547c8a9e86a5507ad",
+      "status": "separate lineage authority; its unseen/exposed bank concepts are not source-level recovery split assignments"
+    },
+    "assignment_rationale": "Validation is the single-source component because it is the smallest component under the frozen family-overlap closure. The five-source modelling/energy component is kept in training to preserve scarce training_load_response coverage. Split integrity is claimed only for the declared source-family assignments; no claim is made that unrecorded concept overlap is impossible."
+  },
+  "limitations": [
+    "Retraction/correction status is a point-in-time check of local JATS metadata and available PubMed/publisher pages; external registries can change.",
+    "Source-level license does not automatically cover separately credited third-party material. Recovery chunks must omit such assets and preserve notices/attribution.",
+    "No rows, SFT examples, model outputs, training grant, reserve access, or training are authorized by this manifest.",
+    "Three otherwise relevant sources are quarantined because of structured correction/retraction-forward links; exclusions remain until authoritative linked notices and affected versions are checked."
+  ],
+  "effective_license_uris": {
+    "PMC5263151": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "status_audit": {
+    "checked_at": "2026-12-24",
+    "local_jats": "All 43 inventory XML files were checked for article identities, exact XML digest, canonical extraction digest, article-level license material, and structured related-article retraction/correction links. Three source records contain such links (listed in excluded_sources).",
+    "external_records_checked": [
+      "PMC10115716 / PMID 36940054",
+      "PMC5112263 / PMID 27909408",
+      "PMC10680285 / PMID 38008712",
+      "PMC5263151 / PMID 28179885",
+      "PMC11985672 / PMID 39821518",
+      "PMC12273694 / PMID 40679472",
+      "PMC13504518 / PMID 42643972"
+    ],
+    "findings": "PMC11985672 is a correction notice for PMC11127892. The two retraction notice IDs currently resolve to different cited originals than their source JATS links: PMC12273694 names PMID 36673993; PMC13504518 names the telephysiotherapy article PMC3980780. Those source entries remain quarantined because the mismatch is unresolved. The four directly checked inventory source records had no retraction/correction signal in the accessed PubMed records; this is not a comprehensive registry sweep.",
+    "limitations": "Point-in-time metadata review, not scientific review or complete Crossref/Retraction Watch/Crossmark coverage. No conclusion about validity is implied.",
+    "pubmed_inventory_snapshot": {
+      "provider": "NCBI PubMed E-utilities efetch, PMID batch, XML",
+      "record_count": 43,
+      "sha256": "a2fa2ba87c896551c1cc86b042ca76707cfc3eeddaf7fb972f03c71c57804cb3",
+      "private_path": "recovery-status/pubmed-status.xml",
+      "matched_identity_fields": [
+        "PMID",
+        "PMCID",
+        "DOI"
+      ],
+      "forward_relation_types_checked": [
+        "ErratumIn",
+        "RetractionIn",
+        "ExpressionOfConcernIn",
+        "UpdateIn",
+        "RepublishedIn"
+      ],
+      "publication_type_signals_checked": [
+        "retraction",
+        "published erratum",
+        "expression of concern",
+        "corrected and republished"
+      ],
+      "findings": {
+        "PMC11127892": {
+          "type": "ErratumIn",
+          "notice_pmid": "39821518"
+        }
+      },
+      "limitation": "No additional indexed PubMed signals were identified in this snapshot. It does not resolve the two mismatched JATS retraction links or replace publisher correction and status review before use."
+    }
+  }
+}

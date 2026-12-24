@@ -1,0 +1,702 @@
+{
+  "by_family": {
+    "change_of_direction": 71,
+    "emg_biomechanics": 45,
+    "energy_systems": 39,
+    "exercise_biochemistry": 12,
+    "fatigue": 71,
+    "field_fitness_testing": 50,
+    "force_velocity": 84,
+    "injury_prediction": 126,
+    "injury_return_to_sport": 13,
+    "jump_testing": 112,
+    "match_demands": 30,
+    "measurement_methods": 34,
+    "meta_analysis_methods": 57,
+    "modelling": 148,
+    "muscle_mechanics": 33,
+    "muscle_tendon_mechanics": 23,
+    "neuromuscular_monitoring": 32,
+    "nutrition_health": 25,
+    "plyometric_training": 160,
+    "reliability_validity": 80,
+    "repeated_sprint": 81,
+    "running_biomechanics": 49,
+    "sex_differences": 8,
+    "signal_processing": 126,
+    "sprint_performance": 103,
+    "sprint_training": 33,
+    "strength_testing": 15,
+    "training_load_response": 13,
+    "training_studies_methods": 142,
+    "youth_development": 14
+  },
+  "by_source": {
+    "PMC10117840": 25,
+    "PMC10356687": 27,
+    "PMC10680285": 17,
+    "PMC10780924": 20,
+    "PMC11561012": 34,
+    "PMC11592714": 92,
+    "PMC11991301": 11,
+    "PMC12106594": 27,
+    "PMC12791081": 13,
+    "PMC12819620": 27,
+    "PMC13042950": 14,
+    "PMC13375495": 25,
+    "PMC13416682": 49,
+    "PMC13517217": 29,
+    "PMC13707224": 12,
+    "PMC3916920": 32,
+    "PMC5263151": 23,
+    "PMC5310862": 27,
+    "PMC5371646": 9,
+    "PMC5969005": 8,
+    "PMC6041409": 23,
+    "PMC6132493": 22,
+    "PMC6238764": 20,
+    "PMC6593051": 33,
+    "PMC6647095": 30,
+    "PMC6851047": 30,
+    "PMC6872694": 33,
+    "PMC6923302": 49,
+    "PMC7367986": 8,
+    "PMC7824153": 7,
+    "PMC7850492": 31,
+    "PMC8046881": 34,
+    "PMC8271607": 65,
+    "PMC8799698": 13,
+    "PMC8950744": 25,
+    "PMC9691012": 19,
+    "PMC9865236": 7
+  },
+  "concentration": {
+    "largest_source_share": 0.09484536082474226,
+    "largest_source_token_share": 0.07600813323460621,
+    "source_hhi": 0.037725581889680095,
+    "source_token_hhi": 0.03457295010394188,
+    "top_5_source_share": 0.2979381443298969,
+    "top_5_source_token_share": 0.2639716512111703
+  },
+  "counts": {
+    "passages": 970,
+    "sources": 37,
+    "train": 945,
+    "validation": 25
+  },
+  "coverage": {
+    "families": [
+      "change_of_direction",
+      "emg_biomechanics",
+      "energy_systems",
+      "exercise_biochemistry",
+      "fatigue",
+      "field_fitness_testing",
+      "force_velocity",
+      "injury_prediction",
+      "injury_return_to_sport",
+      "jump_testing",
+      "match_demands",
+      "measurement_methods",
+      "meta_analysis_methods",
+      "modelling",
+      "muscle_mechanics",
+      "muscle_tendon_mechanics",
+      "neuromuscular_monitoring",
+      "nutrition_health",
+      "plyometric_training",
+      "reliability_validity",
+      "repeated_sprint",
+      "running_biomechanics",
+      "sex_differences",
+      "signal_processing",
+      "sprint_performance",
+      "sprint_training",
+      "strength_testing",
+      "training_load_response",
+      "training_studies_methods",
+      "youth_development"
+    ],
+    "sources_by_family": {
+      "change_of_direction": [
+        "PMC6132493",
+        "PMC6923302"
+      ],
+      "emg_biomechanics": [
+        "PMC10780924",
+        "PMC13375495"
+      ],
+      "energy_systems": [
+        "PMC5371646",
+        "PMC6647095"
+      ],
+      "exercise_biochemistry": [
+        "PMC13707224"
+      ],
+      "fatigue": [
+        "PMC10356687",
+        "PMC8950744",
+        "PMC9691012"
+      ],
+      "field_fitness_testing": [
+        "PMC12106594",
+        "PMC6041409"
+      ],
+      "force_velocity": [
+        "PMC6238764",
+        "PMC6593051",
+        "PMC7850492"
+      ],
+      "injury_prediction": [
+        "PMC11592714",
+        "PMC8046881"
+      ],
+      "injury_return_to_sport": [
+        "PMC12791081"
+      ],
+      "jump_testing": [
+        "PMC11561012",
+        "PMC13042950",
+        "PMC13517217",
+        "PMC5969005",
+        "PMC6238764",
+        "PMC9865236"
+      ],
+      "match_demands": [
+        "PMC6851047"
+      ],
+      "measurement_methods": [
+        "PMC11561012"
+      ],
+      "meta_analysis_methods": [
+        "PMC10356687",
+        "PMC6851047"
+      ],
+      "modelling": [
+        "PMC11592714",
+        "PMC5371646",
+        "PMC8046881",
+        "PMC8799698"
+      ],
+      "muscle_mechanics": [
+        "PMC6593051"
+      ],
+      "muscle_tendon_mechanics": [
+        "PMC5263151"
+      ],
+      "neuromuscular_monitoring": [
+        "PMC8950744",
+        "PMC9865236"
+      ],
+      "nutrition_health": [
+        "PMC10117840"
+      ],
+      "plyometric_training": [
+        "PMC10680285",
+        "PMC10780924",
+        "PMC13042950",
+        "PMC13375495",
+        "PMC13416682",
+        "PMC13707224",
+        "PMC5263151"
+      ],
+      "reliability_validity": [
+        "PMC11991301",
+        "PMC6041409",
+        "PMC7367986",
+        "PMC7824153",
+        "PMC7850492"
+      ],
+      "repeated_sprint": [
+        "PMC10356687",
+        "PMC12106594",
+        "PMC5310862"
+      ],
+      "running_biomechanics": [
+        "PMC12819620",
+        "PMC6132493"
+      ],
+      "sex_differences": [
+        "PMC5969005"
+      ],
+      "signal_processing": [
+        "PMC13517217",
+        "PMC3916920",
+        "PMC8271607"
+      ],
+      "sprint_performance": [
+        "PMC11991301",
+        "PMC12791081",
+        "PMC12819620",
+        "PMC6872694",
+        "PMC9691012"
+      ],
+      "sprint_training": [
+        "PMC6872694"
+      ],
+      "strength_testing": [
+        "PMC7367986",
+        "PMC7824153"
+      ],
+      "training_load_response": [
+        "PMC8799698"
+      ],
+      "training_studies_methods": [
+        "PMC10680285",
+        "PMC13416682",
+        "PMC5310862",
+        "PMC6923302"
+      ],
+      "youth_development": [
+        "PMC13042950"
+      ]
+    }
+  },
+  "deterministic_replay": "BYTE_IDENTICAL_ALL_THREE_FILES",
+  "domain_families": {
+    "biomechanics": [
+      "emg_biomechanics",
+      "muscle_mechanics",
+      "running_biomechanics"
+    ],
+    "exercise_physiology": [
+      "energy_systems",
+      "exercise_biochemistry",
+      "fatigue",
+      "nutrition_health"
+    ],
+    "football_field": [
+      "change_of_direction",
+      "field_fitness_testing",
+      "match_demands",
+      "repeated_sprint",
+      "sprint_performance",
+      "sprint_training"
+    ],
+    "measurement": [
+      "measurement_methods",
+      "reliability_validity"
+    ],
+    "modelling_training": [
+      "injury_prediction",
+      "modelling",
+      "training_load_response"
+    ],
+    "neuromuscular": [
+      "emg_biomechanics",
+      "muscle_tendon_mechanics",
+      "neuromuscular_monitoring"
+    ],
+    "signal_processing": [
+      "emg_biomechanics",
+      "signal_processing"
+    ],
+    "statistics_methods": [
+      "meta_analysis_methods",
+      "training_studies_methods"
+    ],
+    "strength_power": [
+      "force_velocity",
+      "jump_testing",
+      "plyometric_training",
+      "strength_testing"
+    ]
+  },
+  "domain_tokens": {
+    "biomechanics": {
+      "train": 32509,
+      "validation": 0
+    },
+    "exercise_physiology": {
+      "train": 26133,
+      "validation": 5013
+    },
+    "football_field": {
+      "train": 63614,
+      "validation": 0
+    },
+    "measurement": {
+      "train": 18575,
+      "validation": 0
+    },
+    "modelling_training": {
+      "train": 17563,
+      "validation": 0
+    },
+    "neuromuscular": {
+      "train": 17449,
+      "validation": 0
+    },
+    "signal_processing": {
+      "train": 23221,
+      "validation": 0
+    },
+    "statistics_methods": {
+      "train": 31230,
+      "validation": 0
+    },
+    "strength_power": {
+      "train": 61908,
+      "validation": 0
+    }
+  },
+  "effective_license_uris": {
+    "PMC5263151": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "excluded_source_ledger": [
+    {
+      "decision": "excluded",
+      "pmcid": "PMC10115716",
+      "reason": "Bank-cited source: PMID 36940054, cited by bank concept group S07. Excluded to prevent source-seen recovery claims.",
+      "xml_sha256": "5124ee9c00e97f37342fc62ead03e6f8172254afb825667b7d7f07d4ea3f6e4c"
+    },
+    {
+      "decision": "quarantined",
+      "pmcid": "PMC11127892",
+      "reason": "Quarantined: JATS has a correction-forward relation to PMC11985672; PubMed confirms this is a correction notice for this source (PMID 38446400). Correction scope and corrected-version effect have not yet been reviewed, so original JATS bytes are withheld.",
+      "xml_sha256": "c9609d0e6bf5f27378a5043bac171a00acc5a1c33cd2c241261330a97babfd25"
+    },
+    {
+      "decision": "quarantined",
+      "pmcid": "PMC12640931",
+      "reason": "Quarantined: full JATS back matter explicitly says OpenAI GPT-4o was used to improve manuscript language clarity and style. Original author prose cannot be separated mechanically from AI-edited prose.",
+      "xml_sha256": "848fe68b22e84d96ea77d031f9bdf77f3526b14cfe49f65baf58ed64b027823c"
+    },
+    {
+      "decision": "quarantined",
+      "pmcid": "PMC13364619",
+      "reason": "Quarantined: JATS has a retraction-forward link to PMC12273694. PubMed identifies PMC12273694 as a retraction notice for PMID 36673993 (the 2023 article “Does Innovative City Pilot Policy Stimulate the Chinese Regional Innovation”), not this 2026 source. The source relation is inconsistent; retain quarantine until publisher/PMC resolves it.",
+      "xml_sha256": "1696b15858e8e097b6571e7936ab18cbf8958abdca1ab6b1b89c6737ca6c06f7"
+    },
+    {
+      "decision": "excluded",
+      "pmcid": "PMC5112263",
+      "reason": "Bank-cited source: source key covic2016, cited by bank concept group F02. Excluded to prevent source-seen recovery claims.",
+      "xml_sha256": "24def81c7be16be3ba63ad44a9b7a9e9da9f48e242f218547dacf84f7d3f27ca"
+    },
+    {
+      "decision": "quarantined",
+      "pmcid": "PMC9322915",
+      "reason": "Quarantined: JATS has a retraction-forward link to PMC13504518. PubMed search evidence identifies that notice as retracting PMID 24761388 / PMC3980780, a different telephysiotherapy article. The source relation is inconsistent; retain quarantine until publisher/PMC resolves it.",
+      "xml_sha256": "c194b7ae9b39bb974ce01a2046ef35aa06da96baba3c9a59042cb473808424f2"
+    }
+  ],
+  "exclusions": {
+    "duplicate": 2,
+    "held_out_cue": 240,
+    "other_overlap": 240,
+    "overlap": 355
+  },
+  "files": {
+    "raw-train.jsonl": {
+      "bytes": 1621983,
+      "sha256": "d5692bc1267d8ad15748cb9fb83da30d4cc76adb14fa084a7d95c0061287c77e"
+    },
+    "raw-validation.jsonl": {
+      "bytes": 44756,
+      "sha256": "40ad9e910f2b2850af2b2f54cdb7bb01eb576a1e2fc97e63f7692a0ab72aef40"
+    }
+  },
+  "lengths": {
+    "document_tokens_max": 12934,
+    "document_tokens_min": 880,
+    "tokens_max": 1630,
+    "tokens_mean": 175.42886597938144,
+    "tokens_min": 2,
+    "tokens_total": 170166,
+    "words_total": 117535
+  },
+  "overlap_summary": {
+    "exact_findings": 0,
+    "findings": 480,
+    "withheld_passages": 355
+  },
+  "prefilter": {
+    "by_family": {
+      "change_of_direction": 91,
+      "emg_biomechanics": 64,
+      "energy_systems": 46,
+      "exercise_biochemistry": 30,
+      "fatigue": 108,
+      "field_fitness_testing": 65,
+      "force_velocity": 113,
+      "injury_prediction": 132,
+      "injury_return_to_sport": 18,
+      "jump_testing": 179,
+      "match_demands": 47,
+      "measurement_methods": 39,
+      "meta_analysis_methods": 98,
+      "modelling": 159,
+      "muscle_mechanics": 42,
+      "muscle_tendon_mechanics": 39,
+      "neuromuscular_monitoring": 56,
+      "nutrition_health": 28,
+      "plyometric_training": 228,
+      "reliability_validity": 160,
+      "repeated_sprint": 123,
+      "running_biomechanics": 67,
+      "sex_differences": 20,
+      "signal_processing": 146,
+      "sprint_performance": 150,
+      "sprint_training": 54,
+      "strength_testing": 61,
+      "training_load_response": 16,
+      "training_studies_methods": 164,
+      "youth_development": 26
+    },
+    "by_split": {
+      "train": 1299,
+      "validation": 28
+    },
+    "passages": 1327,
+    "tokens_by_family": {
+      "change_of_direction": 19888,
+      "emg_biomechanics": 12818,
+      "energy_systems": 13406,
+      "exercise_biochemistry": 8911,
+      "fatigue": 25074,
+      "field_fitness_testing": 19318,
+      "force_velocity": 32149,
+      "injury_prediction": 14856,
+      "injury_return_to_sport": 4318,
+      "jump_testing": 39327,
+      "match_demands": 10109,
+      "measurement_methods": 4524,
+      "meta_analysis_methods": 22104,
+      "modelling": 19877,
+      "muscle_mechanics": 17523,
+      "muscle_tendon_mechanics": 8002,
+      "neuromuscular_monitoring": 12718,
+      "nutrition_health": 7212,
+      "plyometric_training": 45654,
+      "reliability_validity": 35733,
+      "repeated_sprint": 28757,
+      "running_biomechanics": 15813,
+      "sex_differences": 4990,
+      "signal_processing": 19786,
+      "sprint_performance": 31301,
+      "sprint_training": 10674,
+      "strength_testing": 12637,
+      "training_load_response": 2824,
+      "training_studies_methods": 24625,
+      "youth_development": 8332
+    },
+    "tokens_by_source": {
+      "PMC10117840": 7212,
+      "PMC10356687": 11995,
+      "PMC10680285": 2653,
+      "PMC10780924": 5324,
+      "PMC11561012": 4524,
+      "PMC11592714": 8914,
+      "PMC11991301": 4607,
+      "PMC12106594": 9266,
+      "PMC12791081": 4318,
+      "PMC12819620": 5463,
+      "PMC13042950": 8332,
+      "PMC13375495": 7494,
+      "PMC13416682": 4938,
+      "PMC13517217": 9414,
+      "PMC13707224": 8911,
+      "PMC3916920": 5616,
+      "PMC5263151": 8002,
+      "PMC5310862": 7496,
+      "PMC5371646": 2197,
+      "PMC5969005": 4990,
+      "PMC6041409": 10052,
+      "PMC6132493": 10350,
+      "PMC6238764": 6189,
+      "PMC6593051": 17523,
+      "PMC6647095": 11209,
+      "PMC6851047": 10109,
+      "PMC6872694": 10674,
+      "PMC6923302": 9538,
+      "PMC7367986": 6666,
+      "PMC7824153": 5971,
+      "PMC7850492": 8437,
+      "PMC8046881": 5942,
+      "PMC8271607": 4756,
+      "PMC8799698": 2824,
+      "PMC8950744": 6840,
+      "PMC9691012": 6239,
+      "PMC9865236": 5878
+    },
+    "tokens_total": 270863,
+    "words_total": 184782
+  },
+  "private_report_sha256": "af3f54d95a408ebdf5b9d2bc590edc50c31b060fb776a4901ec9949f9df93477",
+  "retained_splits": {
+    "train": {
+      "articles": 36,
+      "passages": 945,
+      "tokens": 165153
+    },
+    "validation": {
+      "articles": 1,
+      "passages": 25,
+      "tokens": 5013
+    }
+  },
+  "schema": "RES1029-RECOVERY-REPORT-1",
+  "science_instruction": {
+    "rows": 0,
+    "status": "BLOCKED_NO_QUALIFIED_INDEPENDENT_AUTHORSHIP",
+    "supervised_tokens": 0
+  },
+  "screen": {
+    "count": 2304,
+    "held_out_cues": [
+      "B03",
+      "B05",
+      "F05",
+      "F06",
+      "G03",
+      "I02",
+      "M05",
+      "M06",
+      "N03",
+      "N04",
+      "P02",
+      "P05",
+      "S03",
+      "S04",
+      "S06",
+      "T01",
+      "T03"
+    ],
+    "method": "B2 RES-417 exact and partial lexical; supplementary casefolded partial lexical",
+    "production_admission": "NOT_AUTHORIZED",
+    "protected_reserve": "OUT_OF_SCOPE",
+    "reason_evaluation": "OUT_OF_SCOPE; separate source provenance",
+    "semantic_screen": "NOT_VERIFIED",
+    "sha256": "5f1865c168cb4b817d8a57a24343bfbcb193e86a574b3a5aae5970af1e1ce352"
+  },
+  "source_manifest_sha256": "984faf8b1dd0b69e7f69ece0850ed389f19bfb1e01e7271177099dba42f83f24",
+  "source_status_audit": {
+    "checked_at": "2026-12-24",
+    "external_records_checked": [
+      "PMC10115716 / PMID 36940054",
+      "PMC5112263 / PMID 27909408",
+      "PMC10680285 / PMID 38008712",
+      "PMC5263151 / PMID 28179885",
+      "PMC11985672 / PMID 39821518",
+      "PMC12273694 / PMID 40679472",
+      "PMC13504518 / PMID 42643972"
+    ],
+    "findings": "PMC11985672 is a correction notice for PMC11127892. The two retraction notice IDs currently resolve to different cited originals than their source JATS links: PMC12273694 names PMID 36673993; PMC13504518 names the telephysiotherapy article PMC3980780. Those source entries remain quarantined because the mismatch is unresolved. The four directly checked inventory source records had no retraction/correction signal in the accessed PubMed records; this is not a comprehensive registry sweep.",
+    "limitations": "Point-in-time metadata review, not scientific review or complete Crossref/Retraction Watch/Crossmark coverage. No conclusion about validity is implied.",
+    "local_jats": "All 43 inventory XML files were checked for article identities, exact XML digest, canonical extraction digest, article-level license material, and structured related-article retraction/correction links. Three source records contain such links (listed in excluded_sources).",
+    "pubmed_inventory_snapshot": {
+      "findings": {
+        "PMC11127892": {
+          "notice_pmid": "39821518",
+          "type": "ErratumIn"
+        }
+      },
+      "forward_relation_types_checked": [
+        "ErratumIn",
+        "RetractionIn",
+        "ExpressionOfConcernIn",
+        "UpdateIn",
+        "RepublishedIn"
+      ],
+      "limitation": "No additional indexed PubMed signals were identified in this snapshot. It does not resolve the two mismatched JATS retraction links or replace publisher correction and status review before use.",
+      "matched_identity_fields": [
+        "PMID",
+        "PMCID",
+        "DOI"
+      ],
+      "private_path": "recovery-status/pubmed-status.xml",
+      "provider": "NCBI PubMed E-utilities efetch, PMID batch, XML",
+      "publication_type_signals_checked": [
+        "retraction",
+        "published erratum",
+        "expression of concern",
+        "corrected and republished"
+      ],
+      "record_count": 43,
+      "sha256": "a2fa2ba87c896551c1cc86b042ca76707cfc3eeddaf7fb972f03c71c57804cb3"
+    }
+  },
+  "split_limit": "Family overlap creates 3 components: 36 sources in train and 1 source(s) in validation. The declared families are disjoint across splits. Unrecorded concept overlap remains unverified. This validation partition supports only narrow nutrition-study coverage. The five-source modelling/energy component remains in training because it includes the sole `training_load_response` source family and contributes coverage to a B1 weak area; the nutrition-only validation component does not support coverage claims for those domains.",
+  "tokenizer": {
+    "repo": "Qwen/Qwen3-4B-Instruct-2507",
+    "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "tokenizer_json_sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+  },
+  "tokens_by_family": {
+    "change_of_direction": 14601,
+    "emg_biomechanics": 8525,
+    "energy_systems": 10526,
+    "exercise_biochemistry": 2640,
+    "fatigue": 12967,
+    "field_fitness_testing": 14332,
+    "force_velocity": 21753,
+    "injury_prediction": 13721,
+    "injury_return_to_sport": 2640,
+    "jump_testing": 19627,
+    "match_demands": 6251,
+    "measurement_methods": 3380,
+    "meta_analysis_methods": 11364,
+    "modelling": 17563,
+    "muscle_mechanics": 12934,
+    "muscle_tendon_mechanics": 4195,
+    "neuromuscular_monitoring": 4729,
+    "nutrition_health": 5013,
+    "plyometric_training": 26731,
+    "reliability_validity": 15195,
+    "repeated_sprint": 17047,
+    "running_biomechanics": 11050,
+    "sex_differences": 1363,
+    "signal_processing": 14696,
+    "sprint_performance": 18542,
+    "sprint_training": 5632,
+    "strength_testing": 2413,
+    "training_load_response": 2227,
+    "training_studies_methods": 19866,
+    "youth_development": 4008
+  },
+  "tokens_by_source": {
+    "PMC10117840": 5013,
+    "PMC10356687": 5113,
+    "PMC10680285": 2653,
+    "PMC10780924": 4444,
+    "PMC11561012": 3380,
+    "PMC11592714": 8173,
+    "PMC11991301": 1398,
+    "PMC12106594": 7159,
+    "PMC12791081": 2640,
+    "PMC12819620": 4177,
+    "PMC13042950": 4008,
+    "PMC13375495": 4081,
+    "PMC13416682": 4710,
+    "PMC13517217": 4698,
+    "PMC13707224": 2640,
+    "PMC3916920": 5314,
+    "PMC5263151": 4195,
+    "PMC5310862": 4775,
+    "PMC5371646": 1615,
+    "PMC5969005": 1363,
+    "PMC6041409": 7173,
+    "PMC6132493": 6873,
+    "PMC6238764": 4608,
+    "PMC6593051": 12934,
+    "PMC6647095": 8911,
+    "PMC6851047": 6251,
+    "PMC6872694": 5632,
+    "PMC6923302": 7728,
+    "PMC7367986": 880,
+    "PMC7824153": 1533,
+    "PMC7850492": 4211,
+    "PMC8046881": 5548,
+    "PMC8271607": 4684,
+    "PMC8799698": 2227,
+    "PMC8950744": 3159,
+    "PMC9691012": 4695,
+    "PMC9865236": 1570
+  },
+  "tokens_by_split": {
+    "train": 165153,
+    "validation": 5013
+  },
+  "training_admission": "NOT_AUTHORIZED"
+}

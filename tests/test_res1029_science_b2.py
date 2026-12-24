@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from projects.science import b2_corpus as b2
-from projects.science import benchmark
+from projects.science import b2_recovery_screen, benchmark
 
 from dynamislm.training_data import processing
 
@@ -764,3 +764,57 @@ def test_sealed_files_must_have_distinct_names(tmp_path: Path) -> None:
         )
     with pytest.raises(b2.CorpusError, match="distinct"):
         b2._sealed_records([tmp_path / "a" / "same.jsonl", tmp_path / "b" / "same.jsonl"])
+
+
+def test_recovery_screen_reports_exact_partial_and_casefold_overlaps() -> None:
+    passage = "One two three four five six seven eight nine."
+    screen = b2_recovery_screen.ExclusionScreen({"synthetic:exclusion": passage})
+    assert screen.matches(passage) == [{"exclusion": "synthetic:exclusion", "verdict": "EXACT"}]
+    assert screen.matches("Preface. " + passage.upper()) == [
+        {"exclusion": "synthetic:exclusion", "verdict": "MANUAL_REVIEW"}
+    ]
+    assert screen.matches("A wholly unrelated synthetic phrase.") == []
+    assert screen.metadata["semantic_screen"] == "NOT_VERIFIED"
+
+
+def test_recovery_refuses_unbound_development_exclusions(tmp_path: Path) -> None:
+    for name in b2_recovery_screen.B1_REPLIES:
+        path = tmp_path / "b1" / f"{name}.jsonl"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("{}\n")
+    for reviewer in "AB":
+        for name in b2_recovery_screen.B1_GRADES:
+            path = tmp_path / "grading" / f"reviewer-{reviewer}-{name}.jsonl"
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("{}\n")
+    with pytest.raises(b2.CorpusError, match="exclusions differ"):
+        b2_recovery_screen.load_exclusions(tmp_path, tmp_path)
+
+
+def test_recovery_flags_frozen_held_out_concept_cues() -> None:
+    screen = b2_recovery_screen.ExclusionScreen({})
+    assert screen.matches("The protocol used a GNSS receiver.") == [
+        {"exclusion": "held-out-cue:F05", "verdict": "MANUAL_REVIEW"}
+    ]
+
+
+def test_recovery_casefolds_noncontiguous_partial_matches() -> None:
+    held = "A one B two C three D four E five F six"
+    candidate = "a first b second c third d fourth e fifth f sixth"
+    assert b2.screen(held, candidate) == "NONE"
+    assert b2_recovery_screen.ExclusionScreen({"synthetic": held}).matches(candidate) == [
+        {"exclusion": "synthetic", "verdict": "MANUAL_REVIEW"}
+    ]
+
+
+def test_recovery_protocol_binds_preparation_without_training_admission() -> None:
+    report = (b2.DATA / "recovery-corpus-report.json").read_bytes()
+    protocol = json.loads((b2.DATA / "b3-recovery-protocol.json").read_bytes())
+    preparation = protocol["recovered_preparation_evidence"]
+    manifest = (b2.DATA / "recovery-sources.json").read_bytes()
+    assert preparation["source_manifest_sha256"] == b2.sha256(manifest)
+    assert preparation["recovery_report_sha256"] == b2.sha256(report)
+    assert preparation["raw_files"] == json.loads(report)["files"]
+    assert protocol["status"].startswith("NO_GO_")
+    assert preparation["instruction_train_sha256"] is None
+    assert preparation["instruction_validation_sha256"] is None
