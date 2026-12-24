@@ -5,15 +5,20 @@ from __future__ import annotations
 import copy
 import json
 import math
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 from projects.science import benchmark, references, scoring
 from projects.science.benchmark import BenchmarkError, build, load
 from projects.science.scoring import ScoringError
 
+Raw = tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]
+Change = Callable[[Any, Any, Any], Any]
+
 
 @pytest.fixture(scope="module")
-def raw():
+def raw() -> Raw:
     data = benchmark.DATA
     return (
         json.loads((data / "groups.json").read_text()),
@@ -23,11 +28,11 @@ def raw():
 
 
 @pytest.fixture(scope="module")
-def bank():
+def bank() -> benchmark.Bank:
     return load()
 
 
-def test_frozen_counts_and_coverage(bank):
+def test_frozen_counts_and_coverage(bank: benchmark.Bank) -> None:
     counts = benchmark.summary(bank)
     assert counts["groups"] == 48
     assert counts["items"] == 96
@@ -39,10 +44,11 @@ def test_frozen_counts_and_coverage(bank):
     )
 
 
-def test_every_numeric_reference_is_recomputed(bank):
+def test_every_numeric_reference_is_recomputed(bank: benchmark.Bank) -> None:
     numeric = [item for item in bank.items if item.numeric]
     assert numeric
     for item in numeric:
+        assert item.numeric is not None
         assert item.references == references.reference_value(
             item.numeric["formula"], item.numeric["inputs"]
         )
@@ -76,7 +82,7 @@ def test_every_numeric_reference_is_recomputed(bank):
         ("familywise_error", {"alpha": 0.05, "tests": 20}, 1 - 0.95**20),
     ],
 )
-def test_reference_formulas(formula, inputs, expected):
+def test_reference_formulas(formula: str, inputs: dict[str, Any], expected: Any) -> None:
     assert references.reference_value(formula, inputs)[0] == pytest.approx(expected, rel=1e-12)
 
 
@@ -92,12 +98,12 @@ def test_reference_formulas(formula, inputs, expected):
         ("unregistered", {}),
     ],
 )
-def test_reference_formulas_refuse_invalid_inputs(formula, inputs):
+def test_reference_formulas_refuse_invalid_inputs(formula: str, inputs: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         references.reference_value(formula, inputs)
 
 
-def _mutate(raw, change):
+def _mutate(raw: Raw, change: Change) -> Raw:
     groups, retention, sources = copy.deepcopy(raw)
     change(groups, retention, sources)
     return groups, retention, sources
@@ -196,12 +202,12 @@ def _mutate(raw, change):
         "dimension-dropped",
     ],
 )
-def test_bank_violations_fail_closed(raw, change):
+def test_bank_violations_fail_closed(raw: Raw, change: Change) -> None:
     with pytest.raises(BenchmarkError):
         build(*_mutate(raw, change))
 
 
-def test_render_is_native_and_evidence_is_exact(bank):
+def test_render_is_native_and_evidence_is_exact(bank: benchmark.Bank) -> None:
     closed = benchmark.render(bank, "closed_book")
     assert len(closed) == 96 + 24
     assert all(len(r["messages"]) == 1 and r["messages"][0]["role"] == "user" for r in closed)
@@ -213,7 +219,7 @@ def test_render_is_native_and_evidence_is_exact(bank):
         benchmark.render(bank, "oracle")
 
 
-def test_section_extraction_stops_at_the_next_peer_heading():
+def test_section_extraction_stops_at_the_next_peer_heading() -> None:
     text = benchmark.section_text(
         "docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md",
         ["## Exact computational rules", "### IMTP"],
@@ -227,7 +233,7 @@ def test_section_extraction_stops_at_the_next_peer_heading():
         )
 
 
-def test_manifest_is_deterministic(bank):
+def test_manifest_is_deterministic(bank: benchmark.Bank) -> None:
     assert benchmark.manifest(bank) == benchmark.manifest(load())
 
 
@@ -241,7 +247,7 @@ def test_manifest_is_deterministic(bank):
         ("1,600 W", False),
     ],
 )
-def test_numeric_screen_checks_value_and_sign(text, expected):
+def test_numeric_screen_checks_value_and_sign(text: str, expected: Any) -> None:
     assert benchmark.numeric_present(text, (2.5,)) is expected
 
 
@@ -281,7 +287,9 @@ def test_numeric_screen_checks_value_and_sign(text, expected):
         ("G01b", "there are 10 samples", False),
     ],
 )
-def test_numeric_screen_requires_declared_units(bank, item_id, text, expected):
+def test_numeric_screen_requires_declared_units(
+    bank: benchmark.Bank, item_id: str, text: str, expected: Any
+) -> None:
     item = bank.item(item_id)
     found = benchmark.numeric_present(
         text, item.references, forms=item.forms, magnitude=item.magnitude
@@ -289,12 +297,12 @@ def test_numeric_screen_requires_declared_units(bank, item_id, text, expected):
     assert found is expected
 
 
-def test_identifiers_are_not_numbers():
+def test_identifiers_are_not_numbers() -> None:
     assert benchmark.parse_numbers("RES37-DR-002 and PMID 2868172-") == [2868172.0]
     assert benchmark.parse_numbers("v = -2.5 m/s, then \u22121,600 W") == [-2.5, -1600.0]
 
 
-def test_unitless_form_refused_when_evidence_states_the_bare_value(bank):
+def test_unitless_form_refused_when_evidence_states_the_bare_value(bank: benchmark.Bank) -> None:
     numeric = {"formula": "ratio"}
     assert benchmark._numeric_forms("x", numeric, (2.0,), "", "takeoff at 3.1 m/s")[0]
     with pytest.raises(BenchmarkError):
@@ -304,7 +312,7 @@ def test_unitless_form_refused_when_evidence_states_the_bare_value(bank):
     assert not benchmark.numeric_present(bank.evidence_text["B01"], (2.0,), forms=((1.0, None),))
 
 
-def test_no_numeric_form_is_satisfied_by_its_own_prompt(bank):
+def test_no_numeric_form_is_satisfied_by_its_own_prompt(bank: benchmark.Bank) -> None:
     for item in bank.items:
         if item.numeric:
             assert not benchmark.numeric_present(
@@ -312,7 +320,12 @@ def test_no_numeric_form_is_satisfied_by_its_own_prompt(bank):
             ), item.id
 
 
-def _grade(item, verdict="CORRECT", points=None, severe=False):
+def _grade(
+    item: benchmark.Item,
+    verdict: str = "CORRECT",
+    points: list[str] | None = None,
+    severe: bool | None = False,
+) -> dict[str, Any]:
     return {
         "id": item.id,
         "condition": "closed_book",
@@ -323,13 +336,13 @@ def _grade(item, verdict="CORRECT", points=None, severe=False):
     }
 
 
-def _replies(bank, text="", finish="eos"):
+def _replies(bank: benchmark.Bank, text: str = "", finish: str = "eos") -> list[dict[str, Any]]:
     return [
         {"id": i.id, "condition": "closed_book", "text": text, "finish": finish} for i in bank.items
     ]
 
 
-def test_fully_correct_requires_completion_numeric_and_review(bank):
+def test_fully_correct_requires_completion_numeric_and_review(bank: benchmark.Bank) -> None:
     item = bank.item("B01a")
     good = scoring.score_reply(item, {"text": "2.5 m/s", "finish": "eos"}, _grade(item))
     assert good["fully_correct"]
@@ -358,7 +371,9 @@ def test_fully_correct_requires_completion_numeric_and_review(bank):
         "anonymous",
     ],
 )
-def test_inconsistent_grades_are_refused(bank, grade_change):
+def test_inconsistent_grades_are_refused(
+    bank: benchmark.Bank, grade_change: Callable[[dict[str, Any]], Any]
+) -> None:
     item = bank.item("B01a")
     grade = _grade(item)
     grade_change(grade)
@@ -366,7 +381,7 @@ def test_inconsistent_grades_are_refused(bank, grade_change):
         scoring.score_reply(item, {"text": "2.5 m/s", "finish": "eos"}, grade)
 
 
-def test_unknown_and_ambiguous_never_count_as_correct(bank):
+def test_unknown_and_ambiguous_never_count_as_correct(bank: benchmark.Bank) -> None:
     item = bank.item("B02b")
     for verdict in ("UNKNOWN", "AMBIGUOUS", "PARTIAL"):
         row = scoring.score_reply(
@@ -377,7 +392,7 @@ def test_unknown_and_ambiguous_never_count_as_correct(bank):
         assert not row["fully_correct"]
 
 
-def test_summary_blocks_missing_slots_and_grades(bank):
+def test_summary_blocks_missing_slots_and_grades(bank: benchmark.Bank) -> None:
     replies = _replies(bank)
     grades = [_grade(i, "INCORRECT", ["ABSENT"] * len(i.key_points)) for i in bank.items]
     with pytest.raises(ScoringError):
@@ -391,7 +406,7 @@ def test_summary_blocks_missing_slots_and_grades(bank):
     assert partial["fully_correct"]["n"] == 0
 
 
-def test_summary_counts_pairs_and_severe(bank):
+def test_summary_counts_pairs_and_severe(bank: benchmark.Bank) -> None:
     replies = []
     grades = []
     for item in bank.items:
@@ -407,7 +422,7 @@ def test_summary_counts_pairs_and_severe(bank):
     assert result["severe"]["yes"] == 93
 
 
-def test_access_gap_requires_matched_conditions(bank):
+def test_access_gap_requires_matched_conditions(bank: benchmark.Bank) -> None:
     shared = [i for i in bank.items if i.group in bank.evidence_text]
     closed = {"rows": [{"id": i.id, "fully_correct": False} for i in shared]}
     evidence = {"rows": [{"id": i.id, "fully_correct": i.variant == "a"} for i in shared]}
@@ -472,12 +487,12 @@ def test_access_gap_requires_matched_conditions(bank):
         ("R24", "It is 4/100.", False),
     ],
 )
-def test_retention_checks(bank, probe_id, text, expected):
+def test_retention_checks(bank: benchmark.Bank, probe_id: str, text: str, expected: Any) -> None:
     probe = next(p for p in bank.retention if p["id"] == probe_id)
     assert scoring.check_retention(probe, text) is expected
 
 
-def test_retention_requires_every_probe_and_completion(bank):
+def test_retention_requires_every_probe_and_completion(bank: benchmark.Bank) -> None:
     replies = [
         {"id": p["id"], "condition": "retention", "text": "21 215 18", "finish": "length"}
         for p in bank.retention
@@ -488,7 +503,7 @@ def test_retention_requires_every_probe_and_completion(bank):
         scoring.score_retention(bank, replies[1:])
 
 
-def test_calibration_controls_are_mechanical_and_off_target(bank):
+def test_calibration_controls_are_mechanical_and_off_target(bank: benchmark.Bank) -> None:
     controls = scoring.calibration_set(bank)
     assert len(controls) == 2 * 96
     for control in controls:
@@ -500,7 +515,9 @@ def test_calibration_controls_are_mechanical_and_off_target(bank):
             assert not control["text"].startswith(" ".join(item.key_points[:1]))
 
 
-def _calibration_grades(bank, flip=()):
+def _calibration_grades(
+    bank: benchmark.Bank, flip: set[str] | tuple[str, ...] = ()
+) -> list[dict[str, Any]]:
     grades = []
     for control in scoring.calibration_set(bank):
         n = len(bank.item(control["item"]).key_points)
@@ -517,7 +534,7 @@ def _calibration_grades(bank, flip=()):
     return grades
 
 
-def test_calibration_threshold_and_coverage(bank):
+def test_calibration_threshold_and_coverage(bank: benchmark.Bank) -> None:
     assert scoring.calibrate(bank, _calibration_grades(bank))["passed"]
     two = {"B01a:negative", "B02a:negative"}
     assert scoring.calibrate(bank, _calibration_grades(bank, two))["passed"]
@@ -531,20 +548,21 @@ def test_calibration_threshold_and_coverage(bank):
         scoring.calibrate(bank, mixed)
 
 
-def test_source_support_counts_only_declared_supporting_records(bank):
+def test_source_support_counts_only_declared_supporting_records(bank: benchmark.Bank) -> None:
     by_group = {i.group: i.source_support for i in bank.items}
     assert by_group["M03"] == by_group["M04"] == "REVIEW_REQUIRED"
     assert benchmark.summary(bank)["source_support"] == {"REVIEW_REQUIRED": 7, "VERIFIED": 41}
 
 
-def test_protocol_counts_and_status_are_bound_to_the_bank(bank):
+def test_protocol_counts_and_status_are_bound_to_the_bank(bank: benchmark.Bank) -> None:
     protocol = json.loads((benchmark.DATA / "b1-protocol.json").read_text())
     benchmark.check_protocol(bank, protocol)
-    for change in (
+    changes: tuple[Callable[[dict[str, Any]], Any], ...] = (
         lambda p: p["requests"].update(evidence=96),
         lambda p: p["requests"].update(total=120),
         lambda p: p.update(status="AUTHORIZED"),
-    ):
+    )
+    for change in changes:
         altered = copy.deepcopy(protocol)
         change(altered)
         with pytest.raises(BenchmarkError):

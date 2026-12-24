@@ -98,7 +98,7 @@ def load_velocity_1rm(i: Inputs) -> float:
 
 def allometric(i: Inputs) -> float:
     mass = _positive(_num(i, "mass_kg"), "mass_kg")
-    return _num(i, "force_n") / mass ** _num(i, "exponent")
+    return float(_num(i, "force_n") / mass ** _num(i, "exponent"))
 
 
 def segment_velocity(i: Inputs) -> float:
@@ -146,7 +146,7 @@ def individual_response_sd(i: Inputs) -> float:
 
 
 def familywise_error(i: Inputs) -> float:
-    return 1 - (1 - _num(i, "alpha")) ** _num(i, "tests")
+    return float(1 - (1 - _num(i, "alpha")) ** _num(i, "tests"))
 
 
 def fitness_fatigue_single(i: Inputs) -> float:

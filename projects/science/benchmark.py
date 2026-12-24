@@ -15,7 +15,7 @@ import math
 import re
 import sys
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -172,7 +172,7 @@ def _source_key(entry: Mapping[str, Any]) -> str:
     if set(entry) == {"repo", "supports"} and isinstance(entry["supports"], bool):
         return f"repo:{entry['repo']}"
     if set(entry) == {"lit"}:
-        return entry["lit"]
+        return str(entry["lit"])
     if set(entry) == {"lit_pmid"}:
         return f"pmid:{entry['lit_pmid']}"
     raise BenchmarkError(f"malformed source entry {entry!r}")
@@ -243,7 +243,7 @@ def _strings(value: object) -> bool:
     return isinstance(value, list) and bool(value) and all(isinstance(v, str) and v for v in value)
 
 
-RETENTION_SPECS = {
+RETENTION_SPECS: dict[str, Callable[[Any], bool]] = {
     "numeric": lambda s: isinstance(s, Mapping)
     and set(s) == {"value", "abs_tol"}
     and _is_number(s["value"])
