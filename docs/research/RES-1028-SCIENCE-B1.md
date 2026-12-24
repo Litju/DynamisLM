@@ -1,6 +1,6 @@
 # RES-1028 — Science B1 baseline run
 
-**Status:** run complete and graded. Disposition: the foundation's knowledge gap is real and only partly recovered by evidence, so adaptation stays justified for B2. Development evidence only, with no qualification, release or training claim. **Mission:** RES-1028. **Protocol:** `projects/science/bank/b1-protocol.json` (frozen in RES-1027; its status stays `PROPOSED_NOT_AUTHORIZED`, because the authorization is recorded here, in the plan and in the ledger).
+**Status:** run complete and graded. Disposition: the foundation's knowledge gap is real and only partly recovered by evidence, so adaptation stays justified as a hypothesis for B2. Development evidence only, with no qualification, release or training claim. **Mission:** RES-1028. **Protocol:** `projects/science/bank/b1-protocol.json` (frozen in RES-1027; its status stays `PROPOSED_NOT_AUTHORIZED`, because the authorization is recorded here, in the plan and in the ledger).
 
 ## Authorization
 
