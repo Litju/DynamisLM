@@ -1461,3 +1461,6 @@ artifacts outside Git. `decision_training.prepare` creates a proposal and an
 admission request. Neither permits training. `decision_comparison.disposition`
 takes reviewed full-answer A and C grades and checks the frozen progression
 criteria. A missing arm or case blocks the comparison.
+
+The [RES-967 report](../../docs/research/RES-967-EVIDENCE-CONDITIONED-ADAPTER.md) records the one adapter
+trained from that proposal. It failed the registered screen, so the comparison was not run.

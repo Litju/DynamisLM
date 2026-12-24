@@ -231,3 +231,4 @@ docs/research/RES-960-VERIFIER-GUIDED-RECOVERY.md	documentation	-	RES-960 bounde
 projects/reason/native_prospective.json	configuration	-	RES-948 unexecuted public synthetic paired comparison specification and offline targets
 docs/research/RES-948-NATIVE-VERIFICATION.md	documentation	-	RES-948 development audit, diagnostic scoring changes and retrospective evidence
 docs/research/RES-965-SCIENTIFIC-DECISIONS.md	documentation	-	RES-965 public scientific decision probe, observed evidence and subsequent learning hypothesis
+docs/research/RES-967-EVIDENCE-CONDITIONED-ADAPTER.md	documentation	-	RES-967 failed adapter screen, training record, resources and limitations
