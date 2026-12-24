@@ -1,6 +1,14 @@
 {
   "schema": "RES416-TRUST-1",
-  "grants": [],
+  "grants": [
+    {
+      "grant_sha256": "sha256:a773c7ca9bcb89ef7ae4779c87df39453d4508a1e913017ab7d6acb0e67c5153",
+      "authority": "RES-967 owner authorization retained verbatim in admission/OWNER-DECISION.md sha256:faf1beb6b1bc4f4a263586aa20b9eca80a625428c5e94a64d5e2c3d2256c3b13, and owner acceptance of AI-drafted rows in admission/OWNER-PROVENANCE-DECISION.md sha256:80495d92043c5674b52a3a0880f392d037852ec9b72a2cc9095fbc1fe458cf8e. One internal, unreleased adapter only; no release, sharing, further training or reuse.",
+      "rights_evidence": "admission/EVIDENCE.md sha256:76f0a2ef56d5c3bd49776c09a038d332f7c6fab5162ae43a302ad6b99961d526. All 288 answers are AI-drafted: 256 by OpenAI gpt-6.3-astra through Codex, 32 from generators credited to Claude Opus 5.6. Whether provider terms permit this use is not determined.",
+      "independent_review": "Independent AI review agent, 2026-12-24, RES-967 admission/REVIEW.md sha256:99b69cd4bd4010e8feaa453b4bf3db74b05f510ff042757c6e1093eee8054738: RIGHTS ADMIT",
+      "contamination_review": "Independent AI review agent, 2026-12-24, RES-967 admission/REVIEW.md sha256:99b69cd4bd4010e8feaa453b4bf3db74b05f510ff042757c6e1093eee8054738: CONTAMINATION ADMIT"
+    }
+  ],
   "revoked": [],
   "protected_digests": []
 }
