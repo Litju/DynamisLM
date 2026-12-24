@@ -11,6 +11,7 @@ import io
 import json
 import math
 import os
+import signal
 import tarfile
 import time
 from collections import Counter, defaultdict
@@ -39,13 +40,16 @@ TRAINING_PLAN_SHA256 = "52fe330ee51d4cf04f2f7f48158cc311e963f26ce9b89dae99dcc68d
 DESIGN_SHA256 = "80f2d86d2a2fd6a1b9eec05350151cfca234ad399650abbdce74ab64a693a1ec"
 MAX_SECONDS = 130 * 60
 MAX_CU = 3.25
-# The watchdog releases the GPU without the controller. Its own retries must also fit the envelope.
+# The watchdog releases the GPU without the controller. TEARDOWN covers a normal release. Repeated
+# provider failures could keep the watchdog retrying for longer.
 WATCHDOG = 60 * 60
 TEARDOWN = 5 * 60
 LAST_POLL = 4 * 60
 MIN_WATCHDOG = 40 * 60
 RECEIPTS = {"runtime.json", "snapshot.json", "finished.json", "worker.log", "adapter.json"}
 CHECKPOINT = {"checkpoint.tar", "checkpoint.json"}
+SETTLE_ATTEMPTS = 12
+SETTLE_SECONDS = 10
 type Row = dict[str, Any]
 
 
@@ -149,6 +153,37 @@ def _plan(root: Path, expected: str) -> Row:
     return plan
 
 
+def _idle(snapshot: Row | None) -> bool:
+    return bool(
+        snapshot
+        and not snapshot["active_assignment_count"]
+        and not snapshot["provider_assignments"]
+        and not snapshot["usage_rate_cu_per_hour"]
+    )
+
+
+def _settle() -> Row | None:
+    """The usage page can lag a release, so wait for both a zero count and a zero rate."""
+    current: Row | None = None
+    for attempt in range(SETTLE_ATTEMPTS):
+        if attempt:
+            time.sleep(SETTLE_SECONDS)
+        current = transport._settled_snapshot() or current
+        if _idle(current):
+            break
+    return current
+
+
+def _release(ledger: Ledger) -> Row:
+    """The release record, completed by a later idle inventory when the first read failed."""
+    (release,) = ledger.of("released")
+    for later in ledger.of("settled"):
+        release = release | dict(verified=True, after=later["after"])
+    if not release["verified"] or not _idle(release["after"]):
+        raise ValueError("an allocation has no verified release; run reconcile")
+    return release
+
+
 def _charged(root: Path) -> tuple[float, float]:
     """Seconds and CU used by earlier allocations, billed at least at the accepted rate."""
     seconds = units = 0.0
@@ -156,9 +191,9 @@ def _charged(root: Path) -> tuple[float, float]:
         ledger = Ledger(root / stage / "ledger.jsonl")
         if not ledger.records:
             continue
-        (allocation,), (release,) = ledger.of("allocation"), ledger.of("released")
-        if not release["verified"] or not release["after"]:
-            raise ValueError("an earlier allocation has no verified release")
+        if not ledger.of("released"):
+            raise ValueError("an allocation has no release record; run reconcile")
+        (allocation,), release = ledger.of("allocation"), _release(ledger)
         spent = release["elapsed_seconds"]
         seconds += spent
         drop = allocation["before"]["balance"] - release["after"]["balance"]
@@ -187,7 +222,11 @@ def _stage_payload(root: Path, stage: str, plan: Row, expected: str, a: Path, g:
             raise ValueError("payload differs from the frozen plan")
         return bundle
     outcome = evaluate(root, "selection", expected, root / "selection/reviews.json")
-    if outcome["disposition"]["advance"] is not True:
+    decision = {k: outcome[k] for k in ("disposition", "reviews_sha256", "packets_sha256")}
+    if decision["disposition"]["all_known"]:
+        # The first fully graded screen is final. Changed grades cannot reopen a failed one.
+        publish(root / "selection/decision.json", pilot._json(decision))
+    if decision["disposition"]["advance"] is not True:
         raise ValueError("the registered screen did not pass")
     checkpoint_receipt(root)
     return payload(stage, None, read_bytes(root / "selection/checkpoint.tar"))
@@ -205,7 +244,40 @@ def _retain(root: Path, live: Path, ledger: Ledger) -> None:
             files["checkpoint.tar"] = raw
     for name, raw in files.items():
         publish(root / name, raw)
+        if ledger.of("artifact", name=name):
+            continue
         ledger.append("artifact", name=name, sha256=pilot._sha(raw))
+
+
+def _interrupted(signum: int, _frame: Any) -> None:
+    raise KeyboardInterrupt(f"signal {signum}")
+
+
+def reconcile(stage: str, expected: str) -> None:
+    """Close a stage whose controller died or whose final billing read failed. Never allocates."""
+    _plan(RUN, expected)
+    root = RUN / stage
+    ledger = Ledger(root / "ledger.jsonl", atomic=True)
+    (allocation,) = ledger.of("allocation")
+    after = _settle()
+    if not _idle(after):
+        raise ValueError("the account is not verifiably idle")
+    session = allocation["session"]
+    if not ledger.of("teardown"):
+        ledger.append("teardown", session=session, absent=True, reconciled=True)
+    if ledger.of("released"):
+        ledger.append("settled", session=session, after=after)
+    else:
+        # The real end is unknown, so charge the whole reservation.
+        ledger.append(
+            "released",
+            session=session,
+            verified=True,
+            after=after,
+            elapsed_seconds=float(allocation["seconds"] + TEARDOWN),
+            reconciled=True,
+        )
+    _retain(root, root / "live", ledger)
 
 
 def dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
@@ -217,6 +289,8 @@ def dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
         not (RUN / s / "ledger.jsonl").is_file() for s in STAGES[: STAGES.index(stage)]
     ):
         raise ValueError("stages run once each, in registered order")
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, _interrupted)
     bundle = _stage_payload(RUN, stage, plan, expected, evidence, grant)
     before = transport._snapshot()
     seconds = _window(RUN, before)
@@ -226,6 +300,7 @@ def dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
     live, watch = root / "live", root / "allocation"
     live.mkdir(mode=0o700)
     watch.mkdir(mode=0o700)
+    publish(root / "dispatch.tar", bundle)
     ledger = Ledger(root / "ledger.jsonl", atomic=True)
     name = f"res967-{stage[:3]}-{expected[:8]}"
     cli = ColabCLI()
@@ -259,8 +334,8 @@ def dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
                 if watchdog is not None:
                     cli.finish_watchdog(watchdog, absent)
             finally:
-                after = transport._settled_snapshot() if absent else None
                 elapsed = time.monotonic() - start
+                after = _settle() if absent else None
                 ledger.append(
                     "released",
                     session=name,
@@ -271,7 +346,7 @@ def dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
                 )
                 _retain(root, live, ledger)
     used, units = _charged(RUN)
-    if after is None or after["active_assignment_count"] or used > MAX_SECONDS or units > MAX_CU:
+    if used > MAX_SECONDS or units > MAX_CU:
         raise RuntimeError("release or cost outside the approved envelope")
 
 
@@ -279,18 +354,16 @@ def _session(root: Path, stage: str, expected: str) -> Ledger:
     """Check allocation, one verified T4, release and the digest of every retained file."""
     ledger = Ledger(root / stage / "ledger.jsonl")
     (allocation,), (assigned,) = ledger.of("allocation"), ledger.of("assigned")
-    (sent,), (torn,), (release,) = (ledger.of(k) for k in ("dispatch", "teardown", "released"))
-    active, after = assigned["receipt"], release["after"]
+    (sent,), (torn,) = ledger.of("dispatch"), ledger.of("teardown")
+    release = _release(ledger)
+    active = assigned["receipt"]
     session = allocation["session"]
     if (
         (allocation["plan"], allocation["stage"]) != (expected, stage)
         or any(r["session"] != session for r in (assigned, sent, torn, release))
-        or not torn["absent"]
-        or not release["verified"]
-        or any(
-            s["active_assignment_count"] or s["provider_assignments"] or s["usage_rate_cu_per_hour"]
-            for s in (allocation["before"], after)
-        )
+        or not (torn["absent"] or ledger.of("settled"))
+        or not _idle(allocation["before"])
+        or pilot._sha(read_bytes(root / stage / "dispatch.tar")) != sent["payload_sha256"]
         or not 0 < active["usage_rate_cu_per_hour"] <= transport.MAX_RATE
         or [(s["name"], s["hardware"].upper()) for s in active["active_sessions"]]
         != [(session, "T4")]
@@ -363,14 +436,19 @@ def replay(root: Path, stage: str, expected: str) -> list[Row]:
     order = cases(stage)
     if pilot._sha(pilot._json([asdict(d) for d in order])) != plan["references"][stage]:
         raise ValueError("references differ from the frozen plan")
+    (sent,) = ledger.of("dispatch")
+    if stage == "selection" and sent["payload_sha256"] != plan["selection_payload_sha256"]:
+        raise ValueError("payload differs from the frozen plan")
     if stage == "comparison":
-        checkpoint = read_bytes(root / "selection/checkpoint.tar")
-        (sent,) = ledger.of("dispatch")
-        adapters = [json.loads(read_bytes(root / s / "adapter.json")) for s in STAGES]
-        if (
-            sent["payload_sha256"] != pilot._sha(payload(stage, None, checkpoint))
-            or adapters[0]["adapter_sha256"] != adapters[1]["adapter_sha256"]
-        ):
+        with tarfile.open(root / stage / "dispatch.tar") as archive:
+            stream = archive.extractfile("checkpoint.tar")
+            assert stream is not None
+            same = stream.read() == read_bytes(root / "selection/checkpoint.tar")
+        # The worker writes this receipt when the adapter arm starts.
+        if ledger.of("artifact", name="C.jsonl"):
+            adapters = [json.loads(read_bytes(root / s / "adapter.json")) for s in STAGES]
+            same &= adapters[0]["adapter_sha256"] == adapters[1]["adapter_sha256"]
+        if not same:
             raise ValueError("the compared adapter differs from the screened checkpoint")
     slots = []
     for job in jobs(stage):
@@ -419,6 +497,9 @@ def _arm(rows: list[Row]) -> Row:
         limitation_when_required=Counter(
             r["axes"].get("limitation", "missing") for r in rows if r["needs_partial"]
         ),
+        limitation_when_answerable=Counter(
+            r["axes"].get("limitation", "missing") for r in rows if not r["needs_partial"]
+        ),
     )
 
 
@@ -437,7 +518,7 @@ def evaluate(root: Path, stage: str, expected: str, review: Path | None) -> Row:
         raise ValueError("unknown review key")
     rows = [evaluation.score(s, known[s["id"]], reviews) for s in slots]
     ledger = Ledger(root / stage / "ledger.jsonl")
-    (allocation,), (release,) = ledger.of("allocation"), ledger.of("released")
+    (allocation,), release = ledger.of("allocation"), _release(ledger)
     result = dict(
         stage=stage,
         plan=expected,
@@ -449,6 +530,7 @@ def evaluate(root: Path, stage: str, expected: str, review: Path | None) -> Row:
         reviews_sha256=v2.digest(reviews),
         ledger_head=ledger.head,
         allocated_seconds=release["elapsed_seconds"],
+        charged_cu_at_maximum_rate=round(release["elapsed_seconds"] * transport.MAX_RATE / 3600, 4),
         balance_delta_cu=round(allocation["before"]["balance"] - release["after"]["balance"], 4),
     )
     if review:
@@ -467,6 +549,9 @@ def main() -> None:
     for command in (freeze, send):
         command.add_argument("evidence", type=Path)
         command.add_argument("grant", type=Path)
+    close = commands.add_parser("reconcile")
+    close.add_argument("stage", choices=STAGES)
+    close.add_argument("plan_sha256")
     score = commands.add_parser("evaluate")
     score.add_argument("stage", choices=STAGES)
     score.add_argument("plan_sha256")
@@ -479,6 +564,8 @@ def main() -> None:
         print(prepare(args.evidence, args.grant))
     elif args.action == "dispatch":
         dispatch(args.stage, args.plan_sha256, args.evidence, args.grant)
+    elif args.action == "reconcile":
+        reconcile(args.stage, args.plan_sha256)
     elif args.action == "training":
         print(json.dumps(checkpoint_receipt(args.root), indent=2))
     else:

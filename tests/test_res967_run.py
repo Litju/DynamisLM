@@ -76,10 +76,12 @@ def _stage(root: Path, stage: str, payload: bytes, checkpoint: bytes, **released
         active_sessions=[dict(name="s", hardware="T4")],
         usage_rate_cu_per_hour=1.3,
     )
-    ledger.append("allocation", plan=expected, stage=stage, session="s", before=IDLE)
+    ledger.append("allocation", plan=expected, stage=stage, session="s", before=IDLE, seconds=3600)
     ledger.append("assigned", session="s", receipt=active)
     ledger.append("dispatch", session="s", payload_sha256=pilot._sha(payload))
     ledger.append("teardown", session="s", absent=True)
+    (directory / "dispatch.tar").write_bytes(payload)
+    (directory / "live").mkdir()
     release = dict(verified=True, after=IDLE | dict(balance=99.5), elapsed_seconds=1800.0)
     ledger.append("released", session="s", **(release | released))
     files = {
@@ -123,7 +125,11 @@ def _review(root: Path, stage: str, expected: str, fail: set[tuple[str, str]]) -
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     references = {s: pilot._sha(pilot._json([asdict(d) for d in run.cases(s)])) for s in run.STAGES}
-    (tmp_path / "plan.json").write_bytes(pilot._json(dict(source="f", references=references)))
+    (tmp_path / "plan.json").write_bytes(
+        pilot._json(
+            dict(source="f", references=references, selection_payload_sha256=pilot._sha(b"screen"))
+        )
+    )
     checkpoint = _checkpoint()
     _stage(tmp_path, "selection", b"screen", checkpoint)
     _stage(tmp_path, "comparison", run.payload("comparison", None, checkpoint), checkpoint)
@@ -229,16 +235,27 @@ def test_comparison_needs_the_reviewed_screen(root: Path) -> None:
 
     with pytest.raises(ValueError, match="regular experiment artifact"):
         send()
-    path = _review(root, "selection", expected, {("C", i) for i in ids[:5]})
-    with pytest.raises(ValueError, match="screen did not pass"):
-        send()
-    _review(root, "selection", expected, {("C", i) for i in ids[:4]})
-    assert _names(send())["checkpoint.tar"] == (root / "selection/checkpoint.tar").read_bytes()
-    reviews = json.loads(path.read_bytes())
+    path = _review(root, "selection", expected, {("C", i) for i in ids[:4]})
+    complete = path.read_bytes()
+    reviews = json.loads(complete)
     reviews.pop(next(iter(reviews)))
     path.write_bytes(pilot._json(reviews))
     with pytest.raises(ValueError, match="screen did not pass"):
         send()
+    assert not (root / "selection/decision.json").exists()
+    path.write_bytes(complete)
+    assert _names(send())["checkpoint.tar"] == (root / "selection/checkpoint.tar").read_bytes()
+
+
+def test_a_failed_screen_is_final(root: Path) -> None:
+    expected, plan = _expected(root), json.loads((root / "plan.json").read_bytes())
+    ids = [d.case.id for d in run.cases("selection")]
+    _review(root, "selection", expected, {("C", i) for i in ids[:5]})
+    with pytest.raises(ValueError, match="screen did not pass"):
+        run._stage_payload(root, "comparison", plan, expected, root, root)
+    _review(root, "selection", expected, set())
+    with pytest.raises(ValueError, match="immutable experiment artifact"):
+        run._stage_payload(root, "comparison", plan, expected, root, root)
 
 
 def test_report_counts_pairs_retention_and_missing_grades(root: Path) -> None:
@@ -306,3 +323,127 @@ def test_frozen_inputs_reject_any_drift(tmp_path: Path) -> None:
     with pytest.raises((ValueError, KeyError)):
         run.frozen(tmp_path)
     assert pilot._sha(pilot._json(design.proposal())) == run.DESIGN_SHA256
+
+
+def _lines(path: Path, keep: set[str]) -> None:
+    """Rebuild a valid chain that ends where a killed controller stopped."""
+    records = Ledger(path).records
+    path.unlink()
+    ledger = Ledger(path)
+    for r in records:
+        if r["kind"] in keep:
+            ledger.append(**{k: v for k, v in r.items() if k not in {"seq", "prev"}})
+
+
+def test_a_dead_controller_is_reconciled_only_when_idle(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run, "RUN", root)
+    monkeypatch.setattr(run, "SETTLE_SECONDS", 0)
+    expected, directory = _expected(root), root / "selection"
+    for name in ("A.jsonl", "runtime.json", "snapshot.json"):
+        (directory / name).rename(directory / "live" / name)
+    (directory / "C.jsonl").unlink()
+    _lines(directory / "ledger.jsonl", {"allocation", "assigned", "dispatch"})
+    with pytest.raises(ValueError, match="reconcile"):
+        run._charged(root)
+    lagging = IDLE | dict(usage_rate_cu_per_hour=1.32)
+    monkeypatch.setattr(transport, "_settled_snapshot", lambda: lagging)
+    with pytest.raises(ValueError, match="not verifiably idle"):
+        run.reconcile("selection", expected)
+    monkeypatch.setattr(transport, "_settled_snapshot", lambda: IDLE | dict(balance=99.0))
+    run.reconcile("selection", expected)
+    slots = run.replay(root, "selection", expected)
+    assert sum(bool(s["output"]) for s in slots) == 8
+    assert run._charged(root)[0] >= 3600 + run.TEARDOWN
+
+
+def test_a_failed_billing_read_can_be_settled_later(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run, "RUN", root)
+    path = root / "comparison/ledger.jsonl"
+    records = Ledger(path).records
+    path.unlink()
+    ledger = Ledger(path)
+    for r in records:
+        fields = {k: v for k, v in r.items() if k not in {"seq", "prev"}}
+        ledger.append(**(fields | (dict(after=None) if r["kind"] == "released" else {})))
+    with pytest.raises(ValueError, match="run reconcile"):
+        run.replay(root, "comparison", _expected(root))
+    monkeypatch.setattr(transport, "_settled_snapshot", lambda: IDLE)
+    run.reconcile("comparison", _expected(root))
+    assert len(run.replay(root, "comparison", _expected(root))) == 96
+
+
+def test_partial_comparison_keeps_missing_slots(root: Path) -> None:
+    directory = root / "comparison"
+    records = [r for r in Ledger(directory / "ledger.jsonl").records]
+    (directory / "ledger.jsonl").unlink()
+    ledger = Ledger(directory / "ledger.jsonl")
+    for r in records:
+        if r.get("name") not in {"C.jsonl", "adapter.json"}:
+            ledger.append(**{k: v for k, v in r.items() if k not in {"seq", "prev"}})
+    for name in ("C.jsonl", "adapter.json"):
+        (directory / name).unlink()
+    result = run.evaluate(root, "comparison", _expected(root), None)
+    assert result["arms"]["C"]["complete"] == 0 and result["arms"]["C"]["joint"] == [0, 48]
+    assert result["disposition"]["advance"] is False
+
+
+def test_settle_waits_for_a_zero_rate(monkeypatch: pytest.MonkeyPatch) -> None:
+    reads = iter([None, IDLE | dict(usage_rate_cu_per_hour=1.32), IDLE])
+    monkeypatch.setattr(run, "SETTLE_SECONDS", 0)
+    monkeypatch.setattr(transport, "_settled_snapshot", lambda: next(reads))
+    assert run._settle() == IDLE
+
+
+def test_interrupted_dispatch_still_releases_and_retains(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+    import signal
+
+    shutil.rmtree(root / "selection")
+    shutil.rmtree(root / "comparison")
+    events: list[str] = []
+
+    class Client:
+        def start_watchdog(self, *_: Any) -> str:
+            return "watchdog"
+
+        def watchdog_alive(self, _: Any) -> bool:
+            return True
+
+        def finish_watchdog(self, _: Any, absent: bool) -> None:
+            events.append(f"watchdog {absent}")
+
+    def follow(_cli: Any, _name: str, _stage: str, live: Path, *_: Any) -> Row:
+        (live / "worker.log").write_text("partial")
+        signal.raise_signal(signal.SIGTERM)
+        return {}
+
+    def teardown(_cli: Any, name: str, _watch: Path, ledger: Ledger) -> bool:
+        events.append("teardown")
+        ledger.append("teardown", session=name, absent=True)
+        return True
+
+    monkeypatch.setattr(run, "RUN", root)
+    monkeypatch.setattr(run, "ColabCLI", Client)
+    monkeypatch.setattr(run, "_clean", lambda: "f")
+    monkeypatch.setattr(run, "_stage_payload", lambda *_: b"screen")
+    for name, value in dict(
+        _snapshot=lambda: IDLE, _settled_snapshot=lambda: IDLE, _follow=follow,
+        _teardown=teardown, _verify_allocation=lambda *_: None, _start=lambda *_: None,
+    ).items():  # fmt: skip
+        monkeypatch.setattr(transport, name, value)
+    previous = [signal.getsignal(n) for n in (signal.SIGTERM, signal.SIGHUP)]
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            run.dispatch("selection", _expected(root), root, root / "grant.json")
+    finally:
+        for number, handler in zip((signal.SIGTERM, signal.SIGHUP), previous, strict=True):
+            signal.signal(number, handler)
+    ledger = Ledger(root / "selection/ledger.jsonl")
+    assert events == ["teardown", "watchdog True"]
+    assert ledger.of("released", verified=True) and ledger.of("artifact", name="worker.log")
