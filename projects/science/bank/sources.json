@@ -1,0 +1,506 @@
+{
+ "atkinson1998": {
+  "status": "SUPPORTED",
+  "citation": "Atkinson G, Nevill AM. Statistical methods for assessing measurement error (reliability) in variables relevant to sports medicine. Sports Med 1998;26(4):217-38.",
+  "pmid": "9820922",
+  "doi": "10.2165/00007256-199826040-00002",
+  "note": "Abstract: correlation is only 'relative reliability' and range-dependent; recommends absolute measures (SEM, CV, LOA) and exploring heteroscedasticity.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/9820922/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "atkinson2015": {
+  "status": "SUPPORTED",
+  "citation": "Atkinson G, Batterham AM. True and false interindividual differences in the physiological response to an intervention. Exp Physiol 2015;100(6):577-88.",
+  "pmid": "25823596",
+  "doi": "10.1113/EP085070",
+  "note": "Abstract: within-subject random variation can explain apparent response differences; compare SD of change between intervention and comparator arms.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/25823596/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "babyak2004": {
+  "status": "PARTIAL",
+  "citation": "Babyak MA. What you see may not be what you get: a brief, nontechnical introduction to overfitting in regression-type models. Psychosom Med. 2004;66(3):411-421. doi:10.1097/01.psy.0000127692.23278.a9",
+  "pmid": "15184705",
+  "doi": "10.1097/01.psy.0000127692.23278.a9",
+  "note": "Citation details match PubMed. The abstract supports the main claim: overfitted models capitalize on sample idiosyncrasies and fail to replicate, and the number of observations caps model complexity (degrees of freedom spent on predictors). The safeguards it names are variable aggregation, fixing coefficients a priori, and shrinkage/penalization. It does not mention cross-validation or bootstrap validation; that part of the claim would need the full text, which was not checked.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/15184705/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "bangsbo2008": {
+  "status": "SUPPORTED",
+  "citation": "Bangsbo J, Iaia FM, Krustrup P. The Yo-Yo intermittent recovery test: a useful tool for evaluation of physical performance in intermittent sports. Sports Med 2008;38(1):37-51.",
+  "pmid": "18081366",
+  "doi": "10.2165/00007256-200838010-00004",
+  "note": "Full title has a subtitle. Abstract: IR1 leads to maximal aerobic activation; IR2 has a high anaerobic contribution.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/18081366/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "barnett2005": {
+  "status": "SUPPORTED",
+  "citation": "Barnett AG, van der Pols JC, Dobson AJ. Regression to the mean: what it is and how to deal with it. Int J Epidemiol 2005;34(1):215-20.",
+  "pmid": "15333621",
+  "doi": "10.1093/ije/dyh299",
+  "note": "Abstract: RTM is stronger with measurement error and baseline-selected subsamples; alleviated by design and analysis. Control groups are not named in the abstract (they are in the full text).",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/15333621/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "bassett2000": {
+  "status": "SUPPORTED",
+  "citation": "Bassett DR Jr, Howley ET. Limiting factors for maximum oxygen uptake and determinants of endurance performance. Med Sci Sports Exerc 2000;32(1):70-84.",
+  "pmid": "10647532",
+  "doi": "10.1097/00005768-200001000-00012",
+  "note": "Abstract: O2 delivery (cardiac output) is primary VO2max limit; economy, fractional utilisation and LT speed determine performance.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/10647532/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "blandaltman1986": {
+  "status": "PARTIAL",
+  "citation": "Bland JM, Altman DG. Statistical methods for assessing agreement between two methods of clinical measurement. Lancet 1986;1(8476):307-10.",
+  "pmid": "2868172",
+  "doi": "10.1016/S0140-6736(86)90837-8",
+  "note": "Abstract: correlation is misleading for agreement. The limits-of-agreement formula (mean diff +/- 1.96 SD) is in the full text, not the abstract. PubMed lists no DOI; DOI is from Crossref.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/2868172/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "bobbert1996": {
+  "status": "SUPPORTED",
+  "citation": "Bobbert MF, Gerritsen KG, Litjens MC, Van Soest AJ. Why is countermovement jump height greater than squat jump height? Med Sci Sports Exerc 1996;28(11):1402-12.",
+  "pmid": "8933491",
+  "doi": "10.1097/00005768-199611000-00009",
+  "note": "Abstract: CMJ advantage comes from a higher active state and force before shortening. Simulation 'ruled out' elastic energy reuse, which is stronger than the claim's 'limited'.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/8933491/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "bosquet2007": {
+  "status": "SUPPORTED",
+  "citation": "Bosquet L, Montpetit J, Arvisais D, Mujika I. Effects of tapering on performance: a meta-analysis. Med Sci Sports Exerc 2007;39(8):1358-65.",
+  "pmid": "17762369",
+  "doi": "10.1249/mss.0b013e31806010e0",
+  "note": "Abstract: 2-week taper, volume exponentially reduced 41-60%, intensity and frequency maintained.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/17762369/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "buchheit2008": {
+  "status": "PARTIAL",
+  "citation": "Buchheit M. The 30-15 intermittent fitness test: accuracy for individualizing interval training of young intermittent sport players. J Strength Cond Res 2008;22(2):365-74.",
+  "pmid": "18550949",
+  "doi": "10.1519/JSC.0b013e3181635b2e",
+  "note": "Individualisation supported: MRS30-15IFT gave less interindividual HR variation than continuous-test speeds. The abstract does not say VIFT exceeds velocity at VO2max/continuous-test MRS. Full-text check: Citation details match PubMed. The abstract compares the 30-15IFT maximal running speed (MRS) with MRS from two continuous field tests (UM-TT and 20-m SRT): it correlates with VO2max and other physiological variables, and gives less between-player HR variation. It does NOT state that VIFT is higher than vVO2max, and no numbers are given. PMC has no free full text and the journal full text was not accessible, so the 2008 paper itself is unverified for this claim. Secondary support: Covic N et al. 2016, Front Physiol 7:510 (doi:10.3389/fphys.2016.00510; read on frontiersin.org; the PMC copy PMC5112263 was blocked) says vVO2max from continuous tests is much lower than VIFT. It measured VIFT about 4 km/h above continuous-test end speed (17.1 vs 13.2 km/h) and says this agrees with 2-5 km/h differences reported in Buchheit M (2010), 'The 30-15 Intermittent Fitness Test: 10 year review', Myorobie J 1:1-9. That review was not accessible and the 2-5 km/h figure is known only through Covic 2016. Recommend citing Buchheit 2010 (plus Covic 2016) for the VIFT > vVO2max statement, not the 2008 paper alone. Buchheit & Laursen 2013 Sports Med (PMID 23539308): abstract checked, does not address this.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/18550949/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "button2013": {
+  "status": "SUPPORTED",
+  "citation": "Button KS, Ioannidis JPA, Mokrysz C, Nosek BA, Flint J, Robinson ESJ, Munafo MR. Power failure: why small sample size undermines the reliability of neuroscience. Nat Rev Neurosci 2013;14(5):365-76.",
+  "pmid": "23571845",
+  "doi": "10.1038/nrn3475",
+  "note": "Abstract: low power reduces the likelihood that a significant result is true, overestimates effect size and lowers reproducibility.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/23571845/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "clarke2013": {
+  "status": "PARTIAL",
+  "citation": "Clarke DC, Skiba PF. Rationale and resources for teaching the mathematical modeling of athletic training and performance. Adv Physiol Educ 2013;37(2):134-52.",
+  "pmid": "23728131",
+  "doi": "10.1152/advan.00078.2011",
+  "note": "Abstract: the Banister impulse-response model describes performance dynamics as a function of training. The fitness and fatigue components and their time constants are not detailed in the abstract (likely in the full text).",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/23728131/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "covic2016": {
+  "status": "SUPPORTED",
+  "citation": "Čović N, Jelešković E, Alić H, et al. Reliability, validity and usefulness of 30-15 Intermittent Fitness Test in female soccer players. Front Physiol 2016;7:510.",
+  "pmid": null,
+  "doi": "10.3389/fphys.2016.00510",
+  "note": "Reports VIFT about 4 km/h above the continuous-test speed (17.1 vs 13.2 km/h).",
+  "checked": "https://doi.org/10.3389/fphys.2016.00510",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "enoka2016": {
+  "status": "SUPPORTED",
+  "citation": "Enoka RM, Duchateau J. Translating fatigue to human performance. Med Sci Sports Exerc 2016;48(11):2228-38.",
+  "pmid": "27015386",
+  "doi": "10.1249/MSS.0000000000000929",
+  "note": "Abstract: fatigue is a disabling symptom limited by interactions between performance fatigability and perceived fatigability.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/27015386/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "faude2009": {
+  "status": "PARTIAL",
+  "citation": "Faude O, Kindermann W, Meyer T. Lactate threshold concepts: how valid are they? Sports Med 2009;39(6):469-90.",
+  "pmid": "19453206",
+  "doi": "10.2165/00007256-200939060-00003",
+  "note": "Abstract: 25 LT concepts in 3 categories (fixed bLa, first rise, MLSS/breakpoint) marking different physiological events. 'Not interchangeable' is implied by the categories but never stated explicitly.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/19453206/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "foster2001": {
+  "status": "PARTIAL",
+  "citation": "Foster C, Florhaug JA, Franklin J, Gottschall L, Hrovatin LA, Parker S, Doleshal P, Dodge C. A new approach to monitoring exercise training. J Strength Cond Res 2001;15(1):109-15.",
+  "pmid": "11708692",
+  "doi": "10.1519/00124278-200102000-00019",
+  "note": "Abstract validates the session-RPE method against HR but does not state the formula (CR-10 x minutes). PubMed lists no DOI. Crossref has two DOIs for this article: 10.1519/00124278-200102000-00019 and 10.1519/1533-4287(2001)015<0109:ANATME>2.0.CO;2.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/11708692/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "gastin2001": {
+  "status": "SUPPORTED",
+  "citation": "Gastin PB. Energy system interaction and relative contribution during maximal exercise. Sports Med 2001;31(10):725-41.",
+  "pmid": "11547894",
+  "doi": "10.2165/00007256-200131100-00003",
+  "note": "Abstract: energy derived from all pathways in almost all activities; equal contribution between 1-2 min, most probably ~75 s.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/11547894/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "gathercole2015": {
+  "status": "PARTIAL",
+  "citation": "Gathercole R, Sporer B, Stellingwerff T, Sleivert G. Alternative countermovement-jump analysis to quantify acute neuromuscular fatigue. Int J Sports Physiol Perform 2015;10(1):84-92.",
+  "pmid": "24912201",
+  "doi": "10.1123/ijspp.2013-0413",
+  "note": "Abstract: typical variables may miss fatigue-related changes, so adopt NM-strategy variables; time-related variables changed at 72 h. It does not say jump height alone is insensitive (flight time changed > CV at 0 h) and does not name FT:CT.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/24912201/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "girard2011": {
+  "status": "SUPPORTED",
+  "citation": "Girard O, Mendez-Villanueva A, Bishop D. Repeated-sprint ability - part I: factors contributing to fatigue. Sports Med 2011;41(8):673-94.",
+  "pmid": "21780851",
+  "doi": "10.2165/11590550-000000000-00000",
+  "note": "Abstract: limited energy supply (PCr, glycolysis, oxidative), H+ accumulation and neural factors (incomplete activation, recruitment changes).",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/21780851/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "glaister2008": {
+  "status": "PARTIAL",
+  "citation": "Glaister M, Howatson G, Pattison JR, McInnes G. The reliability and validity of fatigue measures during multiple-sprint work: an issue revisited. J Strength Cond Res 2008;22(5):1597-601.",
+  "pmid": "18714226",
+  "doi": "10.1519/JSC.0b013e318181ab80",
+  "note": "Abstract: percentage decrement is the most valid and reliable of 8 formulae. It does not name 'fatigue index' as a comparator, so the head-to-head is not shown in the abstract.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/18714226/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "haugen2016": {
+  "status": "SUPPORTED",
+  "citation": "Haugen T, Buchheit M. Sprint running performance monitoring: methodological and practical considerations. Sports Med 2016;46(5):641-56.",
+  "pmid": "26660758",
+  "doi": "10.1007/s40279-015-0446-0",
+  "note": "Abstract: starting procedures and triggering devices can cause very large time differences. Avoid manual timing and single-beam photocells; prefer dual-beam/FAT.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/26660758/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "hellard2006": {
+  "status": "PARTIAL",
+  "citation": "Hellard P, Avalos M, Lacoste L, Barale F, Chatard JC, Millet GP. Assessing the limitations of the Banister model in monitoring training. J Sports Sci 2006;24(5):509-20.",
+  "pmid": "16608765",
+  "doi": "10.1080/02640410500244697",
+  "note": "Supported: wide 95% CIs, highly correlated parameters (ill-conditioning). Contradicted: the abstract says the estimation procedure 'seemed to be stable', so 'unstable' is wrong. Fit was R2=0.79; predictive accuracy was not tested out of sample.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/16608765/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "henneman1957": {
+  "status": "NOT_CHECKABLE",
+  "citation": "Henneman E. Relation between size of neurons and their susceptibility to discharge. Science 1957;126(3287):1345-7.",
+  "pmid": "13495469",
+  "doi": "10.1126/science.126.3287.1345",
+  "note": "No abstract (short report). The title supports 'smaller neurons more susceptible to discharge'. Secondary sources credit the recruitment-order 'size principle' to Henneman, Somjen & Carpenter, J Neurophysiol 1965;28:560-80 (PMID 14328454, verified); consider citing it too.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/13495469/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "henneman1965": {
+  "status": "NOT_CHECKABLE",
+  "citation": "Henneman E, Somjen G, Carpenter DO. Functional significance of cell size in spinal motoneurons. J Neurophysiol. 1965;28:560-580. doi:10.1152/jn.1965.28.3.560",
+  "pmid": "14328454",
+  "doi": "10.1152/jn.1965.28.3.560",
+  "note": "The PMID, DOI, volume and pages match PubMed (May 1965). PubMed has no abstract for this record, so the claim that small motoneurons are recruited first cannot be checked from an abstract. The title is consistent with the claim, and the paper is the usual source for the size principle, but the full text was not read.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/14328454/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "hill1938": {
+  "status": "SUPPORTED",
+  "citation": "Hill AV. The heat of shortening and the dynamic constants of muscle. Proc R Soc Lond B Biol Sci 1938;126(843):136-195.",
+  "pmid": null,
+  "doi": "10.1098/rspb.1938.0050",
+  "note": "Not in PubMed. Crossref abstract covers 'effect of load on speed of shortening' but does not say 'hyperbolic'. The hyperbolic Hill equation (F+a)(v+b)=b(F0+a) comes from this paper per a secondary source (Wikipedia, Hill's muscle model).",
+  "checked": "https://api.crossref.org/works/10.1098/rspb.1938.0050",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "hopkins2000": {
+  "status": "SUPPORTED",
+  "citation": "Hopkins WG. Measures of reliability in sports medicine and science. Sports Med 2000;30(1):1-15.",
+  "pmid": "10907753",
+  "doi": "10.2165/00007256-200030010-00001",
+  "note": "Abstract: main measures are within-subject variation (typical error), change in mean and retest correlation; recommends typical error as standard.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/10907753/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "hopkins2009": {
+  "status": "SUPPORTED",
+  "citation": "Hopkins WG, Marshall SW, Batterham AM, Hanin J. Progressive statistics for studies in sports medicine and exercise science. Med Sci Sports Exerc 2009;41(1):3-13.",
+  "pmid": "19092709",
+  "doi": "10.1249/MSS.0b013e31818cb278",
+  "note": "Abstract: precision of estimation (confidence limits) preferred to null-hypothesis testing. Caution: this paper also promotes magnitude-based inference, which Sainani 2018 criticises.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/19092709/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "impellizzeri2020": {
+  "status": "SUPPORTED",
+  "citation": "Impellizzeri FM, Tenan MS, Kempton T, Novak A, Coutts AJ. Acute:chronic workload ratio: conceptual issues and fundamental pitfalls. Int J Sports Physiol Perform 2020;15(6):907-913.",
+  "pmid": "32502973",
+  "doi": "10.1123/ijspp.2019-0864",
+  "note": "Abstract: no evidence supporting ACWR for reducing injury risk; ratio statistical artefacts; causal relation not established.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/32502973/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "jaric2002": {
+  "status": "PARTIAL",
+  "citation": "Jaric S. Muscle strength testing: use of normalisation for body size. Sports Med 2002;32(10):615-31.",
+  "pmid": "12141882",
+  "doi": "10.2165/00007256-200232100-00002",
+  "note": "Abstract recommends allometric b = 0.67 for force (1 for torque) and says normalisations are often inappropriate. It does not explicitly say that dividing by body mass (ratio scaling) overcorrects.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/12141882/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "koo2016": {
+  "status": "SUPPORTED",
+  "citation": "Koo TK, Li MY. A guideline of selecting and reporting intraclass correlation coefficients for reliability research. J Chiropr Med 2016;15(2):155-63.",
+  "pmid": "27330520",
+  "doi": "10.1016/j.jcm.2016.02.012",
+  "note": "Abstract: report model/type/definition; thresholds <0.5, 0.5-0.75, 0.75-0.9, >0.9. Note: the thresholds are applied to the 95% CI of the ICC estimate.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/27330520/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "linthorne2001": {
+  "status": "PARTIAL",
+  "citation": "Linthorne NP. Analysis of standing vertical jumps using a force platform. Am J Phys 2001;69(11):1198-1204.",
+  "pmid": null,
+  "doi": "10.1119/1.1397460",
+  "note": "Not in PubMed. Crossref abstract: height from flight time, impulse-momentum, or work-energy. The flight-time assumption (same COM height at takeoff and landing) is not in the abstract (likely in the full text).",
+  "checked": "https://api.crossref.org/works/10.1119/1.1397460",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "lolli2019": {
+  "status": "NOT_CHECKABLE",
+  "citation": "Lolli L, Batterham AM, Hawkins R, Kelly DM, Strudwick AJ, Thorpe R, Gregson W, Atkinson G. Mathematical coupling causes spurious correlation within the conventional acute-to-chronic workload ratio calculations. Br J Sports Med 2019;53(15):921-922. [Editorial]",
+  "pmid": "29101104",
+  "doi": "10.1136/bjsports-2017-098110",
+  "note": "Editorial with no abstract. Publisher and repository pages returned 403. The title states the core claim; the 'acute week inside chronic window' coupling detail was not verified from text.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/29101104/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "mcmahon2018": {
+  "status": "SUPPORTED",
+  "citation": "McMahon JJ, Suchomel TJ, Lake JP, Comfort P. Understanding the key phases of the countermovement jump force-time curve. Strength Cond J 2018;40(4):96-106.",
+  "pmid": null,
+  "doi": "10.1519/SSC.0000000000000375",
+  "note": "Not found in PubMed. Crossref abstract lists the 6 phases: weighing, unweighting, braking, propulsion, flight, landing.",
+  "checked": "https://api.crossref.org/works/10.1519/ssc.0000000000000375",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "moir2008": {
+  "status": "NOT_CHECKABLE",
+  "citation": "Moir GL. Three different methods of calculating vertical jump height from force platform data in men and women. Meas Phys Educ Exerc Sci 2008;12(4):207-18.",
+  "pmid": null,
+  "doi": "10.1080/10913670802349766",
+  "note": "Exists (Crossref). Not in PubMed. Abstract not obtainable: publisher returned 403 and Crossref/Semantic Scholar elide it. Non-authoritative S2 TLDR: recommends the takeoff-velocity method. Non-interchangeability not verified.",
+  "checked": "https://api.crossref.org/works/10.1080/10913670802349766",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "nimphius2016": {
+  "status": "SUPPORTED",
+  "citation": "Nimphius S, Callaghan SJ, Spiteri T, Lockie RG. Change of direction deficit: a more isolated measure of change of direction performance than total 505 time. J Strength Cond Res 2016;30(11):3024-32.",
+  "pmid": "26982972",
+  "doi": "10.1519/JSC.0000000000001421",
+  "note": "Abstract: COD deficit = 505 time - 10 m time. Deficit uncorrelated with sprint time; 505 time correlated with sprint (r=0.52-0.70).",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/26982972/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:24276298": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Owen et al. 2014, Criterion method for CMJ movement onset.",
+  "pmid": "24276298",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES65-DR-001-cmj-football-metric-completion.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/24276298/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:25259470": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Haff et al. 2015, IMTP RFD analysis methods.",
+  "pmid": "25259470",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/25259470/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:25729300": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Garnacho-Castaño et al. 2015, Tendo vs T-Force velocity outputs.",
+  "pmid": "25729300",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/25729300/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:26941023": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Maffiuletti et al. 2016, Rate of force development: physiological and methodological considerations. Eur J Appl Physiol.",
+  "pmid": "26941023",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES65-DR-001-cmj-football-metric-completion.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/26941023/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:28002178": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Dos'Santos et al. 2017, IMTP onset thresholds (5-SD baseline recommendation).",
+  "pmid": "28002178",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/28002178/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:29781788": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Brady, Harrison and Comyns 2018, IMTP force-time reliability review.",
+  "pmid": "29781788",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/29781788/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:34475626": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Vieira and Tufano 2021, Reactive strength index-modified reliability.",
+  "pmid": "34475626",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES65-DR-001-cmj-football-metric-completion.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/34475626/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:34564328": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Fritschi et al. 2021, VBT device and attachment comparison.",
+  "pmid": "34564328",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/34564328/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:36940054": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Xu et al. 2023, Systematic review of jump-height calculation methods.",
+  "pmid": "36940054",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES68-DR-001-explosive-test-family-closure.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/36940054/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "pmid:37493929": {
+  "status": "REPOSITORY_REVIEWED",
+  "citation": "Greig et al. 2023, 1RM prediction from load-velocity: systematic review and IPD meta-analysis.",
+  "pmid": "37493929",
+  "doi": null,
+  "note": "Cited and summarised in docs/decisions/RES66-DR-001-strength-imtp-vbt-scientific-engine.md.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/37493929/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "robergs2004": {
+  "status": "SUPPORTED",
+  "citation": "Robergs RA, Ghiasvand F, Parker D. Biochemistry of exercise-induced metabolic acidosis. Am J Physiol Regul Integr Comp Physiol 2004;287(3):R502-16.",
+  "pmid": "15308499",
+  "doi": "10.1152/ajpregu.00114.2004",
+  "note": "Abstract: no biochemical support for lactate causing acidosis; 'lactate production retards, not causes, acidosis'. The proton consumption is in the body text; the abstract says 'retards'.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/15308499/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "robertson2003": {
+  "status": "PARTIAL",
+  "citation": "Robertson DG, Dowling JJ. Design and responses of Butterworth and critically damped digital filters. J Electromyogr Kinesiol 2003;13(6):569-73.",
+  "pmid": "14573371",
+  "doi": "10.1016/S1050-6411(03)00080-4",
+  "note": "Abstract: forward-reverse processing yields zero lag. It does not state that dual-pass changes the effective cutoff/order (it says 'little improvement' from multiple passes). The abstract's focus is Butterworth vs critically damped.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/14573371/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "rohrer2018": {
+  "status": "SUPPORTED",
+  "citation": "Rohrer JM. Thinking clearly about correlations and causation: graphical causal models for observational data. Adv Methods Pract Psychol Sci 2018;1(1):27-42.",
+  "pmid": null,
+  "doi": "10.1177/2515245917745629",
+  "note": "Not in PubMed. Crossref abstract: statistical control of third variables; colliders and mediators should not be controlled.",
+  "checked": "https://api.crossref.org/works/10.1177/2515245917745629",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "samozino2008": {
+  "status": "SUPPORTED",
+  "citation": "Samozino P, Morin JB, Hintzy F, Belli A. A simple method for measuring force, velocity and power output during squat jump. J Biomech 2008;41(14):2940-5.",
+  "pmid": "18789803",
+  "doi": "10.1016/j.jbiomech.2008.07.028",
+  "note": "Abstract: force, velocity and power from body mass, jump height and push-off distance; validated against a force plate.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/18789803/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "shannon1949": {
+  "status": "SUPPORTED",
+  "citation": "Shannon CE. Communication in the presence of noise. Proc IRE 1949;37(1):10-21.",
+  "pmid": null,
+  "doi": "10.1109/JRPROC.1949.232969",
+  "note": "Not in PubMed; no abstract in Crossref. A secondary source (Wikipedia, Nyquist-Shannon sampling theorem) quotes the paper's Theorem 1: a function with no frequencies above W (B) is determined by ordinates spaced 1/(2W) s apart. Primary text not fetched.",
+  "checked": "https://api.crossref.org/works/10.1109/jrproc.1949.232969",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "street2001": {
+  "status": "SUPPORTED",
+  "citation": "Street G, McMillan S, Board W, Rasmussen M, Heneghan JM. Sources of error in determining countermovement jump height with the impulse method. J Appl Biomech 2001;17(1):43-54.",
+  "pmid": null,
+  "doi": "10.1123/jab.17.1.43",
+  "note": "Abstract: body-weight averaging period and integration start each caused <1% error; low-pass filtering below 580 Hz underestimated height by up to 26% and sampling below 1080 Hz by up to 4.4%. Cited only for filtering and sampling effects.",
+  "checked": "https://api.crossref.org/works/10.1123/jab.17.1.43",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "varley2012": {
+  "status": "PARTIAL",
+  "citation": "Varley MC, Fairweather IH, Aughey RJ. Validity and reliability of GPS for measuring instantaneous velocity during acceleration, deceleration, and constant motion. J Sports Sci 2012;30(2):121-7.",
+  "pmid": "22122431",
+  "doi": "10.1080/02640414.2011.627941",
+  "note": "Abstract: 10 Hz is 2-3x more valid and up to 6x more reliable than 5 Hz. It does not say accuracy is worse during acceleration than constant velocity (reports CV ranges only).",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/22122431/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "wasserstein2016": {
+  "status": "NOT_CHECKABLE",
+  "citation": "Wasserstein RL, Lazar NA. The ASA Statement on p-Values: Context, Process, and Purpose. Am Stat 2016;70(2):129-133.",
+  "pmid": null,
+  "doi": "10.1080/00031305.2016.1154108",
+  "note": "Existence and bibliographic details verified with Crossref; Crossref has no abstract, so the content was not checked under the abstract rule.",
+  "checked": "https://api.crossref.org/works/10.1080/00031305.2016.1154108",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "weir2005": {
+  "status": "PARTIAL",
+  "citation": "Weir JP. Quantifying test-retest reliability using the intraclass correlation coefficient and the SEM. J Strength Cond Res 2005;19(1):231-40.",
+  "pmid": "15705040",
+  "doi": "10.1519/15184.1",
+  "note": "Abstract covers ICC versions, the SEM derived from ICC and the minimal difference for true change. The explicit formulas (SEM=SD*sqrt(1-ICC), MD=SEM*1.96*sqrt2) and ICC dependence on between-subject variability are not in the abstract (likely in the full text).",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/15705040/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "wilson2012": {
+  "status": "SUPPORTED",
+  "citation": "Wilson JM, Marin PJ, Rhea MR, Wilson SM, Loenneke JP, Anderson JC. Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises. J Strength Cond Res 2012;26(8):2293-307.",
+  "pmid": "22002517",
+  "doi": "10.1519/JSC.0b013e31823a3e2d",
+  "note": "ES strength 1.76 vs concurrent 1.44, hypertrophy 1.23 vs 0.85, power 0.91 vs 0.55 (largest relative drop, only significant difference). Running, not cycling, interferes. Frequency and duration correlate negatively.",
+  "checked": "https://pubmed.ncbi.nlm.nih.gov/22002517/",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ },
+ "winter2009": {
+  "status": "NOT_CHECKABLE",
+  "citation": "Winter DA. Biomechanics and Motor Control of Human Movement. 4th ed. Hoboken (NJ): John Wiley & Sons; 2009.",
+  "pmid": null,
+  "doi": "10.1002/9780470549148",
+  "note": "Book; existence confirmed via Crossref monograph record. The content claims (inverse-dynamics assumptions, kinematic filtering) are standard topics of this text but were not verified from the book.",
+  "checked": "https://api.crossref.org/works/10.1002/9780470549148",
+  "rights": "Citation only. No source text is stored or admitted for training."
+ }
+}
