@@ -229,10 +229,11 @@ def check_retention(probe: Mapping[str, Any], text: str) -> bool:
 
         # A composite in range fails unless the reply rejects that number itself.
         def rejected(n: int) -> bool:
+            # The rejection must follow the number within its own clause.
             return (
                 re.search(
-                    rf"(?<![\d.]){n}\s*(?:\([^)]*\)\s*)?(?:is|isn't)\s+"
-                    r"(?:not\s+(?:a\s+)?prime|composite|divisible)",
+                    rf"(?<![\d.]){n}(?![\d.])\s*(?:\([^)]*\))?[^.;()]{{0,30}}?"
+                    r"\b(?:not\s+(?:a\s+)?prime|isn't\s+(?:a\s+)?prime|composite|divisible)",
                     lowered,
                 )
                 is not None

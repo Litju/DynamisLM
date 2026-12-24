@@ -273,7 +273,9 @@ A re-review of the fixes found both blockers resolved and the commit MERGE-READY
 - P02a, P02b, B01b and G01b now require their unit next to small round answers.
 - Unit and retention patterns may not match empty text.
 
-The adversarial strings from all three reviews are regression tests.
+A last check of those fixes found the bank MERGE-READY. It noted that the tighter checks now failed some correct phrasings: "21 isn't prime", "Pedro is not younger", "4.32 litres/min", "2.0 (m/s)", "10-Hz" and a hyphenated range. It also found that "2.0 ms" passed as m/s. All were corrected.
+
+The adversarial strings from all reviews are regression tests. Deterministic checks screen content and never replace graded review, so rare phrasings outside these patterns can still be misread. Both arms are scored with the same frozen checks.
 
 ## Shortest credible path to a first trained DynamisLM-Science candidate
 

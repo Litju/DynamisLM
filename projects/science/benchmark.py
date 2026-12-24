@@ -59,7 +59,7 @@ FORMAT_DEMANDS = re.compile(
 )
 UNICODE_MINUS = "\u2212"
 # A number may not continue an identifier such as "RES37-DR-002".
-NUMBER = re.compile(r"(?<![\w.\u2212-])(?<![\w][\u2212-])[\u2212-]?\d[\d,]*(?:\.\d+)?")
+NUMBER = re.compile(r"(?<![\w.])(?<![A-Za-z_][\u2212-])[\u2212-]?\d[\d,]*(?:\.\d+)?")
 
 
 RETENTION_CHECKS = frozenset(
@@ -159,7 +159,7 @@ def numeric_present(
         found = [(abs(value), end) for value, end in found]
         references = [abs(ref) for ref in references]
     for factor, unit in forms:
-        pattern = None if unit is None else re.compile(r"\s*(?:" + unit + ")")
+        pattern = None if unit is None else re.compile(r"\s*[-(]?\s*(?:" + unit + ")")
         candidates = [
             value for value, end in found if pattern is None or pattern.match(lowered, end)
         ]

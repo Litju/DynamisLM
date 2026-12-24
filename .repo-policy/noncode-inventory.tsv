@@ -205,8 +205,8 @@ projects/action/training/res401-runtime.lock	configuration	d7c88297482aac7e768a6
 projects/reason/README.md	documentation	-	RES-933 research project ownership and migration documentation
 projects/reason/native_prospective.json	configuration	-	RES-948 unexecuted public synthetic paired comparison specification and offline targets
 projects/science/bank/b1-protocol.json	authority	07709baf3230a19ae864a79f67dbec9c899cfb330e396b2d0718ff86786d423d	RES-1027 frozen prospective B1 baseline proposal; status PROPOSED_NOT_AUTHORIZED, no GPU or inference authorized
-projects/science/bank/groups.json	authority	714dcc6ac34dd02d676ffe2521b66c38fd2d141b396a9276a92fb9e47aab9dc5	RES-1027 frozen Science development benchmark: 48 concept groups, 96 paired items; development-only, never training data or qualification material
-projects/science/bank/retention.json	authority	13bb1c9676398b297f122da548b638384368734444bf6a96c7c1f1b83578c06b	RES-1027 frozen 24 general retention probes with deterministic checks; development-only
+projects/science/bank/groups.json	authority	9ac039505cf2e10fd6f453d3f6fdd504cdcfe78805ea81375f13e19b8b4bf489	RES-1027 frozen Science development benchmark: 48 concept groups, 96 paired items; development-only, never training data or qualification material
+projects/science/bank/retention.json	authority	480117f902cd222cfa17b1f6a732c8293202c675ca1d0025458cc80b1c571d92	RES-1027 frozen 24 general retention probes with deterministic checks; development-only
 projects/science/bank/sources.json	authority	5111f8535be741cbf52f770590517414e2e6061cf817ecb803ae7bb3839b0165	RES-1027 citation registry with verification status; citation only, no source text stored or admitted for training
 pyproject.toml	configuration	-	Retained build, dependencies and QA tool configuration; mutable guidance/configuration, not independently verified immutable scientific evidence
 registries/datasets/mendeley-rpl-v1.json	authority	dd0833fc8eafb55dff2557c75adb6b56888bba3509e9fb9c357b4e3a5c707c34	Verified byte-identical to audit baseline and digest-pinned; public source identity, license and eligibility registry metadata; not raw source bytes or canonical rows

@@ -220,7 +220,7 @@
   "check": {
    "regex_absent": {
     "present": "\\bolder\\b",
-    "absent": "\\bpedro\\b[^.;!?]*\\byounger\\b|\\byounger than maria\\b"
+    "absent": "\\bpedro\\s+(?:is\\s+|must\\s+be\\s+|would\\s+be\\s+)?(?:actually\\s+)?younger\\b|(?<!not )(?<!n't )\\byounger than maria\\b"
    }
   }
  },
