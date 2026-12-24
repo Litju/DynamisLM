@@ -163,8 +163,9 @@ uv run pytest
 
 The scientific kernel uses the Python standard library; XLSX ingestion uses
 `openpyxl`. Runtime and development dependencies are locked in `uv.lock`.
-Install local hooks with `./scripts/install-hooks.sh`; `./scripts/ci.sh` runs the
-complete local gate. See [contribution policy](CONTRIBUTING.md).
+Install local hooks with `./scripts/install-hooks.sh`. Before a push they run the static
+checks and related tests; hosted CI runs the complete suite, as `./scripts/ci.sh` does
+locally. See [contribution policy](CONTRIBUTING.md).
 
 ## Licensing and artifacts
 

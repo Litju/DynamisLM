@@ -84,7 +84,7 @@ def test_required_ci_check_needs_every_job_and_every_shard() -> None:
     assert 'test "$MISSION_RESULT" = success' in required
     assert 'test "$QA_RESULT" = success' in required
     assert "      fail-fast: false\n" in workflow
-    assert "        shard: [fast, controller, integration]\n" in workflow
+    assert "        shard: [fast, controller, integration, campaign, scoring]\n" in workflow
     assert './scripts/ci-shard.sh "${{ matrix.shard }}"' in workflow
 
 
@@ -97,7 +97,9 @@ def test_required_ci_shards_partition_every_test_module_exactly_once(
     shards = test_shards.partition()
     flat = [name for files in shards.values() for name in files]
     assert sorted(flat) == test_shards.modules() and len(flat) == len(set(flat))
-    assert set(shards) == {"fast", "controller", "integration"} and all(shards.values())
+    workflow = (test_shards.ROOT / ".github/workflows/ci.yml").read_text()
+    matrix = re.search(r"shard: \[([a-z, ]+)\]", workflow)
+    assert matrix and set(matrix[1].split(", ")) == set(shards) and all(shards.values())
     # The full-scale integrity test and the real-child integration stay in a required shard.
     assert "test_res541_a02_v3_execution.py" in shards["integration"]
 
@@ -123,3 +125,41 @@ def test_shards_reject_duplicate_module_names_across_test_roots(tmp_path: Path) 
         (directory / "test_duplicate.py").touch()
     with pytest.raises(ValueError, match="duplicate test module basename"):
         test_shards.modules(tmp_path)
+
+
+def test_related_tests_follow_paths_and_imports(tmp_path: Path) -> None:
+    from scripts import related_tests
+
+    sources = {
+        "test_direct.py": "from pkg.area import thing",
+        "test_dotted.py": "import pkg.area.thing as t",
+        "test_wrapped.py": "from pkg.area import (\n    other,\n    thing,\n)",
+        "test_path.py": "SOURCE = 'pkg/area/thing.py'",
+        "test_data.py": "read('registries/authority.json')",
+        "test_word.py": "thing = 1  # an unrelated name, something_thing.py and x-authority.json",
+        "test_mission_policy.py": "",
+    }
+    (tmp_path / "tests").mkdir()
+    for name, text in sources.items():
+        (tmp_path / "tests" / name).write_text(text)
+
+    def names(*changed: str) -> set[str]:
+        return {Path(p).stem for p in related_tests.related(list(changed), tmp_path)}
+
+    always = {"test_mission_policy"}
+    imported = {"test_direct", "test_dotted", "test_wrapped", "test_path"}
+    assert names("pkg/area/thing.py") == always | imported
+    assert names("registries/authority.json") == always | {"test_data"}
+    assert names("tests/test_word.py") == always | {"test_word"}
+    assert names() == always
+
+
+def test_push_hook_keeps_static_checks_and_leaves_the_full_suite_to_ci() -> None:
+    root = Path(__file__).resolve().parents[1]
+    hook = (root / ".githooks/pre-push").read_text()
+    assert "scripts/mission_policy.py --pre-push\n" in hook
+    assert hook.endswith("exec ./scripts/ci-push.sh\n")
+    push = (root / "scripts/ci-push.sh").read_text()
+    for check in ("qa-fast.sh", "mypy .", "repository_policy.py", "test_shards.py --check"):
+        assert check in push
+    assert "uv run --group tokenizer-check pytest\n" in (root / "scripts/ci.sh").read_text()
