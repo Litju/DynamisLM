@@ -3,6 +3,7 @@
 import io
 import json
 import tarfile
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -76,7 +77,15 @@ def _stage(root: Path, stage: str, payload: bytes, checkpoint: bytes, **released
         active_sessions=[dict(name="s", hardware="T4")],
         usage_rate_cu_per_hour=1.3,
     )
-    ledger.append("allocation", plan=expected, stage=stage, session="s", before=IDLE, seconds=3600)
+    ledger.append(
+        "allocation",
+        plan=expected,
+        stage=stage,
+        session="s",
+        before=IDLE,
+        seconds=3600,
+        started=time.time(),
+    )
     ledger.append("assigned", session="s", receipt=active)
     ledger.append("dispatch", session="s", payload_sha256=pilot._sha(payload))
     ledger.append("teardown", session="s", absent=True)
@@ -447,3 +456,90 @@ def test_interrupted_dispatch_still_releases_and_retains(
     ledger = Ledger(root / "selection/ledger.jsonl")
     assert events == ["teardown", "watchdog True"]
     assert ledger.of("released", verified=True) and ledger.of("artifact", name="worker.log")
+
+
+def _unverified(path: Path, started: float) -> None:
+    records = Ledger(path).records
+    path.unlink()
+    ledger = Ledger(path)
+    for r in records:
+        fields = {k: v for k, v in r.items() if k not in {"seq", "prev"}}
+        if r["kind"] == "allocation":
+            fields["started"] = started
+        if r["kind"] == "teardown":
+            fields["absent"] = False
+        if r["kind"] == "released":
+            fields |= dict(verified=False, after=None, elapsed_seconds=3600.0)
+        ledger.append(**fields)
+
+
+def test_an_unverified_release_is_charged_until_the_idle_proof(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run, "RUN", root)
+    monkeypatch.setattr(transport, "_settled_snapshot", lambda: IDLE)
+    expected, path = _expected(root), root / "selection/ledger.jsonl"
+    _unverified(path, time.time() - 7000)
+    run.reconcile("selection", expected)
+    assert run._charged(root)[0] >= 7000
+    with pytest.raises(ValueError, match="envelope"):
+        run._window(root, IDLE)
+    assert len(run.replay(root, "selection", expected)) == 16
+
+
+def test_reconcile_is_idempotent_and_keeps_grades(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run, "RUN", root)
+    expected = _expected(root)
+    review = _review(root, "selection", expected, set())
+    first = run.evaluate(root, "selection", expected, review)
+    monkeypatch.setattr(transport, "_settled_snapshot", lambda: IDLE | dict(balance=1.0))
+    run.reconcile("selection", expected)
+    assert run.evaluate(root, "selection", expected, review) == first
+
+
+def test_reconcile_and_dispatch_exclude_each_other(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(run, "RUN", root)
+    before = (root / "selection/ledger.jsonl").read_bytes()
+    with run._exclusive():
+        with pytest.raises(ValueError, match="another controller"):
+            run.reconcile("selection", _expected(root))
+        with pytest.raises(ValueError, match="another controller"):
+            run.dispatch("selection", _expected(root), root, root)
+    assert (root / "selection/ledger.jsonl").read_bytes() == before
+
+
+def test_grading_alone_seals_a_failed_screen(root: Path) -> None:
+    expected = _expected(root)
+    ids = [d.case.id for d in run.cases("selection")]
+    failed = _review(root, "selection", expected, {("C", i) for i in ids[:5]})
+    outcome = run.evaluate(root, "selection", expected, failed)
+    assert outcome["disposition"]["advance"] is False
+    passed = _review(root, "selection", expected, set())
+    with pytest.raises(ValueError, match="immutable experiment artifact"):
+        run.evaluate(root, "selection", expected, passed)
+
+
+def test_an_ignored_hangup_stays_ignored(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import signal
+
+    monkeypatch.setattr(run, "RUN", root)
+    monkeypatch.setattr(run, "_clean", lambda: "f")
+    previous = [signal.getsignal(n) for n in (signal.SIGTERM, signal.SIGHUP)]
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+
+    def stop(*_: Any) -> bytes:
+        raise RuntimeError("reached")
+
+    monkeypatch.setattr(run, "_stage_payload", stop)
+    try:
+        with pytest.raises(RuntimeError, match="reached"):
+            run.dispatch("selection", _expected(root), root, root)
+        assert signal.getsignal(signal.SIGHUP) == signal.SIG_IGN
+        assert signal.getsignal(signal.SIGTERM) == run._interrupted
+    finally:
+        for number, handler in zip((signal.SIGTERM, signal.SIGHUP), previous, strict=True):
+            signal.signal(number, handler)

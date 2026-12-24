@@ -7,6 +7,7 @@ One T4 trains the single adapter and answers the eight screening questions. A se
 from __future__ import annotations
 
 import argparse
+import fcntl
 import io
 import json
 import math
@@ -15,6 +16,8 @@ import signal
 import tarfile
 import time
 from collections import Counter, defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -178,7 +181,8 @@ def _release(ledger: Ledger) -> Row:
     """The release record, completed by a later idle inventory when the first read failed."""
     (release,) = ledger.of("released")
     for later in ledger.of("settled"):
-        release = release | dict(verified=True, after=later["after"])
+        keys = ("verified", "after", "elapsed_seconds", "reconciled")
+        release = release | {k: later[k] for k in keys}
     if not release["verified"] or not _idle(release["after"]):
         raise ValueError("an allocation has no verified release; run reconcile")
     return release
@@ -222,11 +226,7 @@ def _stage_payload(root: Path, stage: str, plan: Row, expected: str, a: Path, g:
             raise ValueError("payload differs from the frozen plan")
         return bundle
     outcome = evaluate(root, "selection", expected, root / "selection/reviews.json")
-    decision = {k: outcome[k] for k in ("disposition", "reviews_sha256", "packets_sha256")}
-    if decision["disposition"]["all_known"]:
-        # The first fully graded screen is final. Changed grades cannot reopen a failed one.
-        publish(root / "selection/decision.json", pilot._json(decision))
-    if decision["disposition"]["advance"] is not True:
+    if outcome["disposition"]["advance"] is not True:
         raise ValueError("the registered screen did not pass")
     checkpoint_receipt(root)
     return payload(stage, None, read_bytes(root / "selection/checkpoint.tar"))
@@ -253,35 +253,63 @@ def _interrupted(signum: int, _frame: Any) -> None:
     raise KeyboardInterrupt(f"signal {signum}")
 
 
+@contextmanager
+def _exclusive() -> Iterator[None]:
+    """One controller at a time. The kernel drops the lock when its process dies."""
+    with (RUN / ".lock").open("w") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("another controller is running") from None
+        yield
+
+
 def reconcile(stage: str, expected: str) -> None:
     """Close a stage whose controller died or whose final billing read failed. Never allocates."""
     _plan(RUN, expected)
-    root = RUN / stage
-    ledger = Ledger(root / "ledger.jsonl", atomic=True)
-    (allocation,) = ledger.of("allocation")
+    with _exclusive():
+        root = RUN / stage
+        ledger = Ledger(root / "ledger.jsonl", atomic=True)
+        (allocation,) = ledger.of("allocation")
+        try:
+            _release(ledger)
+        except ValueError:
+            _close(allocation, ledger)
+        _retain(root, root / "live", ledger)
+
+
+def _close(allocation: Row, ledger: Ledger) -> None:
     after = _settle()
     if not _idle(after):
         raise ValueError("the account is not verifiably idle")
     session = allocation["session"]
+    earlier = ledger.of("released")
+    if earlier and earlier[0]["verified"]:
+        elapsed = earlier[0]["elapsed_seconds"]
+    else:
+        # The real end is unknown, so charge the reservation or the time until this idle proof.
+        elapsed = float(
+            max(allocation["seconds"] + TEARDOWN, math.ceil(time.time() - allocation["started"]))
+        )
     if not ledger.of("teardown"):
         ledger.append("teardown", session=session, absent=True, reconciled=True)
-    if ledger.of("released"):
-        ledger.append("settled", session=session, after=after)
-    else:
-        # The real end is unknown, so charge the whole reservation.
-        ledger.append(
-            "released",
-            session=session,
-            verified=True,
-            after=after,
-            elapsed_seconds=float(allocation["seconds"] + TEARDOWN),
-            reconciled=True,
-        )
-    _retain(root, root / "live", ledger)
+    ledger.append(
+        "settled" if earlier else "released",
+        session=session,
+        verified=True,
+        after=after,
+        elapsed_seconds=elapsed,
+        reconciled=True,
+    )
 
 
 def dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
     _outside_repository(RUN, pilot.ROOT)
+    with _exclusive():
+        _dispatch(stage, expected, evidence, grant)
+
+
+def _dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
     plan = _plan(RUN, expected)
     if _clean() != plan["source"]:
         raise ValueError("dispatch requires the clean reviewed source commit")
@@ -290,7 +318,9 @@ def dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
     ):
         raise ValueError("stages run once each, in registered order")
     for number in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(number, _interrupted)
+        # Under nohup a closed terminal must not end the run.
+        if signal.getsignal(number) != signal.SIG_IGN:
+            signal.signal(number, _interrupted)
     bundle = _stage_payload(RUN, stage, plan, expected, evidence, grant)
     before = transport._snapshot()
     seconds = _window(RUN, before)
@@ -308,7 +338,13 @@ def dispatch(stage: str, expected: str, evidence: Path, grant: Path) -> None:
     cli.watchdog_module = transport.__name__  # type: ignore[attr-defined]
     cli.watchdog_seconds = seconds  # type: ignore[attr-defined]
     ledger.append(
-        "allocation", plan=expected, stage=stage, session=name, before=before, seconds=seconds
+        "allocation",
+        plan=expected,
+        stage=stage,
+        session=name,
+        before=before,
+        seconds=seconds,
+        started=time.time(),
     )
     start = time.monotonic()
     deadline = start + seconds - LAST_POLL
@@ -361,7 +397,7 @@ def _session(root: Path, stage: str, expected: str) -> Ledger:
     if (
         (allocation["plan"], allocation["stage"]) != (expected, stage)
         or any(r["session"] != session for r in (assigned, sent, torn, release))
-        or not (torn["absent"] or ledger.of("settled"))
+        or not (torn["absent"] or release.get("reconciled"))
         or not _idle(allocation["before"])
         or pilot._sha(read_bytes(root / stage / "dispatch.tar")) != sent["payload_sha256"]
         or not 0 < active["usage_rate_cu_per_hour"] <= transport.MAX_RATE
@@ -536,6 +572,10 @@ def evaluate(root: Path, stage: str, expected: str, review: Path | None) -> Row:
     if review:
         name = f"grades-{result['reviews_sha256']}.json"
         publish(root / stage / name, pilot._json(dict(summary=result, rows=rows)))
+        if stage == "selection" and result["disposition"]["all_known"]:
+            # The first fully graded screen is final. Changed grades cannot reopen a failed one.
+            keys = ("disposition", "reviews_sha256", "packets_sha256")
+            publish(root / stage / "decision.json", pilot._json({k: result[k] for k in keys}))
     return result
 
 
