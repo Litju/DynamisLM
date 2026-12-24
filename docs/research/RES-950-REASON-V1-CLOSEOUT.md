@@ -10,7 +10,7 @@ report named in its row.
 | Question | Disposition |
 | --- | --- |
 | Reason engineering readiness (C01–C10) | Complete. [RES-945](../qualification/RES-945-REASON-V1-READINESS.md): GO for the public development pipeline. |
-| Can the pipeline train and evaluate a model? | Yes. RES-947 (five trained arms and two eight-update LoRAs), RES-957 (two runs), RES-960 and RES-967 completed training with verified checkpoints, replays and GPU release. |
+| Can the pipeline train and evaluate a model? | Yes. RES-947 (five trained arms and two eight-update LoRAs), RES-957 (two runs), RES-960 and RES-967 completed training with verified checkpoints and replays. The GPU stages verified their release. |
 | Did any adapter improve learned scientific reasoning? | Not demonstrated. No adapter beat the untouched foundation on a registered criterion. |
 | Reason V1 candidate | **NO_CANDIDATE.** No candidate was frozen ([RES-948](https://linear.app/alignerr-cmj/issue/RES-948)). |
 | Independent qualification | **NOT_ACTIVATED.** [RES-946](https://linear.app/alignerr-cmj/issue/RES-946) is paused, its reserve unopened and unsealed. [RES-949](https://linear.app/alignerr-cmj/issue/RES-949) did not run. |
@@ -18,7 +18,7 @@ report named in its row.
 | Development baseline | The untouched `Qwen/Qwen3-4B-Instruct-2507` at revision `cdbee75f17c01a7cc42f958dc650907174af0554`, used in native conversation with the 4,096-token profile. It is a development control, not a qualified model. |
 | Action A3 | The historical **PAUSE** stands ([A3 feasibility report](../../projects/action/docs/A3-FEASIBILITY-REPORT.md)). |
 
-RES-950 closes without a pass in C14, the independent one-shot qualification (RES-949), because no qualified release is claimed.
+RES-950 closes without a pass in C14, the independent one-shot qualification ([RES-949](https://linear.app/alignerr-cmj/issue/RES-949), titled "C14 — Run independent one-shot Reason qualification"), because no qualified release is claimed.
 No further Reason V1 recovery experiment is planned. Reason V2 may be proposed
 only after the Science track's terminal decision in
 [RES-1031](https://linear.app/alignerr-cmj/issue/RES-1031), with its own
@@ -92,7 +92,7 @@ where the folder has one.
 | RES-965 | `RES-965/v1/` | Plan `4a96531f…3b28`; TRAIN `6b43216d…d588290`; `SHA256SUMS` `0748b9ad…8e4c` |
 | RES-967 | `RES-967/` | Plan `af00cc69…74c06f8`; adapter `29bb6e09…72d2`; `SHA256SUMS` `94529a039b4a8840f981ddcc8ed3c4af8794b650b8457d8e4246d524ee4a281a` |
 
-Two records are not on `main`, and this closeout does not move them there:
+Two groups of records are not on `main`, and this closeout does not move them there:
 
 - **RES-947 six-arm pilot.** Its results exist only in the private
   `RES-947-report.json`. The Git report covers the representation study and
