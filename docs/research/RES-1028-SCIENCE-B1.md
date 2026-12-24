@@ -23,8 +23,9 @@ No Reason module is changed. The RES-965 and RES-967 replays rebuild their paylo
 
 ## Caps and stopping
 
-* **Watchdog:** the independent watchdog ends the session at 90 minutes.
-* **Spend:** new work stops at the earlier of 86 minutes and the point where the observed rate would spend 1.9 CU, including four minutes for release.
+* **Watchdog:** the independent watchdog ends the session at 75 minutes. That keeps 2.0 CU by itself, even at the highest accepted rate of 1.5 CU/h and with a stalled controller.
+* **Spend:** new work stops at the earlier of 71 minutes and the point where the observed rate would spend 1.9 CU, including four minutes for release.
+* **Billing time:** elapsed time is the larger of the wall clock and the monotonic clock, so host sleep is charged. The release check charges the larger of the balance drop and elapsed time at the observed rate.
 * **One shot:** an exclusive allocation directory and an empty ledger are required, so a second dispatch from the same plan is refused.
 * **Release:** a verified release requires an idle account afterwards, at most 90 minutes and at most 2.0 CU spent.
 * **Missing slots:** unfinished slots are reported as missing and never regenerated. No rerun, resampling or prompt change happens after any reply is seen.

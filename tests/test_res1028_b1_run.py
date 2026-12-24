@@ -148,6 +148,13 @@ def test_reply_refuses_malformed_termination(reply: list[int]) -> None:
         b1.report(Tokenizer(), _row(), 0, reply, 20, 0.0)
 
 
+def test_watchdog_alone_keeps_the_cap_at_the_highest_accepted_rate() -> None:
+    assert b1_run.WATCHDOG == 4500
+    assert (b1_run.WATCHDOG + 5 * 60) * transport.MAX_RATE / 3600 <= b1_run.CU_CAP
+    assert b1_run.STOP_WORK + b1_run.RELEASE_SECONDS == b1_run.WATCHDOG
+    assert b1_run.manifest(HEAD)["watchdog"] == 4500
+
+
 def test_work_is_bounded_by_time_and_planned_spend() -> None:
     for rate in (0.5, 1.32, 1.5):
         seconds = b1_run.work_seconds(rate)
@@ -270,6 +277,8 @@ def test_capped_session_keeps_finished_slots_and_reports_missing(tmp_path: Path)
         {"hardware": "A100"},
         {"authorization": "anything else"},
         {"elapsed": 5401.0},
+        # 82 minutes at the observed 1.32 CU/h is 1.80 CU; 92 minutes would exceed the cap.
+        {"elapsed": 5500.0, "spent": 0.5},
         {"elapsed": 0.0},
     ],
 )

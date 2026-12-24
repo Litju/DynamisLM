@@ -47,9 +47,12 @@ PAYLOAD_FILES = (
 )
 MAX_SECONDS = 90 * 60
 CU_CAP = 2.0
+# The independent watchdog alone must keep the cap, even at the highest accepted rate and with a
+# stalled controller: 2.0 CU at 1.5 CU/h is 80 minutes, less five for the watchdog's own stop.
+WATCHDOG = int(min(MAX_SECONDS, CU_CAP * 3600 / transport.MAX_RATE)) - 5 * 60
 # Stop new work early enough that a slow final poll and a normal release still fit.
 RELEASE_SECONDS = 4 * 60
-STOP_WORK = MAX_SECONDS - RELEASE_SECONDS
+STOP_WORK = WATCHDOG - RELEASE_SECONDS
 # Spending is planned against this, so settlement noise cannot carry the run past the cap.
 CU_PLAN = 1.9
 OUTPUTS = tuple(f"{condition}.jsonl" for condition in b1.CONDITIONS)
@@ -137,6 +140,7 @@ def manifest(head: str) -> Row:
         counts={condition: len(rows[condition]) for condition in b1.CONDITIONS},
         allocations=1,
         max_seconds=MAX_SECONDS,
+        watchdog=WATCHDOG,
         stop_work=STOP_WORK,
         cu_cap=CU_CAP,
         cu_plan=CU_PLAN,
@@ -237,11 +241,11 @@ def dispatch(expected: str, root: Path = RUN) -> None:
     cli = ColabCLI()
     cli._run = transport._colab_read
     cli.watchdog_module = transport.__name__  # type: ignore[attr-defined]
-    cli.watchdog_seconds = MAX_SECONDS  # type: ignore[attr-defined]
+    cli.watchdog_seconds = WATCHDOG  # type: ignore[attr-defined]
     ledger.append(
         "allocation", plan=expected, session=name, before=before, authorization=AUTHORIZATION
     )
-    start = time.monotonic()
+    start, wall = time.monotonic(), time.time()
     watchdog = cli.start_watchdog(name, watch / "receipt.json")
     absent = False
     after = None
@@ -274,7 +278,8 @@ def dispatch(expected: str, root: Path = RUN) -> None:
                     session=name,
                     verified=absent,
                     after=after,
-                    elapsed_seconds=round(time.monotonic() - start, 3),
+                    # Host sleep stops the monotonic clock but not the billing.
+                    elapsed_seconds=round(max(time.monotonic() - start, time.time() - wall), 3),
                 )
     _check_release(ledger)
 
@@ -283,6 +288,11 @@ def _check_release(ledger: Ledger) -> None:
     (allocation,) = ledger.of("allocation")
     (release,) = ledger.of("released")
     before, after = allocation["before"], release["after"]
+    assigned = ledger.of("assigned")
+    rate = assigned[0]["receipt"]["usage_rate_cu_per_hour"] if assigned else transport.MAX_RATE
+    # Settlement can lag, so charge at least the elapsed time at the observed rate.
+    charged = max(before["balance"] - after["balance"] if after else 0.0, 0.0)
+    charged = max(charged, release["elapsed_seconds"] * rate / 3600)
     if (
         not release["verified"]
         or not after
@@ -290,7 +300,7 @@ def _check_release(ledger: Ledger) -> None:
         or after["usage_rate_cu_per_hour"]
         or after["provider_assignments"]
         or not 0 < release["elapsed_seconds"] <= MAX_SECONDS
-        or before["balance"] - after["balance"] > CU_CAP
+        or charged > CU_CAP
     ):
         raise RuntimeError("release or cost outside the approved envelope")
 
