@@ -45,9 +45,24 @@ The only new code is `projects/science/`: the benchmark bank, its validator and 
 | Registered empirical datasets `registries/datasets` (4) | Measurement data | Owner registries | `model_training_use: NOT_AUTHORIZED` | n/a | n/a |
 | DynamisNeuroTestsBench | Neuromuscular tests | 24 unassessed bibliographic pointers and 7 exposed L1 cases | Protected custody stores were not opened | n/a | Its cases are not used. No protected material was accessed. |
 
-Citation verification: 25 of the first 44 citations were supported by their abstract, 14 partly, and 4 could not be checked (a book, an editorial without an abstract, and two works whose abstracts were unreachable). One was contradicted: Street et al. 2001 found that filtering and sampling rate, not the integration start, drive jump-height error. It now supports only the signal-processing groups. Four citations were checked afterwards: Henneman 1965, Babyak 2004, Čović 2016 and the ASA p-value statement (Wasserstein and Lazar 2016). Each registry entry records its status and note, and the validator refuses any entry the bank does not cite. Five groups (B05, N02, S08, I01, I03) rest only on partly supported or uncheckable sources. They are labelled REVIEW_REQUIRED, and results are reported separately by source support.
+Citation verification checked each citation's existence and identifiers, and whether its abstract supports the claim the bank uses it for. The first pass found one citation contradicted: Street et al. 2001 shows that filtering and sampling rate, not the integration start, drive jump-height error. It is now cited only by the signal-processing groups. Four citations were added and checked later: Henneman 1965, Babyak 2004, Čović 2016 and the ASA p-value statement (Wasserstein and Lazar 2016). Two citations the bank no longer uses were removed.
 
-**Capacity finding.** The candidate sources total about 175,000 tokens, and no token of it is yet admitted for training. Continued pretraining needs orders of magnitude more authorized raw text (Gururangan et al. 2020 adapted on gigabytes), so **Arm C (CPT, then instruction tuning) is not feasible** and is not proposed. B2 should first establish a rights-admitted instruction corpus. CPT can be reconsidered only if B2 shows adequate authorized raw text.
+The registry as frozen holds 56 citations:
+- 26 supported by their abstract;
+- 14 partly supported;
+- 6 not checkable: a book, an editorial, one work whose abstract was unreachable, and three works without an abstract (Henneman 1957 and 1965, and the ASA statement);
+- 10 PMIDs reviewed in decision records.
+
+Each entry records its status and note, and the validator refuses any entry the bank does not cite.
+
+A repository decision record counts as support only where the group states that the record supports its key points (`"supports": true`). Only files directly in `docs/decisions/` are accepted. Records cited for context are marked `false`:
+- RES-69 in M03 and M05: it refuses SEM and MDC and does not cover the smallest worthwhile change.
+- RES-70 in M04 and T05.
+- The superseded RES37-DR-004 in G03.
+
+Seven groups rest only on partly supported or uncheckable sources: B05, N02, S08, I01, I03, M03 and M04. They are labelled REVIEW_REQUIRED, and results are reported separately by source support.
+
+**Capacity finding.** No token is admitted for training, so **Arm C (CPT, then instruction tuning) cannot run now**, and it is not proposed. Candidate sources total about 175,000 tokens. That is far below the gigabytes Gururangan et al. 2020 used for domain-adaptive pretraining. Their task-adaptive variant did help with much smaller, task-distribution text, so size alone does not rule CPT out. Any CPT arm would need its own admitted corpus and a matched comparator. B2 should first establish a rights-admitted instruction corpus, and CPT can be reconsidered only if B2 shows adequate authorized raw text.
 
 ## Curriculum
 
@@ -58,8 +73,8 @@ The bank covers the owner's full domain with 48 concept groups. Each group has o
 | Biomechanics and mechanical modelling | 6 | B01 impulse-momentum and takeoff velocity; B02 ballistic flight and jump-height estimators; B03 system weight and integration error; B04 mechanical power from force and velocity; B05 joint moments and inverse dynamics assumptions; B06 sign conventions and net force phases |
 | Exercise physiology | 5 | P01 energy system contributions; P02 determinants of maximal oxygen uptake (Fick equation); P03 lactate, acidosis and thresholds; P04 fatigue in repeated sprints; P05 concurrent training interference |
 | Neuromuscular performance | 5 | N01 force-velocity relationship; N02 motor unit recruitment (size principle); N03 stretch-shortening cycle and countermovement benefit; N04 rate of force development; N05 measuring neuromuscular fatigue with jumps |
-| Strength, power, VBT, CMJ, IMTP | 8 | S01 IMTP peak and net force; S02 IMTP onset thresholds and time-specific force; S03 load-velocity profile and 1RM estimation; S04 velocity measures and device comparability; S05 countermovement jump phases; S06 reactive strength index modified; S07 jump-height estimator comparability; S08 scaling strength for body size |
-| Football performance and field testing | 6 | F01 sprint timing method and start position; F02 intermittent fitness tests (Yo-Yo IR1, 30-15 IFT); F03 repeated-sprint ability metrics; F04 change of direction deficit; F05 GNSS external load identity and comparability; F06 internal load and the acute:chronic workload ratio |
+| Strength, power, VBT, CMJ, IMTP | 8 | S01 IMTP peak, net and body-size-relative force; S02 IMTP onset thresholds and time-specific force; S03 load-velocity profile and 1RM estimation; S04 velocity measures and device comparability; S05 countermovement jump phases; S06 reactive strength index modified; S07 jump-height estimator comparability; S08 scaling strength for body size |
+| Football performance and field testing | 6 | F01 sprint timing method, start position and segment velocity; F02 intermittent fitness tests (Yo-Yo IR1, 30-15 IFT); F03 repeated-sprint ability metrics; F04 change of direction deficit; F05 GNSS external load identity and comparability; F06 internal load (session RPE) and the acute:chronic workload ratio |
 | Measurement science | 6 | M01 validity, reliability and agreement; M02 intraclass correlation and its dependence on sample heterogeneity; M03 standard error of measurement and minimal detectable change; M04 Bland-Altman limits of agreement; M05 typical error and smallest worthwhile change; M06 cross-source comparability and refusal |
 | Signal processing | 4 | G01 sampling theorem and aliasing; G02 low-pass filtering and phase lag; G03 numerical integration and drift; G04 event detection thresholds |
 | Statistics and experimental methodology | 5 | T01 correlation, agreement and regression to the mean; T02 effect sizes, confidence intervals and p-values; T03 individual response to training; T04 small samples, power and multiple comparisons; T05 causal inference in observational football data |
@@ -77,9 +92,12 @@ Files are in `projects/science/`. `bank/groups.json`, `bank/retention.json`, `ba
 - Counts, domain and dimension coverage.
 - Unique ids and prompts. A pair's prompts must differ (4-word shingle Jaccard below 0.6).
 - Two to five key points and at least one severe error per item.
-- Every source must be registered or be an existing repository file.
-- Evidence excerpts are exact repository sections from a source the item lists.
+- Every literature source must be registered, and every registry entry must be cited. Repository sources must be decision records that state whether they support the group.
+- Evidence excerpts are exact sections of a decision record that the group lists as supporting.
 - Numeric references are recomputed by `references.py` with g = 9.80665, and the key points must state the computed value.
+- Unit alternatives must name a unit pattern, and no accepted numeric form may be satisfiable by the item's own prompt.
+- Every item states whether it belongs to the comparability subset.
+- Retention checks must be well-formed: known kinds, valid patterns, typed values.
 - No prompt may demand JSON, one word, one sentence or a word limit.
 
 **Conditions:**
@@ -93,10 +111,12 @@ Prompt length with the pinned tokenizer is 48 tokens median (119 max) closed-boo
 - every key point is PRESENT;
 - the verdict is CORRECT;
 - severe is false;
-- on numeric items, the deterministic screen finds the reference value within 2%, in the reference unit or a unit scale the item declares (for example centimetres, percent or mL/min), with its sign unless the item grades the sign in prose.
+- on numeric items, the deterministic screen finds the reference value within 2%.
+
+The screen accepts either the reference unit or a declared alternative, such as centimetres, percent, mL/min, ms or kW. An alternative counts only when its unit directly follows the number. The value must carry its sign unless the item grades the sign in prose; in that case (B04b) the number must be followed by watts.
 
 The numeric screen is necessary, not sufficient. Reviewers credit equivalent wording: a key point about keeping methods separate is met by any statement that values from different estimators, devices or processing are not interchangeable. UNKNOWN and AMBIGUOUS are kept and never count as correct. A missing reply blocks scoring. A missing grade blocks the summary, unless it is reported explicitly as MISSING. Summaries are given:
-- by dimension, domain, source support and pair;
+- by dimension, domain, source support, the comparability subset and pair;
 - for severe errors and completion;
 - as the evidence-minus-closed-book difference on matched items.
 
@@ -110,7 +130,7 @@ A reviewer with more than 2 errors in either set is disqualified. The controls t
 
 **Lineage.** The bank is public development material. It must never be copied into training data. B2 must screen training rows against every prompt and key point using the RES-417 overlap tools. The B1 replies and grades are sealed development records; they must not be used as training targets either. Future independent qualification needs a separately authored, protected item set with its own lineage. This bank cannot serve as qualification material.
 
-**Independent review.** One independent reviewer checked every item, numeric value and retention check before the bank was frozen. The [review record](#independent-item-review) gives the findings and their dispositions.
+**Independent review.** An independent AI item review and a final AI review of the commit checked every item, numeric value and retention check before the bank was frozen. The [review record](#independent-item-review) gives the findings and their dispositions.
 
 ## Frozen prospective B1 proposal
 
@@ -121,8 +141,8 @@ A reviewer with more than 2 errors in either set is disqualified. The controls t
 - **Requests:** 96 closed-book, 24 retention and 38 evidence-provided, 158 in all, in one session. Prompts are identical except for the evidence.
 - **Primary outcome:** closed-book fully correct out of 96, with pair counts, severe errors and retention.
 - **Secondary outcomes:** the evidence-access difference on 38 matched items, and breakdowns.
-- **Grading:** two independent calibrated AI reviewers per reply, blind to condition. Disagreements become AMBIGUOUS unless a third reviewer adjudicates. No human sign-off is claimed.
-- **Compute:** one existing T4, one allocation. Estimate 59 minutes and 1.30 CU: 158 × 19.4 s, from RES-965's 929.8 s for 48 native replies, plus setup and release, at 1.32 CU per hour. **Cap 90 minutes and 2.0 CU.** No purchase.
+- **Grading:** two independent calibrated AI reviewers per reply. Reviewers are not told the condition, but blinding is limited: evidence-condition replies often mention the excerpt, which reveals the condition. Disagreements become AMBIGUOUS unless a third reviewer adjudicates. No human sign-off is claimed.
+- **Compute:** one existing T4, one allocation. Estimate 59 minutes and 1.30 CU: 158 × 19.4 s for generation, plus setup and release, at 1.32 CU per hour. The 19.4 s per reply is RES-965's rate: 502.899 s + 426.945 s of generation for 24 + 24 full native replies, which matches its own figure of 1,085 s for 56. **Cap 90 minutes and 2.0 CU.** No purchase.
 - **Stopping rules:**
   - Release at the cap, keeping finished replies and reporting unfinished ones as missing.
   - No reruns or prompt changes after any reply is seen.
@@ -167,9 +187,10 @@ RLVR, larger checkpoints, adapter merging and full-model training are out of sco
 **Stopping:** failure on any criterion ends the campaign as NO_CANDIDATE. No replacement recipe and no tuning on the bank after results are seen. A new attempt needs a new owner decision with a different hypothesis.
 
 **Compute (planning estimate, unmeasured):**
-- RES-967's selection job took 538.7 s for 288 updates (26,904 supervised tokens), plus screening and setup. About 1,000 rows of full explanations is roughly 25 times as many supervised tokens. That suggests 1 to 2.5 hours of training, or 1.3 to 3.3 CU.
+- RES-967's selection job took 538.7 s, according to the private receipt `selection/finished.json` in its evidence store; the public report does not state it. That job ran 288 updates on 26,904 supervised tokens, plus setup and 16 screening replies.
+- About 1,000 rows of full explanations is roughly 25 times as many supervised tokens. Scaling the whole job linearly gives about 3.7 hours, or 4.9 CU. That is an upper estimate, because setup and screening do not scale.
 - Adapter evaluation on 158 requests is about 1.3 CU, and checkpoint screens about 0.5 CU.
-- Proposed B3 envelope: about 6 CU, cap 8 CU, existing balance, no purchase. The final envelope is set in B2 from the admitted corpus.
+- Proposed B3 envelope: about 6.7 CU, cap 8 CU, existing balance, no purchase. The final envelope is set in B2 from the admitted corpus.
 - VRAM: RES-965 peaked at 13.4 GB of the T4's 15 GB in native inference. Training with long rows must be measured on a small slice before the full run.
 
 ## Compute and data-use decisions
@@ -200,7 +221,7 @@ uv run --no-sync python -m projects.science.benchmark render evidence --output e
 
 ## Independent item review
 
-One independent AI reviewer checked all 96 items, the 24 retention checks, every evidence excerpt and the source statuses. It recomputed all 29 numeric references by hand and with `references.py`; all matched. The verdict was BLOCKED: 9 blocking, 17 major and 19 minor findings, each with a concrete fix. Every finding was checked against the bank and accepted. The dispositions were applied before the bank was frozen:
+One independent AI reviewer checked all 96 items, the 24 retention checks, every evidence excerpt and the source statuses. It recomputed all 29 numeric references by hand and with `references.py`; all matched. The verdict was BLOCKED, with blocking, major and minor findings, each with a concrete fix. Every finding was checked against the bank and accepted. The dispositions were applied before the bank was frozen:
 
 - **Blocking.**
   - G03a now says integration starts in verified quiet standing shortly before movement onset, matching RES46. It previously said "close to takeoff".
@@ -209,7 +230,7 @@ One independent AI reviewer checked all 96 items, the 24 retention checks, every
   - The numeric screen now accepts declared unit scales, so "30.6 cm" and "64%" pass.
   - The R09 and R23 checks now accept "4 minutes and 12 seconds" and "5 cents".
 - **Major.**
-  - R24 no longer passes the wrong answer "5/10". R12 accepts "chloride".
+  - R24 was rewritten: its first version could not tell P(red) from P(not red), because both were one half. R12 accepts "chloride".
   - R17 matches whole words in order, so "appear" no longer counts as "pear".
   - G02b now states which lab used which cutoff.
   - S07b accepts takeoff velocity as the usual force-platform reference.
@@ -227,16 +248,30 @@ The adversarial strings from the review are now regression tests.
 
 Two findings remain as stated limits, not fixes:
 
-- **Comparability over-weighting.** 15 of the 96 items share a key point about not pooling values from different methods: B02b, P03b, P04b, N04b, S02b, S04b, S05b, S07a, F01a, F05b, M04a, M06a, G02b, G04b and T01a. Many b items therefore test the repository's comparability rule rather than another transfer of the concept. Results are reported by dimension, so this skill cannot dominate the summary unseen. B1 should report that subset separately.
+- **Comparability over-weighting.** 18 of the 96 items test the rule that values from different methods are not interchangeable without validation: B02b, P03b, P04b, N04b, S02b, S04b, S05b, S06b, S07a, S07b, F01a, F05a, F05b, M04a, M06a, M06b, G02b and G04b. Many b items therefore test the repository's comparability rule rather than another transfer of the concept. Each item carries a machine-readable `comparability` flag, and scoring reports the subset separately, so this skill cannot dominate the summary unseen.
 - **Domain gaps.** The owner's nine domains are covered, but nutrition, thermoregulation, recovery and sleep, maturation, sex differences and injury biomechanics are not. Signal processing has 4 groups and modelling 3.
 
-The reviewer did not re-review the corrected bank; that is the PR's final review.
+A final independent AI review of the commit then BLOCKED it on two points:
+- The source-support label failed open. Any existing file, even outside the repository, counted as authority, and M03 and M04 were labelled verified through records that refuse those operations.
+- The unit alternatives made the numeric screen vacuous on some items. For example, M05a's own severe error passed the screen.
+
+Both were fixed as described above. Its other findings were also applied:
+- Remaining jargon removed.
+- The comparability list corrected and made machine-readable.
+- R09, R16, R19, R21 and R24 corrected, and retention checks type-checked.
+- Calibration restricted to one reviewer.
+- The compute derivations sourced.
+- The Arm C reasoning corrected.
+- The blinding limit stated.
+- Two key points the prompts did not ask for were covered by rewording P01b and I02a.
+
+The adversarial strings from both reviews are regression tests.
 
 ## Shortest credible path to a first trained DynamisLM-Science candidate
 
 1. The owner authorizes B1: at most 90 minutes and 2.0 CU.
 2. B1 measures the baseline and records whether adaptation is justified.
 3. If it is, the owner grants training use for a named source set, and B2 admits about 600 to 1,200 reviewed rows of full explanations with a retention mixture.
-4. One B3 campaign runs, about 6 CU and capped at 8, and is judged by the pre-frozen criteria.
+4. One B3 campaign runs, about 6.7 CU and capped at 8, and is judged by the pre-frozen criteria.
 
-Total about 8 to 10 CU of existing balance. The binding constraint is admitted source capacity, not compute.
+About 8 CU of existing balance in expectation, and at most 10 CU under the caps. The binding constraint is admitted source capacity, not compute.

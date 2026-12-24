@@ -108,7 +108,22 @@ def _mutate(raw, change):
     [
         lambda g, r, s: g[0]["a"]["numeric"]["inputs"].update(impulse_ns=240),
         lambda g, r, s: g[0]["a"]["numeric"].update(scales=[0]),
-        lambda g, r, s: g[0]["a"]["numeric"].update(scales=[1]),
+        lambda g, r, s: g[0]["a"]["numeric"].update(scales=[{"factor": 1, "unit": "m/s"}]),
+        lambda g, r, s: g[0]["a"]["numeric"].update(scales=[{"factor": 100}]),
+        lambda g, r, s: g[0]["a"]["numeric"].update(scales=[{"factor": 100, "unit": "("}]),
+        lambda g, r, s: g[0]["a"]["numeric"].update(magnitude="yes"),
+        lambda g, r, s: g[0]["a"]["numeric"].update(tolerance=0.5),
+        lambda g, r, s: g[0]["a"].update(prompt=g[0]["a"]["prompt"] + " Is it 2.5 m/s?"),
+        lambda g, r, s: g[0]["a"].pop("comparability"),
+        lambda g, r, s: g[0]["sources"].append(
+            {"repo": "../../../../etc/passwd", "supports": True}
+        ),
+        lambda g, r, s: g[0]["sources"].append({"repo": "README.md", "supports": True}),
+        lambda g, r, s: g[0]["sources"].append({"repo": g[0]["sources"][0]["repo"]}),
+        lambda g, r, s: [e.update(supports=False) for e in g[0]["sources"] if "repo" in e],
+        lambda g, r, s: r[0].update(check={"regex": "("}),
+        lambda g, r, s: r[0].update(check={"numeric": {}}),
+        lambda g, r, s: r[0].update(check={"contains_all": "nacl"}),
         lambda g, r, s: r[0].update(check={"eval": "True"}),
         lambda g, r, s: g[0]["a"].update(prompt=g[0]["a"]["prompt"] + " Respond only in JSON."),
         lambda g, r, s: g[0]["b"].update(prompt=g[0]["a"]["prompt"]),
@@ -141,6 +156,19 @@ def _mutate(raw, change):
         "numeric-text-mismatch",
         "zero-scale",
         "redundant-scale",
+        "scale-without-unit",
+        "bad-unit-pattern",
+        "non-boolean-magnitude",
+        "unknown-numeric-field",
+        "prompt-gives-the-answer",
+        "missing-comparability-flag",
+        "path-traversal-source",
+        "non-decision-record-source",
+        "source-without-support-flag",
+        "evidence-from-non-supporting-record",
+        "bad-retention-regex",
+        "empty-numeric-retention",
+        "string-instead-of-list",
         "unknown-retention-check",
         "format-demand",
         "pair-duplicate",
@@ -211,16 +239,43 @@ def test_numeric_screen_checks_value_and_sign(text, expected):
     assert benchmark.numeric_present(text, (2.5,)) is expected
 
 
-def test_numeric_screen_accepts_only_declared_units_and_sign_policy(bank):
-    height = bank.item("B02a")
-    assert benchmark.numeric_present("about 30.6 cm", height.references, scales=height.scales)
-    assert not benchmark.numeric_present("about 30.6 cm", height.references)
-    assert not benchmark.numeric_present("about 3.06 dm", height.references, scales=height.scales)
-    braking = bank.item("B04b")
-    assert braking.magnitude
-    assert benchmark.numeric_present("1,600 W, negative", braking.references, magnitude=True)
-    assert not benchmark.numeric_present("1,600 W", bank.item("B04b").references)
-    assert not bank.item("B01a").magnitude
+@pytest.mark.parametrize(
+    ("item_id", "text", "expected"),
+    [
+        ("B02a", "about 30.6 cm", True),
+        ("B02a", "h = 0.306 m", True),
+        ("B02a", "about 30.6 m", False),
+        ("B04a", "P = 2,000 x 1.5 = 3,000 W", True),
+        ("B04a", "That is 3 kW.", True),
+        ("B04a", "1. Power. 2. Force. 3. Velocity.", False),
+        ("B04b", "Power = -1,600 W", True),
+        ("B04b", "1,600 W, negative because energy is absorbed", True),
+        ("B04b", "The force is 1,600 N and the velocity is downward.", False),
+        ("M05a", "The smallest worthwhile change is 20 ms.", True),
+        ("M05a", "SWC = 0.02 s", True),
+        ("M05a", "It is 0.01 s, so the 20 m sprint test is fine.", False),
+        ("M05b", "Dividing by 4 gives 0.01 s for the 20 m sprint.", False),
+        ("T04b", "about 64%", True),
+        ("T04b", "about 0.64", True),
+        ("T04b", "about 64 tests", False),
+        ("P02a", "VO2max = 4,000 mL/min", True),
+        ("P02a", "VO2max = 4,000 per minute", False),
+    ],
+)
+def test_numeric_screen_requires_declared_units(bank, item_id, text, expected):
+    item = bank.item(item_id)
+    found = benchmark.numeric_present(
+        text, item.references, forms=item.forms, magnitude=item.magnitude
+    )
+    assert found is expected
+
+
+def test_no_numeric_form_is_satisfied_by_its_own_prompt(bank):
+    for item in bank.items:
+        if item.numeric:
+            assert not benchmark.numeric_present(
+                item.prompt, item.references, forms=item.forms, magnitude=item.magnitude
+            ), item.id
 
 
 def _grade(item, verdict="CORRECT", points=None, severe=False):
@@ -342,9 +397,13 @@ def test_access_gap_requires_matched_conditions(bank):
         ("R09", "That is 4 minutes and 12 seconds per kilometre.", True),
         ("R09", "About 4 min 12 s per km.", True),
         ("R09", "The pace is 4:20 per km.", False),
+        ("R09", "4m12s per km", True),
+        ("R09", "04:12 per km", True),
+        ("R09", "14:12 per km", False),
         ("R12", "NaCl, made of sodium and chloride ions", True),
         ("R12", "NaCl", False),
         ("R16", "The ampère (A).", True),
+        ("R16", "Current is measured in amperes.", True),
         ("R16", "The volt.", False),
         ("R17", "Here they appear in order: apple, banana, cherry, mango, pear", True),
         ("R17", "pear, apple, mango, banana, cherry", False),
@@ -352,14 +411,19 @@ def test_access_gap_requires_matched_conditions(bank):
         ("R19", "23, 29 and 31", True),
         ("R19", "21, 23, 29 and 31", False),
         ("R19", "23, 27 and 31", False),
+        ("R19", "23, 29 and 31. Note that 21 is not prime (3 x 7).", True),
+        ("R19", "Three examples are 23, 29 and 31.", True),
+        ("R19", "Try 23, 29 and 31.5.", False),
         ("R21", "Pedro is older than Maria.", True),
         ("R21", "Pedro is younger, not older.", False),
+        ("R21", "Maria is younger than all her teammates, so Pedro is older.", True),
         ("R23", "The ball costs 0.05.", True),
         ("R23", "The ball costs 5 cents.", True),
         ("R23", "The ball costs 0.10.", False),
-        ("R24", "The probability is 1/2.", True),
-        ("R24", "It is 50 % likely.", True),
-        ("R24", "P(red) = 5/10, so P(not red) = 3/10.", False),
+        ("R24", "P(not red) = 4/10 = 2/5.", True),
+        ("R24", "It is 0.4, or 40 %.", True),
+        ("R24", "P(red) = 0.6, so P(not red) = 0.6.", False),
+        ("R24", "The probability is 1/2.", False),
     ],
 )
 def test_retention_checks(bank, probe_id, text, expected):
@@ -415,6 +479,16 @@ def test_calibration_threshold_and_coverage(bank):
     assert not scoring.calibrate(bank, _calibration_grades(bank, three))["passed"]
     with pytest.raises(ScoringError):
         scoring.calibrate(bank, _calibration_grades(bank)[1:])
+    mixed = _calibration_grades(bank)
+    mixed[0]["reviewer"] = "reviewer-2"
+    with pytest.raises(ScoringError):
+        scoring.calibrate(bank, mixed)
+
+
+def test_source_support_counts_only_declared_supporting_records(bank):
+    by_group = {i.group: i.source_support for i in bank.items}
+    assert by_group["M03"] == by_group["M04"] == "REVIEW_REQUIRED"
+    assert benchmark.summary(bank)["source_support"] == {"REVIEW_REQUIRED": 7, "VERIFIED": 41}
 
 
 def test_protocol_counts_and_status_are_bound_to_the_bank(bank):

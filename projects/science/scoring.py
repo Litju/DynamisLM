@@ -73,7 +73,7 @@ def score_reply(
         else numeric_present(
             str(reply.get("text", "")),
             item.references,
-            scales=item.scales,
+            forms=item.forms,
             magnitude=item.magnitude,
         )
     )
@@ -160,6 +160,7 @@ def summarize(
         "by_domain": breakdown("domain"),
         "by_dimension": breakdown("dimension"),
         "by_source_support": breakdown("source_support"),
+        "by_comparability": breakdown("comparability"),
         "rows": [row for _, row in rows],
     }
 
@@ -214,17 +215,20 @@ def check_retention(probe: Mapping[str, Any], text: str) -> bool:
             and re.search(spec["absent"], lowered) is None
         )
     if kind == "ordered_words":
-        # The last complete occurrence of the sequence counts, so an echo of the input does not.
+        # Any contiguous occurrence of the whole sorted sequence counts; an echo of the
+        # unsorted input before or after it neither passes nor fails the check.
         words = [w for w in _words(text) if w in set(spec)]
         target = list(spec)
         return any(
             words[i : i + len(target)] == target for i in range(len(words) - len(target) + 1)
         )
     if kind == "primes_between":
-        numbers = {int(n) for n in re.findall(r"(?<![\d.])\d+(?![\d.])", text)}
+        numbers = {int(n) for n in re.findall(r"(?<![\d.])\d+(?!\.?\d)", text)}
         inside = {n for n in numbers if spec["low"] < n < spec["high"]}
         primes = {n for n in inside if _is_prime(n)}
-        return len(primes) >= spec["minimum"] and primes == inside
+        # A composite in range fails, unless the reply says that it is not prime.
+        explained = re.search(r"\bcomposite\b|\bnot (?:a )?prime\b|\bdivisible\b", lowered)
+        return len(primes) >= spec["minimum"] and (primes == inside or explained is not None)
     raise BenchmarkError(f"unknown retention check {kind!r}")
 
 
@@ -282,6 +286,9 @@ def calibration_set(bank: Bank) -> list[dict[str, Any]]:
 def calibrate(bank: Bank, grades: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Score one reviewer's blind calibration grades. Every control needs one grade."""
     index = {}
+    grades = list(grades)
+    if len({str(g.get("reviewer", "")) for g in grades}) > 1:
+        raise ScoringError("calibration grades must come from one reviewer")
     for grade in grades:
         if grade.get("id") in index:
             raise ScoringError(f"duplicate calibration grade {grade.get('id')}")

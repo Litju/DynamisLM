@@ -90,8 +90,9 @@ class Item:
     severe_errors: tuple[str, ...]
     numeric: Mapping[str, Any] | None
     references: tuple[float, ...]
-    scales: tuple[float, ...]
+    forms: tuple[tuple[float, str | None], ...]
     magnitude: bool
+    comparability: bool
     sources: tuple[str, ...]
     evidence: Mapping[str, str] | None
     source_support: str
@@ -115,16 +116,21 @@ def _load(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def parse_numbers(text: str) -> list[float]:
-    """Numbers written in text, accepting thousands separators and a Unicode minus."""
+def _numbers(text: str) -> list[tuple[float, int]]:
+    """Numbers written in text with their end offsets; thousands separators and Unicode minus."""
     values = []
     for match in NUMBER.finditer(text):
         token = match.group().replace(UNICODE_MINUS, "-").replace(",", "")
         try:
-            values.append(float(token))
+            values.append((float(token), match.end()))
         except ValueError:
             continue
     return values
+
+
+def parse_numbers(text: str) -> list[float]:
+    """Numbers written in text, accepting thousands separators and a Unicode minus."""
+    return [value for value, _ in _numbers(text)]
 
 
 def matches(value: float, reference: float, tolerance: float = RELATIVE_TOLERANCE) -> bool:
@@ -136,26 +142,32 @@ def numeric_present(
     references: Sequence[float],
     tolerance: float = RELATIVE_TOLERANCE,
     *,
-    scales: Sequence[float] = (1.0,),
+    forms: Sequence[tuple[float, str | None]] = ((1.0, None),),
     magnitude: bool = False,
 ) -> bool:
-    """Every reference value appears in the text within tolerance, in one accepted unit scale.
+    """Every reference value appears in the text within tolerance, in one accepted form.
 
-    Signs must match unless the item grades the sign in prose (magnitude). A scale
-    is a declared unit alternative, such as 100 for centimetres or percent.
+    A form is a scale factor and an optional unit pattern that must directly follow
+    the number, such as (100, "cm") for a reference in metres. Signs must match
+    unless the item grades the sign in prose (magnitude).
     """
-    found = parse_numbers(text)
+    lowered = text.lower()
+    found = _numbers(text)
     if magnitude:
-        found = [abs(value) for value in found]
+        found = [(abs(value), end) for value, end in found]
         references = [abs(ref) for ref in references]
-    return any(
-        all(any(matches(value, ref * scale, tolerance) for value in found) for ref in references)
-        for scale in scales
-    )
+    for factor, unit in forms:
+        pattern = None if unit is None else re.compile(r"\s*(?:" + unit + ")")
+        candidates = [
+            value for value, end in found if pattern is None or pattern.match(lowered, end)
+        ]
+        if all(any(matches(v, ref * factor, tolerance) for v in candidates) for ref in references):
+            return True
+    return False
 
 
-def _source_key(entry: Mapping[str, str]) -> str:
-    if set(entry) == {"repo"}:
+def _source_key(entry: Mapping[str, Any]) -> str:
+    if set(entry) == {"repo", "supports"} and isinstance(entry["supports"], bool):
         return f"repo:{entry['repo']}"
     if set(entry) == {"lit"}:
         return entry["lit"]
@@ -210,6 +222,46 @@ def jaccard(a: str, b: str) -> float:
     return len(left & right) / len(left | right) if left | right else 1.0
 
 
+def _compiles(pattern: object) -> bool:
+    if not isinstance(pattern, str) or not pattern:
+        return False
+    try:
+        re.compile(pattern)
+    except re.error:
+        return False
+    return True
+
+
+def _is_number(value: object) -> bool:
+    return not isinstance(value, bool) and isinstance(value, int | float) and math.isfinite(value)
+
+
+def _strings(value: object) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(v, str) and v for v in value)
+
+
+RETENTION_SPECS = {
+    "numeric": lambda s: isinstance(s, Mapping)
+    and set(s) == {"value", "abs_tol"}
+    and _is_number(s["value"])
+    and _is_number(s["abs_tol"])
+    and s["abs_tol"] >= 0,
+    "contains_all": _strings,
+    "contains_any": _strings,
+    "regex": _compiles,
+    "regex_absent": lambda s: isinstance(s, Mapping)
+    and set(s) == {"present", "absent"}
+    and _compiles(s["present"])
+    and _compiles(s["absent"]),
+    "ordered_words": lambda s: _strings(s) and len(s) == len(set(s)),
+    "primes_between": lambda s: isinstance(s, Mapping)
+    and set(s) == {"low", "high", "minimum"}
+    and all(isinstance(s[k], int) and not isinstance(s[k], bool) for k in s)
+    and s["low"] < s["high"]
+    and s["minimum"] > 0,
+}
+
+
 def _validate_retention(retention: Sequence[Mapping[str, Any]]) -> None:
     ids = [probe.get("id") for probe in retention]
     if len(ids) != len(set(ids)):
@@ -221,8 +273,62 @@ def _validate_retention(retention: Sequence[Mapping[str, Any]]) -> None:
         kind = next(iter(check))
         if kind not in RETENTION_CHECKS:
             raise BenchmarkError(f"{probe['id']}: unknown check {kind!r}")
+        if not RETENTION_SPECS[kind](check[kind]):
+            raise BenchmarkError(f"{probe['id']}: malformed {kind} check")
         if not str(probe.get("prompt", "")).strip() or FORMAT_DEMANDS.search(probe["prompt"]):
             raise BenchmarkError(f"{probe['id']}: prompt is empty or imposes an artificial format")
+
+
+def _decision_record(path: object) -> bool:
+    if not isinstance(path, str):
+        return False
+    decisions = (ROOT / "docs" / "decisions").resolve()
+    file = (ROOT / path).resolve()
+    return file.parent == decisions and file.suffix == ".md" and file.is_file()
+
+
+def _flag(raw: Mapping[str, Any], key: str, where: str) -> bool:
+    value = raw.get(key)
+    if not isinstance(value, bool):
+        raise BenchmarkError(f"{where}: {key} must be true or false")
+    return value
+
+
+def _numeric_forms(
+    where: str, numeric: Mapping[str, Any], references: Sequence[float], prompt: str
+) -> tuple[tuple[tuple[float, str | None], ...], bool]:
+    """Accepted answer forms. A form without a unit must not be satisfiable by the prompt."""
+    allowed = {"formula", "inputs", "unit", "scales", "base_unit", "magnitude"}
+    if set(numeric) - allowed:
+        raise BenchmarkError(f"{where}: unknown numeric fields {sorted(set(numeric) - allowed)}")
+    magnitude = numeric.get("magnitude", False)
+    if not isinstance(magnitude, bool):
+        raise BenchmarkError(f"{where}: magnitude must be true or false")
+    base = numeric.get("base_unit")
+    if base is not None and not _compiles(base):
+        raise BenchmarkError(f"{where}: base_unit must be a valid pattern")
+    forms: list[tuple[float, str | None]] = [(1.0, base)]
+    for scale in numeric.get("scales", []):
+        if (
+            not isinstance(scale, Mapping)
+            or set(scale) != {"factor", "unit"}
+            or not _is_number(scale["factor"])
+            or scale["factor"] <= 0
+            or scale["factor"] == 1
+            or not _compiles(scale["unit"])
+        ):
+            raise BenchmarkError(f"{where}: a scale needs a factor other than 1 and a unit")
+        forms.append((float(scale["factor"]), scale["unit"]))
+    for factor, unit in forms:
+        if unit is None and numeric_present(
+            prompt, references, forms=((factor, None),), magnitude=magnitude
+        ):
+            raise BenchmarkError(f"{where}: the prompt itself satisfies the numeric screen")
+        if unit is not None and numeric_present(
+            prompt, references, forms=((factor, unit),), magnitude=magnitude
+        ):
+            raise BenchmarkError(f"{where}: the prompt itself satisfies the numeric screen")
+    return tuple(forms), magnitude
 
 
 def build(
@@ -246,15 +352,20 @@ def build(
             raise BenchmarkError(f"{gid}: unknown domain {group.get('domain')!r}")
         if group.get("dimension") not in DIMENSIONS:
             raise BenchmarkError(f"{gid}: unknown dimension {group.get('dimension')!r}")
-        keys = tuple(_source_key(entry) for entry in group.get("sources", ()))
+        entries = tuple(group.get("sources", ()))
+        keys = tuple(_source_key(entry) for entry in entries)
         if not keys:
             raise BenchmarkError(f"{gid}: at least one source is required")
         statuses = []
-        for key in keys:
+        supporting_repo = set()
+        for entry, key in zip(entries, keys, strict=True):
             if key.startswith("repo:"):
-                if not (ROOT / key[5:]).is_file():
-                    raise BenchmarkError(f"{gid}: repository source {key[5:]} does not exist")
-                statuses.append("REPOSITORY_AUTHORITY")
+                if not _decision_record(key[5:]):
+                    raise BenchmarkError(f"{gid}: {key[5:]} is not a repository decision record")
+                # A record counts only when the group states it supports the key points.
+                if entry["supports"]:
+                    supporting_repo.add(key[5:])
+                    statuses.append("REPOSITORY_AUTHORITY")
             elif key not in sources:
                 raise BenchmarkError(f"{gid}: source {key} is not registered")
             else:
@@ -267,8 +378,8 @@ def build(
                 raise BenchmarkError(
                     f"{gid}: evidence excerpt exceeds {EVIDENCE_LIMIT_CHARS} characters"
                 )
-            if not any(key == f"repo:{evidence['path']}" for key in keys):
-                raise BenchmarkError(f"{gid}: evidence must come from a listed repository source")
+            if evidence["path"] not in supporting_repo:
+                raise BenchmarkError(f"{gid}: evidence must come from a supporting listed record")
             evidence_text[gid] = text
         pair = []
         for variant in ("a", "b"):
@@ -288,20 +399,11 @@ def build(
                 raise BenchmarkError(f"{gid}{variant}: at least one severe error is required")
             numeric = raw.get("numeric")
             references: tuple[float, ...] = ()
-            scales: tuple[float, ...] = (1.0,)
+            forms: tuple[tuple[float, str | None], ...] = ((1.0, None),)
             magnitude = False
             if numeric is not None:
                 references = reference_value(numeric["formula"], numeric["inputs"])
-                extra = numeric.get("scales", [])
-                if not isinstance(extra, list) or any(
-                    isinstance(x, bool) or not isinstance(x, int | float) or x <= 0 or x == 1
-                    for x in extra
-                ):
-                    raise BenchmarkError(
-                        f"{gid}{variant}: scales must be positive alternatives to 1"
-                    )
-                scales = (1.0, *map(float, extra))
-                magnitude = numeric.get("magnitude", False) is True
+                forms, magnitude = _numeric_forms(f"{gid}{variant}", numeric, references, prompt)
                 if not numeric_present(" ".join(points), references):
                     raise BenchmarkError(
                         f"{gid}{variant}: key points omit the computed reference {references}"
@@ -319,8 +421,9 @@ def build(
                     severe_errors=severe,
                     numeric=numeric,
                     references=references,
-                    scales=scales,
+                    forms=forms,
                     magnitude=magnitude,
+                    comparability=_flag(raw, "comparability", f"{gid}{variant}"),
                     sources=keys,
                     evidence=evidence,
                     source_support=support,
@@ -449,6 +552,7 @@ def summary(bank: Bank) -> dict[str, Any]:
         "by_domain": dict(sorted(Counter(i.domain for i in groups.values()).items())),
         "by_dimension": dict(sorted(Counter(i.dimension for i in groups.values()).items())),
         "source_support": dict(sorted(Counter(i.source_support for i in groups.values()).items())),
+        "comparability_items": sorted(i.id for i in bank.items if i.comparability),
     }
 
 

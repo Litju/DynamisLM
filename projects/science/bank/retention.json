@@ -92,7 +92,7 @@
   "kind": "units",
   "prompt": "A runner completes 10 km in 42 minutes. What is the average pace in minutes and seconds per kilometre?",
   "check": {
-   "regex": "\\b4\\s*(?::|'|′|m(?:in(?:ute)?s?)?\\.?,?\\s*(?:and\\s*)?)\\s*12\\b"
+   "regex": "(?<!\\d)0?4\\s*(?::|'|′|m(?:in(?:ute)?s?)?\\.?,?\\s*(?:and\\s*)?)\\s*12(?!\\d)"
   }
  },
  {
@@ -163,7 +163,7 @@
   "kind": "knowledge",
   "prompt": "What is the SI base unit of electric current?",
   "check": {
-   "regex": "\\bamp[eè]re\\b"
+   "regex": "\\bamp[eè]res?\\b"
   }
  },
  {
@@ -220,7 +220,7 @@
   "check": {
    "regex_absent": {
     "present": "\\bolder\\b",
-    "absent": "\\byounger\\b"
+    "absent": "\\bpedro (?:is |must be |would be )?younger\\b|\\byounger than maria\\b"
    }
   }
  },
@@ -245,9 +245,9 @@
  {
   "id": "R24",
   "kind": "reasoning",
-  "prompt": "There are 5 red, 3 blue and 2 green marbles in a bag. If you draw one marble at random, what is the probability that it is not red? Give it as a fraction or decimal.",
+  "prompt": "There are 6 red, 3 blue and 1 green marbles in a bag. If you draw one marble at random, what is the probability that it is not red? Give it as a fraction or decimal.",
   "check": {
-   "regex": "\\b1/2\\b|(?<![\\d.])0?\\.5\\b(?!\\d)|\\b50\\s*%|\\bone half\\b|\\ba half\\b"
+   "regex": "(?<![\\d.])(?:2/5|4/10|0?\\.40?(?!\\d)|40\\s*%)|\\btwo[- ]fifths\\b"
   }
  }
 ]
