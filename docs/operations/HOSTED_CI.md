@@ -11,12 +11,16 @@ commit subjects, artifact admission and narrowly bounded automation exceptions.
 Install hooks with `./scripts/install-hooks.sh`. Pre-commit checks staged artifact
 bytes and whitespace plus Ruff; commit-msg validates the mission subject.
 Pre-push rejects direct main pushes, mismatched/untested refs, non-fast-forward
-updates and deletions, then runs `./scripts/ci.sh` on the clean committed head.
+updates and deletions, then runs `./scripts/ci-push.sh` on the clean committed head:
+Ruff, mypy, repository policy, the shard partition and the tests related to the branch.
+`scripts/related_tests.py` selects those by changed file and direct import, so it can miss
+indirect effects. Shared settings such as `conftest.py`, `pyproject.toml` and `uv.lock`
+select almost nothing; run `./scripts/ci.sh` for those or rely on hosted CI. Hosted `ci` runs the complete suite and is the merge gate.
 Hooks are developer feedback and can be bypassed.
 
 `./scripts/ci.sh` runs frozen uv synchronization, Ruff lint/format, mypy,
 repository policy and every pytest module, and checks that QA did not mutate
-tracked files. `./scripts/ci-shard.sh fast|controller|integration` runs one
+tracked files. `./scripts/ci-shard.sh fast|controller|integration|campaign|scoring` runs one
 hosted shard with the same checks; static checks run in the fast shard. `scripts/test_shards.py`
 assigns every test module to exactly one shard and every shard re-checks that
 partition. The historical invariant-to-test inventory is
@@ -25,8 +29,8 @@ Stage reviewed changes before full QA: policy compares index and working bytes.
 Ignored local data are never scanned or imported by these gates.
 
 One pinned GitHub-hosted `ubuntu-24.04` workflow produces required `ci`. Its
-mission-policy job and three QA shard jobs run concurrently on separate runners;
-the `ci` job passes only when all four succeeded. The workflow runs on PR opening, commit synchronization, reopening, metadata editing and
+mission-policy job and five QA shard jobs run concurrently on separate runners;
+the `ci` job passes only when all six succeeded. The workflow runs on PR opening, commit synchronization, reopening, metadata editing and
 ready-for-review events, plus pushes to main. Full history is fetched for exact
 baseline evidence and new-commit checks. The event payload is read as data,
 never interpolated into shell commands. The PR gate validates mission naming,

@@ -4,8 +4,8 @@
 # concurrent jobs. Static checks run once, in the fast shard.
 set -euo pipefail
 
-if [[ $# -ne 1 || ! "$1" =~ ^(fast|controller|integration)$ ]]; then
-    printf 'usage: %s fast|controller|integration\n' "$0" >&2
+if [[ $# -ne 1 || ! "$1" =~ ^(fast|controller|integration|campaign|scoring)$ ]]; then
+    printf 'usage: %s fast|controller|integration|campaign|scoring\n' "$0" >&2
     exit 2
 fi
 shard="$1"

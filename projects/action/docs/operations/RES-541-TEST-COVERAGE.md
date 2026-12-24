@@ -3,8 +3,8 @@
 Each essential invariant below has one owning test (module `tests/test_res541_a02_v3_<module>.py`
 unless a full path is given) in a required CI shard. The partition is
 `scripts/test_shards.py`: `fast` (scientific, contract and unit regression),
-`controller` (controller, safety and fault injection) and `integration` (expensive integration
-and full-workload integrity). The required `ci` check passes only when every shard and the
+`controller` (controller, safety and fault injection), and `integration`, `campaign` and
+`scoring` (expensive integration and full-workload integrity). The required `ci` check passes only when every shard and the
 mission-policy job succeed. No test is skipped or deselected to meet a time budget; the only
 skips are environment-gated (no `torch`, no pinned offline tokenizer).
 
