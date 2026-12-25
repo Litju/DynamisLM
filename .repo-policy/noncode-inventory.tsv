@@ -257,3 +257,4 @@ projects/science/b2/retention-v2.json	authority	fa02aae27baf67a0dcf143160f2ee392
 projects/science/b2/controls-v3.json	authority	7c8cd73fe89156bd298297501f9d0afbe5980f981266630392a13f837ff7ae9d	Retained RES-1029 reviewer-calibration commitment: digests, counts and limits of private evaluation-only controls
 projects/science/b2/lineage-v3.json	authority	657b58c07333514704623ca92eae97b41e2c9c98efa47814cbcfb249b872a7fc	Retained RES-1029 lineage register version 3
 projects/science/b2/split-v3.json	authority	39a09358c7d01394626d604ff681ff1eb6df0efaa60ae588d7589153f5e289f9	Retained RES-1029 frozen source split version 3
+docs/research/RES-1029-CORRECTIVE-CAMPAIGN.md	documentation	-	RES-1029 corrective campaign record: qualified reviewer, failed teacher pilot, compute receipts, artifact digests and Science V1 disposition

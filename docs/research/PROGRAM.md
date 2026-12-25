@@ -33,7 +33,7 @@ assumption.
 
 | Track | Status | Linear milestone |
 | --- | --- | --- |
-| B — DynamisLM-Science: knowledge and domain adaptation | Active. B0 [RES-1027](https://linear.app/alignerr-cmj/issue/RES-1027) on CPU, then B1–B4 under hard sequential gates | Track B — Scientific Knowledge and Domain Adaptation |
+| B — DynamisLM-Science: knowledge and domain adaptation | Science V1 INCOMPLETE: no qualified teacher, so no corpus and no student was trained ([RES-1029](RES-1029-CORRECTIVE-CAMPAIGN.md)). The untouched foundation is retained. A further attempt needs an owner decision. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: NO_CANDIDATE, release NO_GO ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). Reason V2 follows the Science decision. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling PAUSE, A6.1 manuscript RES-836 still prioritized. Action V2 follows Reason V2. | Track A — Scientific Action Selection and Tool Learning |
 | D — DynamisLM-Unified: integration | Deferred. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
