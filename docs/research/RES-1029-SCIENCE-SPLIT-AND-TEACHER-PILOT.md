@@ -125,16 +125,18 @@ Qwen3-14B cannot do the task. Known artefacts:
 - The limitation prompt used the words "what evidence would be needed". That
   stock phrase matches a historical exclusion and rejected eight questions. No
   limitation example passed.
-- Four examples were rejected for the unsourced number 9.81, although the
+- Four examples were flagged for the unsourced number 9.81, although the
   prompt's own worked example uses it.
-- Three correct derived values were rejected because they were not written as an
+- Three correct derived values were flagged because they were not written as an
   equation the parser reads: 0.1225, 233.3% and 1.25.
-- At least three quotes were verbatim except for a full stop added where the
-  source sentence continues.
+- In five of the ten quote mismatches, every failing quote was verbatim except
+  for an added full stop. The other five had small wording changes. None was
+  invented.
 
-Waiving only the 9.81 and derived-value cases gives 13 of 48, because most
-examples failed more than one check. Many failures are real: invented quotes,
-answers that cite an unseen passage, and three false equations.
+Waiving only the 9.81 and derived-value cases gives 13 of 48, because six of
+those seven examples also failed another check. Many failures are real: altered
+or overlong quotes, answers that cite an unseen passage, and three false
+equations.
 
 The disqualification rests on two things: the frozen gate as registered, and the
 reviewer's calibration failure, which no teacher check affects. Without a
@@ -190,7 +192,8 @@ which changed this decision:
 - The equation check compares no dimensions, reports some true percentage and
   unit equations as false, and skips some exponent forms.
 - The verdict parser rejects some formatted verdict lines and can miss a
-  contradictory closing verdict. All 144 pilot replies were usable.
+  contradictory closing verdict. All 144 pilot replies were usable
+  and none contained a contradictory closing verdict.
 - Dispatch, teardown and admission have no direct unit tests.
 
 ## What a later attempt would have to settle
