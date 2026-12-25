@@ -15,6 +15,42 @@ B1_GRADES = ("calibration", "replies-12", "replies-34")
 HELD_OUT_CUES = {group: re.compile(cue, re.IGNORECASE) for group, cue in b2.HELD_OUT_CUES.items()}
 
 
+# A closed class of words that carry no scientific content, frozen before the corrective pilot.
+FUNCTION_WORDS = frozenset(
+    (
+        "a about after all also an and any are as at be been before being between both but by can "
+        "could did do does during each evidence for from had has have how if in into is it its "
+        "many may might more most much must need needed no not of on one only or other our should "
+        "so some such than that the their them then there these they this those through to under "
+        "until was we were what when where which while who why will with within would you your "
+    ).split()
+)
+_UNIT_WORDS = frozenset(
+    "ml l kg g mg m cm mm km s ms min h n kn w kw j kj hz mmol mol bpm au".split()
+)
+RUN_WORDS = 8
+RUN_CONTENT_WORDS = 4
+
+
+def shared_run(left: str, right: str) -> list[str]:
+    """The longest run of words both texts share. Punctuation, digits and units are not words."""
+
+    def words(text: str) -> list[str]:
+        found = re.findall(r"[a-z]+", text.casefold())
+        return [w for w in found if w not in _UNIT_WORDS]
+
+    a, b = words(left), words(right)
+    best: list[str] = []
+    row = [0] * (len(b) + 1)
+    for i, word in enumerate(a):
+        above = 0
+        for j, other in enumerate(b, 1):
+            above, row[j] = row[j], above + 1 if word == other else 0
+            if row[j] > len(best):
+                best = a[i + 1 - row[j] : i + 1]
+    return best
+
+
 class ExclusionScreen:
     """Apply B2/RES-417 partial matching to original and casefolded text."""
 
@@ -61,6 +97,45 @@ class ExclusionScreen:
             if cue.search(text)
         )
         return results
+
+    def substantive(self, text: str) -> list[dict[str, str]]:
+        """Matches that reproduce content, not a unit, an expanded abbreviation or a stock phrase.
+
+        RES-417 counts eight shared tokens, so "ml . kg -1 . min -1" is a match. A finding stays
+        if the texts are identical, if half of them is shared in order, if they share a run of
+        eight words with four that carry content, or if a held-out concept is named.
+        """
+        kept = []
+        for match in self.matches(text):
+            key = match["exclusion"]
+            if key.startswith("held-out-cue:") or match["verdict"] == "EXACT":
+                kept.append(match)
+                continue
+            other = self._prepared[key].text
+            run = shared_run(text, other)
+            content = [w for w in run if w not in FUNCTION_WORDS]
+            if (len(run) >= RUN_WORDS and len(content) >= RUN_CONTENT_WORDS) or _half_shared(
+                text, other
+            ):
+                kept.append(match)
+        return kept
+
+
+def _half_shared(left: str, right: str) -> bool:
+    """RES-417's second rule on words: the ordered overlap covers half the combined length."""
+    a, b = b2._words(left), b2._words(right)
+    if not a or not b:
+        return True
+    if 4 * min(len(a), len(b)) < len(a) + len(b):
+        return False
+    row = [0] * (len(b) + 1)
+    for word in a:
+        diagonal = 0
+        for j, other in enumerate(b, 1):
+            above = row[j]
+            row[j] = diagonal + 1 if word == other else max(above, row[j - 1])
+            diagonal = above
+    return 4 * row[-1] >= len(a) + len(b)
 
 
 def load_exclusions(b1_root: Path, b2_root: Path) -> ExclusionScreen:

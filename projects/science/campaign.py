@@ -1,8 +1,9 @@
 """RES-1029/1030 campaign controller: at most three sequential T4 allocations on one ledger.
 
 Every allocation is charged to the same durable ledger, whatever its outcome. The transport, the
-watchdog and the teardown are the reviewed RES-960 ones. A stage directory is created exclusively,
-so a completed or failed dispatch can never be repeated silently.
+watchdog and the teardown are the reviewed RES-960 ones. One allocation carries consecutive frozen
+stages, and a gate computed here from the retained bytes opens each next one. A stage directory is
+created exclusively, so a completed or failed stage can never be repeated silently.
 """
 
 from __future__ import annotations
@@ -14,7 +15,8 @@ import sys
 import tarfile
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -36,19 +38,27 @@ MAX_ALLOCATIONS = 3
 RELEASE_SECONDS = 6 * 60
 WATCHDOG_STOP = 5 * 60
 MIN_USEFUL = 20 * 60
+# After an engineering failure the VM is kept this long for a reviewed worker replacement.
+REPAIR_SECONDS = 15 * 60
 AUTHORIZATION = (
-    "Owner mission DYNAMISLM_SCIENCE_SPLIT_CORRECTION_AND_EXECUTION, 2026-12-24: 15 cumulative "
-    "existing CU, 600 aggregate GPU minutes, 3 sequential allocations, 1 concurrent, no purchase"
+    "Owner mission DYNAMISLM-SCIENCE-V1-CORRECTIVE-CAMPAIGN, 2026-12-25: the remaining 13.41 CU, "
+    "527.5 GPU minutes and 2 allocations of the 2026-12-24 envelope of 15 CU, 600 minutes and 3 "
+    "allocations, 1 concurrent, no purchase"
 )
 SHARED = tuple(
     f"projects/reason/conversation/{name}.py"
     for name in ("worker", "recovery_worker", "recovery_decode", "recovery_remote")
 )
 MODULES = {
-    "projects.science.teacher_remote": (
+    "projects.science.teacher_serve": (
         *SHARED,
-        "projects/science/teacher_remote.py",
+        "projects/science/teacher_serve.py",
         "projects/science/teacher_prompts.py",
+        "projects/science/quantities.py",
+    ),
+    "projects.science.retention_remote": (
+        *SHARED,
+        "projects/science/retention_remote.py",
     ),
 }
 _START = """
@@ -137,10 +147,120 @@ def _start(cli: ColabCLI, name: str, directory: str, module: str, raw: bytes) ->
         raise RuntimeError("remote worker did not start")
 
 
-def dispatch(root: Path, stage: str, module: str, raw: bytes, expected: str, minutes: int) -> Path:
-    """Spend one allocation on one frozen bundle. Always collects, releases and records."""
+@dataclass(frozen=True, slots=True)
+class Stage:
+    name: str
+    module: str
+    raw: bytes
+    sha256: str
+    # A stage that would start with less time than this is not started.
+    minutes: int
+
+
+def members(raw: bytes) -> dict[str, bytes]:
+    with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
+        return {m.name: archive.extractfile(m).read() for m in archive}  # type: ignore[union-attr]
+
+
+def check_repair(original: bytes, repaired: bytes, module: str) -> None:
+    """A repair may replace only the worker itself, never a prompt, a check or an input."""
+    worker = module.replace(".", "/") + ".py"
+    before, after = members(original), members(repaired)
+    changed = {n for n in before.keys() | after.keys() if before.get(n) != after.get(n)}
+    if changed != {worker}:
+        raise ValueError(f"a repair may change only {worker}, not {sorted(changed)}")
+
+
+def _await_repair(home: Path, stage: Stage, deadline: float) -> Stage | None:
+    """Wait briefly for ``repair.json`` naming a bundle that differs only in the worker."""
+    limit = min(time.monotonic() + REPAIR_SECONDS, deadline - stage.minutes * 60)
+    print(
+        f"HOLD {stage.name}: no reply was produced; waiting for {home / 'repair.json'}", flush=True
+    )
+    while time.monotonic() < limit:
+        if (home / "release").exists():
+            return None
+        if (home / "repair.json").is_file():
+            digest = json.loads(read_bytes(home / "repair.json"))["sha256"]
+            raw = read_bytes(home / "repair.tar")
+            if b2_corpus.sha256(raw) != digest:
+                raise ValueError("repair bytes differ from their digest")
+            check_repair(stage.raw, raw, stage.module)
+            return Stage(f"{stage.name}-r1", stage.module, raw, digest, stage.minutes)
+        time.sleep(5)
+    return None
+
+
+def _collect(home: Path, name: str, ledger: Ledger) -> bool:
+    """Register every mirrored file. Return whether any model reply exists."""
+    replied = False
+    for path in sorted((home / "live").glob("[!.]*")):
+        data = read_bytes(path)
+        publish(home / path.name, data)
+        ledger.append("artifact", stage=name, name=path.name, sha256=b2_corpus.sha256(data))
+        replied = replied or (path.suffix == ".jsonl" and bool(data))
+    return replied
+
+
+def _run_stages(
+    cli: ColabCLI,
+    name: str,
+    root: Path,
+    stages: Sequence[Stage],
+    gate: Callable[[str, Ledger], bool],
+    ledger: Ledger,
+    deadline: float,
+    watchdog: Any,
+) -> dict[str, Any]:
+    outcome: dict[str, Any] = {"returncode": None, "reason": "not started"}
+    for planned in stages:
+        stage, repaired = planned, False
+        while True:
+            if deadline - time.monotonic() < stage.minutes * 60:
+                return {**outcome, "stopped": f"too little time for {stage.name}"}
+            home = root / stage.name
+            home.mkdir(mode=0o700)
+            (home / "live").mkdir(mode=0o700)
+            publish(home / "dispatch.tar", stage.raw)
+            ledger.append("stage", stage=stage.name, session=name, payload_sha256=stage.sha256)
+            began = time.monotonic()
+            try:
+                _start(cli, name, stage.name, stage.module, stage.raw)
+                outcome = transport._follow(
+                    cli, name, stage.name, home / "live", deadline, watchdog
+                )
+            finally:
+                replied = _collect(home, stage.name, ledger)
+            ledger.append(
+                "stage_ended",
+                stage=stage.name,
+                outcome=outcome,
+                seconds=round(time.monotonic() - began, 1),
+            )
+            print(json.dumps({"stage": stage.name, "outcome": outcome}), flush=True)
+            if outcome["returncode"] == 0 and outcome["reason"] == "exited":
+                break
+            if replied or repaired or outcome["reason"] != "exited":
+                return outcome
+            repair = _await_repair(home, stage, deadline)
+            if repair is None:
+                return outcome
+            stage, repaired = repair, True
+        if not gate(planned.name, ledger):
+            return {**outcome, "stopped": f"the {stage.name} gate closed the campaign"}
+    return outcome
+
+
+def session(
+    root: Path,
+    label: str,
+    stages: Sequence[Stage],
+    gate: Callable[[str, Ledger], bool],
+    minutes: int,
+) -> dict[str, Any]:
+    """Spend one allocation on frozen stages. Always collects, releases and records."""
     _outside_repository(root, ROOT)
-    if b2_corpus.sha256(raw) != expected:
+    if any(b2_corpus.sha256(s.raw) != s.sha256 for s in stages) or not stages:
         raise ValueError("bundle differs from the reviewed digest")
     ledger = Ledger(root / "ledger.jsonl", atomic=True)
     before = transport._snapshot()
@@ -153,22 +273,18 @@ def dispatch(root: Path, stage: str, module: str, raw: bytes, expected: str, min
     hold = allowance(spent(ledger, before["balance"]), minutes)
     if before["balance"] < hold / 3600 * transport.MAX_RATE:
         raise ValueError("existing units do not cover the allocation; purchases are prohibited")
-    home = root / stage
-    home.mkdir(mode=0o700)
-    live = home / "live"
-    live.mkdir(mode=0o700)
-    publish(home / "dispatch.tar", raw)
-    name = f"res1029-{stage}-{expected[:6]}"
+    watch = root / f"allocation-{len(ledger.of('allocation')) + 1}"
+    watch.mkdir(mode=0o700)
+    name = f"res1029-{label}-{stages[0].sha256[:6]}"
     cli = ColabCLI()
     cli._run = transport._colab_read
     cli.watchdog_module = "projects.science.campaign"  # type: ignore[attr-defined]
     cli.watchdog_seconds = hold - WATCHDOG_STOP  # type: ignore[attr-defined]
     ledger.append(
         "allocation",
-        stage=stage,
+        stages={s.name: s.sha256 for s in stages},
         session=name,
         before=before,
-        payload_sha256=expected,
         hold_seconds=hold,
         authorization=AUTHORIZATION,
     )
@@ -177,32 +293,24 @@ def dispatch(root: Path, stage: str, module: str, raw: bytes, expected: str, min
     outcome: dict[str, Any] = {"returncode": None, "reason": "not started"}
     watchdog = None
     try:
-        watchdog = cli.start_watchdog(name, home / "receipt.json")
-        transport._verify_allocation(cli, name, home, ledger)
+        watchdog = cli.start_watchdog(name, watch / "receipt.json")
+        transport._verify_allocation(cli, name, watch, ledger)
         rate = ledger.of("assigned")[-1]["receipt"]["usage_rate_cu_per_hour"]
         deadline = start + hold - WATCHDOG_STOP - RELEASE_SECONDS
         if not cli.watchdog_alive(watchdog) or time.monotonic() >= deadline:
             raise RuntimeError("unsafe startup")
-        _start(cli, name, stage, module, raw)
-        outcome = transport._follow(cli, name, stage, live, deadline, watchdog)
+        outcome = _run_stages(cli, name, root, stages, gate, ledger, deadline, watchdog)
     finally:
         try:
-            absent = transport._teardown(cli, name, home, ledger)
+            absent = transport._teardown(cli, name, watch, ledger)
         finally:
             try:
                 if watchdog is not None:
                     cli.finish_watchdog(watchdog, absent)
             finally:
-                for path in sorted(live.glob("[!.]*")):
-                    data = read_bytes(path)
-                    publish(home / path.name, data)
-                    ledger.append(
-                        "artifact", stage=stage, name=path.name, sha256=b2_corpus.sha256(data)
-                    )
                 after = transport._settled_snapshot() if absent else None
                 ledger.append(
                     "released",
-                    stage=stage,
                     session=name,
                     verified=absent,
                     after=after,
@@ -223,7 +331,7 @@ def dispatch(root: Path, stage: str, module: str, raw: bytes, expected: str, min
     print(json.dumps({"outcome": outcome, "absent": absent, "spent": total}), flush=True)
     if not absent or total["cu"] > MAX_CU or total["seconds"] > MAX_SECONDS:
         raise RuntimeError("release or cumulative cost outside the envelope")
-    return home
+    return outcome
 
 
 def artifact(root: Path, stage: str, name: str) -> bytes:

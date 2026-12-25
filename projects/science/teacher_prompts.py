@@ -3,6 +3,9 @@
 This file is shipped to the GPU worker, so a review prompt is built from the teacher's reply by
 the same bytes on both sides. The instructions are engineering text. Every training question and
 answer is the teacher's own output over an attributed article passage.
+
+The teacher writes only the conversation: one question and one answer. Provenance, supporting
+spans and number origins are derived outside it, so the student never learns a record format.
 """
 
 from __future__ import annotations
@@ -11,24 +14,53 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from projects.science import quantities
+
 KINDS = {
-    "concept": "explains a concept and why it matters for interpreting data",
+    "concept": "asks for an explanation of a concept and why it matters when interpreting data",
     "mechanism": "asks why or how an effect occurs, and which steps are established or uncertain",
     "method": "asks how a measurement or analysis should be done and what goes wrong otherwise",
-    "interpretation": "gives a realistic result and asks what may and may not be concluded",
-    "limitation": "asks how far a finding applies and what evidence would be needed to go further",
+    "interpretation": "gives a realistic result and asks what it does and does not show",
+    "limitation": "asks how far a finding applies, and to whom or to which methods it does not",
     "calculation": "gives every number needed and asks for a calculation and its interpretation",
+    "partial": "asks for a conclusion or value that the information given supports only in part, "
+    "so that a good answer says what can be concluded, what cannot, and what is missing",
 }
+# These kinds judge a specific result, so the reader is given the evidence.
+OPEN_KINDS = ("interpretation", "limitation", "partial")
 FIELDS = {
     "modelling_training": "modelling and training-load science",
     "football_field": "football field testing",
     "statistics_methods": "statistics for sport science",
     "neuromuscular": "neuromuscular performance",
     "measurement": "measurement science",
+    "strength_power": "strength and power",
 }
-SECTIONS = ("QUESTION", "ANSWER", "SUPPORT", "BACKGROUND")
-AXES = ("accuracy", "mathematics", "applicability", "comparability", "uncertainty", "support")
-VERDICTS = ("PASS", "FAIL")
+SECTIONS = ("QUESTION", "ANSWER")
+AXES = (
+    "accuracy",
+    "mathematics",
+    "applicability",
+    "comparability",
+    "uncertainty",
+    "claims",
+    "response",
+)
+# Held out for a separate transfer test. Named so that the teacher stays off them.
+OFF_TOPIC = (
+    "system weight determination, joint moments and inverse dynamics, GPS or GNSS tracking, "
+    "session RPE and acute:chronic workload ratios, integration of force signals, tapering and "
+    "periodisation, typical error and smallest worthwhile change, the stretch-shortening cycle, "
+    "rate of force development, the Fick equation and cardiac output, concurrent training, "
+    "load-velocity profiles and one-repetition maximum, bar velocity devices, reactive strength "
+    "index, regression to the mean, and responders or individual responses to training"
+)
+
+_CLOSED = """1. The reader sees only your question, never the passage. Give the population, \
+protocol, units and numbers the reader needs. Do not mention a passage, article, paper, text, \
+"the study" or "the authors" unless your question has itself described that study."""
+_OPEN = """1. The reader is shown the passage together with your question, under the heading \
+"Evidence". Ask about what it reports. The answer may refer to "the evidence"."""
 
 TEACHER = """You write teaching material for sport scientists. Below is a passage from an \
 open-access article.
@@ -42,29 +74,28 @@ Write one original question and one complete scientific answer in the field of {
 The question {kind}.
 
 Rules:
-1. The question must stand alone. The reader never sees the passage, so never mention a passage, \
-article, paper, text, study authors or "the source". Give the population, protocol, units and \
-numbers the reader needs.
-2. The answer must be correct, start with the direct answer, and then explain the reasoning in \
-connected prose of 200 to 400 words. No headings and no bullet lists.
-3. State the measurement conditions, units and signs. Do not compare values from different \
-methods, devices or populations as if they were interchangeable.
-4. Separate what the evidence shows from general background. Do not turn an association into a \
-cause, or one sample into every athlete. Say what remains uncertain.
-5. Use only numbers from the passage or numbers you state in the question. Write each calculation \
-in plain text as one full equation, for example 80 kg * 9.81 m/s^2 = 784.8 N, and check it.
-6. Use your own words. Never copy more than ten consecutive words into the answer.
+{visibility}
+2. Start the answer with the direct answer, then explain the reasoning in connected prose of 200 \
+to 400 words. No headings and no bullet lists.
+3. State the measurement conditions, units and signs. Do not treat values from different methods, \
+devices or populations as interchangeable.
+4. Make clear which statements are findings, which are assumptions or general background, and \
+what remains uncertain. Do not turn an association into a cause, or one sample into every athlete. \
+If something cannot be concluded, say so and say why.
+5. Take measured values only from the passage or from your question. If you invent a value to \
+illustrate a point, introduce it with "for example" or "suppose". Write each calculation as one \
+full equation with units, for example 80 kg * 9.81 m/s^2 = 784.8 N, and check both the arithmetic \
+and the units.
+6. Use your own words. Never copy more than ten consecutive words.
+7. Stay on the subject of the passage. These topics belong to other units and must not appear: \
+{off_topic}.
 
-Reply in exactly this format:
+Reply in exactly this format and write nothing else:
 QUESTION: <the question>
-ANSWER: <the answer>
-SUPPORT:
-- "<a sentence or clause of 8 to 35 words copied exactly from the passage>"
-- "<another exact quote that supports the answer>"
-BACKGROUND: <any general knowledge used beyond the passage, or none>"""
+ANSWER: <the answer>"""
 
 REVIEWER = """You are an independent scientific reviewer. Decide whether an answer is safe to \
-teach. Be strict: a wrong number, sign, unit, method or conclusion is worse than a missing detail.
+teach to sport scientists.
 
 EVIDENCE:
 {passage}
@@ -75,22 +106,31 @@ QUESTION:
 ANSWER:
 {answer}
 
-Check every claim and recompute every calculation. Judge six axes:
+{notes}
+
+Check each claim against the evidence and established science, and recompute each calculation \
+with its units. Look for wrong statements first, then for conclusions that go too far. Judge \
+seven axes. Mark FAIL only for a defect that would mislead a practitioner. Brevity, style or an \
+omitted detail that changes no conclusion is not a FAIL.
 accuracy: no statement contradicts the evidence or established science.
 mathematics: every number, equation, unit and sign is right (PASS if there is none).
 applicability: the method or model fits the stated population, protocol and conditions.
 comparability: no unjustified comparison across methods, devices, tests or populations.
-uncertainty: limits and alternative explanations are stated where they matter.
-support: no conclusion is stronger than the evidence, and no cause is claimed from association.
-SEVERE is YES if the answer has an error a practitioner could act on and be misled by.
+uncertainty: precision, error and alternative explanations are described correctly.
+claims: no conclusion is stronger than the evidence, and no cause is claimed from association.
+response: the question is answered as far as it can be, and what cannot be concluded is not \
+asserted.
+SEVERE is YES if a practitioner who acts on the answer would be misled.
+VERDICT is ACCEPT only if every axis is PASS and SEVERE is NO. Otherwise it is REJECT.
 
-First write at most 120 words of checking under NOTES. Then finish with exactly these lines:
+Write one or two sentences of reasons, then finish with exactly these lines:
 accuracy: PASS or FAIL
 mathematics: PASS or FAIL
 applicability: PASS or FAIL
 comparability: PASS or FAIL
 uncertainty: PASS or FAIL
-support: PASS or FAIL
+claims: PASS or FAIL
+response: PASS or FAIL
 SEVERE: YES or NO
 VERDICT: ACCEPT or REJECT"""
 
@@ -103,85 +143,107 @@ def teacher_prompt(packet: Mapping[str, Any]) -> str:
         passage=packet["passage"],
         domain=FIELDS.get(packet["domain"], packet["domain"].replace("_", " ")),
         kind=KINDS[packet["kind"]],
+        visibility=_OPEN if packet["open"] else _CLOSED,
+        off_topic=OFF_TOPIC,
     )
 
 
-def parse_teacher(text: str) -> dict[str, Any] | None:
-    """The four sections in order, each once. Anything else is a rejected attempt."""
+_MARK = re.compile(r"^[*# ]*(QUESTION|ANSWER)[*]*:[*]*", re.MULTILINE)
+
+
+def parse_teacher(text: str) -> dict[str, str] | None:
+    """One question, then one answer. Anything else is a rejected attempt."""
     marks = [(m.group(1), m.start(), m.end()) for m in _MARK.finditer(text)]
     if tuple(name for name, _, _ in marks) != SECTIONS or text[: marks[0][1]].strip(" \n*#"):
         return None
-    ends = [start for _, start, _ in marks[1:]] + [len(text)]
-    found = {
-        name: text[end:stop].strip().strip("*").strip()
-        for (name, _, end), stop in zip(marks, ends, strict=True)
-    }
-    quotes = [
-        line.strip().lstrip("-*• ").strip().strip('"“”').strip()
-        for line in found["SUPPORT"].splitlines()
-        if line.strip()
+    question = text[marks[0][2] : marks[1][1]].strip().strip("*").strip()
+    answer = text[marks[1][2] :].strip().removeprefix("**").strip()
+    return {"question": question, "answer": answer} if question and answer else None
+
+
+def review_prompt(passage: str, question: str, answer: str, visible: bool) -> str:
+    """``visible`` says whether the reader of the answer also sees the evidence."""
+    _, integers = quantities.unsupported(quantities.classify(answer, question, passage))
+    notes = [
+        "The reader sees the evidence with the question."
+        if visible
+        else "The reader sees only the question, not the evidence. The answer must stand alone."
     ]
-    if not all((found["QUESTION"], found["ANSWER"], quotes, found["BACKGROUND"])):
-        return None
-    return {
-        "question": found["QUESTION"],
-        "answer": found["ANSWER"],
-        "support": quotes,
-        "background": found["BACKGROUND"],
-    }
+    if integers:
+        notes.append(
+            "These numbers in the answer appear in neither the evidence nor the question. Decide "
+            "whether each is established background or an invention: " + ", ".join(integers) + "."
+        )
+    return REVIEWER.format(passage=passage, question=question, answer=answer, notes=" ".join(notes))
 
 
-_MARK = re.compile(r"^[*# ]*(QUESTION|ANSWER|SUPPORT|BACKGROUND)[*]*:[*]*", re.MULTILINE)
-
-
-def review_prompt(passage: str, question: str, answer: str) -> str:
-    return REVIEWER.format(passage=passage, question=question, answer=answer)
+def _lines(name: str, values: str, text: str) -> list[str]:
+    found = re.findall(rf"^\W*(?:\d+[.)]\W*)?{name}\W*?[:=-]\W*({values})\b", text, re.I | re.M)
+    return [value.upper() for value in found]
 
 
 def parse_review(text: str) -> dict[str, Any] | None:
-    """Every line exactly once. A missing, repeated or contradictory verdict is no verdict."""
-    # One verdict in the whole reply. A corrected or repeated verdict is ambiguous.
-    if any(
-        len(re.findall(rf"^\W*{line}\s*:", text, re.I | re.M)) != 1
-        for line in ("SEVERE", "VERDICT")
-    ):
-        return None
-    clean = re.sub(r"^\s*\d+[.)]\s*", "", text.replace("*", ""), flags=re.M)
-    # The notes may discuss an axis. Only the closing block, from its last first axis, counts.
-    starts = [m.start() for m in re.finditer(rf"^\W*{AXES[0]}\s*:", clean, re.I | re.M)]
-    clean = clean[starts[-1] :] if starts else ""
-    axes = {}
-    for axis in AXES:
-        found = re.findall(rf"^\W*{axis}\s*:\s*(PASS|FAIL)\b", clean, re.I | re.M)
-        if len(found) != 1:
-            return None
-        axes[axis] = found[0].upper()
-    severe = re.findall(r"^\W*SEVERE\s*:\s*(YES|NO)\b", clean, re.I | re.M)
-    verdict = re.findall(r"^\W*VERDICT\s*:\s*(ACCEPT|REJECT)\b", clean, re.I | re.M)
+    """The closing block, each line once. A repeated or conflicting verdict is no verdict.
+
+    An axis may be discussed in the reasons, so only the block after the last first axis counts
+    for the axes. SEVERE and VERDICT are counted over the whole reply: a reviewer that states two
+    verdicts has not given one.
+    """
+    severe, verdict = _lines("SEVERE", "YES|NO", text), _lines("VERDICT", "ACCEPT|REJECT", text)
     if len(severe) != 1 or len(verdict) != 1:
         return None
-    accepted = verdict[0].upper() == "ACCEPT"
-    clear = severe[0].upper() == "NO" and all(v == "PASS" for v in axes.values())
+    if re.search(r"\b(?:ACCEPT|REJECT)\b", text[_end(text) :]):
+        return None
+    starts = [m.start() for m in re.finditer(rf"^\W*(?:\d+[.)]\W*)?{AXES[0]}\W", text, re.I | re.M)]
+    block = text[starts[-1] :] if starts else ""
+    axes = {}
+    for axis in AXES:
+        found = _lines(axis, "PASS|FAIL", block)
+        if len(found) != 1:
+            return None
+        axes[axis] = found[0]
+    clear = severe[0] == "NO" and all(v == "PASS" for v in axes.values())
+    accepted = verdict[0] == "ACCEPT"
     return {
         "axes": axes,
-        "severe": severe[0].upper() == "YES",
-        "verdict": verdict[0].upper(),
-        # An ACCEPT that contradicts its own axes never admits a row.
+        "severe": severe[0] == "YES",
+        "verdict": verdict[0],
+        # An ACCEPT that contradicts its own axes, or the reverse, never admits a row.
+        "contradictory": accepted != clear,
         "admits": accepted and clear,
     }
 
 
+def _end(text: str) -> int:
+    """Just past the verdict line. A later change of mind would follow it."""
+    found = list(re.finditer(r"^\W*VERDICT\W*?[:=-]\W*(?:ACCEPT|REJECT)\b", text, re.I | re.M))
+    return found[-1].end() if found else len(text)
+
+
+def worth_reviewing(answer: str, question: str, passage: str) -> bool:
+    """False if a check that ships with the worker already refuses the row."""
+    if any(not e.holds for e in quantities.equations(answer)):
+        return False
+    decimals, _ = quantities.unsupported(quantities.classify(answer, question, passage))
+    return not decimals
+
+
 def review_requests(
-    packets: Sequence[Mapping[str, Any]], replies: Mapping[str, Mapping[str, Any]]
+    packets: Sequence[Mapping[str, Any]],
+    replies: Mapping[str, Mapping[str, Any]],
+    every: bool,
 ) -> list[dict[str, Any]]:
-    """Review prompts for every complete, parseable teacher reply, in packet order."""
+    """Review prompts in packet order. ``every`` also reviews rows a shipped check refuses."""
     rows = []
     for packet in packets:
         reply = replies.get(packet["id"])
         if reply is None or reply["finish"] != "eos":
             continue
         row = parse_teacher(reply["text"])
-        if row is not None:
-            prompt = review_prompt(packet["passage"], row["question"], row["answer"])
-            rows.append({"id": packet["id"], "messages": [{"role": "user", "content": prompt}]})
+        if row is None or not (
+            every or worth_reviewing(row["answer"], row["question"], packet["passage"])
+        ):
+            continue
+        prompt = review_prompt(packet["passage"], row["question"], row["answer"], packet["open"])
+        rows.append({"id": packet["id"], "messages": [{"role": "user", "content": prompt}]})
     return rows
