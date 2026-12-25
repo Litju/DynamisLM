@@ -98,24 +98,47 @@ were altered numerical values. In one it stated that 0.2 × 0.10 s = 0.03 s was
 correct. Its acceptances therefore do not establish scientific correctness, and
 the 12 accepted examples are not training material.
 
+Phi-4 also accepted two of the three pilot examples that contained a false
+equation, marking their mathematics PASS. The arithmetic check caught both.
+
+The 24 value pairs come from the frozen benchmark bank and carry no evidence
+passage. Seven of the eight rejected sound answers are of that type, so the
+rejection rate may be higher than it would be with evidence.
+
 ### How much was the instrument's fault
 
-Some of it. The prompt for limitation questions used the words "what evidence
-would be needed", and that stock phrase matches a historical exclusion. Nine
-questions were rejected on that match, and no limitation example passed. These
-counts were computed after the result and change no decision:
+A material part. These counts were computed after the result and change no
+decision:
 
-| Checks ignored | Would pass |
-| --- | ---: |
-| None | 12/48 |
-| Question overlap | 16/48 |
-| Also all quote checks | 24/48 |
-| Also references to an unseen passage | 30/48 |
+| Checks ignored, cumulatively | Would pass | Lowest domain |
+| --- | ---: | ---: |
+| None | 12/48 | 2/12 |
+| Question overlap | 16/48 | 2/12 |
+| Also all quote checks | 24/48 | 5/12 |
+| Also references to an unseen passage | 30/48 | 6/12 |
+| Also numbers with no source | 38/48 | 8/12 |
 
-The last row keeps only copying, answer contamination, held-out concepts,
-numerical checks and reviewer rejections. It is still below 36, and football
-field testing reaches 6 of 12. The reviewer's calibration failure stands
-independently of all of them.
+The last row would nominally reach the registered counts. **The teacher's score
+therefore depends on the instrument**, and this pilot is not evidence that
+Qwen3-14B cannot do the task. Known artefacts:
+
+- The limitation prompt used the words "what evidence would be needed". That
+  stock phrase matches a historical exclusion and rejected eight questions. No
+  limitation example passed.
+- Four examples were rejected for the unsourced number 9.81, although the
+  prompt's own worked example uses it.
+- Three correct derived values were rejected because they were not written as an
+  equation the parser reads: 0.1225, 233.3% and 1.25.
+- At least three quotes were verbatim except for a full stop added where the
+  source sentence continues.
+
+Waiving only the 9.81 and derived-value cases gives 13 of 48, because most
+examples failed more than one check. Many failures are real: invented quotes,
+answers that cite an unseen passage, and three false equations.
+
+The disqualification rests on two things: the frozen gate as registered, and the
+reviewer's calibration failure, which no teacher check affects. Without a
+calibrated reviewer, no acceptance count shows scientific correctness.
 
 ## Compute
 
@@ -148,13 +171,32 @@ Source text, prompts and model replies stay in the owner's evidence store.
   results would be descriptive only.
 - The last fixes to the equation and verdict checks, made after the second
   engineering review, were tested but not re-reviewed before the pilot ran.
+- PMC10356687 (train) and PMC8950744 (screen) both draw on one 1992
+  recovery-duration study. They were judged INDEPENDENT because they report
+  different results from it. Joining them stays feasible but moves 19 of the 45
+  sources. This must be settled before the split is used for a held-out claim.
 - The 96 selected OASST1 retention prompts are prepared, not admitted.
 - The worker supports a retention job; the corpus stage does not dispatch it.
+
+### Tooling defects to fix before reuse
+
+The code is kept as it ran. The exact-head review found these defects, none of
+which changed this decision:
+
+- `teacher_run.py` reads the pilot decision before a corpus dispatch and does not
+  recompute it. The ledger does not bind that file.
+- The bundle digest covers the prompts and worker, not the admission checks. The
+  freeze of the checks was verified from Git history.
+- The equation check compares no dimensions, reports some true percentage and
+  unit equations as false, and skips some exponent forms.
+- The verdict parser rejects some formatted verdict lines and can miss a
+  contradictory closing verdict. All 144 pilot replies were usable.
+- Dispatch, teardown and admission have no direct unit tests.
 
 ## What a later attempt would have to settle
 
 A new attempt needs an owner decision and a fresh registration; these 48 packets
 and their outcomes are exposed. It would need a reviewer that passes calibration
 on altered values, or human scientific review, before any teacher is judged. It
-would also need a limitation prompt that avoids the excluded phrase and a teacher
-that quotes and computes reliably. No such run is authorized here.
+would also need to correct the prompt and check artefacts above, and test the
+checks on known-good answers first. No such run is authorized here.
