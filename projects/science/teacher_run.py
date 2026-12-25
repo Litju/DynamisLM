@@ -41,17 +41,16 @@ INPUTS, LINEAGE, SPLIT = (
     DATA / "lineage-v3.json",
     DATA / "split-v3.json",
 )
-BATCHES = ("corpus-a", "corpus-b", "corpus-c", "corpus-d")
+BATCHES = tuple(f"corpus-{letter}" for letter in "abcdef")
 # In running order. The retention replies are needed for any training, so they do not wait for the
-# last corpus batches. The number is the time a stage must still have before it starts.
+# last corpus batches. The number is the time a stage must still have before it starts: a batch is
+# judged only after all its replies exist, so one that cannot finish is not begun.
 STAGES = {
     "qualify": 25,
     "correct-pilot": 40,
-    "corpus-a": 55,
-    "corpus-b": 55,
+    **dict.fromkeys(BATCHES[:3], 50),
     "retention": 20,
-    "corpus-c": 55,
-    "corpus-d": 55,
+    **dict.fromkeys(BATCHES[3:], 50),
 }
 BASES = {name: 200_000 * (n + 1) for n, name in enumerate(STAGES)}
 HOLD_MINUTES = 340
@@ -266,12 +265,16 @@ def check_plan(root: Path, expected: str) -> tuple[Row, list[campaign.Stage]]:
     ):
         raise ValueError(f"bound files changed after preparation: {moved}")
     stages = []
-    for name, entry in plan["stages"].items():
+    if set(plan["stages"]) != set(STAGES):
+        raise ValueError("the plan does not hold the registered stages")
+    # The plan is stored with sorted keys, so the running order comes from the registration.
+    for name in STAGES:
+        entry = plan["stages"][name]
         bundle = read_bytes(home / name / "dispatch.tar")
         inputs = {
             path.name: read_bytes(path)
             for path in (home / name).iterdir()
-            if path.name != "dispatch.tar"
+            if path.name != "dispatch.tar" and path.is_file()
         }
         if (
             b2_corpus.sha256(bundle) != entry["bundle_sha256"]

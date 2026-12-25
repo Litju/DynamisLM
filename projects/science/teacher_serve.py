@@ -72,7 +72,8 @@ MODELS: dict[str, dict[str, Any]] = {
     },
 }
 MIN_FREE_BYTES = 40 * 1024**3
-START_SECONDS = 420
+# The release ships T4 kernels as PTX, so the driver compiles them at the first load.
+START_SECONDS = 900
 REPLY_SECONDS = 1500
 
 
@@ -144,12 +145,29 @@ def _command(binary: Path, model: Path, spec: dict[str, Any], slots: int, gpu: b
     ]  # fmt: skip
 
 
+def _environment(binary: Path) -> dict[str, str]:
+    """The engine's own libraries first, then the driver's. Colab keeps libcuda off ldconfig."""
+    own = sorted({str(p.parent) for p in binary.parent.parent.rglob("*.so*")})
+    inherited = [p for p in os.environ.get("LD_LIBRARY_PATH", "").split(":") if p]
+    return os.environ | {
+        "LD_LIBRARY_PATH": ":".join([*own, *inherited, "/usr/lib64-nvidia"]),
+        "CUDA_CACHE_MAXSIZE": str(4 * 1024**3),
+    }
+
+
 @contextmanager
 def serve(role: str, binary: Path, model: Path, log: Path, gpu: bool = True) -> Iterator[int]:
     """Start the server, with fewer slots if the first choice does not fit, and always stop it."""
     spec, slots = MODELS[role], MODELS[role]["slots"]
-    libraries = {str(p.parent) for p in binary.parent.parent.rglob("*.so*")}
-    environment = os.environ | {"LD_LIBRARY_PATH": ":".join(sorted(libraries))}
+    environment = _environment(binary)
+    if gpu:
+        listed = subprocess.run(
+            [str(binary), "--list-devices"],
+            capture_output=True, text=True, env=environment, check=False,
+        )  # fmt: skip
+        print((listed.stdout + listed.stderr)[-600:], flush=True)
+        if "CUDA0" not in listed.stdout + listed.stderr:
+            raise RuntimeError("the engine sees no CUDA device")
     while True:
         with log.open("a", encoding="utf-8") as stream:
             process = subprocess.Popen(
@@ -333,6 +351,9 @@ def run(directory: Path, gpu: bool = True) -> None:
         reviews = prompts.review_requests(packets, replies, request["review_every"])
         if reviews:
             job("reviewer", reviews, "reviews", request["base"] + 50_000)
+        else:
+            # Every row was refused by a check. That is a result, not a missing file.
+            (output / "reviews.jsonl").touch()
     remote._write(
         output / "finished.json",
         json.dumps(

@@ -119,10 +119,21 @@ class MismatchError(ValueError):
     """Unlike quantities are added or subtracted."""
 
 
+_LINK = re.compile(
+    r"\s?(/|\u00b7|\*|\bper\b)\s?(?=[A-Za-z\u00b5\u00b0])|(\.)(?=[A-Za-z])|( )(?=[A-Za-z])"
+)
+# "kg-1", "m2" and "s-2" without a caret. "5 m-10 m" is a range, so one digit and no more.
+_PLAIN_EXPONENT = re.compile(r"(-[1-4]|[23])(?!\d|\.\d|\s?[a-z%])")
+
+
+def _exponent_at(text: str, at: int) -> bool:
+    return bool(_EXPONENT.match(text, at) or _PLAIN_EXPONENT.match(text, at))
+
+
 def read_unit(text: str, at: int) -> tuple[float, Dimension, int] | None:
     """A unit such as "m/s^2", "N\u00b7s" or "mL kg^-1 min^-1" starting at ``at``."""
     scale, dim, end = 1.0, list(NONE), at
-    sign, first, juxtaposed = 1, True, False
+    sign, first = 1, True
     while True:
         match = re.compile(_ATOM).match(text, end)
         name = match[0] if match else ""
@@ -131,30 +142,27 @@ def read_unit(text: str, at: int) -> tuple[float, Dimension, int] | None:
             break
         # "5 m tall" is a unit; the "a" of "5 a day" is not one.
         after = match.end()
-        power = _EXPONENT.match(text, after)
+        power = _EXPONENT.match(text, after) or _PLAIN_EXPONENT.match(text, after)
         exponent = float(_exponent(power)) if power else 1.0
-        if not first and sign == 1 and juxtaposed and exponent == 1:
-            break
         after = power.end() if power else after
         factor, base = UNITS[name]
         scale *= factor ** (sign * exponent)
         dim = [d + sign * exponent * b for d, b in zip(dim, base, strict=True)]
         end, first = after, False
-        link = re.compile(r"\s?(/|\u00b7|\*|\bper\b)\s?(?=[A-Za-z\u00b5\u00b0])|( )(?=[A-Za-z])")
-        joined = link.match(text, end)
+        joined = _LINK.match(text, end)
         if not joined:
             break
-        juxtaposed = joined[2] is not None
+        probe = re.compile(_ATOM).match(text, joined.end())
+        if not probe or not (
+            probe[0] in UNITS or probe[0] in _ALIASES or probe[0].lower() in _ALIASES
+        ):
+            break
+        if joined[2] and not _exponent_at(text, probe.end()):
+            # A full stop separates units only in the "W.kg-1" style.
+            break
         # Everything after a slash stays in the denominator: "mL/kg/min".
         sign = -1 if joined[1] in ("/", "per") or (sign == -1 and joined[1] == "\u00b7") else 1
-        probe = re.compile(_ATOM).match(text, joined.end())
-        known = probe and (probe[0] in UNITS or probe[0] in _ALIASES)
-        if not known:
-            break
-        end_before, end = end, joined.end()
-        if juxtaposed and not _EXPONENT.match(text, probe.end() if probe else end):
-            end = end_before
-            break
+        end = joined.end()
     if first:
         return None
     return scale, tuple(dim), end  # type: ignore[return-value]
@@ -195,6 +203,7 @@ def _combine(left: Quantity, right: Quantity, operator: str) -> Quantity:
 class _Parser:
     def __init__(self, text: str, at: int) -> None:
         self.text, self.at, self.operators, self.numbers = text, at, 0, 0
+        self.bare: list[float] = []
 
     def skip(self) -> None:
         while self.at < len(self.text) and self.text[self.at] in " \n\t":
@@ -332,6 +341,7 @@ class _Parser:
         if label and label[1] not in ("and", "from", "then", "per"):
             self.at = label.end()
             return Quantity(value, value, NONE, label=True, loose=True)
+        self.bare.append(value)
         return Quantity(value, value, NONE, loose=True)
 
 
@@ -358,26 +368,25 @@ def _ending_at(text: str, end: int) -> tuple[Quantity, int, _Parser] | None:
         before = text[begin:start]
         if start and re.search(r"[\w.]$", before) and not match[0].isalpha():
             continue
-        if re.search(r"[*/^+\u00b1\u00b7(\[]\s*$|\s-\s*$", before) and match[0] != "-":
-            # Only part of a longer expression would be read: "k * 3 + 2 = 5". A bracket that
-            # opens a remark, as in "(4 / 2 = 2)", is not part of the expression.
-            if not re.search(r"(?:^|\s)[(\[]\s*$", before) or re.search(
-                r"[*/^+\u00b1\u00b7-]\s*[(\[]\s*$", before
-            ):
-                if re.search(r"[(\[]\s*$", before):
-                    continue
-                return None
         if match[0] == "-" and re.search(r"[\w)]\s*$", before):
             continue
         parser = _Parser(text[:end], start)
         try:
             value = parser.expression()
-        except MismatchError:
-            raise
         except (UnreadableError, OverflowError, ZeroDivisionError):
             continue
-        if not text[parser.at : end].strip():
-            return value, start, parser
+        if text[parser.at : end].strip():
+            continue
+        # From here the expression does reach the sign, so what precedes it decides.
+        if re.search(r"[*/^+\u00b1\u00b7-]\s*[(\[]\s*$|\w[(\[]\s*$", before):
+            return None
+        if re.search(r"[*/^+\u00b1\u00b7]\s*$|\s-\s*$|\w\s?[-\u2013]$", before):
+            # Only part of a longer expression or range was read: "k * 3 + 2 = 5".
+            return None
+        if re.search(rf"\d\s?{_ATOM}\s$", before) and read_unit(before.split()[-1], 0):
+            # The second half of a compound value: "1 h 30 min".
+            return None
+        return value, start, parser
     return None
 
 
@@ -419,6 +428,27 @@ def _agrees(left: Quantity, right: Quantity, printed: float | None, relative: fl
     return "dimension"
 
 
+_FACTORS = (3.6, 60.0, 100.0, 1000.0, 3600.0, 4.184)
+
+
+def _converted(
+    left: Quantity,
+    right: Quantity,
+    bare: Sequence[float],
+    printed: float | None,
+    relative: float,
+) -> bool:
+    """ "10 m/s * 3.6 = 36 km/h": the factor is written as a number and changes only the unit."""
+    if left.dim != right.dim or left.dim == NONE or not left.si or not right.si:
+        return False
+    if abs(left.raw - right.raw) > max(printed or 0.0, relative * abs(left.raw)):
+        return False
+    ratio = left.si / right.si
+    written = [f for f in bare if f in _FACTORS]
+    factors = written + [a / b for a in written for b in written]
+    return any(min(abs(ratio / f - 1), abs(ratio * f - 1)) < 0.01 for f in factors if f != 1)
+
+
 def equations(text: str) -> list[Equation]:
     """Every readable numeric equation in reading order, including each step of a chain."""
     clean, found = plain(text), []
@@ -456,6 +486,9 @@ def equations(text: str) -> list[Equation]:
         if not source.operators and value.label:
             continue
         shown = clean[start : parser.at]
+        if re.search(r"\d-\d", shown):
+            # "30-45" on the right is a range, not a subtraction.
+            continue
         approximate = sign[0] == "\u2248" or about is not None
         single = parser.numbers == 1
         printed = _precision(shown, approximate) if single else None
@@ -464,6 +497,11 @@ def equations(text: str) -> list[Equation]:
         # Rounded operands move a result by less than one part in a thousand of itself.
         if reason == "value" and not _agrees(value, right, printed, 0.001):
             reason = ""
+        if reason and _converted(value, right, source.bare, printed, relative):
+            reason = ""
+        if reason == "dimension" and not source.operators:
+            # "1 mmol/L = 18 mg/dL" states an equivalence, not a calculation.
+            continue
         numbers = tuple(float(n.replace(",", "")) for n in _NUMBER.findall(shown))
         found.append(
             Equation(
@@ -514,7 +552,7 @@ def _digits(shown: str) -> int:
     return len(plain_digits.replace(".", "").lstrip("0"))
 
 
-def _same(shown: str, value: float, known: float, scaled: bool = True) -> bool:
+def _same(shown: str, value: float, known: float, scaled: bool) -> bool:
     """Equal at the printed precision, directly or as a proportion and its percentage."""
     places = len(shown.replace(",", "").partition(".")[2])
     half = 0.51 * 10.0**-places
@@ -527,7 +565,7 @@ def _same(shown: str, value: float, known: float, scaled: bool = True) -> bool:
     return _digits(shown) >= 2 and places > 0 and abs(value - known) <= half
 
 
-def _values(text: str) -> list[tuple[str, float, int]]:
+def _values(text: str) -> list[tuple[str, float, int, bool]]:
     clean = plain(text)
     out = []
     for match in _NUMBER.finditer(clean):
@@ -541,8 +579,11 @@ def _values(text: str) -> list[tuple[str, float, int]]:
         value = float(match[0].replace(",", ""))
         ten = _POWER_OF_TEN.match(clean, match.end())
         if ten:
+            if abs(int(_exponent(ten))) > 100:
+                continue
             value *= 10.0 ** int(_exponent(ten))
-        out.append((match[0], value, match.start()))
+        percent = re.match(r"\s?%", clean[match.end() :]) is not None
+        out.append((match[0], value, match.start(), percent))
     return out
 
 
@@ -571,36 +612,46 @@ def _derivation(shown: str, value: float, pool: Sequence[float], percent: bool) 
 
 def classify(answer: str, question: str, evidence: str) -> list[Number]:
     """The origin of every number in the answer. ``unsupported`` numbers have none."""
-    supplied = [v for _, v, _ in _values(question)]
-    sourced = [v for _, v, _ in _values(evidence)]
+    # A result may be stated before its derivation, so the second pass knows every derived value.
+    first = _classify(answer, question, evidence, [])
+    derived = [(n.value, True) for n in first if n.origin == "derived"]
+    return _classify(answer, question, evidence, derived)
+
+
+def _classify(
+    answer: str, question: str, evidence: str, derived: Sequence[tuple[float, bool]]
+) -> list[Number]:
+    supplied = [(v, p) for _, v, _, p in _values(question)]
+    sourced = [(v, p) for _, v, _, p in _values(evidence)]
     constants = [(v, name) for name, forms in CONSTANTS.items() for v in forms]
-    results = [v for e in equations(answer) if e.holds for v in e.result]
+    results = [(v, True) for e in equations(answer) if e.holds for v in e.result]
+    results += derived
     clean = plain(answer)
     breaks = [0, *(m.end() for m in re.finditer(r"(?<=[.!?])\s+(?=[A-Z(])", clean)), len(clean)]
     found: list[Number] = []
-    for shown, value, at in _values(answer):
+    for shown, value, at, percent in _values(answer):
         index = max(i for i, b in enumerate(breaks) if b <= at)
         sentence = clean[breaks[index] : breaks[min(index + 1, len(breaks) - 1)]]
         window = clean[breaks[max(0, index - 1)] : breaks[min(index + 1, len(breaks) - 1)]]
-        nearby = [v for s, v, _ in _values(window) if not (s == shown and v == value)][:10]
+        nearby = [v for s, v, _, _ in _values(window) if not (s == shown and v == value)][:10]
         origin, note = "unsupported", ""
-        if any(_same(shown, value, v) for v in supplied):
+        if any(_same(shown, value, v, percent or p) for v, p in supplied):
             origin = "supplied"
-        elif any(_same(shown, value, v) for v in sourced):
+        elif any(_same(shown, value, v, percent or p) for v, p in sourced):
             origin = "sourced"
-        elif any(_same(shown, value, v) for v in results):
+        elif any(_same(shown, value, v, percent or p) for v, p in results):
             origin = "derived"
         elif name := next((n for v, n in constants if abs(v - value) < 1e-12), ""):
             origin, note = "constant", name
         elif note := _derivation(
             shown,
             value,
-            [*nearby, *supplied[:8]],
-            bool(re.match(r"\s?%", clean[at + len(shown) :])),
+            [*nearby, *(v for v, _ in supplied[:8])],
+            percent,
         ):
             origin = "derived"
             # The same result may be restated, for example as a percentage.
-            results.append(value)
+            results.append((value, True))
         elif value == int(value) and value <= 10 and "." not in shown:
             origin = "count"
         elif _SUPPOSED.search(sentence):
@@ -609,14 +660,22 @@ def classify(answer: str, question: str, evidence: str) -> list[Number]:
     return found
 
 
+# These constants cannot be mistaken for a result, so the reviewer is not asked about them.
+_PLAIN_CONSTANTS = ("standard gravity", "unit conversion", "pi", "Euler's number")
+
+
 def unsupported(numbers: Iterable[Number]) -> tuple[list[str], list[str]]:
-    """Untraced decimals, which fail a row, and untraced integers, which the reviewer must judge.
+    """Untraced decimals, which fail a row, and the numbers that the reviewer must judge.
 
     A decimal claims a measured or computed precision. An integer can be ordinary background, as
-    in "at least 48 hours apart", which no arithmetic can confirm or refute.
+    in "at least 48 hours apart", which no arithmetic can confirm or refute. A conventional value
+    such as 0.80 or 1.28 can also be a result that nobody measured, so it is handed over as well.
     """
+    numbers = list(numbers)
     untraced = [n for n in numbers if n.origin == "unsupported"]
-    return (
-        sorted({n.text for n in untraced if "." in n.text}),
-        sorted({n.text for n in untraced if "." not in n.text}),
-    )
+    unclear = [n for n in untraced if "." not in n.text] + [
+        n
+        for n in numbers
+        if n.origin == "constant" and "." in n.text and n.note not in _PLAIN_CONSTANTS
+    ]
+    return sorted({n.text for n in untraced if "." in n.text}), sorted({n.text for n in unclear})

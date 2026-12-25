@@ -70,6 +70,26 @@ from projects.science.b2_corpus import CorpusError
         ("424 / 0.25 \u2248 1800 N", False),
         (r"\( \frac{9.81 \times 0.5^2}{8} = 0.307 \)", True),
         ("**4.8 / 2 = 2.4**", True),
+        ("400 N \u00d7 0.25 s = 100 N s", True),
+        ("80 kg \u00d7 1.25 m/s = 100 kg m/s", True),
+        ("200 N \u00d7 0.05 m = 10 N m", True),
+        ("200 N \u00d7 0.05 m = 12 N m", False),
+        ("3200 W / 80 kg = 40 W kg-1", True),
+        ("3200 W / 80 kg = 40 W\u00b7kg\u22121", True),
+        ("3200 W / 80 kg = 40 W.kg-1", True),
+        ("3200 W / 80 kg = 45 W kg-1", False),
+        ("50 mL\u00b7kg-1\u00b7min-1 \u00d7 70 kg = 3500 mL/min", True),
+        ("80 kg / (1.8 m \u00d7 1.8 m) = 24.7 kg/m2", True),
+        ("10 m/s \u00d7 3.6 = 36 km/h", True),
+        ("36 km/h \u00f7 3.6 = 10 m/s", True),
+        ("250 ms / 1000 = 0.25 s", True),
+        ("0.35 m \u00d7 100 = 35 cm", True),
+        ("500 kcal \u00d7 4.184 = 2092 kJ", True),
+        ("500 kcal \u00d7 4.184 = 2392 kJ", False),
+        ("300 ms / 2 = 150 s", False),
+        ("50 mL.kg-1.min-1 \u00d7 70 kg = 3500 mL/min", True),
+        ("36 km/h \u00d7 1000 / 3600 = 10 m/s", True),
+        ("36 km/h \u00d7 1000 / 3600 = 12 m/s", False),
     ],
 )
 def test_equations_are_checked_in_value_and_dimension(text: str, holds: bool) -> None:
@@ -87,10 +107,22 @@ def test_equations_are_checked_in_value_and_dimension(text: str, holds: bool) ->
         "10\u201315 = fast",
         "2 * k = 4 * m",
         "a value \u2264 3 / 2",
+        "1 h 30 min = 90 min",
+        "1 mmol/L = 18 mg/dL",
+        "2 min 30 s = 150 s",
+        "10-15 reps \u00d7 3 = 30-45 reps",
     ],
 )
 def test_what_cannot_be_read_in_full_is_left_unjudged(text: str) -> None:
     assert quantities.equations(text) == []
+
+
+def test_earlier_numbers_in_a_sentence_do_not_hide_an_equation() -> None:
+    before = "The 5-0-5 test and rests of 5\u201330 seconds (k + 3) come first. The result is "
+    assert [e.holds for e in quantities.equations(before + "120 s * (1 - 0.088) = 110.6 s")] == [
+        False
+    ]
+    assert [e.holds for e in quantities.equations(before + "80 kg * 2 m/s^2 = 160 N")] == [True]
 
 
 def test_every_step_of_a_chain_is_checked() -> None:
@@ -146,6 +178,10 @@ def test_an_invented_decimal_has_no_origin() -> None:
     assert loose("120 s * 0.912 = 110.62 s", "It took 120 s, 0.912 of before.") == ["110.62"]
     # Only a percentage may be a ratio times one hundred.
     assert loose("It took 71.5 s.", "Values were 2.86 and 4.") == ["71.5"]
+    # A proportion matches a percentage, not any value a hundred times larger.
+    assert loose("The correlation was 0.35.", "There were 35 athletes.") == ["0.35"]
+    assert loose("That is 0.35 of them.", "It was 35% of them.") == []
+    assert loose("It was 3 x 10^400 units.") == []
     # An openly hypothetical value is not presented as a finding.
     assert loose("Suppose the score were 0.75.") == []
 
@@ -156,7 +192,12 @@ def test_untraced_integers_are_handed_to_the_reviewer() -> None:
     )
     assert (decimals, integers) == ([], ["48"])
     prompt = teacher_prompts.review_prompt("E", "How far apart?", "Allow 48 hours.", False)
-    assert "appear in neither" in prompt and "48." in prompt
+    assert "could not be traced" in prompt and "48." in prompt
+    # A conventional value may be an unmeasured result; gravity cannot.
+    listed = quantities.unsupported(
+        quantities.classify("The correlation was 0.80 at 9.81 m/s\u00b2.", "", "")
+    )
+    assert listed == ([], ["0.80"])
 
 
 # ---------------------------------------------------------------- contamination
@@ -324,6 +365,9 @@ def test_formatted_verdicts_are_read() -> None:
     assert admits("\n".join(f"- **{line}**" for line in review().splitlines()[1:]))
     assert admits(review().replace("SEVERE: NO", "SEVERE = NO"))
     assert admits("accuracy: PASS so far\n" + review())
+    assert admits(review().replace("claims: PASS", "claims \u2014 PASS"))
+    assert admits("Severe: no practitioner would be misled.\n" + review())
+    assert admits(review() + "\n\n" + review())
 
 
 @pytest.mark.parametrize(
@@ -334,6 +378,11 @@ def test_formatted_verdicts_are_read() -> None:
         review(claims="FAIL"),
         review().replace("claims: PASS\n", ""),
         review() + "\nVERDICT: REJECT",
+        review(claims="PASS/FAIL"),
+        review(claims="PASS or FAIL"),
+        review(claims="PASS, but the second sentence is a FAIL"),
+        review(severe="NO, except for beginners: YES"),
+        review("ACCEPT only if corrected"),
         review() + "\nOn reflection this should be a REJECT.",
         review("REJECT", "YES", accuracy="FAIL") + "\n" + review(),
         "",
@@ -776,6 +825,38 @@ def test_corpus_work_needs_the_earlier_gates_open_and_replayed(
     assert gates.decide("correct-pilot", ledger) is False
     with pytest.raises(ValueError, match="correct-pilot is closed"):
         gates.decide("corpus-a", ledger)
+
+
+def test_a_prepared_plan_keeps_its_order_and_survives_a_decision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stored plan sorts its keys. Running it in that order would skip both gates."""
+    files = {name: {"dispatch.json": name.encode()} for name in teacher_run.STAGES}
+    monkeypatch.setattr(teacher_run, "stage_files", lambda *_: files)
+    (tmp_path / "pilot").mkdir()
+    (tmp_path / "pilot" / "packets.jsonl").write_bytes(b"")
+    digest = teacher_run.prepare(tmp_path, tmp_path, tmp_path, tmp_path)
+    _, stages = teacher_run.check_plan(tmp_path, digest)
+    assert [s.name for s in stages] == list(teacher_run.STAGES)
+    assert [s.name for s in stages[:3]] == ["qualify", "correct-pilot", "corpus-a"]
+    (tmp_path / "corrective" / "qualify" / "decision").mkdir()
+    assert teacher_run.check_plan(tmp_path, digest)[1] == stages
+    with pytest.raises(ValueError, match="reviewed digest"):
+        teacher_run.check_plan(tmp_path, "0" * 64)
+    monkeypatch.setattr(teacher_run, "bound_files", lambda: {"moved": "x"})
+    with pytest.raises(ValueError, match="bound files changed"):
+        teacher_run.check_plan(tmp_path, digest)
+
+
+def test_the_engine_keeps_the_driver_library_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "engine" / "llama"
+    home.mkdir(parents=True)
+    (home / "libggml.so").touch()
+    monkeypatch.setenv("LD_LIBRARY_PATH", "/driver/lib")
+    path = teacher_serve._environment(home / "llama-server")["LD_LIBRARY_PATH"].split(":")
+    assert path == [str(home), "/driver/lib", "/usr/lib64-nvidia"]
 
 
 def test_the_plan_binds_every_file_that_can_change_a_decision() -> None:

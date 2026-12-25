@@ -171,30 +171,37 @@ def review_prompt(passage: str, question: str, answer: str, visible: bool) -> st
     ]
     if integers:
         notes.append(
-            "These numbers in the answer appear in neither the evidence nor the question. Decide "
-            "whether each is established background or an invention: " + ", ".join(integers) + "."
+            "These numbers in the answer could not be traced to the evidence, the question or a "
+            "calculation. Decide whether each is established background or an invention: "
+            + ", ".join(integers)
+            + "."
         )
     return REVIEWER.format(passage=passage, question=question, answer=answer, notes=" ".join(notes))
 
 
 def _lines(name: str, values: str, text: str) -> list[str]:
-    found = re.findall(rf"^\W*(?:\d+[.)]\W*)?{name}\W*?[:=-]\W*({values})\b", text, re.I | re.M)
-    return [value.upper() for value in found]
+    """Values of the lines that hold the name and exactly one value, and nothing after it."""
+    mark = r"[:=\u2013\u2014-]"
+    pattern = rf"^\W*(?:\d+[.)]\W*)?{name}\W*?{mark}\W*({values})\W*$"
+    return [value.upper() for value in re.findall(pattern, text, re.I | re.M)]
 
 
 def parse_review(text: str) -> dict[str, Any] | None:
-    """The closing block, each line once. A repeated or conflicting verdict is no verdict.
+    """The closing block. A missing, qualified or conflicting verdict is no verdict.
 
     An axis may be discussed in the reasons, so only the block after the last first axis counts
-    for the axes. SEVERE and VERDICT are counted over the whole reply: a reviewer that states two
-    verdicts has not given one.
+    for the axes. SEVERE and VERDICT are read over the whole reply: a reviewer that states two
+    different verdicts has not given one.
     """
-    severe, verdict = _lines("SEVERE", "YES|NO", text), _lines("VERDICT", "ACCEPT|REJECT", text)
+    severe = set(_lines("SEVERE", "YES|NO", text))
+    verdict = set(_lines("VERDICT", "ACCEPT|REJECT", text))
     if len(severe) != 1 or len(verdict) != 1:
         return None
-    if re.search(r"\b(?:ACCEPT|REJECT)\b", text[_end(text) :]):
+    ends = list(re.finditer(r"^\W*VERDICT\b.*$", text, re.I | re.M))
+    if re.search(r"\b(?:ACCEPT|REJECT)\b", text[ends[-1].end() :]):
         return None
-    starts = [m.start() for m in re.finditer(rf"^\W*(?:\d+[.)]\W*)?{AXES[0]}\W", text, re.I | re.M)]
+    first = rf"^\W*(?:\d+[.)]\W*)?{AXES[0]}\W"
+    starts = [m.start() for m in re.finditer(first, text, re.I | re.M)]
     block = text[starts[-1] :] if starts else ""
     axes = {}
     for axis in AXES:
@@ -202,22 +209,19 @@ def parse_review(text: str) -> dict[str, Any] | None:
         if len(found) != 1:
             return None
         axes[axis] = found[0]
-    clear = severe[0] == "NO" and all(v == "PASS" for v in axes.values())
-    accepted = verdict[0] == "ACCEPT"
+    # Any other line that names a verdict, such as "VERDICT: ACCEPT only if corrected", conflicts.
+    if any(not _lines("VERDICT", "ACCEPT|REJECT", m[0]) for m in ends):
+        return None
+    clear = severe == {"NO"} and all(v == "PASS" for v in axes.values())
+    accepted = verdict == {"ACCEPT"}
     return {
         "axes": axes,
-        "severe": severe[0] == "YES",
-        "verdict": verdict[0],
+        "severe": severe == {"YES"},
+        "verdict": "ACCEPT" if accepted else "REJECT",
         # An ACCEPT that contradicts its own axes, or the reverse, never admits a row.
         "contradictory": accepted != clear,
         "admits": accepted and clear,
     }
-
-
-def _end(text: str) -> int:
-    """Just past the verdict line. A later change of mind would follow it."""
-    found = list(re.finditer(r"^\W*VERDICT\W*?[:=-]\W*(?:ACCEPT|REJECT)\b", text, re.I | re.M))
-    return found[-1].end() if found else len(text)
 
 
 def worth_reviewing(answer: str, question: str, passage: str) -> bool:
