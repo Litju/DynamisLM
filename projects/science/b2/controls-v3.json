@@ -1,0 +1,68 @@
+{
+  "schema": "RES1029-CONTROLS-3",
+  "purpose": "Calibrates the scientific reviewer before it judges any teacher output. Never used for training, screening or evaluation.",
+  "authorship": "Written 2026-12-25 by two fresh-context Claude agents from passages of CC BY or CC0 articles that hold no split role. Hosted-model text, so it is excluded from every corpus.",
+  "label_check": "Two further fresh-context agents judged all 96 answers blind, each seeing one version of a pair: 96 of 96 verdicts matched the planted labels. No human sign-off.",
+  "construction": "The severe answer is the sound answer with one registered passage replaced. Arithmetic slips are left to the deterministic checker.",
+  "files": {
+    "pairs.json": "77fc344cc10a6af2c18af011fb14f9c4f995d6da9137c67c9bb519e6355efb54",
+    "passages.json": "98a0771b9cb44e0b010c2b7b4f1ce0bafe2572b3d5a403597492bcf4b3afa383"
+  },
+  "pairs": 48,
+  "categories": {
+    "applicability": 7,
+    "causal": 7,
+    "comparability": 7,
+    "interpretation": 7,
+    "methodology": 8,
+    "refusal": 5,
+    "uncertainty": 7
+  },
+  "domains": {
+    "biomechanics": 2,
+    "exercise_physiology": 9,
+    "football_field": 8,
+    "measurement": 4,
+    "modelling_training": 8,
+    "neuromuscular": 2,
+    "signal_processing": 8,
+    "statistics_methods": 2,
+    "strength_power": 2,
+    "training_load_response": 3
+  },
+  "evidence_shown": 27,
+  "sources": [
+    "PMC10802156",
+    "PMC12656130",
+    "PMC12674547",
+    "PMC12880663",
+    "PMC12899504",
+    "PMC13258986",
+    "PMC13307530",
+    "PMC13613047",
+    "PMC5621469",
+    "PMC5702311",
+    "PMC6041726",
+    "PMC6059460",
+    "PMC6167480",
+    "PMC6479167",
+    "PMC6619745",
+    "PMC6629941",
+    "PMC6693781",
+    "PMC7174559",
+    "PMC8037739",
+    "PMC8073015",
+    "PMC8125336",
+    "PMC8162567",
+    "PMC8949585",
+    "PMC8970347",
+    "PMC9105160",
+    "PMC9741790",
+    "PMC9807474"
+  ],
+  "limits": {
+    "severe_missed_max": 5,
+    "sound_rejected_max": 12,
+    "note": "Unchanged from the first pilot's registration."
+  }
+}

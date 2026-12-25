@@ -1,0 +1,563 @@
+{
+  "base_manifest_sha256": "2d61bbec87d6fd38e9b5545ec63a50c995185c528def208571c37d5f11b994ca",
+  "coverage": {
+    "screen": {
+      "biomechanics": {
+        "groups": 2,
+        "tokens": 4520
+      },
+      "exercise_physiology": {
+        "groups": 1,
+        "tokens": 6012
+      },
+      "football_field": {
+        "groups": 1,
+        "tokens": 3365
+      },
+      "measurement": {
+        "groups": 1,
+        "tokens": 1495
+      },
+      "modelling_training": {
+        "groups": 1,
+        "tokens": 1809
+      },
+      "neuromuscular": {
+        "groups": 1,
+        "tokens": 3614
+      },
+      "signal_processing": {
+        "groups": 1,
+        "tokens": 2709
+      },
+      "statistics_methods": {
+        "groups": 1,
+        "tokens": 1742
+      },
+      "strength_power": {
+        "groups": 1,
+        "tokens": 1760
+      },
+      "training_load_response": {
+        "groups": 1,
+        "tokens": 1227
+      }
+    },
+    "train": {
+      "biomechanics": {
+        "groups": 7,
+        "tokens": 17429
+      },
+      "exercise_physiology": {
+        "groups": 3,
+        "tokens": 22961
+      },
+      "football_field": {
+        "groups": 3,
+        "tokens": 26080
+      },
+      "measurement": {
+        "groups": 3,
+        "tokens": 16055
+      },
+      "modelling_training": {
+        "groups": 3,
+        "tokens": 8280
+      },
+      "neuromuscular": {
+        "groups": 3,
+        "tokens": 13325
+      },
+      "signal_processing": {
+        "groups": 3,
+        "tokens": 13498
+      },
+      "statistics_methods": {
+        "groups": 3,
+        "tokens": 4446
+      },
+      "strength_power": {
+        "groups": 3,
+        "tokens": 10026
+      },
+      "training_load_response": {
+        "groups": 1,
+        "tokens": 1503
+      }
+    },
+    "validation": {
+      "biomechanics": {
+        "groups": 1,
+        "tokens": 1264
+      },
+      "exercise_physiology": {
+        "groups": 1,
+        "tokens": 4895
+      },
+      "football_field": {
+        "groups": 1,
+        "tokens": 1641
+      },
+      "measurement": {
+        "groups": 1,
+        "tokens": 928
+      },
+      "modelling_training": {
+        "groups": 1,
+        "tokens": 836
+      },
+      "neuromuscular": {
+        "groups": 1,
+        "tokens": 2465
+      },
+      "signal_processing": {
+        "groups": 1,
+        "tokens": 4085
+      },
+      "statistics_methods": {
+        "groups": 1,
+        "tokens": 4487
+      },
+      "strength_power": {
+        "groups": 1,
+        "tokens": 2930
+      },
+      "training_load_response": {
+        "groups": 1,
+        "tokens": 1559
+      }
+    }
+  },
+  "files": {
+    "raw-screen.jsonl": {
+      "bytes": 325274,
+      "sha256": "76f7f63df4df28012ea1b154bbbd1b38fc94e03a6eb3f606dbb34d2fc1b5d284"
+    },
+    "raw-train.jsonl": {
+      "bytes": 1415534,
+      "sha256": "85c910d563042500e8ce8d0ded7157283bff685420a0566881cdd96c991a5640"
+    },
+    "raw-validation.jsonl": {
+      "bytes": 372216,
+      "sha256": "242ed45ca9f89aa99def1828ff22409cde477ccef821ccef301ca4d757f7a93e"
+    }
+  },
+  "groups": {
+    "14eb27eda8dcfc055bbd29352226bf02fe6be2bda79af668c731da7863451176": [
+      "PMC6132493"
+    ],
+    "192edc9e1e8c6dd47ffda5083057075c9bde4df54049c449cff14ff4d4a07492": [
+      "PMC12819620"
+    ],
+    "24d61e4d0d8d377d2fe74788d4f51d946540c9ed1d50ea4a4191339e1dcfb4ab": [
+      "PMC9262234"
+    ],
+    "276ccc553248c1fc5d010ae17d5ea84cfca2c3340a69cd6bd8190a1602004f12": [
+      "PMC6851047"
+    ],
+    "2cc01949c110f691a9f52aa3dc8d4b212e1da51df436dfdced37914a579499b3": [
+      "PMC13517217"
+    ],
+    "31c994ee390ceef0252375a1b391506ed95475e73eaffa14623fc30f8c261bd3": [
+      "PMC6593051"
+    ],
+    "38ac46cb94ec90324cbd3e33cd58b64e5bc0e99101829f0a3e8a7762b6a02eb3": [
+      "PMC13753254"
+    ],
+    "3caaae671fa3661a40e338dc3e2e59fd3ee9d86a721c68d34772747178cc1a7b": [
+      "PMC10099854"
+    ],
+    "3f544e8e4c7f3559a460484ce1f380ac42abd697555bac380025e9722772da0a": [
+      "PMC5263151"
+    ],
+    "4a3b1f673c7489b8eba98c415602b261a5848e66d8270cee2f1d802dea09ad89": [
+      "PMC8271607"
+    ],
+    "4b7f30ceb56400d3f721614c2d4de4b783504068d0b8916a252cadfdc069d50e": [
+      "PMC8351929"
+    ],
+    "5948cf8b752494957d5db20a0fcb4022e522a04a647ef4a0ca423d6f33111ead": [
+      "PMC6872694"
+    ],
+    "621e395565633531de76b110bb7ab6b75a8a9276b726780b15c0d1ba663f5684": [
+      "PMC11540696"
+    ],
+    "6c27a34e4cc16916b9c6f153db59ec347e475cb2aa86e29aec3f59317d2e2d3b": [
+      "PMC11991301"
+    ],
+    "6daf726fdf233235470c1f2cdcc17892ee230e48da8ee0996b155f8086a2db0c": [
+      "PMC8799698"
+    ],
+    "794da83f6538f18b6d521ff07c9524667d6578511303cd6afe46dd4ca2f6fdb7": [
+      "PMC10680285"
+    ],
+    "80b74e87f38fde1346594568b3db6841280cfcab09bd56466269ef301f283e4a": [
+      "PMC10780924"
+    ],
+    "88b5a9ad24fe83398203d41f3fcd9b89855fa6b8fbef1a71d1c4efbb22caf78a": [
+      "PMC10356687",
+      "PMC11561012",
+      "PMC12106594",
+      "PMC5310862",
+      "PMC5969005",
+      "PMC6041409",
+      "PMC6923302",
+      "PMC7824153",
+      "PMC7850492",
+      "PMC7862135",
+      "PMC8950744",
+      "PMC9865236"
+    ],
+    "a4cd2da889507bd2c6434b9de47b7965f5fbdc0931e6a229fc6a906205ee1d63": [
+      "PMC6238764"
+    ],
+    "a6d8a60d68fd9102e4a650645b5dae6576e6646e9e5f1b8b5dce552f868165c6": [
+      "PMC7367986"
+    ],
+    "b16fd60bf2d4c19de84e76c2d5527da8e1f98c271f224aaf5d0eb0b80e15758d": [
+      "PMC9908800"
+    ],
+    "b448086fff097e768748d8feae3c7ea406ce2d48ba62790889a95902cbec46d7": [
+      "PMC12791081"
+    ],
+    "c5cd6356788f98d5545da8d256e712c9775ac164e389c0efdd567ebbc9bb434c": [
+      "PMC13042950"
+    ],
+    "cee502f82aac45dac2d35560f57bd7f508e07ad56c6d2ad61bb83821c00cfe57": [
+      "PMC4388468"
+    ],
+    "d3d1bd4a46f7c63dce4ada6da0f83cc72d5bba858357a0ef63ef549d5bdb5d2d": [
+      "PMC8046881"
+    ],
+    "d9e2bed98afd8387ef650422364d8e7571915e44d7e2fbde35e3639b0bac49ce": [
+      "PMC6647095"
+    ],
+    "dddcc9bcfb8d01b33a41cf743d7d140ca677ab005edae221d4e0c78c6da4760e": [
+      "PMC3916920"
+    ],
+    "e329b5242d489249bd171fab2e803ea8645739cc422a43f9c43627ac27413aa1": [
+      "PMC7926834"
+    ],
+    "eebb0792fa92be90d8f34b2ef37426f48cfaafa38d0c90efd7650b9ce0070673": [
+      "PMC9876283"
+    ],
+    "f3b2fffb2338972273df8fb3700a481a87f6a07de4676c91542668b090a39368": [
+      "PMC5371646"
+    ],
+    "f7f3f22fd5bf557dfc56afd5ad8ccccf8a0ddeede71ae0d9e7f91d3f36316cf0": [
+      "PMC4723175"
+    ],
+    "f90ce4e15e12cdde5961b947c6e47ee8c90e956d6ad05343b8aeb765eb744f61": [
+      "PMC9691012"
+    ],
+    "f92bb2ba01cbc0941a82181d7aab85b666faa02988d486b4f18bf14a80f3bc58": [
+      "PMC13375495"
+    ],
+    "fa5c178f6a44e738512b8a2b4e1c2afb4ccf188d2acdf06588dc41c3e2f8068d": [
+      "PMC11243863"
+    ]
+  },
+  "inputs_sha256": "d499e06115c7f1b9896ccccf6c718998dd64366cd25af4c1672b8f64901a1084",
+  "lineage_sha256": "2b243b9b0d78e1becf87468193ed9aab7eca9492247841793342c31caa965ce3",
+  "measured_tokens": {
+    "PMC10099854": {
+      "exercise_physiology": 6012
+    },
+    "PMC10356687": {
+      "exercise_physiology": 1277,
+      "football_field": 2016,
+      "statistics_methods": 1169
+    },
+    "PMC10680285": {
+      "strength_power": 1999
+    },
+    "PMC10780924": {
+      "biomechanics": 1048,
+      "neuromuscular": 2465
+    },
+    "PMC11243863": {
+      "neuromuscular": 382,
+      "signal_processing": 5145
+    },
+    "PMC11540696": {
+      "football_field": 482,
+      "training_load_response": 1559
+    },
+    "PMC11561012": {
+      "biomechanics": 220,
+      "measurement": 597
+    },
+    "PMC11991301": {
+      "football_field": 1159,
+      "measurement": 784
+    },
+    "PMC12106594": {
+      "exercise_physiology": 3438,
+      "football_field": 4245,
+      "measurement": 2812
+    },
+    "PMC12791081": {
+      "biomechanics": 1781
+    },
+    "PMC12819620": {
+      "biomechanics": 1323
+    },
+    "PMC13042950": {
+      "strength_power": 2930
+    },
+    "PMC13375495": {
+      "biomechanics": 491,
+      "neuromuscular": 459,
+      "strength_power": 1639
+    },
+    "PMC13517217": {
+      "measurement": 1188,
+      "modelling_training": 163,
+      "signal_processing": 2709
+    },
+    "PMC13753254": {
+      "measurement": 5152,
+      "statistics_methods": 2069
+    },
+    "PMC3916920": {
+      "biomechanics": 1268,
+      "signal_processing": 4569
+    },
+    "PMC4388468": {
+      "exercise_physiology": 3314
+    },
+    "PMC4723175": {
+      "biomechanics": 1410,
+      "statistics_methods": 1208
+    },
+    "PMC5263151": {
+      "biomechanics": 2706,
+      "neuromuscular": 3155,
+      "strength_power": 121
+    },
+    "PMC5310862": {
+      "exercise_physiology": 2093,
+      "football_field": 2571
+    },
+    "PMC5371646": {
+      "exercise_physiology": 410
+    },
+    "PMC5969005": {
+      "biomechanics": 620
+    },
+    "PMC6041409": {
+      "football_field": 2644,
+      "measurement": 1046
+    },
+    "PMC6132493": {
+      "biomechanics": 3397,
+      "football_field": 4568
+    },
+    "PMC6238764": {
+      "biomechanics": 226,
+      "neuromuscular": 226,
+      "strength_power": 700
+    },
+    "PMC6593051": {
+      "neuromuscular": 5424
+    },
+    "PMC6647095": {
+      "exercise_physiology": 8232
+    },
+    "PMC6851047": {
+      "football_field": 3365,
+      "measurement": 307,
+      "statistics_methods": 1742
+    },
+    "PMC6872694": {
+      "strength_power": 332
+    },
+    "PMC6923302": {
+      "football_field": 5591,
+      "strength_power": 4170
+    },
+    "PMC7367986": {
+      "measurement": 407,
+      "strength_power": 218
+    },
+    "PMC7824153": {
+      "measurement": 780,
+      "strength_power": 961
+    },
+    "PMC7850492": {
+      "biomechanics": 558,
+      "measurement": 2550,
+      "strength_power": 1422
+    },
+    "PMC7862135": {
+      "exercise_physiology": 4197,
+      "football_field": 3475,
+      "training_load_response": 1503
+    },
+    "PMC7926834": {
+      "modelling_training": 1933
+    },
+    "PMC8046881": {
+      "modelling_training": 3032
+    },
+    "PMC8271607": {
+      "biomechanics": 216,
+      "signal_processing": 4085
+    },
+    "PMC8351929": {
+      "biomechanics": 4406,
+      "measurement": 823,
+      "modelling_training": 3315,
+      "signal_processing": 3784
+    },
+    "PMC8799698": {
+      "modelling_training": 1646,
+      "training_load_response": 1227
+    },
+    "PMC8950744": {
+      "measurement": 1035,
+      "neuromuscular": 1475
+    },
+    "PMC9262234": {
+      "statistics_methods": 4487
+    },
+    "PMC9691012": {
+      "biomechanics": 2615,
+      "football_field": 970,
+      "neuromuscular": 199
+    },
+    "PMC9865236": {
+      "biomechanics": 928,
+      "measurement": 853
+    },
+    "PMC9876283": {
+      "exercise_physiology": 4895,
+      "measurement": 144,
+      "modelling_training": 836
+    },
+    "PMC9908800": {
+      "neuromuscular": 5619,
+      "strength_power": 224
+    }
+  },
+  "roles": {
+    "PMC10099854": "screen",
+    "PMC10356687": "train",
+    "PMC10680285": "train",
+    "PMC10780924": "validation",
+    "PMC11243863": "train",
+    "PMC11540696": "validation",
+    "PMC11561012": "train",
+    "PMC11991301": "validation",
+    "PMC12106594": "train",
+    "PMC12791081": "train",
+    "PMC12819620": "screen",
+    "PMC13042950": "validation",
+    "PMC13375495": "screen",
+    "PMC13517217": "screen",
+    "PMC13753254": "train",
+    "PMC3916920": "train",
+    "PMC4388468": "train",
+    "PMC4723175": "train",
+    "PMC5263151": "screen",
+    "PMC5310862": "train",
+    "PMC5371646": "train",
+    "PMC5969005": "train",
+    "PMC6041409": "train",
+    "PMC6132493": "train",
+    "PMC6238764": "train",
+    "PMC6593051": "train",
+    "PMC6647095": "train",
+    "PMC6851047": "screen",
+    "PMC6872694": "train",
+    "PMC6923302": "train",
+    "PMC7367986": "train",
+    "PMC7824153": "train",
+    "PMC7850492": "train",
+    "PMC7862135": "train",
+    "PMC7926834": "train",
+    "PMC8046881": "train",
+    "PMC8271607": "validation",
+    "PMC8351929": "train",
+    "PMC8799698": "screen",
+    "PMC8950744": "train",
+    "PMC9262234": "validation",
+    "PMC9691012": "train",
+    "PMC9865236": "train",
+    "PMC9876283": "validation",
+    "PMC9908800": "train"
+  },
+  "schema": "RES1029-SPLIT-2",
+  "screen": {
+    "count": 2304,
+    "held_out_cues": [
+      "B03",
+      "B05",
+      "F05",
+      "F06",
+      "G03",
+      "I02",
+      "M05",
+      "M06",
+      "N03",
+      "N04",
+      "P02",
+      "P05",
+      "S03",
+      "S04",
+      "S06",
+      "T01",
+      "T03"
+    ],
+    "method": "B2 RES-417 exact and partial lexical; supplementary casefolded partial lexical",
+    "production_admission": "NOT_AUTHORIZED",
+    "protected_reserve": "OUT_OF_SCOPE",
+    "reason_evaluation": "OUT_OF_SCOPE; separate source provenance",
+    "semantic_screen": "NOT_VERIFIED",
+    "sha256": "5f1865c168cb4b817d8a57a24343bfbcb193e86a574b3a5aae5970af1e1ce352"
+  },
+  "status": "PREPARATION_ONLY; grants no training admission",
+  "structural_transfer": {
+    "instrument": "projects/science/b2/concept-split.json",
+    "rule": "The 17 frozen unseen bank concept groups are the structural-transfer slice. Every corpus passage and row with one of their cues is withheld from every role. Validation and screen measure independent publications within known domains and never support a structural-transfer claim.",
+    "unseen_groups": [
+      "B03",
+      "B05",
+      "F05",
+      "F06",
+      "G03",
+      "I02",
+      "M05",
+      "M06",
+      "N03",
+      "N04",
+      "P02",
+      "P05",
+      "S03",
+      "S04",
+      "S06",
+      "T01",
+      "T03"
+    ]
+  },
+  "totals": {
+    "screen": {
+      "groups": 7,
+      "passages": 188,
+      "publications": 7,
+      "tokens": 33970
+    },
+    "train": {
+      "groups": 20,
+      "passages": 767,
+      "publications": 31,
+      "tokens": 161690
+    },
+    "validation": {
+      "groups": 7,
+      "passages": 230,
+      "publications": 7,
+      "tokens": 35262
+    }
+  }
+}

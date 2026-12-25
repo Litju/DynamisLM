@@ -1,32 +1,108 @@
-"""RES-1029 teacher stages: prepare a frozen bundle, dispatch it once, admit rows from its bytes.
+"""RES-1029 corrective campaign: freeze one plan, spend one allocation on it, admit by replay.
 
-    prepare  STAGE --corpus BUILD --root CAMPAIGN     CPU; writes the bundle and prints its digest
-    dispatch STAGE --root CAMPAIGN --sha256 DIGEST    spends one allocation
-    admit    STAGE --corpus BUILD --root CAMPAIGN     CPU; deterministic, replayable
+    prepare  --corpus BUILD --controls DIR --archive OASST --root CAMPAIGN    CPU; prints the digest
+    dispatch --root CAMPAIGN --plan DIGEST --evidence STORE                   spends one allocation
+    replay   --root CAMPAIGN --plan DIGEST --evidence STORE                   CPU; checks every gate
 
-The pilot stage carries the reviewer controls. The corpus stage can only be prepared after the
-pilot decision, recomputed from the retained bytes, says the teacher and reviewer qualified.
+The plan binds every stage bundle and every file that can change a decision: split, lineage,
+prompts, workers, checks, thresholds, controls and models. Each gate is computed from retained
+bytes, written once and bound to the ledger. A later stage recomputes the gates before it.
 """
 
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import os
-import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from projects.reason.conversation import recovery_pilot as pilot
 from projects.reason.experiment_ledger import publish, read_bytes
-from projects.science import b2_corpus, b2_split, benchmark, campaign, teacher_remote, teacher_rows
+from projects.reason.pilot_run import Ledger
+from projects.science import (
+    b2_corpus,
+    b2_split,
+    benchmark,
+    campaign,
+    retention,
+    retention_remote,
+    teacher_prompts,
+    teacher_rows,
+    teacher_serve,
+)
 from projects.science.b2_recovery_screen import load_exclusions
 
-MODULE = "projects.science.teacher_remote"
-STAGES = {"pilot": 120, "corpus": 380}
-INPUTS = b2_corpus.DATA / "split-v2-inputs.json"
-SPLIT = b2_corpus.DATA / "split-v2.json"
+DATA = b2_corpus.DATA
+INPUTS, LINEAGE, SPLIT = (
+    DATA / "split-v2-inputs.json",
+    DATA / "lineage-v3.json",
+    DATA / "split-v3.json",
+)
+BATCHES = tuple(f"corpus-{letter}" for letter in "abcdef")
+# In running order. Any training needs the retention replies, so they come before the corpus. The
+# number is the time a stage must still have before it starts: a batch is judged only after all its
+# replies exist, so one that cannot finish is not begun.
+STAGES = {
+    "qualify": 25,
+    "correct-pilot": 40,
+    "retention": 20,
+    **dict.fromkeys(BATCHES, 50),
+}
+BASES = {name: 200_000 * (n + 1) for n, name in enumerate(STAGES)}
+HOLD_MINUTES = 340
+# Ceilings. A window yields at most three question kinds, so a scarce domain gets fewer rows.
+QUOTAS = {
+    "train": {d: 45 if d in teacher_rows.PRIORITY else 28 for d in b2_split.DOMAINS},
+    "validation": dict.fromkeys(b2_split.DOMAINS, 5),
+    "screen": dict.fromkeys(b2_split.DOMAINS, 4),
+}
+# Fewer packets than this in any domain is a coverage failure, not a smaller corpus.
+FLOORS = {"train": 20, "validation": 4, "screen": 2}
+# Everything that can change a prompt, a verdict or an admission.
+BOUND = (
+    *(
+        f"projects/science/{name}.py"
+        for name in (
+            "b2_corpus",
+            "b2_raw",
+            "b2_recovery_screen",
+            "b2_split",
+            "benchmark",
+            "campaign",
+            "quantities",
+            "retention",
+            "retention_remote",
+            "teacher_prompts",
+            "teacher_rows",
+            "teacher_run",
+            "teacher_serve",
+        )
+    ),
+    *(
+        f"projects/science/b2/{name}.json"
+        for name in (
+            "concept-split",
+            "controls-v3",
+            "corpus-report",
+            "lineage-v3",
+            "recovery-sources",
+            "retention-v2",
+            "split-v2-inputs",
+            "split-v3",
+        )
+    ),
+    "projects/reason/conversation/recovery_colab.py",
+    "projects/reason/pilot_run.py",
+    *campaign.SHARED,
+)
 type Row = dict[str, Any]
+
+
+def bound_files() -> dict[str, str]:
+    return {name: b2_corpus.sha256(read_bytes(campaign.ROOT / name)) for name in sorted(set(BOUND))}
 
 
 def _load(corpus: Path, role: str) -> list[Row]:
@@ -38,146 +114,301 @@ def _load(corpus: Path, role: str) -> list[Row]:
     return [json.loads(line) for line in raw.splitlines()]
 
 
-def stage_files(stage: str, corpus: Path, root: Path, quotas: dict[str, dict[str, int]]) -> Row:
-    """Every input of one stage, derived only from the frozen split and earlier stages."""
-    declared = json.loads(INPUTS.read_bytes())["domains"]
-    files: dict[str, bytes] = {}
-    if stage == "pilot":
-        packets = teacher_rows.packets(_load(corpus, "train"), declared, teacher_rows.PILOT)
-        controls = teacher_rows.controls(benchmark.load(), _load(corpus, "train"))
-        files["controls.jsonl"] = teacher_rows.jsonl(controls)
-    else:
-        if not json.loads(read_bytes(root / "pilot" / "decision.json"))["qualified"]:
-            raise b2_corpus.CorpusError("the pilot did not qualify the teacher")
-        used: dict[str, list[str]] = {}
-        for line in read_bytes(root / "pilot" / "packets.jsonl").splitlines():
-            packet = json.loads(line)
-            used.setdefault(packet["window"], []).append(packet["kind"])
-        packets = []
-        for role in b2_split.ROLES:
-            packets += teacher_rows.packets(
-                _load(corpus, role), declared, quotas[role], used if role == "train" else None
-            )
-    files["packets.jsonl"] = teacher_rows.jsonl(packets)
-    files["dispatch.json"] = b2_corpus.canonical(
-        {
-            "mission": "RES-1029",
-            "stage": stage,
-            "base": {"pilot": 0, "corpus": 10_000}[stage],
-            "jobs": ["teacher", "reviewer"],
-        }
-    )
-    return files
+def _lines(raw: bytes) -> list[Row]:
+    return [json.loads(line) for line in raw.splitlines()]
 
 
-def prepare(stage: str, corpus: Path, root: Path, quotas: dict[str, dict[str, int]]) -> str:
-    pilot.source_head()
-    files = stage_files(stage, corpus, root, quotas)
-    raw = campaign.bundle(MODULE, files)
-    digest = b2_corpus.sha256(raw)
-    home = root / f"prepared-{stage}"
-    home.mkdir(mode=0o700, parents=True)
-    for name, data in {**files, "dispatch.tar": raw}.items():
-        publish(home / name, data)
-    publish(
-        home / "plan.json",
-        b2_corpus.canonical(
-            {
-                "stage": stage,
-                "source": pilot.source_head(),
-                "bundle_sha256": digest,
-                "split_sha256": b2_corpus.sha256(SPLIT.read_bytes()),
-                "models": {k: v["revision"] for k, v in teacher_remote.MODELS.items()},
-                "packets": len(files["packets.jsonl"].splitlines()),
-                "quotas": teacher_rows.PILOT if stage == "pilot" else quotas,
-                "minutes": STAGES[stage],
-            }
-        ),
-    )
-    return digest
-
-
-def check_prepared(stage: str, root: Path) -> None:
-    """Refuse a bundle made from other source or from a split that has since moved."""
-    home = root / f"prepared-{stage}"
-    plan = json.loads(read_bytes(home / "plan.json"))
-    if subprocess.check_output(["git", "status", "--porcelain"], cwd=campaign.ROOT):
-        raise ValueError("clean committed source required")
-    files = {
-        path.name: read_bytes(path)
-        for path in home.iterdir()
-        if path.name not in {"plan.json", "dispatch.tar"}
-    }
-    if b2_corpus.sha256(campaign.bundle(MODULE, files)) != plan["bundle_sha256"]:
-        raise ValueError("the worker sources changed after preparation")
+def load_controls(directory: Path) -> list[Row]:
+    """The frozen pairs, only if they match the committed digests."""
+    frozen = json.loads((DATA / "controls-v3.json").read_bytes())
+    documents = {}
+    for name, expected in frozen["files"].items():
+        raw = read_bytes(directory / name)
+        if b2_corpus.sha256(raw) != expected:
+            raise b2_corpus.CorpusError(f"controls differ from their commitment: {name}")
+        documents[name] = json.loads(raw)
+    passages = {p["passage_id"]: p["passage"] for p in documents["passages.json"]}
     roles = json.loads(SPLIT.read_bytes())["roles"]
-    packets = [json.loads(line) for line in files["packets.jsonl"].splitlines()]
-    if plan["split_sha256"] != b2_corpus.sha256(SPLIT.read_bytes()) or (
-        stage == "pilot" and any(roles.get(p["source"]) != "train" for p in packets)
-    ):
-        raise ValueError("the frozen split changed after preparation")
+    return teacher_rows.controls(documents["pairs.json"], passages, roles)
 
 
-def admit(stage: str, corpus: Path, root: Path, screen: Any) -> Row:
-    """Recompute admission from retained bytes. The reviewer's controls gate every row."""
-    packets_raw = read_bytes(root / f"prepared-{stage}" / "packets.jsonl")
-    packets = [json.loads(line) for line in packets_raw.splitlines()]
-    replies = teacher_rows.by_id(campaign.artifact(root, stage, "teacher.jsonl"))
-    reviews = teacher_rows.by_id(campaign.artifact(root, stage, "reviews.jsonl"))
-    controls = [
-        json.loads(line)
-        for line in read_bytes(root / "prepared-pilot" / "controls.jsonl").splitlines()
-    ]
-    calibration = teacher_rows.calibration(
-        controls, teacher_rows.by_id(campaign.artifact(root, "pilot", "controls.jsonl"))
-    )
-    if stage != "pilot" and not calibration["passed"]:
-        raise b2_corpus.CorpusError("the reviewer did not pass its controls")
-    rows, reasons = teacher_rows.admit(packets, replies, reviews, screen)
-    decision: Row = {
-        "stage": stage,
-        "calibration": calibration,
-        "candidates": len(packets),
-        "accepted": len(rows),
-        "rejected": reasons,
-        "rows_sha256": b2_corpus.sha256(teacher_rows.jsonl(rows)),
-        "packets_sha256": b2_corpus.sha256(packets_raw),
+def plan_packets(corpus: Path, earlier: Sequence[Row]) -> tuple[list[Row], dict[str, list[Row]]]:
+    """The fresh pilot packets and the corpus packets, which never repeat an earlier request."""
+    declared = json.loads(INPUTS.read_bytes())["domains"]
+    exposed = frozenset(p for packet in earlier for p in packet["passages"])
+    train = _load(corpus, "train")
+    fresh = teacher_rows.packets(train, declared, teacher_rows.PILOT, exposed=exposed)
+    used: dict[str, list[str]] = {}
+    for packet in [*earlier, *fresh]:
+        used.setdefault(packet["window"], []).append(packet["kind"])
+    everything: list[Row] = []
+    for role in b2_split.ROLES:
+        rows = train if role == "train" else _load(corpus, role)
+        found = teacher_rows.packets(
+            rows,
+            declared,
+            QUOTAS[role],
+            used if role == "train" else None,
+            # The behaviour screen needs answers whose final value can be recomputed.
+            only=("calculation",) if role == "screen" else None,
+            exact=False,
+        )
+        supplied = collections.Counter(p["domain"] for p in found)
+        if short := {d for d in b2_split.DOMAINS if supplied[d] < FLOORS[role]}:
+            raise b2_corpus.CorpusError(f"{role}: too few windows for {sorted(short)}")
+        everything += [{**p, "role": role} for p in found]
+    # Each batch holds an equal share of every role and domain, so stopping early keeps coverage.
+    batches = {name: everything[n :: len(BATCHES)] for n, name in enumerate(BATCHES)}
+    return [{**p, "role": "train"} for p in fresh], batches
+
+
+def stage_files(
+    corpus: Path, controls: Path, archive: Path, earlier: Sequence[Row]
+) -> dict[str, dict[str, bytes]]:
+    fresh, batches = plan_packets(corpus, earlier)
+    out: dict[str, dict[str, bytes]] = {}
+
+    def dispatch(stage: str, jobs: list[str], every: bool) -> bytes:
+        return b2_corpus.canonical(
+            {
+                "mission": "RES-1029",
+                "stage": stage,
+                "base": BASES[stage],
+                "jobs": jobs,
+                "review_every": every,
+            }
+        )
+
+    out["qualify"] = {
+        "controls.jsonl": teacher_rows.jsonl(load_controls(controls)),
+        "dispatch.json": dispatch("qualify", ["controls"], True),
     }
-    if stage == "pilot":
-        gate = teacher_rows.pilot_decision(packets, rows)
-        decision["gate"] = gate
-        decision["qualified"] = gate["qualified"] and calibration["passed"]
-    home = root / stage
-    for name, data in (
-        ("rows.jsonl", teacher_rows.jsonl(rows)),
-        ("packets.jsonl", packets_raw),
-        ("decision.json", (json.dumps(decision, indent=1, sort_keys=True) + "\n").encode()),
+    out["correct-pilot"] = {
+        "packets.jsonl": teacher_rows.jsonl(fresh),
+        "dispatch.json": dispatch("correct-pilot", ["teacher", "reviews"], True),
+    }
+    for name, packets in batches.items():
+        out[name] = {
+            "packets.jsonl": teacher_rows.jsonl(packets),
+            "dispatch.json": dispatch(name, ["teacher", "reviews"], False),
+        }
+    prompts = retention.select(archive, benchmark.load())
+    if retention.record(archive, prompts) != json.loads((DATA / "retention-v2.json").read_bytes()):
+        raise b2_corpus.CorpusError("retention prompts differ from their commitment")
+    out["retention"] = {
+        "retention.jsonl": teacher_rows.jsonl(
+            [{"id": p["id"], "messages": [{"role": "user", "content": p["text"]}]} for p in prompts]
+        ),
+        "dispatch.json": b2_corpus.canonical({"mission": "RES-1029", "stage": "retention"}),
+    }
+    return {name: out[name] for name in STAGES}
+
+
+def _module(stage: str) -> str:
+    return retention_remote.MODULE if stage == "retention" else teacher_serve.MODULE
+
+
+def prepare(corpus: Path, controls: Path, archive: Path, root: Path) -> str:
+    head = pilot.source_head()
+    earlier = _lines(read_bytes(root / "pilot" / "packets.jsonl"))
+    files = stage_files(corpus, controls, archive, earlier)
+    home = root / "corrective"
+    home.mkdir(mode=0o700)
+    stages = {}
+    for name, found in files.items():
+        raw = campaign.bundle(_module(name), found)
+        (home / name).mkdir(mode=0o700)
+        for filename, data in {**found, "dispatch.tar": raw}.items():
+            publish(home / name / filename, data)
+        stages[name] = {
+            "bundle_sha256": b2_corpus.sha256(raw),
+            "minutes": STAGES[name],
+            "rows": {n: len(d.splitlines()) for n, d in found.items() if n.endswith(".jsonl")},
+        }
+    plan = {
+        "schema": "RES1029-CORRECTIVE-PLAN-1",
+        "source": head,
+        "ledger_head": Ledger(root / "ledger.jsonl", atomic=True).head,
+        "bound": bound_files(),
+        "stages": stages,
+        "models": {
+            role: {k: spec[k] for k in ("repository", "revision", "file", "sha256", "licence")}
+            for role, spec in teacher_serve.MODELS.items()
+        },
+        "engine": teacher_serve.ENGINE,
+        "thresholds": {
+            "calibration": teacher_rows.CONTROL_LIMITS,
+            "pilot_accepted": teacher_rows.PILOT_ACCEPTED,
+            "pilot_domain_accepted": teacher_rows.PILOT_DOMAIN_ACCEPTED,
+        },
+        "axes": teacher_prompts.AXES,
+        "quotas": QUOTAS,
+        "hold_minutes": HOLD_MINUTES,
+        "authorization": campaign.AUTHORIZATION,
+    }
+    raw = b2_corpus.canonical(plan)
+    publish(home / "plan.json", raw)
+    return b2_corpus.sha256(raw)
+
+
+def check_plan(root: Path, expected: str) -> tuple[Row, list[campaign.Stage]]:
+    """The exact frozen plan, with every bound file and bundle still as it was."""
+    home = root / "corrective"
+    raw = read_bytes(home / "plan.json")
+    if b2_corpus.sha256(raw) != expected:
+        raise ValueError("plan differs from the reviewed digest")
+    plan: Row = json.loads(raw)
+    current = bound_files()
+    if moved := sorted(
+        n for n in plan["bound"].keys() | current if plan["bound"].get(n) != current.get(n)
     ):
-        publish(home / name, data)
-    return decision
+        raise ValueError(f"bound files changed after preparation: {moved}")
+    stages = []
+    if set(plan["stages"]) != set(STAGES):
+        raise ValueError("the plan does not hold the registered stages")
+    # The plan is stored with sorted keys, so the running order comes from the registration.
+    for name in STAGES:
+        entry = plan["stages"][name]
+        bundle = read_bytes(home / name / "dispatch.tar")
+        inputs = {
+            path.name: read_bytes(path)
+            for path in (home / name).iterdir()
+            if path.name != "dispatch.tar" and path.is_file()
+        }
+        if (
+            b2_corpus.sha256(bundle) != entry["bundle_sha256"]
+            or campaign.bundle(_module(name), inputs) != bundle
+        ):
+            raise ValueError(f"{name}: bundle differs from the plan")
+        stages.append(
+            campaign.Stage(name, _module(name), bundle, entry["bundle_sha256"], entry["minutes"])
+        )
+    return plan, stages
+
+
+class Gates:
+    """Every decision of the campaign, recomputed from retained and registered bytes."""
+
+    def __init__(self, root: Path, plan_sha256: str, screen: Any) -> None:
+        self.root, self.plan, self.screen = root, plan_sha256, screen
+
+    def _artifact(self, stage: str, name: str) -> bytes:
+        repaired = self.root / f"{stage}-r1"
+        return campaign.artifact(self.root, repaired.name if repaired.is_dir() else stage, name)
+
+    def _input(self, stage: str, name: str) -> bytes:
+        return read_bytes(self.root / "corrective" / stage / name)
+
+    def compute(self, stage: str) -> tuple[Row, dict[str, bytes]]:
+        decision: Row = {"stage": stage, "plan_sha256": self.plan}
+        if stage == "qualify":
+            controls = self._input(stage, "controls.jsonl")
+            replies = self._artifact(stage, "controls.jsonl")
+            result = teacher_rows.calibration(_lines(controls), teacher_rows.by_id(replies))
+            return {
+                **decision,
+                "calibration": result,
+                "controls_sha256": b2_corpus.sha256(controls),
+                "replies_sha256": b2_corpus.sha256(replies),
+                "open": result["passed"],
+            }, {}
+        if stage == "retention":
+            raw = self._artifact(stage, "retention.jsonl")
+            found = teacher_rows.by_id(raw)
+            done = sum(r["finish"] == "eos" for r in found.values())
+            return {
+                **decision,
+                "replies": len(found),
+                "complete": done,
+                "replies_sha256": b2_corpus.sha256(raw),
+                "open": done > 0,
+            }, {}
+        packets_raw = self._input(stage, "packets.jsonl")
+        packets = _lines(packets_raw)
+        teacher, reviews = (
+            self._artifact(stage, "teacher.jsonl"),
+            self._artifact(stage, "reviews.jsonl"),
+        )
+        rows, records, reasons = teacher_rows.admit(
+            packets, teacher_rows.by_id(teacher), teacher_rows.by_id(reviews), self.screen
+        )
+        files = {
+            "rows.jsonl": teacher_rows.jsonl(rows),
+            "provenance.jsonl": teacher_rows.jsonl(records),
+        }
+        decision |= {
+            "candidates": len(packets),
+            "accepted": len(rows),
+            "rejected": reasons,
+            "summary": teacher_rows.summary(reasons),
+            "packets_sha256": b2_corpus.sha256(packets_raw),
+            "teacher_sha256": b2_corpus.sha256(teacher),
+            "reviews_sha256": b2_corpus.sha256(reviews),
+            "files": {n: b2_corpus.sha256(d) for n, d in files.items()},
+            "open": True,
+        }
+        if stage == "correct-pilot":
+            decision["gate"] = teacher_rows.pilot_decision(packets, rows)
+            decision["open"] = decision["gate"]["qualified"]
+        return decision, files
+
+    def verify(self, stage: str) -> Row:
+        """A recorded decision counts only if it recomputes and the ledger names it."""
+        raw = read_bytes(self.root / "corrective" / stage / "decision" / "decision.json")
+        recorded = Ledger(self.root / "ledger.jsonl", atomic=True).of("decision", stage=stage)
+        decision, files = self.compute(stage)
+        if (
+            b2_corpus.canonical(decision) != raw
+            or [r["sha256"] for r in recorded] != [b2_corpus.sha256(raw)]
+            or any(
+                read_bytes(self.root / "corrective" / stage / "decision" / n) != d
+                for n, d in files.items()
+            )
+        ):
+            raise ValueError(f"{stage}: the recorded decision does not replay")
+        return decision
+
+    def decide(self, stage: str, ledger: Ledger) -> bool:
+        """Compute, write once and bind one decision. Earlier gates must still replay as open."""
+        for earlier in list(STAGES)[: min(list(STAGES).index(stage), 2)]:
+            if not self.verify(earlier)["open"]:
+                raise ValueError(f"{stage} ran although {earlier} is closed")
+        decision, files = self.compute(stage)
+        raw = b2_corpus.canonical(decision)
+        home = self.root / "corrective" / stage / "decision"
+        home.mkdir(mode=0o700)
+        for name, data in {**files, "decision.json": raw}.items():
+            publish(home / name, data)
+        ledger.append("decision", stage=stage, sha256=b2_corpus.sha256(raw), open=decision["open"])
+        shown = {k: v for k, v in decision.items() if k not in ("rejected", "files")}
+        print(json.dumps(shown, sort_keys=True), flush=True)
+        return bool(decision["open"])
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("prepare", "dispatch", "admit"))
-    parser.add_argument("stage", choices=STAGES)
-    parser.add_argument("--corpus", type=Path)
+    parser.add_argument("action", choices=("prepare", "dispatch", "replay"))
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--sha256")
-    parser.add_argument("--quotas", type=Path)
-    parser.add_argument("--evidence", type=Path)
+    for name in ("corpus", "controls", "archive", "evidence"):
+        parser.add_argument(f"--{name}", type=Path)
+    parser.add_argument("--plan")
     args = parser.parse_args()
     root = args.root.resolve()
     if args.action == "prepare":
-        quotas = json.loads(args.quotas.read_bytes()) if args.quotas else {}
-        print(prepare(args.stage, args.corpus, root, quotas))
-    elif args.action == "dispatch":
-        raw = read_bytes(root / f"prepared-{args.stage}" / "dispatch.tar")
-        check_prepared(args.stage, root)
-        campaign.dispatch(root, args.stage, MODULE, raw, args.sha256, STAGES[args.stage])
-    else:
-        screen = load_exclusions(args.evidence / "RES-1028", args.evidence / "RES-1029")
-        print(json.dumps(admit(args.stage, args.corpus, root, screen), indent=1))
+        print(prepare(args.corpus, args.controls, args.archive, root))
+        return
+    _, stages = check_plan(root, args.plan)
+    screen = load_exclusions(args.evidence / "RES-1028", args.evidence / "RES-1029")
+    gates = Gates(root, args.plan, screen)
+    if args.action == "replay":
+        ledger = Ledger(root / "ledger.jsonl", atomic=True)
+        for record in ledger.of("decision"):
+            decision = gates.verify(record["stage"])
+            print(json.dumps({"stage": record["stage"], "open": decision["open"]}))
+        return
+    if pilot.source_head() != json.loads(read_bytes(root / "corrective/plan.json"))["source"]:
+        raise ValueError("dispatch requires the clean source commit the plan was made from")
+    campaign.session(root, "corrective", stages, gates.decide, HOLD_MINUTES)
 
 
 if __name__ == "__main__":

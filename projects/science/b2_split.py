@@ -452,6 +452,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("store", "tokenizer", "b1-evidence-root", "b2-evidence-root", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--check", action="store_true", help="require the committed split")
+    parser.add_argument("--version", type=int, choices=(2, 3), default=3)
     args = parser.parse_args(argv)
     from dynamislm.training_data.processing import require_external
     from projects.science.b2_recovery_screen import load_exclusions
@@ -460,14 +461,18 @@ def main(argv: list[str] | None = None) -> int:
     data = b2_corpus.DATA
     design, register, base = (
         json.loads((data / name).read_bytes())
-        for name in ("split-v2-inputs.json", "lineage-v2.json", "recovery-sources.json")
+        for name in (
+            "split-v2-inputs.json",
+            f"lineage-v{args.version}.json",
+            "recovery-sources.json",
+        )
     )
     screen = load_exclusions(args.b1_evidence_root, args.b2_evidence_root)
     files, report, split = freeze(design, register, base, args.store, args.tokenizer, screen)
     text = json.dumps(split, indent=2, sort_keys=True) + "\n"
-    if args.check and text != (data / "split-v2.json").read_text():
+    if args.check and text != (data / f"split-v{args.version}.json").read_text():
         raise b2_corpus.CorpusError("the committed split is not reproducible")
-    files["split-v2.json"] = text.encode()
+    files[f"split-v{args.version}.json"] = text.encode()
     files["report.json"] = (json.dumps(report, indent=2, sort_keys=True) + "\n").encode()
     out.mkdir(mode=stat.S_IRWXU, exist_ok=False)
     for name, content in files.items():

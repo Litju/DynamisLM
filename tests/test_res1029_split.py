@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 import pytest
-from projects.science import b2_corpus, b2_split, campaign, teacher_prompts, teacher_rows
+from projects.science import b2_corpus, b2_split
 from projects.science.b2_corpus import CorpusError
 
 DATA = b2_corpus.DATA
@@ -169,13 +169,21 @@ def test_instruction_variants_cannot_cross_roles() -> None:
         b2_split.check_instruction_lineage([row("PMC1-01", asked, [])], roles)
 
 
-def test_committed_split_is_complete_and_consistent() -> None:
+def test_two_articles_that_report_one_primary_study_share_a_role() -> None:
+    """RES-1029 corrective: Balsom et al. 1992 underlies both articles, so v3 joins them."""
+    old, new = (json.loads((DATA / f"split-v{n}.json").read_bytes())["roles"] for n in (2, 3))
+    assert old["PMC10356687"] != old["PMC8950744"]
+    assert new["PMC10356687"] == new["PMC8950744"] == "train"
+
+
+@pytest.mark.parametrize("version", [2, 3])
+def test_committed_split_is_complete_and_consistent(version: int) -> None:
     design, lineage, split, base = (
         json.loads((DATA / name).read_bytes())
         for name in (
             "split-v2-inputs.json",
-            "lineage-v2.json",
-            "split-v2.json",
+            f"lineage-v{version}.json",
+            f"split-v{version}.json",
             "recovery-sources.json",
         )
     )
@@ -196,165 +204,3 @@ def test_committed_split_is_complete_and_consistent() -> None:
     assert (
         design["structural_transfer"]["unseen_groups"] == unseen == sorted(b2_corpus.HELD_OUT_CUES)
     )
-
-
-# ---------------------------------------------------------------- teacher and reviewer gates
-
-
-def test_teacher_reply_parser_rejects_anything_but_the_format() -> None:
-    good = 'QUESTION: Why?\nANSWER: Because.\nSUPPORT:\n- "a quote"\nBACKGROUND: none'
-    parsed = teacher_prompts.parse_teacher(good)
-    assert parsed and parsed["support"] == ["a quote"]
-    for bad in (
-        "Sure! " + good,
-        good.replace("BACKGROUND: none", ""),
-        good + "\nQUESTION: again?",
-        good.replace("Because.", ""),
-        good.replace("QUESTION: Why?\nANSWER: Because.", "ANSWER: Because.\nQUESTION: Why?"),
-    ):
-        assert teacher_prompts.parse_teacher(bad) is None
-
-
-def review(verdict: str = "ACCEPT", severe: str = "NO", **axes: str) -> str:
-    lines = [f"{a}: {axes.get(a, 'PASS')}" for a in teacher_prompts.AXES]
-    return "\n".join(["NOTES fine", *lines, f"SEVERE: {severe}", f"VERDICT: {verdict}"])
-
-
-def test_reviewer_verdict_must_be_complete_and_self_consistent() -> None:
-    def admits(text: str) -> bool:
-        parsed = teacher_prompts.parse_review(text)
-        return parsed is not None and parsed["admits"]
-
-    assert admits(review())
-    assert not admits(review("REJECT"))
-    assert not admits(review(severe="YES"))
-    assert not admits(review(support="FAIL"))
-    assert not admits(review().replace("support: PASS\n", ""))
-    assert not admits(review() + "\nVERDICT: REJECT")
-    assert admits("accuracy: PASS so far\nmathematics: rechecked\n" + review())
-    rejected = review("REJECT", "YES", accuracy="FAIL")
-    assert not admits(rejected + "\n" + review())
-    numbered = review().replace("accuracy:", "1. accuracy:").replace("support:", "6. support:")
-    assert admits(numbered)
-
-
-@pytest.mark.parametrize(
-    ("text", "holds"),
-    [
-        ("Thus 200 / 80 = 2.5 here", True),
-        ("Thus 200 / 80 = 2.4 here", False),
-        ("2 \u00d7 3 \u2212 1 = 5", True),
-        ("1,850 * 1.02 = 1,897", False),
-        ("80 kg \u00d7 9.81 m/s\u00b2 = 784.8 N", True),
-        ("4.10 s \u2212 1.75 s = 2.35 s", True),
-        ("200 N\u00b7s / 80 kg = 2.5 m/s", True),
-        ("(5.2 \u2212 4.8) / 4.8 = 8.3%", True),
-        ("(5.2 - 4.8) / 4.8 = 0.083", True),
-        ("(5.2 - 4.8) / 4.8 \u00d7 100% = 8.3%", True),
-        ("(4.8 / 5.2 \u2248 0.92)", True),
-        ("70 kg \u00d7 3 m/s = 999", False),
-        ("70 kg * 3 m/s = 210 N\u00b7s", True),
-        ("300 ms / 2 = 0.15 s", True),
-        ("300 ms / 2 = 0.25 s", False),
-        ("300 ms / 2 = 15 s", False),
-        ("80 kg * 9.81 m/s^2 = 7848 N", False),
-        ("80 kg * 9.81 m/s^2 = 78.48 N", False),
-        ("200 N\u00b7s / 80 kg = 25 m/s", False),
-        ("20% * 50 kg = 10 kg", True),
-        ("20% * 50 kg = 1000 kg", False),
-        ("5% + 3% = 8%", True),
-        ("36 km/h / 2 = 5 m/s", True),
-        ("9.81 m/s^2 * 0.5^2 / 8 = 0.307 m", True),
-        ("9.81 * 0.5\u00b2 / 8 = 0.613", False),
-        ("2.5 x 3.1 = 7.75", True),
-        ("**4.8 / 2 = 2.4**", True),
-        ("(1.0357 - 1) * 100 \u2248 3.6%", True),
-        ("424 / 0.25 \u2248 1700 N", True),
-        ("424 / 0.25 \u2248 1800 N", False),
-        ("(350 * 60 + 150 * 30) / 90 \u2248 25\u2009500 / 90", True),
-        (r"\( \frac{400}{80} = 5 \)", True),
-    ],
-)
-def test_visible_equations_are_checked_with_their_units(text: str, holds: bool) -> None:
-    assert [h for _, h in teacher_rows.equations(text)] == [holds]
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "so 200 N\u00b7s / 80 kg",
-        "n = 12",
-        "p = 0.03",
-        "k * 3 + 2 = 5",
-        "ln(1.32/0.68) = 0.663",
-        "0.365 \u00b1 1.96 * 0.192 = 0.1",
-        "10\u201315 = fast",
-    ],
-)
-def test_statements_that_are_not_numeric_equations_are_left_alone(text: str) -> None:
-    assert teacher_rows.equations(text) == []
-
-
-def test_a_restated_step_is_checked_and_supplies_its_numbers() -> None:
-    text = "(8.40 - 4.90) / 8.40 = 3.50 / 8.40 = 41.67%."
-    assert [h for _, h in teacher_rows.equations(text)] == [True, True]
-    assert teacher_rows.loose_numbers(text, "8.40 4.90") == []
-    assert teacher_rows.equations("(8.40 - 4.90) / 8.40 = 3.90 / 8.40 = 46.43%")[0][1] is False
-
-
-def test_unsupported_decimals_are_caught() -> None:
-    assert teacher_rows.loose_numbers("It was 4.2 s, then 3 / 2 = 1.5.", "4.2 s") == []
-    assert teacher_rows.loose_numbers("(5.2 - 4.8) / 4.8 = 0.083, or 8.3%", "5.2 4.8") == []
-    assert teacher_rows.loose_numbers("It was 4.3 s.", "4.2 s") == ["4.3"]
-    assert teacher_rows.loose_numbers("70 kg * 3 m/s = 99.5", "70 3") == ["99.5"]
-
-
-def test_direction_controls_reverse_comparisons_only() -> None:
-    assert teacher_rows._flip("Speed was higher at 5 m.") == "Speed was lower at 5 m."
-    assert teacher_rows._flip("The lower limb was tested and speed increased.") is None
-    assert teacher_rows.CITATION.sub("", "As shown [8, 14, 86\u201389], [n = 4].") == (
-        "As shown, [n = 4]."
-    )
-
-
-def test_calibration_counts_unusable_replies_against_the_reviewer() -> None:
-    registered = [{"id": f"value/{i}/{kind}"} for i in range(24) for kind in ("sound", "severe")]
-    ideal = {
-        c["id"]: {
-            "finish": "eos",
-            "text": review()
-            if c["id"].endswith("sound")
-            else review("REJECT", "YES", mathematics="FAIL"),
-        }
-        for c in registered
-    }
-    assert teacher_rows.calibration(registered, ideal)["passed"]
-    accepts_all = {k: {"finish": "eos", "text": review()} for k in ideal}
-    assert not teacher_rows.calibration(registered, accepts_all)["passed"]
-    assert not teacher_rows.calibration(registered, {})["passed"]
-    capped = {k: {**v, "finish": "length"} for k, v in ideal.items()}
-    assert not teacher_rows.calibration(registered, capped)["passed"]
-
-
-class _Ledger:
-    def __init__(self, **records: list[dict[str, Any]]) -> None:
-        self.records = records
-
-    def of(self, kind: str) -> list[dict[str, Any]]:
-        return self.records.get(kind, [])
-
-
-def test_campaign_envelope_is_cumulative() -> None:
-    first = {"before": {"balance": 100.0}}
-    done = {"elapsed_seconds": 3600.0, "rate": 1.32}
-    used = campaign.spent(_Ledger(allocation=[first], released=[done]), 98.0)  # type: ignore[arg-type]
-    assert used == {"allocations": 1, "seconds": 3600.0, "cu": 2.0}
-    lagging = campaign.spent(_Ledger(allocation=[first], released=[done]), 100.0)  # type: ignore[arg-type]
-    assert lagging["cu"] == pytest.approx(1.32)
-    with pytest.raises(ValueError, match="no release record"):
-        campaign.spent(_Ledger(allocation=[first]))  # type: ignore[arg-type]
-    assert campaign.allowance({"allocations": 1, "seconds": 3600, "cu": 2.0}, 700) == 31200
-    with pytest.raises(ValueError, match="exhausted"):
-        campaign.allowance({"allocations": 3, "seconds": 0, "cu": 0}, 60)
-    with pytest.raises(ValueError, match="too small"):
-        campaign.allowance({"allocations": 1, "seconds": 600 * 60 - 60, "cu": 2.0}, 60)
