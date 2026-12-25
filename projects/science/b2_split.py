@@ -49,7 +49,8 @@ CUES = {
         "football_field": r"soccer|football|team sport|yo-?yo|repeated[- ]sprint"
         r"|change of direction|\bCOD\b|match[- ]play|field test|sprint (?:time|perform|test)",
         "measurement": r"reliab|validity|measurement error|coefficient of variation|\bCVs?\b"
-        r"|\bICCs?\b|agreement|\bbias|test[- ]retest|minimal detectable|standard error of meas",
+        r"|\bICCs?\b|agreement|(?<!risk of )(?<!publication )\bbias"
+        r"|test[- ]retest|minimal detectable|standard error of meas",
         # Training-load content has its own topic, so it is never counted here as modelling.
         "modelling_training": r"machine learning|predicti|cross-validation|overfit"
         r"|generali[sz]ation|impulse[- ]response|fitness[- ]fatigue|neural network"

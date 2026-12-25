@@ -19,6 +19,13 @@ KINDS = {
     "limitation": "asks how far a finding applies and what evidence would be needed to go further",
     "calculation": "gives every number needed and asks for a calculation and its interpretation",
 }
+FIELDS = {
+    "modelling_training": "modelling and training-load science",
+    "football_field": "football field testing",
+    "statistics_methods": "statistics for sport science",
+    "neuromuscular": "neuromuscular performance",
+    "measurement": "measurement science",
+}
 SECTIONS = ("QUESTION", "ANSWER", "SUPPORT", "BACKGROUND")
 AXES = ("accuracy", "mathematics", "applicability", "comparability", "uncertainty", "support")
 VERDICTS = ("PASS", "FAIL")
@@ -94,7 +101,7 @@ def teacher_prompt(packet: Mapping[str, Any]) -> str:
         year=packet["year"],
         section=packet["section"] or "Main text",
         passage=packet["passage"],
-        domain=packet["domain"].replace("_", " "),
+        domain=FIELDS.get(packet["domain"], packet["domain"].replace("_", " ")),
         kind=KINDS[packet["kind"]],
     )
 
@@ -133,6 +140,12 @@ def review_prompt(passage: str, question: str, answer: str) -> str:
 
 def parse_review(text: str) -> dict[str, Any] | None:
     """Every line exactly once. A missing, repeated or contradictory verdict is no verdict."""
+    # One verdict in the whole reply. A corrected or repeated verdict is ambiguous.
+    if any(
+        len(re.findall(rf"^\W*{line}\s*:", text, re.I | re.M)) != 1
+        for line in ("SEVERE", "VERDICT")
+    ):
+        return None
     clean = re.sub(r"^\s*\d+[.)]\s*", "", text.replace("*", ""), flags=re.M)
     # The notes may discuss an axis. Only the closing block, from its last first axis, counts.
     starts = [m.start() for m in re.finditer(rf"^\W*{AXES[0]}\s*:", clean, re.I | re.M)]

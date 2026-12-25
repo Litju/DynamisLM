@@ -611,5 +611,5 @@
     ],
     "rule": "The 17 frozen unseen bank concept groups are the structural-transfer slice. Every corpus passage and row with one of their cues is withheld from every role. Validation and screen measure independent publications within known domains and never support a structural-transfer claim."
   },
-  "limitation": "Roles separate demonstrated and unresolved evidence dependence. Independence of other pairs rests on adjudicated signals and provenance records, not proof. Broad domains are shared across roles by design, so validation measures in-domain generalization to independent publications. Most held-out subjects rest on one qualifying lineage group: per-domain held-out results are single-publication descriptive checks and support no domain-level claim. Training-load response has one group in every role."
+  "limitation": "Roles separate demonstrated and unresolved evidence dependence. Independence of other pairs rests on adjudicated signals and provenance records, not proof. Broad domains are shared across roles by design, so validation measures in-domain generalization to independent publications. Most held-out subjects rest on one qualifying lineage group: per-domain held-out results are single-lineage-group descriptive checks and support no domain-level claim. Training-load response has one group in every role."
 }

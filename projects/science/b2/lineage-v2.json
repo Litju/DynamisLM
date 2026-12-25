@@ -112,6 +112,13 @@
     },
     {
       "a": "PMC10356687",
+      "b": "PMC8950744",
+      "signals": [],
+      "decision": "INDEPENDENT",
+      "basis": "Independent review: both use one 1992 recovery-duration study but report different results (oxygen uptake versus sprint performance)."
+    },
+    {
+      "a": "PMC10356687",
       "b": "PMC9691012",
       "signals": [],
       "decision": "INDEPENDENT",

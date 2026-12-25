@@ -38,6 +38,8 @@ CONTROL_LIMITS = {"severe_missed": 5, "sound_rejected": 12}
 CONTROLS_PER_SET = 24
 # Reference markers mean nothing to a reader without the article. Only they are removed.
 CITATION = re.compile(r"\s*\[\d+(?:\s*[,;\u2013\u2014-]\s*\d+)*\]")
+# The owner's ninth domain is modelling and training-load science, so both kinds of window count.
+ACCEPTS = {"modelling_training": ("modelling_training", "training_load_response")}
 type Row = dict[str, Any]
 
 
@@ -99,7 +101,12 @@ def packets(
     chosen: list[Row] = []
     for domain in sorted(quota):
         eligible = [
-            w for w in supply if domain in w["subjects"] and domain in declared[w["source"]]
+            w
+            for w in supply
+            if any(
+                s in w["subjects"] and s in declared[w["source"]]
+                for s in ACCEPTS.get(domain, (domain,))
+            )
         ]
         for n in range(quota[domain]):
             options = [
@@ -143,19 +150,40 @@ _NUMBER = r"\d[\d,]*(?:\.\d+)?"
 # A unit follows a number, as in "%", "kg", "m/s^2" or "mL/kg/min". Its slash needs a letter next.
 _WORD = r"[A-Za-z\u00b5\u03bc\u00b0]+(?:[\u00b2\u00b3\u207b\u00b9]+|\^-?\d)?"
 _UNIT = rf"(?:\s?%|\s?{_WORD}(?:\s?[\u00b7/.]\s?{_WORD})*)"
-_TERM = rf"[(\s]*-?\s*{_NUMBER}{_UNIT}?[)\s]*"
+_POWER = r"(?:\^\d|[\u00b2\u00b3])"
+_TERM = rf"[(\s]*-?\s*{_NUMBER}{_POWER}?{_UNIT}?[)\s]*{_POWER}?\s*"
 _LEFT = re.compile(rf"({_TERM}(?:[-+*/]{_TERM})+)$")
 _RIGHT = re.compile(rf"\s*(-?\s*(?>{_NUMBER}))(\s?%)?({_UNIT})?")
 _RIGHT_EXPRESSION = re.compile(rf"({_TERM}(?:[-+*/]{_TERM})+)")
 # "Approximately", and a restated intermediate step, may carry ordinary rounding.
 _ROUGH = 0.006
-# Ratios between common units of one quantity, accepted only when the printed unit changes.
-_CONVERSIONS = (10.0, 100.0, 1000.0, 60.0, 3600.0, 3.6)
+# The only implicit conversions: one unit on the left, a listed unit of the same quantity printed.
+_SCALE = {
+    "ms": ("time", 0.001), "s": ("time", 1.0), "min": ("time", 60.0), "h": ("time", 3600.0),
+    "mm": ("length", 0.001), "cm": ("length", 0.01), "m": ("length", 1.0),
+    "km": ("length", 1000.0), "g": ("mass", 0.001), "kg": ("mass", 1.0),
+    "N": ("force", 1.0), "kN": ("force", 1000.0), "J": ("energy", 1.0), "kJ": ("energy", 1000.0),
+    "W": ("power", 1.0), "kW": ("power", 1000.0),
+    "m/s": ("speed", 1.0), "km/h": ("speed", 1 / 3.6),
+}  # fmt: skip
+
+
+def _conversion(left: set[str], right: str) -> float | None:
+    """Factor from the single left-hand unit to the printed one, or None if none is implied."""
+    if len(left) != 1:
+        return None
+    source, target = _SCALE.get(next(iter(left))), _SCALE.get(right)
+    if source is None or target is None or source[0] != target[0]:
+        return None
+    return source[1] / target[1]
+
+
 _OPERATIONS: dict[type, Callable[[Any, Any], Any]] = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
     ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
 }
 
 
@@ -176,6 +204,7 @@ def _plain(text: str) -> str:
     """One spelling per operator, without LaTeX wrappers. Ranges written with a dash stay ranges."""
     text = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", text)
     text = re.sub(r"\\d?frac\{([^{}]*)\}\{([^{}]*)\}", r"(\1)/(\2)", text)
+    text = re.sub(r"\sx\s(?=[\d(])", " * ", text.replace("**", ""))
     text = re.sub(r"(?<=\d)[ \u2009\u202f\u00a0](?=\d{3}\b(?!\.))", "", text)
     for old, new in (
         ("\\times", "*"),
@@ -203,7 +232,9 @@ def _balanced(expression: str) -> str:
 
 
 def _evaluate(expression: str) -> float | None:
-    bare = re.sub(rf"({_NUMBER}){_UNIT}", r"\1", _balanced(expression)).replace(",", "")
+    bare = re.sub(rf"({_NUMBER}{_POWER}?){_UNIT}", r"\1", _balanced(expression))
+    for old, new in ((",", ""), ("\u00b2", "**2"), ("\u00b3", "**3"), ("^", "**")):
+        bare = bare.replace(old, new)
     try:
         return _value(ast.parse(bare.strip(), mode="eval"))
     except (SyntaxError, ValueError, ZeroDivisionError):
@@ -239,13 +270,17 @@ def equations(text: str) -> list[tuple[str, bool]]:
         units = re.findall(rf"{_NUMBER}({_UNIT})", left[1])
         shown = right[1].replace(",", "").replace(" ", "")
         places = len(shown.partition(".")[2])
-        accepted = [value]
-        if right[2] and not any("%" in u for u in units):
-            accepted = [value * 100] + ([value] if re.search(r"\b100\b", left[1]) else [])
-        elif any("%" in u for u in units):
-            accepted += [value / 100, value * 100]
-        elif right[3] and units and right[3].strip() not in {u.strip() for u in units}:
-            accepted += [value * c for c in _CONVERSIONS] + [value / c for c in _CONVERSIONS]
+        percents = sum("%" in u for u in units)
+        plain_units = {u.strip() for u in units if "%" not in u}
+        if right[2]:
+            accepted = [value] if percents else [value * 100]
+            if not percents and re.search(r"\b100\b", left[1]):
+                accepted.append(value)
+        elif percents:
+            accepted = [value / 100**percents]
+        else:
+            factor = _conversion(plain_units, (right[3] or "").strip().rstrip("."))
+            accepted = [value if factor is None else value * factor]
         rough = _ROUGH if sign[0] == "\u2248" else 1e-9
         holds = any(
             abs(a - float(shown)) <= max(0.51 * 10**-places, rough * abs(a)) for a in accepted

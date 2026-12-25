@@ -232,6 +232,8 @@ def test_reviewer_verdict_must_be_complete_and_self_consistent() -> None:
     assert not admits(review().replace("support: PASS\n", ""))
     assert not admits(review() + "\nVERDICT: REJECT")
     assert admits("accuracy: PASS so far\nmathematics: rechecked\n" + review())
+    rejected = review("REJECT", "YES", accuracy="FAIL")
+    assert not admits(rejected + "\n" + review())
     numbered = review().replace("accuracy:", "1. accuracy:").replace("support:", "6. support:")
     assert admits(numbered)
 
@@ -254,6 +256,18 @@ def test_reviewer_verdict_must_be_complete_and_self_consistent() -> None:
         ("70 kg * 3 m/s = 210 N\u00b7s", True),
         ("300 ms / 2 = 0.15 s", True),
         ("300 ms / 2 = 0.25 s", False),
+        ("300 ms / 2 = 15 s", False),
+        ("80 kg * 9.81 m/s^2 = 7848 N", False),
+        ("80 kg * 9.81 m/s^2 = 78.48 N", False),
+        ("200 N\u00b7s / 80 kg = 25 m/s", False),
+        ("20% * 50 kg = 10 kg", True),
+        ("20% * 50 kg = 1000 kg", False),
+        ("5% + 3% = 8%", True),
+        ("36 km/h / 2 = 5 m/s", True),
+        ("9.81 m/s^2 * 0.5^2 / 8 = 0.307 m", True),
+        ("9.81 * 0.5\u00b2 / 8 = 0.613", False),
+        ("2.5 x 3.1 = 7.75", True),
+        ("**4.8 / 2 = 2.4**", True),
         ("(1.0357 - 1) * 100 \u2248 3.6%", True),
         ("424 / 0.25 \u2248 1700 N", True),
         ("424 / 0.25 \u2248 1800 N", False),

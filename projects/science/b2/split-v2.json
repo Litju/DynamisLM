@@ -99,8 +99,8 @@
         "tokens": 3847
       },
       "measurement": {
-        "groups": 2,
-        "tokens": 1533
+        "groups": 1,
+        "tokens": 1130
       },
       "modelling_training": {
         "groups": 1,
@@ -259,8 +259,8 @@
       "PMC11243863"
     ]
   },
-  "inputs_sha256": "05ec11c19e6e0afdd85fd764254cb6bb9d92c920e9654191f3931a2931aa93dd",
-  "lineage_sha256": "744d117029bf02ae86ba5a6006bda2d5f6984af97cf749498631c6732b1bece6",
+  "inputs_sha256": "d499e06115c7f1b9896ccccf6c718998dd64366cd25af4c1672b8f64901a1084",
+  "lineage_sha256": "d0b45299f0b925ea0cc179b693aaac7447fa24037b04f773613dfd2e049ed5a2",
   "measured_tokens": {
     "PMC10099854": {
       "exercise_physiology": 6012
@@ -368,7 +368,7 @@
     },
     "PMC6851047": {
       "football_field": 3365,
-      "measurement": 710,
+      "measurement": 307,
       "statistics_methods": 1742
     },
     "PMC6872694": {
