@@ -10,8 +10,8 @@
   A/B/C evaluation exists.
 - **Science V1: INCOMPLETE.** A scientific prerequisite failed, so adaptation was
   never compared with the foundation. There is no candidate to advance to Reason V2.
-  The first pilot stopped at the same gate and was recorded as NO_CANDIDATE. Under this
-  mission's definitions that label needs a trained candidate that failed.
+  The first pilot stopped at the same gate and was recorded as NO_CANDIDATE. This
+  record reads that label as needing a trained candidate that failed; none was trained.
 
 This follows the [first pilot](RES-1029-SCIENCE-SPLIT-AND-TEACHER-PILOT.md), whose
 score (12 of 48) and failed Phi-4 calibration are unchanged. The two pilots differ in
@@ -187,7 +187,7 @@ retained bytes at commit `9a1b3c5`.
   question. Two of the confirmed errors, the joules and the -10 to 10 ms, entered through
   the question and were classed as supplied.
 - The label-check verdicts and key are in the evidence store. The pre-dispatch review
-  reports were not retained as files; their findings are in the commit history.
+  reports were not retained as files; the resulting fixes are in the commit history.
 - The teacher's 4-bit file and runtime differ from the first pilot. This was decided
   before the run and is not tested separately.
 
