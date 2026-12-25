@@ -219,9 +219,16 @@ def validate_split_assignments(
 
 
 def build(
-    manifest: dict[str, Any], store: Path, tokenizer_path: Path, *, screen: Any
+    manifest: dict[str, Any],
+    store: Path,
+    tokenizer_path: Path,
+    *,
+    screen: Any,
+    assignment: tuple[dict[str, str], dict[str, str]] | None = None,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
-    validate_manifest(manifest)
+    """Build the raw corpus. ``assignment`` carries a split that ``b2_split`` already checked."""
+    if assignment is None:
+        validate_manifest(manifest)
     tokenizer_bytes = tokenizer_path.read_bytes()
     if hashlib.sha256(tokenizer_bytes).hexdigest() != TOKENIZER_SHA256:
         raise ValueError("tokenizer bytes differ from pinned Qwen3 tokenizer")
@@ -232,11 +239,14 @@ def build(
         "sources": manifest["eligible_sources"],
     }
     sources = b2_corpus.check_sources(checked)
-    split_for, group_for = validate_split_assignments(
+    split_for, group_for = assignment or validate_split_assignments(
         sources,
         manifest["split_lineage"]["assignments"],
         manifest["split_lineage"]["components"],
     )
+    if set(split_for) != set(sources) or set(group_for) != set(sources):
+        raise b2_corpus.CorpusError("split assignment must cover exactly the eligible sources")
+    splits = tuple(s for s in ("train", "validation", "screen") if s in split_for.values())
     rows: list[dict[str, Any]] = []
     extracted: list[dict[str, Any]] = []
     excludes: collections.Counter[str] = collections.Counter()
@@ -324,7 +334,7 @@ def build(
         excludes["duplicate"] += len(matches) - 1
     kept.sort(key=lambda r: r["id"])
     files: dict[str, bytes] = {}
-    for split in ("train", "validation"):
+    for split in splits:
         selected = [
             {k: v for k, v in r.items() if k != "_normal"} for r in kept if r["split"] == split
         ]
@@ -378,7 +388,7 @@ def build(
                     if row["split"] == split
                     and families.intersection(sources[row["source"]]["families"])
                 )
-                for split in ("train", "validation")
+                for split in splits
             }
             for domain, families in DOMAIN_FAMILIES.items()
         },
@@ -410,8 +420,7 @@ def build(
         "counts": {
             "sources": len(counts),
             "passages": len(kept),
-            "train": sum(r["split"] == "train" for r in kept),
-            "validation": sum(r["split"] == "validation" for r in kept),
+            **{split: sum(r["split"] == split for r in kept) for split in splits},
         },
         "by_source": dict(sorted(counts.items())),
         "by_section": dict(sorted(sections.items())),

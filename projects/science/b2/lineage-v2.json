@@ -1,0 +1,373 @@
+{
+  "schema": "RES1029-LINEAGE-2",
+  "adjudicator": "Independent fresh-context AI adjudicator, 2026-12-24/25; advisory reasoning over exact article text, no human sign-off",
+  "rules": {
+    "HARD": "same study, participants or dataset; companion or updated publication; a review that includes or tabulates the other; direct reuse of results",
+    "UNRESOLVED": "dependence cannot be excluded; joined conservatively",
+    "INDEPENDENT": "background citation, unrelated study by a shared author, or common literature"
+  },
+  "provenance": {
+    "PMC10099854": "Eight-week three-arm randomized training trial (4 x 4 min HIIT, 8 x 20 s SIT, 10 x 30 s SIT; three sessions weekly) in which 48 aerobically well-trained men were randomized, Norwegian author group (Trondheim, Molde, Bodo).",
+    "PMC10356687": "Systematic review and multilevel meta-analysis of acute repeated-sprint training demands in team-sport athletes >=16 y (176 studies, 908 samples; searched to 10 Jan 2022).",
+    "PMC10680285": "Three-arm RCT (4 weeks; plyometric, complex, control) in 42 male cricketers aged 18-26, NCT05646914, authors based in India and Saudi Arabia.",
+    "PMC10780924": "Cross-sectional paired comparison of 60 vs 90 degree starting knee flexion in resisted plyometrics without jumping, 31 healthy participants, EMG plus functional electromechanical dynamometry.",
+    "PMC11243863": "Secondary analysis of isometric quadriceps torque signals from 27 ACLR and 32 control participants collected April 2022-September 2023, University of Kentucky.",
+    "PMC11540696": "27-week 2023 in-season observational study of 35 female players from three top teams of the Finnish national football league (Polar Team Pro monitoring, field tests).",
+    "PMC11561012": "Systematic review of studies comparing force-platform jump-height equations, tabulating published primary results; Norwegian-led author group.",
+    "PMC11991301": "Test-retest reliability study of 20 m sprint timing with a motion-start sensor, 30 highly trained male team-sport athletes, two sessions 7 days apart, Queensland University of Technology-affiliated.",
+    "PMC12106594": "Systematic review (searched to August 2023) of aerobic fitness and repeated-sprint tests, normative values and reliability in elite male soccer players.",
+    "PMC12791081": "Secondary analysis of 20 NCAA Division-1 American football athletes after ACLR from a multicentre prospective cohort (NCT05343052), IMU sprint kinematics.",
+    "PMC12819620": "Within-subject shoe comparison (full-length vs Y-shaped carbon plate) at 7 m/s in 40 male sprinters, Beijing Sport University ethics approval 2023284H.",
+    "PMC13042950": "Six-week plyometric controlled trial in 40 pre-PHV children aged 9-11 (20 training, 20 control), Manchester Metropolitan University-affiliated.",
+    "PMC13375495": "Eight-week three-arm randomized trial of vertical vs single-leg plyometrics vs control in 36 competitive Wushu Sanda athletes from university teams and regional centres.",
+    "PMC13416682": "Eight-week randomized plyometric trial in 20 adolescent female taekwondo athletes, Mardin Halit Demir Martial Arts Club, Turkey.",
+    "PMC13517217": "Retrospective analysis of 32,952 ForceDecks CMJ trials from 579 NCAA Division I athletes across 15 teams, Auburn University-led; onset-detection bias and decision rule.",
+    "PMC13707224": "Exploratory matched non-randomised three-arm 8-week trial, 24 collegiate tennis players (23 analysed), Van Yuzuncu Yil University, March-May 2024, serum MMP/TIMP/CoQ10.",
+    "PMC13753254": "Monte Carlo simulation of two-trial reliability statistics (ICC, SEM, MDC95) for a jump-like measure across N=8-100 with 2,000 replications per cell; no human participants, single author at Kirsehir Ahi Evran University.",
+    "PMC3916920": "Laboratory comparison of low-pass cut-off frequencies on 3-D running kinematics in 20 participants at 4.0 m/s, University of Central Lancashire.",
+    "PMC4388468": "Retrospective cross-sectional and longitudinal analysis of running economy and VO2max in 168 trained distance runners (98 male, 70 female; 54 with follow-up) tested by the English Institute of Sport.",
+    "PMC4723175": "Multilevel polynomial modelling of angle-specific isokinetic knee extension and flexion torque curves in 12 Portuguese Master athletes (5 female, 7 male, aged 50-74), University of Coimbra ethics.",
+    "PMC5263151": "Twelve-week ankle-only depth-jump training study in 21 recreationally active men (11 training, 10 control), Waseda University ethics approval.",
+    "PMC5310862": "Five-week in-season repeated-sprint training trial in 29 young male soccer players (9 short-rest, 10 long-rest, 10 control), November-January, Vaud ethics approval 308/13.",
+    "PMC5371646": "Narrative review of the critical power and W-prime concept applied to intermittent high-intensity exercise; no original cohort.",
+    "PMC5969005": "Cross-sectional force-platform CMJ comparison of 14 female regional netballers and 14 male professional academy rugby league players, one session.",
+    "PMC6041409": "Systematic review and aggregation of Yo-Yo intermittent test results from 248 studies and 9,440 participants >=16 y, searched to August 2017.",
+    "PMC6132493": "Narrative review of how angle and velocity affect change-of-direction biomechanics; no original participants.",
+    "PMC6238764": "Cross-sectional jump and sprint force-velocity-power database of 553 athletes from 14 sports, Catholic University of San Antonio (Murcia) ethics; includes data previously presented by Marcote-Pequeno 2018.",
+    "PMC6593051": "Narrative review of the shape of the force-velocity relationship from sarcomere to whole organism; no original cohort.",
+    "PMC6647095": "Narrative review of energy-system contribution in competitive cross-country skiing; no original cohort.",
+    "PMC6851047": "Systematic review and random-effects meta-analysis of high-intensity acceleration and deceleration in elite team-sport matches (19 studies, 469 male participants, January 2010-April 2018).",
+    "PMC6872694": "Narrative integration of scientific and best-practice literature on elite sprint training; no original cohort.",
+    "PMC6923302": "Systematic review and effect-size synthesis of training forms for change-of-direction ability (74 studies, 132 experimental groups, 1,652 subjects).",
+    "PMC7367986": "Systematic review of 1RM test-retest reliability (32 studies, pooled n=1,595).",
+    "PMC7824153": "Intrasession reliability of CMJ and isometric mid-thigh pull metrics in 112 collegiate athletes (87 female, 25 male), West Virginia University-affiliated, ForceDecks.",
+    "PMC7850492": "Multicentre Norwegian Olympic-centre reliability and agreement study of force-velocity profiling, 27 male athletes in the main analysis and up to 82 athletes overall.",
+    "PMC7862135": "Ten-week two-group HIIT study in 11 U-20 futsal players, Parana State, Brazil, February-April 2019, Bayesian analysis.",
+    "PMC8046881": "Systematic review of machine-learning methods for sport injury prediction (11 studies; PubMed search 24 March 2020; CRD42020177708).",
+    "PMC8271607": "Methodological comparison of differentiation and filtering methods using simulated signals and four experimental movement test cases.",
+    "PMC8351929": "Development and validation of an LSTM foot-strike/toe-off detector on five treadmill-running datasets from three laboratories, including University of Massachusetts and open Vanderbilt data.",
+    "PMC8799698": "Longitudinal modelling study of seven elite French national-team short-track speed skaters over three months, comparing dose-response and regularised/machine-learning models.",
+    "PMC8950744": "Narrative review of tools for monitoring neuromuscular fatigue in team sports; no original cohort.",
+    "PMC9262234": "Systematic methodological review of statistical methods in 40 longitudinal studies of physical qualities in youth athletes, searched to June 2021.",
+    "PMC9691012": "Pre/post fatigue study of 12 x 30 m sprints in 51 male amateur football-playing sports-science students, LAMHESS (2016-08), with k-means clustering of kinematic responses.",
+    "PMC9865236": "Two-session reliability and principal-component study of CMJ metrics in 79 physically active adults (37 women, 42 men), University of Belgrade.",
+    "PMC9876283": "Retrospective external validation of 13 published VO2max prediction equations in 5,260 adult endurance athletes (4,459 male, 801 female) tested by treadmill or cycle CPET in 2013-2021 at one sports diagnostic clinic in Warsaw, Poland.",
+    "PMC9908800": "Randomised crossover trial of bench press sets to failure, 1-RIR or 3-RIR at 75% 1-RM in 24 resistance-trained adults (12 male, 12 female), conducted in Melbourne under Deakin University ethics 2021-407."
+  },
+  "edges": [
+    {
+      "a": "PMC10356687",
+      "b": "PMC12106594",
+      "signals": [
+        "shared_references:23"
+      ],
+      "decision": "UNRESOLVED",
+      "basis": "g. Impellizzeri 2008, Rampinini 2009, Dellal, Brocherie, Meckel); both aggregate repeated-sprint outcomes from the same soccer cohorts."
+    },
+    {
+      "a": "PMC10356687",
+      "b": "PMC5310862",
+      "signals": [
+        "cites:PMC10356687>PMC5310862",
+        "shared_references:12"
+      ],
+      "decision": "HARD",
+      "basis": "The review describes this trial's 15 s vs 30 s rest results (lactate about 3 mmol/L higher, better 200 m and Yo-Yo IR2 gains) and lists it among the reviewed repeated-sprint protocols."
+    },
+    {
+      "a": "PMC10356687",
+      "b": "PMC6041409",
+      "signals": [
+        "shared_references:28"
+      ],
+      "decision": "UNRESOLVED",
+      "basis": "29 matched references, nearly all primary studies (e.g. Iaia 2017, Ingebrigtsen 2014, Chaouachi 2010, Taylor 2016), so the two aggregations draw on overlapping cohorts; pooled outcomes mostly differ, and the supplementary inclusion tables were not available to exclude reuse."
+    },
+    {
+      "a": "PMC10356687",
+      "b": "PMC6872694",
+      "signals": [
+        "shared_references:5"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared items are repeated-sprint reviews, sprint-profiling methods and four Norwegian sprint-training studies; the narrative elite-sprint review cites those studies as one grouped qualitative statement on sub-maximal sprinting and reports none of their values."
+    },
+    {
+      "a": "PMC10356687",
+      "b": "PMC6923302",
+      "signals": [
+        "shared_references:7"
+      ],
+      "decision": "UNRESOLVED",
+      "basis": "Four training studies are referenced by both (Taylor, Yanci, Hammami, Spineti). The COD review prints pre/post results for all four; the repeated-sprint article prints no individual result for any of them, citing Taylor only qualitatively and the others only in its reference list. They are 4 of 74 COD studies, and its supplementary tables were not available to check. Coordinator override to the conservative side: the supplementary inclusion tables were unavailable, so pooled use of the shared training studies cannot be excluded."
+    },
+    {
+      "a": "PMC10356687",
+      "b": "PMC7862135",
+      "signals": [
+        "cites:PMC10356687>PMC7862135",
+        "shared_references:5"
+      ],
+      "decision": "HARD",
+      "basis": "Campos et al. is reference 199 of the review with no in-text citation, among 171 such references in a list of 312, which indicates an included study; it reports repeated-sprint testing in futsal players aged about 18.5 y, matching eligibility."
+    },
+    {
+      "a": "PMC11561012",
+      "b": "PMC6238764",
+      "signals": [
+        "shared_references:5"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared references are jump-measurement and force-velocity method papers; the review neither cites nor tabulates the 553-athlete database."
+    },
+    {
+      "a": "PMC11561012",
+      "b": "PMC7824153",
+      "signals": [
+        "cites:PMC11561012>PMC7824153",
+        "shared_references:9"
+      ],
+      "decision": "HARD",
+      "basis": "The review tabulates Merrigan et al. numerically: CMJ height 27.3 vs 26.0 cm and CV 2.9%/3.2%, ICC 0.97/0.87 for 87 female and 25 male NCAA athletes."
+    },
+    {
+      "a": "PMC11561012",
+      "b": "PMC7850492",
+      "signals": [
+        "cites:PMC11561012>PMC7850492",
+        "shared_author:gpaulsen,klindberg,psolberg",
+        "shared_references:11"
+      ],
+      "decision": "HARD",
+      "basis": "Shared authors (Lindberg, Solberg, Paulsen), and the review reports flight-time vs take-off-velocity findings from the Lindberg dataset using additional data supplied by its authors."
+    },
+    {
+      "a": "PMC11561012",
+      "b": "PMC8950744",
+      "signals": [
+        "shared_references:11"
+      ],
+      "decision": "UNRESOLVED",
+      "basis": "Both reviews tabulate the same Heishman et al. CMJ reliability values for the same 22 NCAA basketball players (ICC 0.96 with CV 4.7%, ICC 0.97 with CV 3.8%), so a numerical answer from one is reproduced in the other; the remaining shared references are device and method background."
+    },
+    {
+      "a": "PMC11561012",
+      "b": "PMC9865236",
+      "signals": [
+        "shared_references:8"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Neither cites the other; the eight shared references are force-plate method and reliability literature, and the Belgrade cohort of 79 is original data not found in the review."
+    },
+    {
+      "a": "PMC11991301",
+      "b": "PMC12106594",
+      "signals": [
+        "shared_references:6"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared references are reliability statistics, athlete-classification and general sources; the soccer review neither cites nor uses the 30-athlete sprint-timing data."
+    },
+    {
+      "a": "PMC12106594",
+      "b": "PMC6041409",
+      "signals": [
+        "shared_references:23"
+      ],
+      "decision": "UNRESOLVED",
+      "basis": "g. Bradley 2011, Rampinini 2010, Ingebrigtsen 2014, Wells); both aggregate Yo-Yo performance from the same elite-soccer cohorts."
+    },
+    {
+      "a": "PMC12106594",
+      "b": "PMC6132493",
+      "signals": [
+        "cites:PMC12106594>PMC6132493"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Single background sentence that sharper COD angles raise neuromuscular demand; a soccer fitness-test review and a COD biomechanics review with no shared data extracted."
+    },
+    {
+      "a": "PMC12106594",
+      "b": "PMC6923302",
+      "signals": [
+        "shared_references:5"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Mostly soccer-demand background; the one included study confirmed in both tables is Spineti et al., for which the reviews print different values (per-group pre/post times versus a single 7.02 s best time), one of 74 studies in the COD review."
+    },
+    {
+      "a": "PMC13042950",
+      "b": "PMC9865236",
+      "signals": [
+        "cites:PMC13042950>PMC9865236"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Cited once as an example of force-time curve measurement for future work; children in a UK-led trial versus Belgrade adults."
+    },
+    {
+      "a": "PMC3916920",
+      "b": "PMC8271607",
+      "signals": [
+        "cites:PMC8271607>PMC3916920"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Cited once within a group reference for Savitzky-Golay filtering; the later paper uses its own simulated and experimental signals."
+    },
+    {
+      "a": "PMC5310862",
+      "b": "PMC6041409",
+      "signals": [
+        "cites:PMC6041409>PMC5310862",
+        "shared_references:7"
+      ],
+      "decision": "HARD",
+      "basis": "The Yo-Yo review names Iaia 2017 among the 116 studies/subgroups used to compute the YYIR2 global means, SDs and quantiles."
+    },
+    {
+      "a": "PMC5371646",
+      "b": "PMC6647095",
+      "signals": [
+        "cites:PMC6647095>PMC5371646"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Cited once as general background for the critical power concept; separate narrative reviews without shared data."
+    },
+    {
+      "a": "PMC5969005",
+      "b": "PMC6132493",
+      "signals": [
+        "shared_author:pcomfort"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared author Comfort only; a CMJ sex-difference experiment versus a narrative COD biomechanics review, with no citation between them."
+    },
+    {
+      "a": "PMC5969005",
+      "b": "PMC7824153",
+      "signals": [
+        "shared_references:6"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared CMJ analysis and reliability method references only; separate UK and West Virginia-affiliated cohorts and neither paper cites the other."
+    },
+    {
+      "a": "PMC5969005",
+      "b": "PMC9865236",
+      "signals": [
+        "cites:PMC9865236>PMC5969005",
+        "shared_references:6"
+      ],
+      "decision": "UNRESOLVED",
+      "basis": "Different cohorts (28 UK-tested athletes vs 79 Belgrade adults), but the later paper restates the earlier reliability result (RSI modified CV <=10%) and invokes it to discuss leg stiffness, the one variable with unacceptable variability in the earlier paper."
+    },
+    {
+      "a": "PMC6132493",
+      "b": "PMC6851047",
+      "signals": [
+        "shared_references:5"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Six shared background references on match demands and turning mechanics; narrative biomechanics review versus GPS match-demand meta-analysis, neither citing the other."
+    },
+    {
+      "a": "PMC6132493",
+      "b": "PMC6923302",
+      "signals": [
+        "shared_references:6"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Six shared COD/agility background references; biomechanics of angle and velocity versus training-intervention effects, neither citing the other."
+    },
+    {
+      "a": "PMC6238764",
+      "b": "PMC6593051",
+      "signals": [
+        "shared_references:6"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared force-velocity profiling background; the muscle-mechanics review neither cites nor uses the 553-athlete database."
+    },
+    {
+      "a": "PMC6238764",
+      "b": "PMC6872694",
+      "signals": [
+        "shared_references:11"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared sprint-mechanics and profiling background; the sprint-training review neither cites nor uses the 553-athlete database."
+    },
+    {
+      "a": "PMC6238764",
+      "b": "PMC7850492",
+      "signals": [
+        "shared_references:8"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared force-velocity profiling methods; a database under Murcia ethics approval versus athletes from Norwegian Olympic centres, with no shared author or mutual citation."
+    },
+    {
+      "a": "PMC6238764",
+      "b": "PMC9691012",
+      "signals": [
+        "shared_author:jmorin"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared authors Morin and Jimenez-Reyes, but a 14-sport database under Murcia ethics approval versus 51 sports-science students tested in a separate fatigue protocol at LAMHESS (2016-08)."
+    },
+    {
+      "a": "PMC6593051",
+      "b": "PMC7850492",
+      "signals": [
+        "cites:PMC7850492>PMC6593051",
+        "shared_references:8"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Cited only for general force-velocity concepts; a muscle-mechanics review versus an original multicentre reliability study."
+    },
+    {
+      "a": "PMC6872694",
+      "b": "PMC7850492",
+      "signals": [
+        "shared_author:thaugen"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared author Haugen only; a narrative sprint-training review versus an original force-velocity reliability dataset, with no citation between them."
+    },
+    {
+      "a": "PMC7824153",
+      "b": "PMC7850492",
+      "signals": [
+        "shared_references:6"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared reliability-statistics and CMJ method references; US collegiate athletes versus Norwegian-centre athletes, with no shared author or mutual citation."
+    },
+    {
+      "a": "PMC7824153",
+      "b": "PMC8950744",
+      "signals": [
+        "shared_references:10"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "The fatigue review tabulates other CMJ reliability studies that Merrigan et al. cite as comparison; it does not cite or include the Merrigan 112-athlete data."
+    },
+    {
+      "a": "PMC7824153",
+      "b": "PMC9865236",
+      "signals": [
+        "cites:PMC9865236>PMC7824153"
+      ],
+      "decision": "UNRESOLVED",
+      "basis": "Different cohorts (US collegiate, Belgrade), but the later paper repeatedly restates the earlier metric-specific reliability findings (jump height, peak force, propulsive velocity, countermovement depth) as agreeing with its own."
+    },
+    {
+      "a": "PMC8950744",
+      "b": "PMC9865236",
+      "signals": [
+        "shared_references:5"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared CMJ background references; the review predates and does not include the Belgrade data, and the Belgrade paper does not cite the review."
+    }
+  ]
+}
