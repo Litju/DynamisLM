@@ -613,14 +613,22 @@ def _derivation(shown: str, value: float, pool: Sequence[float], percent: bool) 
 def classify(answer: str, question: str, evidence: str) -> list[Number]:
     """The origin of every number in the answer. ``unsupported`` numbers have none."""
     # A result may be stated before its derivation, so the second pass knows every derived value.
-    first = _classify(answer, question, evidence, [])
-    derived = [(n.value, True) for n in first if n.origin == "derived"]
-    return _classify(answer, question, evidence, derived)
+    # Only a decimal with an origin of its own can support another one, never two that are invented.
+    first = _classify(answer, question, evidence, [], None)
+    known = {n.value for n in first if n.origin != "unsupported"}
+    second = _classify(answer, question, evidence, [], known)
+    derived = [(n.value, True) for n in second if n.origin == "derived"]
+    return _classify(answer, question, evidence, derived, known)
 
 
 def _classify(
-    answer: str, question: str, evidence: str, derived: Sequence[tuple[float, bool]]
+    answer: str,
+    question: str,
+    evidence: str,
+    derived: Sequence[tuple[float, bool]],
+    known: set[float] | None,
 ) -> list[Number]:
+    """One pass. ``known`` holds the values that may support a derivation; None allows none."""
     supplied = [(v, p) for _, v, _, p in _values(question)]
     sourced = [(v, p) for _, v, _, p in _values(evidence)]
     constants = [(v, name) for name, forms in CONSTANTS.items() for v in forms]
@@ -634,6 +642,7 @@ def _classify(
         sentence = clean[breaks[index] : breaks[min(index + 1, len(breaks) - 1)]]
         window = clean[breaks[max(0, index - 1)] : breaks[min(index + 1, len(breaks) - 1)]]
         nearby = [v for s, v, _, _ in _values(window) if not (s == shown and v == value)][:10]
+        nearby = [v for v in nearby if known is not None and (v in known or v == int(v))]
         origin, note = "unsupported", ""
         if any(_same(shown, value, v, percent or p) for v, p in supplied):
             origin = "supplied"
@@ -646,7 +655,7 @@ def _classify(
         elif note := _derivation(
             shown,
             value,
-            [*nearby, *(v for v, _ in supplied[:8])],
+            [*nearby, *(v for v, _ in supplied[:8] if known is not None)],
             percent,
         ):
             origin = "derived"

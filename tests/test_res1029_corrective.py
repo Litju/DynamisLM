@@ -182,6 +182,9 @@ def test_an_invented_decimal_has_no_origin() -> None:
     assert loose("The correlation was 0.35.", "There were 35 athletes.") == ["0.35"]
     assert loose("That is 0.35 of them.", "It was 35% of them.") == []
     assert loose("It was 3 x 10^400 units.") == []
+    # Two invented values cannot support each other.
+    circle = "It was 16.68 and later 26.49, since 26.49 - 9.81 is 16.68."
+    assert loose(circle) == ["16.68", "26.49"]
     # An openly hypothetical value is not presented as a finding.
     assert loose("Suppose the score were 0.75.") == []
 
@@ -366,6 +369,13 @@ def test_formatted_verdicts_are_read() -> None:
     assert admits(review().replace("SEVERE: NO", "SEVERE = NO"))
     assert admits("accuracy: PASS so far\n" + review())
     assert admits(review().replace("claims: PASS", "claims \u2014 PASS"))
+    lines = review().splitlines()[1:]
+    assert admits("\n".join(f"{n}. {line}" for n, line in enumerate(lines, 1)))
+    assert admits(review().replace("VERDICT", "9) VERDICT"))
+    assert admits(review().replace("mathematics: PASS", "mathematics: PASS (no equations)"))
+    noted = review("REJECT", "YES", claims="FAIL (causal claim from an association)")
+    found = teacher_prompts.parse_review(noted)
+    assert found and found["severe"] and found["axes"]["claims"] == "FAIL"
     assert admits("Severe: no practitioner would be misled.\n" + review())
     assert admits(review() + "\n\n" + review())
 
@@ -383,6 +393,8 @@ def test_formatted_verdicts_are_read() -> None:
         review(claims="PASS, but the second sentence is a FAIL"),
         review(severe="NO, except for beginners: YES"),
         review("ACCEPT only if corrected"),
+        review("ACCEPT once the second sentence is corrected"),
+        review(claims="FAIL") + "\n" + review(),
         review() + "\nOn reflection this should be a REJECT.",
         review("REJECT", "YES", accuracy="FAIL") + "\n" + review(),
         "",
@@ -746,6 +758,17 @@ def test_a_repair_may_change_only_the_worker(
     first = campaign.Stage("one", teacher_serve.MODULE, before, b2_corpus.sha256(before), 1)
     campaign.session(tmp_path, "t", [first], lambda *_: True, 60)
     assert cloud.started == ["one", "one-r1"]
+
+
+def test_a_batch_starts_only_if_the_slowest_earlier_one_would_fit(tmp_path: Path) -> None:
+    ledger = Ledger(tmp_path / "ledger.jsonl", atomic=True)
+    batch = campaign.Stage("corpus-b", "", b"", "", 50)
+    assert campaign._needed(batch, ledger) == 3000
+    done = {"returncode": 0, "reason": "exited"}
+    ledger.append("stage_ended", stage="correct-pilot", outcome=done, seconds=9000.0)
+    assert campaign._needed(batch, ledger) == 3000
+    ledger.append("stage_ended", stage="corpus-a", outcome=done, seconds=4000.0)
+    assert campaign._needed(batch, ledger) == pytest.approx(4600)
 
 
 def test_a_stage_that_produced_replies_is_never_repaired(

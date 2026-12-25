@@ -202,6 +202,20 @@ def _collect(home: Path, name: str, ledger: Ledger) -> bool:
     return replied
 
 
+def _needed(stage: Stage, ledger: Ledger) -> float:
+    """The registered minimum, or 15% more than the longest finished stage of the same series.
+
+    A batch that is cut off is lost whole, so a slow GPU must start fewer of them.
+    """
+    series = stage.name.split("-")[0]
+    earlier = [
+        r["seconds"]
+        for r in ledger.of("stage_ended")
+        if r["stage"].split("-")[0] == series and r["outcome"]["returncode"] == 0
+    ]
+    return max(stage.minutes * 60, 1.15 * max(earlier, default=0.0))
+
+
 def _run_stages(
     cli: ColabCLI,
     name: str,
@@ -216,7 +230,7 @@ def _run_stages(
     for planned in stages:
         stage, repaired = planned, False
         while True:
-            if deadline - time.monotonic() < stage.minutes * 60:
+            if deadline - time.monotonic() < _needed(stage, ledger):
                 return {**outcome, "stopped": f"too little time for {stage.name}"}
             home = root / stage.name
             home.mkdir(mode=0o700)

@@ -166,7 +166,7 @@ def serve(role: str, binary: Path, model: Path, log: Path, gpu: bool = True) -> 
             capture_output=True, text=True, env=environment, check=False,
         )  # fmt: skip
         print((listed.stdout + listed.stderr)[-600:], flush=True)
-        if "CUDA0" not in listed.stdout + listed.stderr:
+        if "CUDA" not in listed.stdout + listed.stderr:
             raise RuntimeError("the engine sees no CUDA device")
     while True:
         with log.open("a", encoding="utf-8") as stream:

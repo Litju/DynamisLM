@@ -179,11 +179,22 @@ def review_prompt(passage: str, question: str, answer: str, visible: bool) -> st
     return REVIEWER.format(passage=passage, question=question, answer=answer, notes=" ".join(notes))
 
 
+_NUMBERED = r"^\W*(?:\d+[.)]\W*)?"
+# Verdict words count only in capitals: "PASS (no equations)" is a remark, "NO, or YES" is not.
+_QUALIFIED = re.compile(r"\b(?:(?i:but|only|if|except|unless)|PASS|FAIL|YES|NO|ACCEPT|REJECT)\b")
+
+
 def _lines(name: str, values: str, text: str) -> list[str]:
-    """Values of the lines that hold the name and exactly one value, and nothing after it."""
-    mark = r"[:=\u2013\u2014-]"
-    pattern = rf"^\W*(?:\d+[.)]\W*)?{name}\W*?{mark}\W*({values})\W*$"
-    return [value.upper() for value in re.findall(pattern, text, re.I | re.M)]
+    """Values of the lines that hold the name and one unqualified value.
+
+    A short remark may follow, as in "mathematics: PASS (no equations)". A verdict stands alone.
+    """
+    pattern = rf"{_NUMBERED}{name}\W*?[:=\u2013\u2014-]\W*({values})\b([^\n]*)$"
+    found = []
+    for value, rest in re.findall(pattern, text, re.I | re.M):
+        if not _QUALIFIED.search(rest) and not (name == "VERDICT" and re.search(r"\w", rest)):
+            found.append(value.upper())
+    return found
 
 
 def parse_review(text: str) -> dict[str, Any] | None:
@@ -194,30 +205,29 @@ def parse_review(text: str) -> dict[str, Any] | None:
     different verdicts has not given one.
     """
     severe = set(_lines("SEVERE", "YES|NO", text))
-    verdict = set(_lines("VERDICT", "ACCEPT|REJECT", text))
-    if len(severe) != 1 or len(verdict) != 1:
+    verdicts = _lines("VERDICT", "ACCEPT|REJECT", text)
+    named = list(re.finditer(rf"{_NUMBERED}VERDICT\b.*$", text, re.I | re.M))
+    # A line such as "VERDICT: ACCEPT only if corrected" is named but not read, and so conflicts.
+    if len(severe) != 1 or len(set(verdicts)) != 1 or len(named) != len(verdicts):
         return None
-    ends = list(re.finditer(r"^\W*VERDICT\b.*$", text, re.I | re.M))
-    if re.search(r"\b(?:ACCEPT|REJECT)\b", text[ends[-1].end() :]):
+    if re.search(r"\b(?:ACCEPT|REJECT)\b", text[named[-1].end() :]):
         return None
-    first = rf"^\W*(?:\d+[.)]\W*)?{AXES[0]}\W"
-    starts = [m.start() for m in re.finditer(first, text, re.I | re.M)]
+    starts = [m.start() for m in re.finditer(rf"{_NUMBERED}{AXES[0]}\W", text, re.I | re.M)]
     block = text[starts[-1] :] if starts else ""
     axes = {}
     for axis in AXES:
         found = _lines(axis, "PASS|FAIL", block)
-        if len(found) != 1:
+        everywhere = _lines(axis, "PASS|FAIL", text)
+        # A repeated block must repeat every axis, or the reviewer has changed its mind.
+        if len(found) != 1 or (len(verdicts) > 1 and len(set(everywhere)) != 1):
             return None
         axes[axis] = found[0]
-    # Any other line that names a verdict, such as "VERDICT: ACCEPT only if corrected", conflicts.
-    if any(not _lines("VERDICT", "ACCEPT|REJECT", m[0]) for m in ends):
-        return None
     clear = severe == {"NO"} and all(v == "PASS" for v in axes.values())
-    accepted = verdict == {"ACCEPT"}
+    accepted = verdicts[0] == "ACCEPT"
     return {
         "axes": axes,
         "severe": severe == {"YES"},
-        "verdict": "ACCEPT" if accepted else "REJECT",
+        "verdict": verdicts[0],
         # An ACCEPT that contradicts its own axes, or the reverse, never admits a row.
         "contradictory": accepted != clear,
         "admits": accepted and clear,
