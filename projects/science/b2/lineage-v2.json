@@ -20,9 +20,7 @@
     "PMC12819620": "Within-subject shoe comparison (full-length vs Y-shaped carbon plate) at 7 m/s in 40 male sprinters, Beijing Sport University ethics approval 2023284H.",
     "PMC13042950": "Six-week plyometric controlled trial in 40 pre-PHV children aged 9-11 (20 training, 20 control), Manchester Metropolitan University-affiliated.",
     "PMC13375495": "Eight-week three-arm randomized trial of vertical vs single-leg plyometrics vs control in 36 competitive Wushu Sanda athletes from university teams and regional centres.",
-    "PMC13416682": "Eight-week randomized plyometric trial in 20 adolescent female taekwondo athletes, Mardin Halit Demir Martial Arts Club, Turkey.",
     "PMC13517217": "Retrospective analysis of 32,952 ForceDecks CMJ trials from 579 NCAA Division I athletes across 15 teams, Auburn University-led; onset-detection bias and decision rule.",
-    "PMC13707224": "Exploratory matched non-randomised three-arm 8-week trial, 24 collegiate tennis players (23 analysed), Van Yuzuncu Yil University, March-May 2024, serum MMP/TIMP/CoQ10.",
     "PMC13753254": "Monte Carlo simulation of two-trial reliability statistics (ICC, SEM, MDC95) for a jump-like measure across N=8-100 with 2,000 replications per cell; no human participants, single author at Kirsehir Ahi Evran University.",
     "PMC3916920": "Laboratory comparison of low-pass cut-off frequencies on 3-D running kinematics in 20 participants at 4.0 m/s, University of Central Lancashire.",
     "PMC4388468": "Retrospective cross-sectional and longitudinal analysis of running economy and VO2max in 168 trained distance runners (98 male, 70 female; 54 with follow-up) tested by the English Institute of Sport.",
@@ -43,6 +41,7 @@
     "PMC7824153": "Intrasession reliability of CMJ and isometric mid-thigh pull metrics in 112 collegiate athletes (87 female, 25 male), West Virginia University-affiliated, ForceDecks.",
     "PMC7850492": "Multicentre Norwegian Olympic-centre reliability and agreement study of force-velocity profiling, 27 male athletes in the main analysis and up to 82 athletes overall.",
     "PMC7862135": "Ten-week two-group HIIT study in 11 U-20 futsal players, Parana State, Brazil, February-April 2019, Bayesian analysis.",
+    "PMC7926834": "Subject-dependent random-forest and CNN regression of self-reported fatigue from IMU or force-plate data in 14 adults (2 female, 12 male) performing squats, high knee jacks and corkscrew toe-touches; Monash University and Tokyo University of Agriculture and Technology authors.",
     "PMC8046881": "Systematic review of machine-learning methods for sport injury prediction (11 studies; PubMed search 24 March 2020; CRD42020177708).",
     "PMC8271607": "Methodological comparison of differentiation and filtering methods using simulated signals and four experimental movement test cases.",
     "PMC8351929": "Development and validation of an LSTM foot-strike/toe-off detector on five treadmill-running datasets from three laboratories, including University of Massachusetts and open Vanderbilt data.",
@@ -110,6 +109,13 @@
       ],
       "decision": "HARD",
       "basis": "Campos et al. is reference 199 of the review with no in-text citation, among 171 such references in a list of 312, which indicates an included study; it reports repeated-sprint testing in futsal players aged about 18.5 y, matching eligibility."
+    },
+    {
+      "a": "PMC10356687",
+      "b": "PMC9691012",
+      "signals": [],
+      "decision": "INDEPENDENT",
+      "basis": "Independent review found about five shared background references, just under the signal threshold; neither paper cites or reports the other."
     },
     {
       "a": "PMC11561012",
@@ -309,10 +315,19 @@
       "a": "PMC6238764",
       "b": "PMC9691012",
       "signals": [
-        "shared_author:jmorin"
+        "shared_author:jmorin,preyes"
       ],
       "decision": "INDEPENDENT",
       "basis": "Shared authors Morin and Jimenez-Reyes, but a 14-sport database under Murcia ethics approval versus 51 sports-science students tested in a separate fatigue protocol at LAMHESS (2016-08)."
+    },
+    {
+      "a": "PMC6238764",
+      "b": "PMC9865236",
+      "signals": [
+        "shared_author:aramos"
+      ],
+      "decision": "INDEPENDENT",
+      "basis": "Shared author Garcia-Ramos and one shared statistics reference only; a 553-athlete jump and sprint database published in 2018 under Murcia ethics approval versus 79 Belgrade adults tested under an approval dated 16 March 2021, with no citation between them."
     },
     {
       "a": "PMC6593051",

@@ -208,8 +208,16 @@ def dispatch(root: Path, stage: str, module: str, raw: bytes, expected: str, min
                     after=after,
                     rate=rate,
                     outcome=outcome,
-                    # Host sleep stops the monotonic clock but not the billing.
-                    elapsed_seconds=round(max(time.monotonic() - start, time.time() - wall), 3),
+                    # Host sleep stops the monotonic clock but not the billing. An unverified
+                    # release may still be running, so it is charged its whole hold.
+                    elapsed_seconds=round(
+                        max(
+                            time.monotonic() - start,
+                            time.time() - wall,
+                            0 if absent else hold,
+                        ),
+                        3,
+                    ),
                 )
     total = spent(ledger, after["balance"] if after else None)
     print(json.dumps({"outcome": outcome, "absent": absent, "spent": total}), flush=True)

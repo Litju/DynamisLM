@@ -3,112 +3,28 @@
   "coverage": {
     "screen": {
       "biomechanics": {
-        "groups": 2,
-        "tokens": 3663
+        "groups": 3,
+        "tokens": 7133
       },
       "exercise_physiology": {
         "groups": 1,
-        "tokens": 4895
+        "tokens": 6012
       },
       "football_field": {
         "groups": 1,
-        "tokens": 970
-      },
-      "measurement": {
-        "groups": 1,
-        "tokens": 5296
-      },
-      "modelling_training": {
-        "groups": 2,
-        "tokens": 2870
-      },
-      "neuromuscular": {
-        "groups": 1,
-        "tokens": 3046
-      },
-      "signal_processing": {
-        "groups": 1,
-        "tokens": 5145
-      },
-      "statistics_methods": {
-        "groups": 1,
-        "tokens": 2069
-      },
-      "strength_power": {
-        "groups": 1,
-        "tokens": 1999
-      },
-      "training_load_response": {
-        "groups": 1,
-        "tokens": 1227
-      }
-    },
-    "train": {
-      "biomechanics": {
-        "groups": 6,
-        "tokens": 15434
-      },
-      "exercise_physiology": {
-        "groups": 3,
-        "tokens": 25659
-      },
-      "football_field": {
-        "groups": 3,
-        "tokens": 28475
-      },
-      "measurement": {
-        "groups": 4,
-        "tokens": 11613
-      },
-      "modelling_training": {
-        "groups": 3,
-        "tokens": 8282
-      },
-      "neuromuscular": {
-        "groups": 3,
-        "tokens": 13203
-      },
-      "signal_processing": {
-        "groups": 3,
-        "tokens": 12438
-      },
-      "statistics_methods": {
-        "groups": 3,
-        "tokens": 7398
-      },
-      "strength_power": {
-        "groups": 5,
-        "tokens": 12596
-      },
-      "training_load_response": {
-        "groups": 1,
-        "tokens": 1503
-      }
-    },
-    "validation": {
-      "biomechanics": {
-        "groups": 2,
-        "tokens": 4116
-      },
-      "exercise_physiology": {
-        "groups": 1,
-        "tokens": 3314
-      },
-      "football_field": {
-        "groups": 1,
-        "tokens": 1641
+        "tokens": 4568
       },
       "measurement": {
         "groups": 2,
-        "tokens": 1972
+        "tokens": 7003
       },
       "modelling_training": {
         "groups": 1,
-        "tokens": 1470
+        "tokens": 1809
       },
       "neuromuscular": {
         "groups": 1,
-        "tokens": 3155
+        "tokens": 1475
       },
       "signal_processing": {
         "groups": 1,
@@ -120,7 +36,91 @@
       },
       "strength_power": {
         "groups": 1,
-        "tokens": 1738
+        "tokens": 2383
+      },
+      "training_load_response": {
+        "groups": 1,
+        "tokens": 1227
+      }
+    },
+    "train": {
+      "biomechanics": {
+        "groups": 5,
+        "tokens": 8968
+      },
+      "exercise_physiology": {
+        "groups": 3,
+        "tokens": 19624
+      },
+      "football_field": {
+        "groups": 3,
+        "tokens": 22671
+      },
+      "measurement": {
+        "groups": 3,
+        "tokens": 10345
+      },
+      "modelling_training": {
+        "groups": 3,
+        "tokens": 5801
+      },
+      "neuromuscular": {
+        "groups": 3,
+        "tokens": 14774
+      },
+      "signal_processing": {
+        "groups": 3,
+        "tokens": 13799
+      },
+      "statistics_methods": {
+        "groups": 3,
+        "tokens": 7725
+      },
+      "strength_power": {
+        "groups": 4,
+        "tokens": 9282
+      },
+      "training_load_response": {
+        "groups": 1,
+        "tokens": 1503
+      }
+    },
+    "validation": {
+      "biomechanics": {
+        "groups": 2,
+        "tokens": 7112
+      },
+      "exercise_physiology": {
+        "groups": 1,
+        "tokens": 8232
+      },
+      "football_field": {
+        "groups": 1,
+        "tokens": 3847
+      },
+      "measurement": {
+        "groups": 2,
+        "tokens": 1533
+      },
+      "modelling_training": {
+        "groups": 1,
+        "tokens": 3315
+      },
+      "neuromuscular": {
+        "groups": 1,
+        "tokens": 3155
+      },
+      "signal_processing": {
+        "groups": 1,
+        "tokens": 3784
+      },
+      "statistics_methods": {
+        "groups": 1,
+        "tokens": 1742
+      },
+      "strength_power": {
+        "groups": 1,
+        "tokens": 3051
       },
       "training_load_response": {
         "groups": 1,
@@ -130,16 +130,16 @@
   },
   "files": {
     "raw-screen.jsonl": {
-      "bytes": 310187,
-      "sha256": "640b7add59d75fc612afac386ec9be5b321f3c9789b9f587c6a1082d88a63a1a"
+      "bytes": 406536,
+      "sha256": "28d3a51b405df61a52a9f366234ae8dc51afe314748f7be5e392f5ca503a6765"
     },
     "raw-train.jsonl": {
-      "bytes": 1561561,
-      "sha256": "ce6e3d0bc8cd5e34314845e6c097ff35f2593cda549c22d7a3e9cca35671e2d6"
+      "bytes": 1435327,
+      "sha256": "b3a81b63075d824896df2087241e050a0eede1af2fe7df6e54d1ad897f70d338"
     },
     "raw-validation.jsonl": {
-      "bytes": 286256,
-      "sha256": "5d04027d4d1d09e6b47f0d00b9dacaee9d2699b7995b6b3b69ee83b6bb4e4035"
+      "bytes": 270790,
+      "sha256": "d75aa55231c02206a20ee6d9a1323745ee73ca3aae28e2ec3a7dd48dd0698016"
     }
   },
   "groups": {
@@ -157,9 +157,6 @@
     ],
     "2cc01949c110f691a9f52aa3dc8d4b212e1da51df436dfdced37914a579499b3": [
       "PMC13517217"
-    ],
-    "310db76c983bd02f624aa3ec76eaf702fbfc798d73cd85c39fb136bbdd29c2e9": [
-      "PMC13707224"
     ],
     "31c994ee390ceef0252375a1b391506ed95475e73eaffa14623fc30f8c261bd3": [
       "PMC6593051"
@@ -240,6 +237,9 @@
     "dddcc9bcfb8d01b33a41cf743d7d140ca677ab005edae221d4e0c78c6da4760e": [
       "PMC3916920"
     ],
+    "e329b5242d489249bd171fab2e803ea8645739cc422a43f9c43627ac27413aa1": [
+      "PMC7926834"
+    ],
     "eebb0792fa92be90d8f34b2ef37426f48cfaafa38d0c90efd7650b9ce0070673": [
       "PMC9876283"
     ],
@@ -257,13 +257,10 @@
     ],
     "fa5c178f6a44e738512b8a2b4e1c2afb4ccf188d2acdf06588dc41c3e2f8068d": [
       "PMC11243863"
-    ],
-    "fce3ebc441329e206ae734773ad59e9aef520300777866fc40aa0e1b3fe2598a": [
-      "PMC13416682"
     ]
   },
-  "inputs_sha256": "9f025ac33d0f64d95a886c7d14e0c3a5ffb959e72c8012e3dc46a94aaff0917b",
-  "lineage_sha256": "25811ef082bcf1c14444da585e96f778b015f3e69929b2d3756d672348708790",
+  "inputs_sha256": "05ec11c19e6e0afdd85fd764254cb6bb9d92c920e9654191f3931a2931aa93dd",
+  "lineage_sha256": "744d117029bf02ae86ba5a6006bda2d5f6984af97cf749498631c6732b1bece6",
   "measured_tokens": {
     "PMC10099854": {
       "exercise_physiology": 6012
@@ -286,7 +283,6 @@
     },
     "PMC11540696": {
       "football_field": 482,
-      "modelling_training": 1307,
       "training_load_response": 1559
     },
     "PMC11561012": {
@@ -316,15 +312,11 @@
       "neuromuscular": 459,
       "strength_power": 1639
     },
-    "PMC13416682": {
-      "strength_power": 1617
-    },
     "PMC13517217": {
       "measurement": 1188,
       "modelling_training": 163,
       "signal_processing": 2709
     },
-    "PMC13707224": {},
     "PMC13753254": {
       "measurement": 5152,
       "statistics_methods": 2069
@@ -380,7 +372,6 @@
       "statistics_methods": 1742
     },
     "PMC6872694": {
-      "modelling_training": 128,
       "strength_power": 332
     },
     "PMC6923302": {
@@ -403,11 +394,13 @@
     "PMC7862135": {
       "exercise_physiology": 4197,
       "football_field": 3475,
-      "modelling_training": 1503,
       "training_load_response": 1503
     },
+    "PMC7926834": {
+      "modelling_training": 1933
+    },
     "PMC8046881": {
-      "modelling_training": 3336
+      "modelling_training": 3032
     },
     "PMC8271607": {
       "biomechanics": 216,
@@ -420,7 +413,7 @@
       "signal_processing": 3784
     },
     "PMC8799698": {
-      "modelling_training": 2034,
+      "modelling_training": 1646,
       "training_load_response": 1227
     },
     "PMC8950744": {
@@ -450,51 +443,50 @@
     }
   },
   "roles": {
-    "PMC10099854": "train",
+    "PMC10099854": "screen",
     "PMC10356687": "train",
-    "PMC10680285": "screen",
-    "PMC10780924": "screen",
-    "PMC11243863": "screen",
+    "PMC10680285": "train",
+    "PMC10780924": "train",
+    "PMC11243863": "train",
     "PMC11540696": "validation",
-    "PMC11561012": "train",
-    "PMC11991301": "validation",
+    "PMC11561012": "screen",
+    "PMC11991301": "train",
     "PMC12106594": "train",
     "PMC12791081": "train",
     "PMC12819620": "train",
-    "PMC13042950": "train",
+    "PMC13042950": "validation",
     "PMC13375495": "train",
-    "PMC13416682": "validation",
-    "PMC13517217": "validation",
-    "PMC13707224": "train",
-    "PMC13753254": "screen",
+    "PMC13517217": "screen",
+    "PMC13753254": "train",
     "PMC3916920": "train",
-    "PMC4388468": "validation",
-    "PMC4723175": "validation",
+    "PMC4388468": "train",
+    "PMC4723175": "screen",
     "PMC5263151": "validation",
     "PMC5310862": "train",
     "PMC5371646": "train",
-    "PMC5969005": "train",
+    "PMC5969005": "screen",
     "PMC6041409": "train",
-    "PMC6132493": "train",
+    "PMC6132493": "screen",
     "PMC6238764": "train",
     "PMC6593051": "train",
-    "PMC6647095": "train",
-    "PMC6851047": "train",
+    "PMC6647095": "validation",
+    "PMC6851047": "validation",
     "PMC6872694": "train",
     "PMC6923302": "train",
     "PMC7367986": "train",
-    "PMC7824153": "train",
-    "PMC7850492": "train",
+    "PMC7824153": "screen",
+    "PMC7850492": "screen",
     "PMC7862135": "train",
+    "PMC7926834": "train",
     "PMC8046881": "train",
     "PMC8271607": "train",
-    "PMC8351929": "train",
+    "PMC8351929": "validation",
     "PMC8799698": "screen",
-    "PMC8950744": "train",
+    "PMC8950744": "screen",
     "PMC9262234": "train",
-    "PMC9691012": "screen",
-    "PMC9865236": "train",
-    "PMC9876283": "screen",
+    "PMC9691012": "train",
+    "PMC9865236": "screen",
+    "PMC9876283": "train",
     "PMC9908800": "train"
   },
   "schema": "RES1029-SPLIT-2",
@@ -552,22 +544,22 @@
   },
   "totals": {
     "screen": {
-      "groups": 7,
-      "passages": 167,
-      "publications": 7,
-      "tokens": 32763
+      "groups": 6,
+      "passages": 242,
+      "publications": 11,
+      "tokens": 41837
     },
     "train": {
-      "groups": 22,
-      "passages": 867,
-      "publications": 32,
-      "tokens": 173784
+      "groups": 23,
+      "passages": 798,
+      "publications": 28,
+      "tokens": 156955
     },
     "validation": {
-      "groups": 7,
-      "passages": 181,
-      "publications": 7,
-      "tokens": 26697
+      "groups": 6,
+      "passages": 145,
+      "publications": 6,
+      "tokens": 32130
     }
   }
 }

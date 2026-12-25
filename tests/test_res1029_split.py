@@ -231,16 +231,68 @@ def test_reviewer_verdict_must_be_complete_and_self_consistent() -> None:
     assert not admits(review(support="FAIL"))
     assert not admits(review().replace("support: PASS\n", ""))
     assert not admits(review() + "\nVERDICT: REJECT")
+    assert admits("accuracy: PASS so far\nmathematics: rechecked\n" + review())
+    numbered = review().replace("accuracy:", "1. accuracy:").replace("support:", "6. support:")
+    assert admits(numbered)
 
 
-def test_equations_and_unsupported_numbers_are_caught() -> None:
-    assert teacher_rows.equations("so 200 N·s / 80 kg") == []
-    assert teacher_rows.equations("Thus 200 / 80 = 2.5 here") == [("200 / 80 = 2.5", True)]
-    assert teacher_rows.equations("Thus 200 / 80 = 2.4 here")[0][1] is False
-    assert teacher_rows.equations("2 \u00d7 3 \u2212 1 = 5")[0][1] is True
-    assert teacher_rows.equations("1,850 * 1.02 = 1,897")[0][1] is False
+@pytest.mark.parametrize(
+    ("text", "holds"),
+    [
+        ("Thus 200 / 80 = 2.5 here", True),
+        ("Thus 200 / 80 = 2.4 here", False),
+        ("2 \u00d7 3 \u2212 1 = 5", True),
+        ("1,850 * 1.02 = 1,897", False),
+        ("80 kg \u00d7 9.81 m/s\u00b2 = 784.8 N", True),
+        ("4.10 s \u2212 1.75 s = 2.35 s", True),
+        ("200 N\u00b7s / 80 kg = 2.5 m/s", True),
+        ("(5.2 \u2212 4.8) / 4.8 = 8.3%", True),
+        ("(5.2 - 4.8) / 4.8 = 0.083", True),
+        ("(5.2 - 4.8) / 4.8 \u00d7 100% = 8.3%", True),
+        ("(4.8 / 5.2 \u2248 0.92)", True),
+        ("70 kg \u00d7 3 m/s = 999", False),
+        ("70 kg * 3 m/s = 210 N\u00b7s", True),
+        ("300 ms / 2 = 0.15 s", True),
+        ("300 ms / 2 = 0.25 s", False),
+        ("(1.0357 - 1) * 100 \u2248 3.6%", True),
+        ("424 / 0.25 \u2248 1700 N", True),
+        ("424 / 0.25 \u2248 1800 N", False),
+        ("(350 * 60 + 150 * 30) / 90 \u2248 25\u2009500 / 90", True),
+        (r"\( \frac{400}{80} = 5 \)", True),
+    ],
+)
+def test_visible_equations_are_checked_with_their_units(text: str, holds: bool) -> None:
+    assert [h for _, h in teacher_rows.equations(text)] == [holds]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "so 200 N\u00b7s / 80 kg",
+        "n = 12",
+        "p = 0.03",
+        "k * 3 + 2 = 5",
+        "ln(1.32/0.68) = 0.663",
+        "0.365 \u00b1 1.96 * 0.192 = 0.1",
+        "10\u201315 = fast",
+    ],
+)
+def test_statements_that_are_not_numeric_equations_are_left_alone(text: str) -> None:
+    assert teacher_rows.equations(text) == []
+
+
+def test_a_restated_step_is_checked_and_supplies_its_numbers() -> None:
+    text = "(8.40 - 4.90) / 8.40 = 3.50 / 8.40 = 41.67%."
+    assert [h for _, h in teacher_rows.equations(text)] == [True, True]
+    assert teacher_rows.loose_numbers(text, "8.40 4.90") == []
+    assert teacher_rows.equations("(8.40 - 4.90) / 8.40 = 3.90 / 8.40 = 46.43%")[0][1] is False
+
+
+def test_unsupported_decimals_are_caught() -> None:
     assert teacher_rows.loose_numbers("It was 4.2 s, then 3 / 2 = 1.5.", "4.2 s") == []
+    assert teacher_rows.loose_numbers("(5.2 - 4.8) / 4.8 = 0.083, or 8.3%", "5.2 4.8") == []
     assert teacher_rows.loose_numbers("It was 4.3 s.", "4.2 s") == ["4.3"]
+    assert teacher_rows.loose_numbers("70 kg * 3 m/s = 99.5", "70 3") == ["99.5"]
 
 
 def test_direction_controls_reverse_comparisons_only() -> None:

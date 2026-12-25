@@ -45,7 +45,7 @@ methods, devices or populations as if they were interchangeable.
 4. Separate what the evidence shows from general background. Do not turn an association into a \
 cause, or one sample into every athlete. Say what remains uncertain.
 5. Use only numbers from the passage or numbers you state in the question. Write each calculation \
-as a full equation and check it.
+in plain text as one full equation, for example 80 kg * 9.81 m/s^2 = 784.8 N, and check it.
 6. Use your own words. Never copy more than ten consecutive words into the answer.
 
 Reply in exactly this format:
@@ -133,7 +133,10 @@ def review_prompt(passage: str, question: str, answer: str) -> str:
 
 def parse_review(text: str) -> dict[str, Any] | None:
     """Every line exactly once. A missing, repeated or contradictory verdict is no verdict."""
-    clean = text.replace("*", "")
+    clean = re.sub(r"^\s*\d+[.)]\s*", "", text.replace("*", ""), flags=re.M)
+    # The notes may discuss an axis. Only the closing block, from its last first axis, counts.
+    starts = [m.start() for m in re.finditer(rf"^\W*{AXES[0]}\s*:", clean, re.I | re.M)]
+    clean = clean[starts[-1] :] if starts else ""
     axes = {}
     for axis in AXES:
         found = re.findall(rf"^\W*{axis}\s*:\s*(PASS|FAIL)\b", clean, re.I | re.M)

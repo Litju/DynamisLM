@@ -140,11 +140,17 @@ def _order(window: Mapping[str, Any], n: int) -> list[str]:
 
 
 _NUMBER = r"\d[\d,]*(?:\.\d+)?"
-_TERM = rf"\(?\s*[-\u2212]?\s*{_NUMBER}\s*\)?"
-_EQUATION = re.compile(
-    rf"(?<![\w.^/\u00d7*\u00f7+\u2212-])(?<![\u00d7*\u00f7/+\u2212-]\s)({_TERM}(?:\s*[-+\u2212\u00d7*/\u00f7]\s*{_TERM})+)\s*=\s*"
-    rf"([-\u2212]?\s*{_NUMBER})(?!\s*[\u00d7*\u00f7/^])"
-)
+# A unit follows a number, as in "%", "kg", "m/s^2" or "mL/kg/min". Its slash needs a letter next.
+_WORD = r"[A-Za-z\u00b5\u03bc\u00b0]+(?:[\u00b2\u00b3\u207b\u00b9]+|\^-?\d)?"
+_UNIT = rf"(?:\s?%|\s?{_WORD}(?:\s?[\u00b7/.]\s?{_WORD})*)"
+_TERM = rf"[(\s]*-?\s*{_NUMBER}{_UNIT}?[)\s]*"
+_LEFT = re.compile(rf"({_TERM}(?:[-+*/]{_TERM})+)$")
+_RIGHT = re.compile(rf"\s*(-?\s*(?>{_NUMBER}))(\s?%)?({_UNIT})?")
+_RIGHT_EXPRESSION = re.compile(rf"({_TERM}(?:[-+*/]{_TERM})+)")
+# "Approximately", and a restated intermediate step, may carry ordinary rounding.
+_ROUGH = 0.006
+# Ratios between common units of one quantity, accepted only when the printed unit changes.
+_CONVERSIONS = (10.0, 100.0, 1000.0, 60.0, 3600.0, 3.6)
 _OPERATIONS: dict[type, Callable[[Any, Any], Any]] = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
@@ -167,33 +173,102 @@ def _value(node: ast.AST) -> float:
 
 
 def _plain(text: str) -> str:
-    for old, new in (("\u2212", "-"), ("\u00d7", "*"), ("\u00f7", "/"), (",", ""), (" ", "")):
+    """One spelling per operator, without LaTeX wrappers. Ranges written with a dash stay ranges."""
+    text = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", text)
+    text = re.sub(r"\\d?frac\{([^{}]*)\}\{([^{}]*)\}", r"(\1)/(\2)", text)
+    text = re.sub(r"(?<=\d)[ \u2009\u202f\u00a0](?=\d{3}\b(?!\.))", "", text)
+    for old, new in (
+        ("\\times", "*"),
+        ("\\approx", "\u2248"),
+        ("\\%", "%"),
+        ("\\(", " "),
+        ("\\)", " "),
+        ("$", " "),
+        (" \u2013 ", " - "),
+        ("\u2212", "-"),
+        ("\u00d7", "*"),
+        ("\u00f7", "/"),
+        ("\u2009", " "),
+        ("\u00a0", " "),
+    ):
         text = text.replace(old, new)
     return text
 
 
+def _balanced(expression: str) -> str:
+    """Drop an outer bracket that belongs to the sentence, as in "(4 / 2 = 2)"."""
+    while expression.count("(") > expression.count(")") and expression.lstrip().startswith("("):
+        expression = expression.lstrip()[1:]
+    return expression
+
+
+def _evaluate(expression: str) -> float | None:
+    bare = re.sub(rf"({_NUMBER}){_UNIT}", r"\1", _balanced(expression)).replace(",", "")
+    try:
+        return _value(ast.parse(bare.strip(), mode="eval"))
+    except (SyntaxError, ValueError, ZeroDivisionError):
+        return None
+
+
 def equations(text: str) -> list[tuple[str, bool]]:
-    """Visible plain-number equations and whether each holds at its printed precision."""
-    found = []
-    for left, right in _EQUATION.findall(text):
-        try:
-            value = _value(ast.parse(_plain(left), mode="eval"))
-        except (SyntaxError, ValueError, ZeroDivisionError):
+    """Every visible numeric equation and whether it holds at its printed precision."""
+    clean, found = _plain(text), []
+    for sign in re.finditer(r"[=\u2248]", clean):
+        left = _LEFT.search(clean[: sign.start()])
+        right = _RIGHT.match(clean, sign.end())
+        if not left or not right:
             continue
-        shown = _plain(right)
+        before = clean[: left.start()]
+        # The visible part is not the whole expression: "k * 3 + 2 = 5", "ln(4 / 2) = 0.69".
+        if re.search(r"[*/^+\u00b1\u00b7\u221a-]\s*$", before) or (
+            re.search(r"[\w.)]$", before) and left[1][0] not in " \n"
+        ):
+            continue
+        value = _evaluate(left[1])
+        if value is None:
+            continue
+        # "= 3.50 / 8.40 = 41.67%": the restated step is an expression of its own.
+        step = _RIGHT_EXPRESSION.match(clean, sign.end())
+        restated = _evaluate(step[1]) if step else None
+        if step and restated is not None:
+            close = abs(restated - value) <= _ROUGH * abs(value) + 1e-9
+            found.append((f"{left[1].strip()} = {step[1].strip()}", close))
+            continue
+        if re.match(r"\s*[*/^+(\u00b1\u00b7]", clean[right.end() :]):
+            continue
+        units = re.findall(rf"{_NUMBER}({_UNIT})", left[1])
+        shown = right[1].replace(",", "").replace(" ", "")
         places = len(shown.partition(".")[2])
-        slack = 0.51 * 10**-places + 1e-9 * abs(value)
-        found.append((f"{left.strip()} = {right.strip()}", abs(value - float(shown)) <= slack))
+        accepted = [value]
+        if right[2] and not any("%" in u for u in units):
+            accepted = [value * 100] + ([value] if re.search(r"\b100\b", left[1]) else [])
+        elif any("%" in u for u in units):
+            accepted += [value / 100, value * 100]
+        elif right[3] and units and right[3].strip() not in {u.strip() for u in units}:
+            accepted += [value * c for c in _CONVERSIONS] + [value / c for c in _CONVERSIONS]
+        rough = _ROUGH if sign[0] == "\u2248" else 1e-9
+        holds = any(
+            abs(a - float(shown)) <= max(0.51 * 10**-places, rough * abs(a)) for a in accepted
+        )
+        found.append((f"{left[1].strip()} = {right[1].strip()}", holds))
     return found
 
 
 def loose_numbers(answer: str, *given: str) -> list[str]:
     """Decimals that neither the passage, the question nor a checked equation supplies."""
-    known = {n.replace(",", "") for text in given for n in re.findall(_NUMBER, text)}
-    known |= {_plain(e.split("=")[1]).lstrip("-") for e, holds in equations(answer) if holds}
-    values = {float(k) for k in known}
+    known = {float(n.replace(",", "")) for text in given for n in re.findall(_NUMBER, text)}
+    for equation, holds in equations(answer):
+        if holds:
+            result = equation.rsplit(" = ", 1)[1]
+            known |= {float(n.replace(",", "")) for n in re.findall(_NUMBER, result)}
+    # A proportion and its percentage are the same value.
+    known |= {round(k * 100, 9) for k in known} | {round(k / 100, 9) for k in known}
     return sorted(
-        {n for n in re.findall(r"\d[\d,]*\.\d+", answer) if float(n.replace(",", "")) not in values}
+        {
+            n
+            for n in re.findall(r"\d[\d,]*\.\d+", answer)
+            if round(float(n.replace(",", "")), 9) not in known
+        }
     )
 
 
@@ -223,6 +298,8 @@ def mechanical(
     failures += [f"false equation: {e}" for e, holds in equations(parsed["answer"]) if not holds]
     if loose := loose_numbers(parsed["answer"], packet["passage"], parsed["question"]):
         failures.append(f"numbers without a source: {loose[:5]}")
+    if b2_corpus.SELF_REFERENCE.search(parsed["answer"]):
+        failures.append("answer refers to a document the user cannot see")
     if CITATION.search(parsed["question"] + parsed["answer"]):
         failures.append("reference marker without a reference")
     failures += [f"held-out concept: {g}" for g in b2_corpus.held_out_cues(row)]

@@ -21,6 +21,7 @@ import multiprocessing
 import re
 import stat
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
@@ -49,9 +50,10 @@ CUES = {
         r"|change of direction|\bCOD\b|match[- ]play|field test|sprint (?:time|perform|test)",
         "measurement": r"reliab|validity|measurement error|coefficient of variation|\bCVs?\b"
         r"|\bICCs?\b|agreement|\bbias|test[- ]retest|minimal detectable|standard error of meas",
+        # Training-load content has its own topic, so it is never counted here as modelling.
         "modelling_training": r"machine learning|predicti|cross-validation|overfit"
-        r"|generali[sz]ation|training load|impulse[- ]response|fitness[- ]fatigue|neural network"
-        r"|random forest|algorithm|dose[- ]response",
+        r"|generali[sz]ation|impulse[- ]response|fitness[- ]fatigue|neural network"
+        r"|random forest|algorithm|goodness of fit",
         "neuromuscular": r"neuromuscular|motor unit|muscle activ|electromyogra|\bs?EMG\b"
         r"|voluntary|cross-bridge|fascicle|tendon|muscle fib|activation",
         "signal_processing": r"filter|cut-?off freq|sampling (?:rate|freq)|noise|signal|\bHz\b"
@@ -75,7 +77,8 @@ MIN_CUES = 2
 
 
 def _letters(text: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", text.lower())
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]", "", plain.lower())
 
 
 def _runs(text: str) -> set[str]:
@@ -94,7 +97,8 @@ def _overlap(texts: Sequence[str], other: set[str]) -> int:
 
 
 def _author(name: str) -> str:
-    parts = name.split()
+    # "Jiménez-Reyes" and "Jiménez Reyes" are one author.
+    parts = re.split(r"[\s\u2010\u2011-]+", name.strip())
     return _letters(parts[0][:1] + parts[-1]) if parts else ""
 
 

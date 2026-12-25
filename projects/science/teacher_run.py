@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,7 @@ from projects.science import b2_corpus, b2_split, benchmark, campaign, teacher_r
 from projects.science.b2_recovery_screen import load_exclusions
 
 MODULE = "projects.science.teacher_remote"
-STAGES = {"pilot": 100, "corpus": 380}
+STAGES = {"pilot": 120, "corpus": 380}
 INPUTS = b2_corpus.DATA / "split-v2-inputs.json"
 SPLIT = b2_corpus.DATA / "split-v2.json"
 type Row = dict[str, Any]
@@ -85,6 +86,7 @@ def prepare(stage: str, corpus: Path, root: Path, quotas: dict[str, dict[str, in
                 "stage": stage,
                 "source": pilot.source_head(),
                 "bundle_sha256": digest,
+                "split_sha256": b2_corpus.sha256(SPLIT.read_bytes()),
                 "models": {k: v["revision"] for k, v in teacher_remote.MODELS.items()},
                 "packets": len(files["packets.jsonl"].splitlines()),
                 "quotas": teacher_rows.PILOT if stage == "pilot" else quotas,
@@ -93,6 +95,27 @@ def prepare(stage: str, corpus: Path, root: Path, quotas: dict[str, dict[str, in
         ),
     )
     return digest
+
+
+def check_prepared(stage: str, root: Path) -> None:
+    """Refuse a bundle made from other source or from a split that has since moved."""
+    home = root / f"prepared-{stage}"
+    plan = json.loads(read_bytes(home / "plan.json"))
+    if subprocess.check_output(["git", "status", "--porcelain"], cwd=campaign.ROOT):
+        raise ValueError("clean committed source required")
+    files = {
+        path.name: read_bytes(path)
+        for path in home.iterdir()
+        if path.name not in {"plan.json", "dispatch.tar"}
+    }
+    if b2_corpus.sha256(campaign.bundle(MODULE, files)) != plan["bundle_sha256"]:
+        raise ValueError("the worker sources changed after preparation")
+    roles = json.loads(SPLIT.read_bytes())["roles"]
+    packets = [json.loads(line) for line in files["packets.jsonl"].splitlines()]
+    if plan["split_sha256"] != b2_corpus.sha256(SPLIT.read_bytes()) or (
+        stage == "pilot" and any(roles.get(p["source"]) != "train" for p in packets)
+    ):
+        raise ValueError("the frozen split changed after preparation")
 
 
 def admit(stage: str, corpus: Path, root: Path, screen: Any) -> Row:
@@ -108,6 +131,8 @@ def admit(stage: str, corpus: Path, root: Path, screen: Any) -> Row:
     calibration = teacher_rows.calibration(
         controls, teacher_rows.by_id(campaign.artifact(root, "pilot", "controls.jsonl"))
     )
+    if stage != "pilot" and not calibration["passed"]:
+        raise b2_corpus.CorpusError("the reviewer did not pass its controls")
     rows, reasons = teacher_rows.admit(packets, replies, reviews, screen)
     decision: Row = {
         "stage": stage,
@@ -148,6 +173,7 @@ def main() -> None:
         print(prepare(args.stage, args.corpus, root, quotas))
     elif args.action == "dispatch":
         raw = read_bytes(root / f"prepared-{args.stage}" / "dispatch.tar")
+        check_prepared(args.stage, root)
         campaign.dispatch(root, args.stage, MODULE, raw, args.sha256, STAGES[args.stage])
     else:
         screen = load_exclusions(args.evidence / "RES-1028", args.evidence / "RES-1029")

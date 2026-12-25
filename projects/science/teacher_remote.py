@@ -10,6 +10,7 @@ from __future__ import annotations
 import gc
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -74,7 +75,8 @@ MODELS: dict[str, dict[str, Any]] = {
         "files": native._TOKENIZER_FILES,
     },
 }
-SLOTS = {"teacher": 8, "reviewer": 8, "foundation": 16}
+SLOTS = {"teacher": 12, "reviewer": 12, "foundation": 16}
+MIN_FREE_BYTES = 75 * 1024**3
 
 
 def patch_masks() -> None:
@@ -209,6 +211,8 @@ def run(directory: Path) -> None:
     output = directory / "output"
     output.mkdir(exist_ok=False)
     remote._verify_runtime(output)
+    if shutil.disk_usage(output).free < MIN_FREE_BYTES:
+        raise RuntimeError("insufficient disk for both pinned models")
     torch = import_module("torch")
     started, timing = time.monotonic(), {}
     packets = _rows(directory / "packets.jsonl")

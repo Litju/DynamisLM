@@ -86,6 +86,34 @@
       "inferred_license_uri": null
     },
     {
+      "pmcid": "PMC7926834",
+      "title": "A Data-Driven Approach to Predict Fatigue in Exercise Based on Motion Data from Wearable Sensors or Force Plate",
+      "authors": [
+        "Yanran Jiang",
+        "Vincent Hernandez",
+        "Gentiane Venture",
+        "Dana Kulić",
+        "Bernard K. Chen"
+      ],
+      "journal": "Sensors (Basel, Switzerland)",
+      "year": "2021",
+      "doi": "10.3390/s21041499",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "6ca2497f5cb99bf37588c2e5d979e875a3c59ab70d8eba6fec88c1c28d7a3ae4",
+      "text_sha256": "6346be1b37373f6e9b3a421537a105a797163e26b1c1b754eda9103bb68b4943",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "modelling"
+      ],
+      "pmid": "33671497",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
       "pmcid": "PMC8351929",
       "title": "Development and validation of FootNet; a new kinematic algorithm to improve foot-strike and toe-off detection in treadmill running",
       "authors": [
@@ -320,7 +348,9 @@
   ],
   "withdrawn": {
     "PMC10117840": "Independent adjudication found no taught content in the nine scientific domains (supplement-use survey).",
-    "PMC11592714": "Independent adjudication found no substantively taught domain (broad AI overview that barely covers validation or overfitting)."
+    "PMC11592714": "Independent adjudication found no substantively taught domain (broad AI overview that barely covers validation or overfitting).",
+    "PMC13416682": "Independent review: outcomes are balance, reaction time and attention; no domain is measured or taught.",
+    "PMC13707224": "Independent review: serum-biomarker trial whose statistical content is incidental; no domain remains."
   },
   "domains": {
     "PMC10099854": [
@@ -345,7 +375,6 @@
     ],
     "PMC11540696": [
       "football_field",
-      "modelling_training",
       "training_load_response"
     ],
     "PMC11561012": [
@@ -377,17 +406,11 @@
       "neuromuscular",
       "strength_power"
     ],
-    "PMC13416682": [
-      "strength_power"
-    ],
     "PMC13517217": [
       "biomechanics",
       "measurement",
       "modelling_training",
       "signal_processing"
-    ],
-    "PMC13707224": [
-      "statistics_methods"
     ],
     "PMC13753254": [
       "measurement",
@@ -472,6 +495,9 @@
       "modelling_training",
       "training_load_response"
     ],
+    "PMC7926834": [
+      "modelling_training"
+    ],
     "PMC8046881": [
       "modelling_training"
     ],
@@ -547,13 +573,15 @@
     }
   },
   "cautions": {
+    "PMC7926834": "Within-person repetitions were shuffled before splitting, which probably inflates performance; models are participant-specific (n = 14). Use for validation concepts, not performance claims.",
+    "PMC10680285": "The abstract prints a literal (p-value) placeholder; do not use its abstract statistics.",
     "PMC4723175": "Abstract and results give opposite polynomial orders for flexion and extension; n = 12.",
     "PMC13753254": "Simulation only; its N of about 30 applies to two-trial designs at 15% tolerance.",
     "PMC9876283": "Reports associations with p > 0.05 and an implausibly low RMSE of 0.48 for one equation.",
     "PMC11561012": "Labels within- and between-session reliability from one cited study the opposite way to PMC8950744."
   },
   "acquisition": {
-    "examined": "33 further CC BY/CC0 candidates fetched through the DynamisRAG client and rights gate; the 37 alone are infeasible",
+    "examined": "40 further CC BY/CC0 candidates fetched through the DynamisRAG client and rights gate; the 37 alone are infeasible",
     "selection": "smallest set found by fixed-order removal that keeps the policy feasible",
     "not_needed": [
       "PMC12899504",
@@ -583,5 +611,5 @@
     ],
     "rule": "The 17 frozen unseen bank concept groups are the structural-transfer slice. Every corpus passage and row with one of their cues is withheld from every role. Validation and screen measure independent publications within known domains and never support a structural-transfer claim."
   },
-  "limitation": "Roles separate demonstrated and unresolved evidence dependence. Independence of other pairs rests on adjudicated signals and provenance records, not proof. Broad domains are shared across roles by design, so validation measures in-domain generalization to independent publications."
+  "limitation": "Roles separate demonstrated and unresolved evidence dependence. Independence of other pairs rests on adjudicated signals and provenance records, not proof. Broad domains are shared across roles by design, so validation measures in-domain generalization to independent publications. Most held-out subjects rest on one qualifying lineage group: per-domain held-out results are single-publication descriptive checks and support no domain-level claim. Training-load response has one group in every role."
 }
