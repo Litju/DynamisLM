@@ -181,19 +181,27 @@ def review_prompt(passage: str, question: str, answer: str, visible: bool) -> st
 
 _NUMBERED = r"^\W*(?:\d+[.)]\W*)?"
 # Verdict words count only in capitals: "PASS (no equations)" is a remark, "NO, or YES" is not.
-_QUALIFIED = re.compile(r"\b(?:(?i:but|only|if|except|unless)|PASS|FAIL|YES|NO|ACCEPT|REJECT)\b")
+_OTHER_VALUE = re.compile(r"\b(?:PASS|FAIL|YES|NO|ACCEPT|REJECT)\b")
+_CONDITION = re.compile(r"\b(?:but|only|if|except|unless)\b", re.I)
 
 
 def _lines(name: str, values: str, text: str) -> list[str]:
-    """Values of the lines that hold the name and one unqualified value.
+    """Values of the lines that hold the name and one clear value.
 
-    A short remark may follow, as in "mathematics: PASS (no equations)". A verdict stands alone.
+    A short remark may follow, as in "mathematics: PASS (no equations)". A clearing value must be
+    unconditional, and an ACCEPT stands alone. A rejection keeps its force whatever is added.
     """
     pattern = rf"{_NUMBERED}{name}\W*?[:=\u2013\u2014-]\W*({values})\b([^\n]*)$"
     found = []
     for value, rest in re.findall(pattern, text, re.I | re.M):
-        if not _QUALIFIED.search(rest) and not (name == "VERDICT" and re.search(r"\w", rest)):
-            found.append(value.upper())
+        clearing = value.upper() in ("PASS", "NO", "ACCEPT")
+        if (
+            _OTHER_VALUE.search(rest)
+            or (clearing and _CONDITION.search(rest))
+            or (value.upper() == "ACCEPT" and re.search(r"\w", rest))
+        ):
+            continue
+        found.append(value.upper())
     return found
 
 

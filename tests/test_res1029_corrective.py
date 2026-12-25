@@ -373,7 +373,9 @@ def test_formatted_verdicts_are_read() -> None:
     assert admits("\n".join(f"{n}. {line}" for n, line in enumerate(lines, 1)))
     assert admits(review().replace("VERDICT", "9) VERDICT"))
     assert admits(review().replace("mathematics: PASS", "mathematics: PASS (no equations)"))
-    noted = review("REJECT", "YES", claims="FAIL (causal claim from an association)")
+    noted = review(
+        "REJECT (overclaims)", "YES (if acted on)", claims="FAIL (only an association was found)"
+    )
     found = teacher_prompts.parse_review(noted)
     assert found and found["severe"] and found["axes"]["claims"] == "FAIL"
     assert admits("Severe: no practitioner would be misled.\n" + review())
@@ -861,7 +863,7 @@ def test_a_prepared_plan_keeps_its_order_and_survives_a_decision(
     digest = teacher_run.prepare(tmp_path, tmp_path, tmp_path, tmp_path)
     _, stages = teacher_run.check_plan(tmp_path, digest)
     assert [s.name for s in stages] == list(teacher_run.STAGES)
-    assert [s.name for s in stages[:3]] == ["qualify", "correct-pilot", "corpus-a"]
+    assert [s.name for s in stages[:3]] == ["qualify", "correct-pilot", "retention"]
     (tmp_path / "corrective" / "qualify" / "decision").mkdir()
     assert teacher_run.check_plan(tmp_path, digest)[1] == stages
     with pytest.raises(ValueError, match="reviewed digest"):

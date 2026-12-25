@@ -42,15 +42,14 @@ INPUTS, LINEAGE, SPLIT = (
     DATA / "split-v3.json",
 )
 BATCHES = tuple(f"corpus-{letter}" for letter in "abcdef")
-# In running order. The retention replies are needed for any training, so they do not wait for the
-# last corpus batches. The number is the time a stage must still have before it starts: a batch is
-# judged only after all its replies exist, so one that cannot finish is not begun.
+# In running order. Any training needs the retention replies, so they come before the corpus. The
+# number is the time a stage must still have before it starts: a batch is judged only after all its
+# replies exist, so one that cannot finish is not begun.
 STAGES = {
     "qualify": 25,
     "correct-pilot": 40,
-    **dict.fromkeys(BATCHES[:3], 50),
     "retention": 20,
-    **dict.fromkeys(BATCHES[3:], 50),
+    **dict.fromkeys(BATCHES, 50),
 }
 BASES = {name: 200_000 * (n + 1) for n, name in enumerate(STAGES)}
 HOLD_MINUTES = 340
