@@ -1,0 +1,615 @@
+{
+  "schema": "RES1029-SPLIT-INPUTS-2",
+  "purpose": "Prospective split inputs frozen before any teacher prompt or reply exists. Preparation only; grants nothing.",
+  "additions": [
+    {
+      "pmcid": "PMC4388468",
+      "title": "The Correlation between Running Economy and Maximal Oxygen Uptake: Cross-Sectional and Longitudinal Relationships in Highly Trained Distance Runners",
+      "authors": [
+        "Andrew J. Shaw",
+        "Stephen A. Ingham",
+        "Greg Atkinson",
+        "Jonathan P. Folland"
+      ],
+      "journal": "PLoS ONE",
+      "year": "2015",
+      "doi": "10.1371/journal.pone.0123101",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "514d36207cb7331c14a799770d3a6364ab05ded044b59d76874fa4d5680b4b55",
+      "text_sha256": "6e454a2b4356d4a6fd45727d15df3c1139b949bc96b3c310cb514671bb844a34",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc0\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "aerobic_capacity"
+      ],
+      "pmid": "25849090",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC4723175",
+      "title": "Multilevel Models for the Analysis of Angle-Specific Torque Curves with Application to Master Athletes",
+      "authors": [
+        "Humberto M Carvalho"
+      ],
+      "journal": "Journal of Human Kinetics",
+      "year": "2015",
+      "doi": "10.1515/hukin-2015-0105",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/3.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "4ef96938a0f79b1cbc36165601616dde1b536d8e95d4300343e308ef14db3779",
+      "text_sha256": "cd5cdc795d40753cdb92ce8b881bdb019b39226d00396bd8c5e86677b1317fa8",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "statistics_methods",
+        "strength_testing"
+      ],
+      "pmid": "26839603",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC7862135",
+      "title": "HIIT Models in Addition to Training Load and Heart Rate Variability Are Related With Physiological and Performance Adaptations After 10-Weeks of Training in Young Futsal Players",
+      "authors": [
+        "Fernando de Souza Campos",
+        "Fernando Klitzke Borszcz",
+        "Lucinar Jupir Forner Flores",
+        "Lilian Keila Barazetti",
+        "Anderson Santiago Teixeira",
+        "Renan Felipe Hartmann Nunes",
+        "Luiz Guilherme Antonacci Guglielmo"
+      ],
+      "journal": "Frontiers in Psychology",
+      "year": "2021",
+      "doi": "10.3389/fpsyg.2021.636153",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "5f35ff15b9e44eb31ffaea4a45e4961e60401377ebff74d19a3eb7aafd300627",
+      "text_sha256": "67b989baf167057625e8b65dea7a58a2430eef13872cffce78c6500e10e9fee9",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "training_load_response",
+        "energy_systems"
+      ],
+      "pmid": "33551944",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC7926834",
+      "title": "A Data-Driven Approach to Predict Fatigue in Exercise Based on Motion Data from Wearable Sensors or Force Plate",
+      "authors": [
+        "Yanran Jiang",
+        "Vincent Hernandez",
+        "Gentiane Venture",
+        "Dana Kulić",
+        "Bernard K. Chen"
+      ],
+      "journal": "Sensors (Basel, Switzerland)",
+      "year": "2021",
+      "doi": "10.3390/s21041499",
+      "article_type": "research-article",
+      "license_uri": "http://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "6ca2497f5cb99bf37588c2e5d979e875a3c59ab70d8eba6fec88c1c28d7a3ae4",
+      "text_sha256": "6346be1b37373f6e9b3a421537a105a797163e26b1c1b754eda9103bb68b4943",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "modelling"
+      ],
+      "pmid": "33671497",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC8351929",
+      "title": "Development and validation of FootNet; a new kinematic algorithm to improve foot-strike and toe-off detection in treadmill running",
+      "authors": [
+        "Adrian Rivadulla",
+        "Xi Chen",
+        "Gillian Weir",
+        "Dario Cazzola",
+        "Grant Trewartha",
+        "Joseph Hamill",
+        "Ezio Preatoni"
+      ],
+      "journal": "PLoS ONE",
+      "year": "2021",
+      "doi": "10.1371/journal.pone.0248608",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "7dae979755889f3fd3992f55d4c08304ca585a59aba30021a0f8c0f2d8191e8e",
+      "text_sha256": "98779d2acb3fe43d2572e2eb6481abdeaa58bd9e8076173c18310095c339b542",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "signal_processing",
+        "running_biomechanics"
+      ],
+      "pmid": "34370747",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC9262234",
+      "title": "Statistical analysis considerations within longitudinal studies of physical qualities in youth athletes: A qualitative systematic methodological review",
+      "authors": [
+        "Cameron Owen",
+        "Kevin Till",
+        "Josh Darrall-Jones",
+        "Ben Jones"
+      ],
+      "journal": "PLoS ONE",
+      "year": "2022",
+      "doi": "10.1371/journal.pone.0270336",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "6049a01ce001ebde503bbd61b47a53b8187b823b78c456dcf96a616174435d0d",
+      "text_sha256": "f48710a1a0b9e0cfbd3ecab0feb3486b8bf1752904508d121b8b6b91a0dc54b5",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "statistics_methods"
+      ],
+      "pmid": "35797359",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC9876283",
+      "title": "External validation of VO2max prediction models based on recreational and elite endurance athletes",
+      "authors": [
+        "Szczepan Wiecha",
+        "Przemysław Seweryn Kasiak",
+        "Igor Cieśliński",
+        "Tim Takken",
+        "Tomasz Palka",
+        "Beat Knechtle",
+        "Pantelis Τ Nikolaidis",
+        "Łukasz A Małek",
+        "Marek Postuła",
+        "Artur Mamcarz",
+        "Daniel Śliż"
+      ],
+      "journal": "PLOS ONE",
+      "year": "2023",
+      "doi": "10.1371/journal.pone.0280897",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "74a0a2c6e46d87fcbe3052cb080159472b55dd5ba618af4fbcd735ff83a560a0",
+      "text_sha256": "8c0c2cdb685e84ae8b9c41f1b08202d7d21eb5a3787b29165d446bec240d44e8",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "prediction_models",
+        "aerobic_capacity"
+      ],
+      "pmid": "36696387",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC9908800",
+      "title": "Influence of Resistance Training Proximity-to-Failure, Determined by Repetitions-in-Reserve, on Neuromuscular Fatigue in Resistance-Trained Males and Females",
+      "authors": [
+        "Martin C Refalo",
+        "Eric R Helms",
+        "D Lee Hamilton",
+        "Jackson J Fyfe"
+      ],
+      "journal": "Sports Medicine - Open",
+      "year": "2023",
+      "doi": "10.1186/s40798-023-00554-y",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "2f2ec395917c2dd29511a28b1e2960bf5b699f7ea653b842447217b007e9bc40",
+      "text_sha256": "b3cd5571e4883fce3de2fb1588a1164f7a6eb5dd1ab3af04af79478f63576613",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "neuromuscular_monitoring",
+        "resistance_training"
+      ],
+      "pmid": "36752989",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC10099854",
+      "title": "Aerobic high‐intensity intervals are superior to improve V̇O2max compared with sprint intervals in well‐trained men",
+      "authors": [
+        "Håkon Hov",
+        "Eivind Wang",
+        "Yi Rui Lim",
+        "Glenn Trane",
+        "Magnus Hemmingsen",
+        "Jan Hoff",
+        "Jan Helgerud"
+      ],
+      "journal": "Scandinavian Journal of Medicine & Science in Sports",
+      "year": "2023",
+      "doi": "10.1111/sms.14251",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "548d03290714bf7309b21762baea4ced4cbce90f1d931088b82338b1b2473bc9",
+      "text_sha256": "a11427cc64765ffb5fcd9c239fd83fa79eb55caa1fd5306d50a0520072bbaf7b",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "aerobic_capacity"
+      ],
+      "pmid": "36314990",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC11243863",
+      "title": "Effect of Sampling Rate, Filtering, and Torque Onset Detection on Quadriceps Rate of Torque Development and Torque Steadiness",
+      "authors": [
+        "McKenzie S White",
+        "Megan C Graham",
+        "Tereza Janatova",
+        "Gregory S Hawk",
+        "Katherine L Thompson",
+        "Brian Noehren"
+      ],
+      "journal": "Sensors (Basel, Switzerland)",
+      "year": "2024",
+      "doi": "10.3390/s24134250",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "06ea4702d8e1d84d7db7bc16f6d245f2683b42350b507229a8e8446c7760e943",
+      "text_sha256": "3160e9b312c6c92f873b797608e0e5aaa2a1297c0aaf3f8f183a3f0ba5024262",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "signal_processing"
+      ],
+      "pmid": "39001029",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC11540696",
+      "title": "Changes in female football players’ in-season training load, intensity and physical performance: training progression matters more than accumulated load",
+      "authors": [
+        "Eero H. J. Savolainen",
+        "Johanna K. Ihalainen",
+        "Tomi Vänttinen",
+        "Simon Walker"
+      ],
+      "journal": "Frontiers in Sports and Active Living",
+      "year": "2024",
+      "doi": "10.3389/fspor.2024.1454519",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "2226318fdc485e734385f71b3ac8125f7d20c2105b3cc0347d8f84ef540bb054",
+      "text_sha256": "9086934f8e6560ae0795ef27ac0e93440fefce79f421cfd1b4bd509efad9b920",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "training_load_response"
+      ],
+      "pmid": "39512665",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    },
+    {
+      "pmcid": "PMC13753254",
+      "title": "How many athletes are enough? Small-sample instability of reliability indices and the minimum sample size for a trustworthy minimal detectable change in two-trial sport field tests: a Monte Carlo study",
+      "authors": [
+        "İrfan Marangoz"
+      ],
+      "journal": "BMC Sports Science, Medicine and Rehabilitation",
+      "year": "2026",
+      "doi": "10.1186/s13102-026-01987-0",
+      "article_type": "research-article",
+      "license_uri": "https://creativecommons.org/licenses/by/4.0/",
+      "tier": "CANDIDATE",
+      "xml_sha256": "d3fb9759a0a0a03505c9739e1e457f737cf4b757af3575d7d9449956e40b4263",
+      "text_sha256": "ca447694079db261c6e221b353acbb081afa38923814623c7d40d3e3481faac4",
+      "rights_gate": "RIGHTS_VERIFIED",
+      "rights_note": "Article-level JATS licence passed DynamisRAG rights gate original-jats-cc-1; repository metadata \"cc by\". Acquired 2026-12-24 for a measured RES-1029 split-v2 deficit; no correction or retraction in PubMed or JATS on that date.",
+      "recorded_sha256": null,
+      "families": [
+        "reliability_validity",
+        "statistics_methods"
+      ],
+      "pmid": "43010002",
+      "bank_cited": [],
+      "inferred_license_uri": null
+    }
+  ],
+  "withdrawn": {
+    "PMC10117840": "Independent adjudication found no taught content in the nine scientific domains (supplement-use survey).",
+    "PMC11592714": "Independent adjudication found no substantively taught domain (broad AI overview that barely covers validation or overfitting).",
+    "PMC13416682": "Independent review: outcomes are balance, reaction time and attention; no domain is measured or taught.",
+    "PMC13707224": "Independent review: serum-biomarker trial whose statistical content is incidental; no domain remains."
+  },
+  "domains": {
+    "PMC10099854": [
+      "exercise_physiology"
+    ],
+    "PMC10356687": [
+      "exercise_physiology",
+      "football_field",
+      "statistics_methods"
+    ],
+    "PMC10680285": [
+      "strength_power"
+    ],
+    "PMC10780924": [
+      "biomechanics",
+      "neuromuscular"
+    ],
+    "PMC11243863": [
+      "measurement",
+      "neuromuscular",
+      "signal_processing"
+    ],
+    "PMC11540696": [
+      "football_field",
+      "training_load_response"
+    ],
+    "PMC11561012": [
+      "biomechanics",
+      "measurement",
+      "signal_processing"
+    ],
+    "PMC11991301": [
+      "football_field",
+      "measurement"
+    ],
+    "PMC12106594": [
+      "exercise_physiology",
+      "football_field",
+      "measurement"
+    ],
+    "PMC12791081": [
+      "biomechanics"
+    ],
+    "PMC12819620": [
+      "biomechanics"
+    ],
+    "PMC13042950": [
+      "neuromuscular",
+      "strength_power"
+    ],
+    "PMC13375495": [
+      "biomechanics",
+      "neuromuscular",
+      "strength_power"
+    ],
+    "PMC13517217": [
+      "biomechanics",
+      "measurement",
+      "modelling_training",
+      "signal_processing"
+    ],
+    "PMC13753254": [
+      "measurement",
+      "statistics_methods"
+    ],
+    "PMC3916920": [
+      "biomechanics",
+      "signal_processing"
+    ],
+    "PMC4388468": [
+      "exercise_physiology"
+    ],
+    "PMC4723175": [
+      "biomechanics",
+      "statistics_methods"
+    ],
+    "PMC5263151": [
+      "biomechanics",
+      "neuromuscular",
+      "strength_power"
+    ],
+    "PMC5310862": [
+      "exercise_physiology",
+      "football_field"
+    ],
+    "PMC5371646": [
+      "exercise_physiology"
+    ],
+    "PMC5969005": [
+      "biomechanics"
+    ],
+    "PMC6041409": [
+      "football_field",
+      "measurement"
+    ],
+    "PMC6132493": [
+      "biomechanics",
+      "football_field"
+    ],
+    "PMC6238764": [
+      "biomechanics",
+      "neuromuscular",
+      "strength_power"
+    ],
+    "PMC6593051": [
+      "neuromuscular"
+    ],
+    "PMC6647095": [
+      "exercise_physiology"
+    ],
+    "PMC6851047": [
+      "football_field",
+      "measurement",
+      "statistics_methods"
+    ],
+    "PMC6872694": [
+      "modelling_training",
+      "strength_power"
+    ],
+    "PMC6923302": [
+      "football_field",
+      "strength_power"
+    ],
+    "PMC7367986": [
+      "measurement",
+      "strength_power"
+    ],
+    "PMC7824153": [
+      "measurement",
+      "neuromuscular",
+      "strength_power"
+    ],
+    "PMC7850492": [
+      "biomechanics",
+      "measurement",
+      "neuromuscular",
+      "strength_power"
+    ],
+    "PMC7862135": [
+      "exercise_physiology",
+      "football_field",
+      "modelling_training",
+      "training_load_response"
+    ],
+    "PMC7926834": [
+      "modelling_training"
+    ],
+    "PMC8046881": [
+      "modelling_training"
+    ],
+    "PMC8271607": [
+      "biomechanics",
+      "measurement",
+      "signal_processing"
+    ],
+    "PMC8351929": [
+      "biomechanics",
+      "measurement",
+      "modelling_training",
+      "signal_processing"
+    ],
+    "PMC8799698": [
+      "modelling_training",
+      "training_load_response"
+    ],
+    "PMC8950744": [
+      "measurement",
+      "neuromuscular"
+    ],
+    "PMC9262234": [
+      "statistics_methods"
+    ],
+    "PMC9691012": [
+      "biomechanics",
+      "football_field",
+      "neuromuscular",
+      "statistics_methods"
+    ],
+    "PMC9865236": [
+      "biomechanics",
+      "measurement"
+    ],
+    "PMC9876283": [
+      "exercise_physiology",
+      "measurement",
+      "modelling_training"
+    ],
+    "PMC9908800": [
+      "neuromuscular",
+      "strength_power",
+      "training_load_response"
+    ]
+  },
+  "policy": {
+    "draws": 4096,
+    "roles": [
+      "train",
+      "validation",
+      "screen"
+    ],
+    "train": {
+      "group_tokens": 600,
+      "groups": 3,
+      "priority_groups": 1,
+      "priority": [
+        "training_load_response"
+      ]
+    },
+    "validation": {
+      "group_tokens": 600,
+      "groups": 1,
+      "priority_groups": 1,
+      "priority": []
+    },
+    "screen": {
+      "group_tokens": 600,
+      "groups": 1,
+      "priority_groups": 1,
+      "priority": []
+    }
+  },
+  "cautions": {
+    "PMC7926834": "Within-person repetitions were shuffled before splitting, which probably inflates performance; models are participant-specific (n = 14). Use for validation concepts, not performance claims.",
+    "PMC10680285": "The abstract prints a literal (p-value) placeholder; do not use its abstract statistics.",
+    "PMC4723175": "Abstract and results give opposite polynomial orders for flexion and extension; n = 12.",
+    "PMC13753254": "Simulation only; its N of about 30 applies to two-trial designs at 15% tolerance.",
+    "PMC9876283": "Reports associations with p > 0.05 and an implausibly low RMSE of 0.48 for one equation.",
+    "PMC11561012": "Labels within- and between-session reliability from one cited study the opposite way to PMC8950744."
+  },
+  "acquisition": {
+    "examined": "40 further CC BY/CC0 candidates fetched through the DynamisRAG client and rights gate; the 37 alone are infeasible",
+    "selection": "smallest set found by fixed-order removal that keeps the policy feasible",
+    "not_needed": [
+      "PMC12899504",
+      "PMC6479167"
+    ]
+  },
+  "structural_transfer": {
+    "instrument": "projects/science/b2/concept-split.json",
+    "unseen_groups": [
+      "B03",
+      "B05",
+      "F05",
+      "F06",
+      "G03",
+      "I02",
+      "M05",
+      "M06",
+      "N03",
+      "N04",
+      "P02",
+      "P05",
+      "S03",
+      "S04",
+      "S06",
+      "T01",
+      "T03"
+    ],
+    "rule": "The 17 frozen unseen bank concept groups are the structural-transfer slice. Every corpus passage and row with one of their cues is withheld from every role. Validation and screen measure independent publications within known domains and never support a structural-transfer claim."
+  },
+  "limitation": "Roles separate demonstrated and unresolved evidence dependence. Independence of other pairs rests on adjudicated signals and provenance records, not proof. Broad domains are shared across roles by design, so validation measures in-domain generalization to independent publications. Most held-out subjects rest on one qualifying lineage group: per-domain held-out results are single-lineage-group descriptive checks and support no domain-level claim. Training-load response has one group in every role."
+}
