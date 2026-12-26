@@ -465,6 +465,84 @@ def held_out_cues(row: Mapping[str, Any]) -> list[str]:
     return sorted(g for g, cue in HELD_OUT_CUES.items() if re.search(cue, text, re.IGNORECASE))
 
 
+MIN_ANSWER_WORDS_V2 = 30
+MAX_ANSWER_WORDS_V2 = 1600
+
+
+def check_row_v2(
+    row: Mapping[str, Any],
+    text: str | None,
+    *,
+    evidence_shown: bool = True,
+    study_specific: bool = True,
+) -> list[str]:
+    """Prospective RES-1048 row validator (F-04, F-05).
+
+    * Removes arbitrary 200-400 word prose compression and the Markdown heading/list ban.
+    * Requires ``evidence_shown=True`` whenever answering depends on study-specific evidence.
+    * Requires exact verbatim substring anchors (when study-specific) plus signed/dimensional
+      numerical provenance via ``quantities.verify_numerical_provenance`` (no 4-word lexical
+      overlap substitute).
+    """
+    from projects.science import quantities
+
+    rid = str(row.get("id", "?"))
+    failures: list[str] = []
+    if row.get("domain") not in DOMAINS and row.get("domain") not in benchmark.DOMAINS:
+        failures.append(f"{rid}: unknown domain")
+    messages = row.get("messages")
+    if (
+        not isinstance(messages, list)
+        or len(messages) != 2
+        or any(not isinstance(m, dict) or set(m) != {"role", "content"} for m in messages)
+        or [m["role"] for m in messages] != ["user", "assistant"]
+        or any(not isinstance(m["content"], str) for m in messages)
+    ):
+        return [*failures, f"{rid}: messages must be one user turn then one assistant turn"]
+    question, answer = messages[0]["content"], messages[1]["content"]
+    if len(question.split()) < 3:
+        failures.append(f"{rid}: question is empty or too short to screen")
+    if study_specific and not evidence_shown:
+        failures.append(f"{rid}: study-specific item requires visible evidence")
+    if not evidence_shown and (SELF_REFERENCE.search(question) or SELF_REFERENCE.search(answer)):
+        failures.append(f"{rid}: closed-book item refers to unseen document")
+    if benchmark.FORMAT_DEMANDS.search(question) or BREVITY.search(question):
+        failures.append(f"{rid}: question demands a compressed format")
+    if "<|" in question + answer or "|>" in question + answer:
+        failures.append(f"{rid}: control-token text")
+    count = len(answer.split())
+    if not MIN_ANSWER_WORDS_V2 <= count <= MAX_ANSWER_WORDS_V2:
+        failures.append(
+            f"{rid}: answer has {count} words, outside {MIN_ANSWER_WORDS_V2}-{MAX_ANSWER_WORDS_V2}"
+        )
+    if study_specific:
+        if text is None or not text.strip():
+            failures.append(f"{rid}: missing source text for study-specific row")
+            return failures
+        support = row.get("support")
+        if not isinstance(support, list) or not support:
+            failures.append(f"{rid}: exact verbatim support quotes required")
+        else:
+            norm_src = _normal(text)
+            for quote in support:
+                if (
+                    not isinstance(quote, str)
+                    or len(quote.split()) < 4
+                    or _normal(quote) not in norm_src
+                ):
+                    failures.append(f"{rid}: support quote is not verbatim in source")
+        prov = quantities.verify_numerical_provenance(
+            answer,
+            question=question.split("\n\nEvidence:\n", 1)[0],
+            evidence=text,
+            question_trusted=False,
+        )
+        if prov.status != "VERIFIED_CORRECT":
+            details = "; ".join((*prov.errors, *prov.unverifiable)[:3])
+            failures.append(f"{rid}: numerical provenance {prov.status} ({details})")
+    return failures
+
+
 # ---------------------------------------------------------------- screening
 
 

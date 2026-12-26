@@ -185,7 +185,8 @@ def _combine(left: Quantity, right: Quantity, operator: str, *, strict: bool = F
                 left, raw=left.raw * (1 + sign * right.si), si=left.si * (1 + sign * right.si)
             )
         if strict:
-            if not _same_dim(left.dim, right.dim) or left.has_unit != right.has_unit:
+            # Units that cancel leave a pure number: "1 - 2 m / 4 m" is a valid ratio.
+            if not _same_dim(left.dim, right.dim):
                 raise MismatchError(operator)
             return Quantity(
                 left.raw + sign * right.raw,
@@ -474,7 +475,7 @@ def _agrees(
         if close(left.si * 100, right.raw, 1.0):
             return ""
     if _same_dim(left.dim, right.dim) if strict else (left.dim == right.dim):
-        if strict and _same_dim(left.dim, NONE) and (left.has_unit != right.has_unit):
+        if strict and _same_dim(left.dim, NONE) and right.has_unit and not left.has_unit:
             return "dimension"
         return "" if close(left.si, right.si, scale) else "value"
     # When NO operands on the LHS carried inline units (e.g. "200 / 80 = 2.5 m/s"),
@@ -508,9 +509,17 @@ def _converted(
     return any(min(abs(ratio / f - 1), abs(ratio * f - 1)) < 0.01 for f in factors if f != 1)
 
 
+_LIST_MARKER = re.compile(r"(?m)^[ \t]*[-*+\u2022][ \t]+(?=\S)")
+
+
+def _strict_plain(text: str) -> str:
+    """A list marker is not a minus sign: "- 5 km" opens an item, "-5 km" is negative."""
+    return plain(_LIST_MARKER.sub("", text))
+
+
 def equations(text: str, *, strict: bool = False) -> list[Equation]:
     """Every readable numeric equation in reading order, including each step of a chain."""
-    clean, found = plain(text), []
+    clean, found = _strict_plain(text) if strict else plain(text), []
     for sign in _SIGN.finditer(clean):
         if clean[sign.start() - 1 : sign.start()] in ("<", ">", "!"):
             continue
@@ -960,7 +969,7 @@ def _is_binary_minus(clean: str, minus_pos: int) -> bool:
 
 def extract_quantities(text: str) -> list[ParsedQuantity]:
     """Extract signed quantities and intervals with units, dimensions, subjects, and trials."""
-    clean = _WORD_NUM_RE.sub(lambda m: _WORD_NUMBERS[m[1].lower()], plain(text))
+    clean = _WORD_NUM_RE.sub(lambda m: _WORD_NUMBERS[m[1].lower()], _strict_plain(text))
     clauses: list[tuple[int, int]] = []
     start_idx = 0
     clause_sep = re.compile(
@@ -1200,6 +1209,9 @@ def _valid_constant(q: ParsedQuantity, clause_text: str) -> str:
     v = abs(q.value)
     if q.value < 0:
         return ""
+    if q.has_unit and "/" in q.unit and _same_dim(q.dim, NONE) and abs(q.si_value - 1) < 1e-9:
+        # "1000 m/km" equals one by definition. "900 m/km" does not and stays unsupported.
+        return "exact unit conversion"
     if any(abs(v - g) < 1e-9 for g in CONSTANTS["standard gravity"]):
         if q.has_unit and _same_dim(q.dim, _dim(1, 0, -2)):
             return "standard gravity"
@@ -1442,7 +1454,7 @@ def verify_numerical_provenance(
 
     # Evaluate strict equations in answer and admit RHS only if equation holds AND LHS is grounded
     ans_equations = tuple(equations_strict(answer))
-    clean_ans = plain(answer)
+    clean_ans = _strict_plain(answer)
     formula_scalars = frozenset({0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 60.0, 100.0, 1000.0, 3600.0})
 
     for eq in ans_equations:
