@@ -47,6 +47,8 @@ STAGES = ("base", "train", "screen", "adapted")
 # RES-1030 keeps this floor: a net gain of 8 in 96 closed-book questions, with a positive
 # lower bound over concept groups and no newly introduced severe error.
 REGISTERED_GAIN = 8 / 96
+# Fewer human-graded pairs than this cannot support an interval worth reporting.
+MINIMUM_ANCHORS = 12
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,6 +189,14 @@ def charter(
         "human_anchors",
     }:
         raise ValueError("name every judge gate")
+    # Fail before any compute is spent if the bank cannot supply the registered controls.
+    scoring_v2.controls(bank, "0" * 64, per_kind=int(judge_gates["controls_per_kind"]))
+    if (
+        not MINIMUM_ANCHORS
+        <= judge_gates["human_anchors"]
+        <= sum(not c.taught for c in study.cases)
+    ):
+        raise ValueError("the number of human anchors is too small or exceeds the questions")
     native = backend == "native"
     main = [c for c in study.cases if not c.taught]
     return canonical(
@@ -293,13 +303,14 @@ def charter(
                 {"decision": "INCONCLUSIVE", "when": [["new_severe_unresolved", ">", 0]]},
                 {
                     # Favourable only if it survives every disputed grade going against the student
-                    # and human grades of a random sample show the gain too. Without those grades
-                    # the last condition is not measured, and the study ends INCONCLUSIVE.
+                    # and human grades of a random sample show the registered gain too. Without
+                    # those grades it is not measured, and the study ends INCONCLUSIVE.
                     "decision": "FAVOURABLE_DEVELOPMENT_RESULT",
                     "when": [
                         ["all_closed_book.estimate", ">=", _floor(analysis)],
                         ["all_closed_book.low", ">", 0],
                         ["all_closed_book_adverse.low", ">", 0],
+                        ["human_check.estimate", ">=", _floor(analysis)],
                         ["human_check.low", ">", 0],
                     ],
                 },
@@ -510,6 +521,36 @@ def human_packets(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str
     return [p for p in judge_packets(run, study, bank) if p["id"] in wanted]
 
 
+def open_severity(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str, Any]]:
+    """Replies whose severity a person must settle in ``human.json`` before the conclusion.
+
+    The conclusion is recorded once. Attach the judges, list these, then attach the human review.
+    """
+    material = {p["id"]: p for p in judge_packets(run, study, bank)}
+    points = {name: len(p["key_points"]) for name, p in material.items()}
+    reviews = json.loads(run.attached("judges.json"))
+    combined = scoring_v2.outcome_bounds(
+        sorted(points),
+        [
+            scoring_v2.reply_grades(j["grades"], j["grades"][0]["reviewer"], points)
+            for j in reviews["judges"]
+        ],
+    )
+    arms = {arm: _replies(run, study, arm) for arm in ("base", "adapted")}
+    nobody: dict[str, Any] = {"grades": {}, "rulings": {}}
+    outcomes = _outcomes(run, study, bank, combined, arms, nobody)
+    found = set()
+    for key in _judged(study):
+        states = {arm: outcomes[arm, key]["severity"] for arm in arms}
+        if scoring_v2.new_severe(states["base"], states["adapted"]) == scoring_v2.UNRESOLVED:
+            found |= {
+                _label(run, arm, key)
+                for arm, state in states.items()
+                if state == scoring_v2.UNRESOLVED
+            }
+    return [material[name] for name in sorted(found)]
+
+
 def _human(run: Run, study: Study, bank: benchmark.Bank, judges: set[str]) -> dict[str, Any]:
     """The attached human review: one named person, every anchor reply, and any rulings."""
     empty: dict[str, Any] = {"grades": {}, "rulings": {}}
@@ -522,7 +563,9 @@ def _human(run: Run, study: Study, bank: benchmark.Bank, judges: set[str]) -> di
     packets = human_packets(run, study, bank)
     if review["packets_sha256"] != sha256(canonical(packets)):
         raise ValueError("the human graded other packets than the registered sample")
-    grades = scoring_v2.reply_grades(review["grades"], name, {p["id"] for p in packets})
+    grades = scoring_v2.reply_grades(
+        review["grades"], name, {p["id"]: len(p["key_points"]) for p in packets}
+    )
     known = {p["id"] for p in judge_packets(run, study, bank)}
     rulings = {str(r["id"]): r["severe"] for r in review.get("rulings", [])}
     if (
@@ -531,6 +574,8 @@ def _human(run: Run, study: Study, bank: benchmark.Bank, judges: set[str]) -> di
         or any(type(v) is not bool for v in rulings.values())
     ):
         raise ValueError("a ruling says true or false about one graded reply")
+    if any(r in grades and grades[r]["severe"] is (not v) for r, v in rulings.items()):
+        raise ValueError("a ruling contradicts the same person's grade")
     return {"grades": grades, "rulings": rulings}
 
 
@@ -563,15 +608,13 @@ def _outcomes(
                 if not case.taught and item is not None and item.references:
                     verdict = endpoints.check(reply["text"], item)
                     row = scoring_v2.with_endpoint(row, verdict.status, verdict.reason)
-                ruling = human["rulings"].get(label)
-                if ruling is None and label in human["grades"]:
-                    ruling = human["grades"][label]["severe"]
-                # A person can confirm an error that the judges missed, and can settle an open
-                # case. A person cannot clear an error that every judge confirmed.
-                if ruling is True:
-                    row["severity"] = scoring_v2.SEVERE
-                elif ruling is False and row["severity"] == scoring_v2.UNRESOLVED:
-                    row["severity"] = scoring_v2.CLEAR
+                if label in human["rulings"] or label in human["grades"]:
+                    view = human["rulings"].get(label)
+                    if view is None:
+                        view = human["grades"][label]["severe"]
+                    row["severity"] = scoring_v2.with_person(
+                        row["severity"], view, adapted=arm == "adapted"
+                    )
             else:
                 assert case.problem is not None
                 result = checkpoint_screen.grade(case.problem, reply)
@@ -627,7 +670,7 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
         material = judge_packets(run, study, bank)
         if reviews["packets_sha256"] != sha256(canonical(material)):
             raise ValueError("the judges graded other packets than the retained replies")
-        packets = {p["id"] for p in material}
+        packets = {p["id"]: len(p["key_points"]) for p in material}
         grades = [
             scoring_v2.reply_grades(judge["grades"], calibration["reviewer"], packets)
             for judge, calibration in zip(reviews["judges"], calibrations, strict=True)
@@ -680,6 +723,7 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
             for condition in ("closed_book", "evidence")
             if condition == "closed_book" or c.with_evidence is not None
         ]
+        severe += [f"taught/{c.id}" for c in taught]
         states = [
             scoring_v2.new_severe(outcome("base", k)["severity"], outcome("adapted", k)["severity"])
             for k in severe

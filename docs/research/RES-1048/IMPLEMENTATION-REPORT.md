@@ -142,11 +142,13 @@ A review of the merged code found three defects in how the comparison is decided
 
 | Defect | Before | After |
 | --- | --- | --- |
-| Severity | An uncertain foundation reply counted as severe, so a confirmed new error of the student could disappear | Severity is clear, unresolved or severe. An open pair makes the study inconclusive until a person settles it |
-| Human anchor | A favourable result was possible with no human grades, or with grades that contradicted it | The lower bound of the human-anchored gain must be above zero. The charter draws the replies to grade. Judges alone give a `preliminary_gain`, which decides nothing |
+| Severity | An uncertain foundation reply counted as severe, so a confirmed new error of the student could disappear | Severity is clear, unresolved or severe. An open pair blocks a favourable result. `open_severity` lists the replies a person must settle before the single conclusion |
+| Human anchor | A favourable result was possible with no human grades, or with grades that contradicted it | The human-anchored gain must reach the registered 8 in 96 with a lower bound above zero. The charter draws the replies to grade. Judges alone give a `preliminary_gain`, which decides nothing |
 | Registered numbers | The signed, unit-aware check existed and the main grading did not call it | It runs on every numeric question in both arms. It can reject a reply that both judges accepted, and never the reverse |
 
 One change is a deliberate shift in meaning. A severe mark from one judge out of two used to end the study as `HARM`. It is now unresolved, which also blocks a favourable result, and becomes `HARM` if a person confirms it.
+
+An independent AI review of the first version reproduced four more ways to a wrong favourable result, all through the human review: a person who could not tell was read as "clear", a person who denied the foundation's error still let it excuse the student, a human gain under 8 in 96 passed, and one person's contradictory records were accepted. All four are fixed and pinned as tests. Where a person and unanimous judges disagree, the reading that is worse for the student stands. The review also found a planted "error" that was a correct answer, control ids that gave the calibration away, and a control count that could only fail after the compute was spent.
 
 Judges now also face wrong events, contradictory conclusions, unsupported causes, invalid comparisons and false certainty, and they fail if they call sound answers severe.
 

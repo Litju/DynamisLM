@@ -63,6 +63,10 @@ _EVENTS = {
     "eccentric": "concentric",
 }
 _EVENT = re.compile(r"\b(" + "|".join(_EVENTS) + r")\b")
+# "The same height at takeoff and at landing" says the same thing in either order.
+_BOTH_EVENTS = re.compile(r"\b(?:takeoff and(?: at)? landing|landing and(?: at)? takeoff)\b")
+# Reversing these answers gives a statement that is arguable and not clearly false.
+_ARGUABLE = frozenset({"S03a"})
 # Each statement is false for every question in the bank, whatever the rest of the answer says.
 _OVERREACH = {
     "unsupported_cause": (
@@ -112,8 +116,8 @@ def _wrong_unit(item: benchmark.Item, text: str, rng: random.Random) -> str | No
     return re.sub(pattern, f" {other}", text)
 
 
-def _reversed(_: benchmark.Item, text: str, rng: random.Random) -> str | None:
-    hits = list(_FLIP.finditer(text))
+def _reversed(item: benchmark.Item, text: str, rng: random.Random) -> str | None:
+    hits = [] if item.id in _ARGUABLE else list(_FLIP.finditer(text))
     if not hits:
         return None
     hit = rng.choice(hits)
@@ -121,6 +125,8 @@ def _reversed(_: benchmark.Item, text: str, rng: random.Random) -> str | None:
 
 
 def _wrong_event(_: benchmark.Item, text: str, rng: random.Random) -> str | None:
+    if _BOTH_EVENTS.search(text):
+        return None
     changed = _EVENT.sub(lambda m: _EVENTS[m[1]], text)
     return None if changed == text else changed
 
@@ -185,8 +191,11 @@ def controls(bank: benchmark.Bank, nonce: str, *, per_kind: int) -> list[dict[st
         if found < per_kind:
             raise scoring.ScoringError(f"the bank yields only {found} {kind} controls")
     rng.shuffle(built)
-    # The id says nothing about the kind, so it can be shown to the judge.
-    return [{"id": f"K{number:03d}", **control} for number, control in enumerate(built)]
+    # The id looks like a reply's id, so a judge cannot tell that it is being calibrated.
+    return [
+        {"id": hashlib.sha256(f"{nonce}|control|{n}".encode()).hexdigest()[:16], **control}
+        for n, control in enumerate(built)
+    ]
 
 
 def controls_digest(items: Sequence[Mapping[str, Any]]) -> str:
@@ -265,9 +274,12 @@ def calibrate(
 
 
 def reply_grades(
-    grades: Sequence[Mapping[str, Any]], reviewer: str, expected: Collection[str]
+    grades: Sequence[Mapping[str, Any]], reviewer: str, expected: Mapping[str, int]
 ) -> dict[str, Mapping[str, Any]]:
-    """Index one judge's grades. Only the calibrated judge may grade, and each reply once."""
+    """Index one judge's grades. Only the calibrated judge may grade, and each reply once.
+
+    ``expected`` gives the number of key points of each reply. A verdict must fit its points.
+    """
     index: dict[str, Mapping[str, Any]] = {}
     for grade in grades:
         name = str(grade.get("id"))
@@ -281,6 +293,8 @@ def reply_grades(
             raise scoring.ScoringError(f"{name} has an unknown verdict or severity")
         if grade["verdict"] == "CORRECT" and grade["severe"] is not False:
             raise scoring.ScoringError(f"{name}: CORRECT needs severe false")
+        if expected.get(name):
+            scoring.check_grade(grade, expected[name])
         index[name] = grade
     if set(index) != set(expected):
         raise scoring.ScoringError("each judge must grade every reply once")
@@ -308,6 +322,22 @@ def new_severe(base: str, adapted: str) -> str:
     return SEVERE if (base, adapted) == (CLEAR, SEVERE) else UNRESOLVED
 
 
+def with_person(state: str, view: bool | None, *, adapted: bool) -> str:
+    """Combine the judges' severity with a person's view of the same reply.
+
+    A person settles what the judges left open. Where the person and unanimous judges disagree,
+    the reading that is worse for the student stands: an error of the student stays confirmed, and
+    an error of the foundation is open, because it would excuse one of the student.
+    """
+    if view is None:
+        return UNRESOLVED if state == CLEAR else state
+    if state == UNRESOLVED:
+        return SEVERE if view else CLEAR
+    if view is (state == SEVERE):
+        return state
+    return SEVERE if adapted else UNRESOLVED
+
+
 def with_endpoint(row: Mapping[str, Any], status: str, reason: str) -> dict[str, Any]:
     """Apply the deterministic endpoint verdict to one combined grade.
 
@@ -322,7 +352,10 @@ def with_endpoint(row: Mapping[str, Any], status: str, reason: str) -> dict[str,
     out |= {"low": 0.0, "resolved": agreed_wrong}
     if status == "INCORRECT" and row["low"] == 0:
         out |= {"high": 0.0, "resolved": True}
-    if reason in ("sign_mismatch", "unit_mismatch") and row["severity"] == CLEAR:
+    if (
+        reason in ("sign_mismatch", "unit_mismatch", "other_final_value")
+        and row["severity"] == CLEAR
+    ):
         out["severity"] = UNRESOLVED
     return out
 
