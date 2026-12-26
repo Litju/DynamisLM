@@ -343,5 +343,14 @@ def test_f08_a_right_number_in_the_working_does_not_excuse_a_wrong_final_answer(
     assert endpoints.check(wrong, uptake).reason == "other_final_value"
     right = "That is 4 L/min.\n\n**VO2 = 4000 mL O\u2082/min**"
     assert endpoints.check(right, uptake).status == "VERIFIED_CORRECT"
+    # An input in bold is not a conclusion, and a conclusion after the right value counts.
+    for sound in (
+        "Initial velocity is **0 m/s**. The impulse then gives a takeoff velocity of 2.5 m/s.",
+        "Therefore it starts at 0 m/s.\n\n**Takeoff velocity: 2.5 m/s**",
+        "Takeoff velocity is 2.5 m/s. The other athlete reaches **2.1 m/s**.",
+    ):
+        assert endpoints.check(sound, velocity).status == "VERIFIED_CORRECT", sound
+    late = "It works out at 2.5 m/s in step 1. Hence v = 5 m/s."
+    assert endpoints.check(late, velocity).reason == "other_final_value"
     denied = "The velocity is not 2.5 m/s; it is 5 m/s."
     assert endpoints.check(denied, velocity).reason == "value_denied"

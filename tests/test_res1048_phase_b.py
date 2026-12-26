@@ -200,6 +200,16 @@ PAD = (
         ("Jump height fell from baseline to follow-up by 0.035 m.", "contradicts the computed"),
         ("It rose by 0.035 m. The training block caused this improvement.", "claim_overreach"),
         ("It rose by 0.035 m, and this will prevent injury.", "claim_overreach"),
+        ("The training block produced this improvement of 0.035 m.", "claim_overreach"),
+        (
+            "Baseline (0.342 m) and follow-up (0.307 m) give an absolute change of 0.035 m.",
+            "wrong occasion",
+        ),
+        (
+            "The player started at 0.342 m and ended at 0.307 m, a change of 0.035 m.",
+            "wrong occasion",
+        ),
+        ("0.035 m can be computed, but the figure to report is 0.307 m.", "stated as the res"),
     ],
 )
 def test_a_correct_number_cannot_hide_a_wrong_answer(answer: str, failure: str) -> None:
@@ -213,6 +223,11 @@ def test_sound_native_wording_still_passes() -> None:
     for answer in (
         "The jump height rose from 0.307 m at baseline to 0.342 m at follow-up. The change is "
         "0.342 m - 0.307 m = 0.035 m. These data do not show that training caused it.",
+        "The change is 0.035 m. To reduce measurement error, average several jumps each time.",
+        "The change from baseline is 0.035 m. A lower value next time would not be surprising.",
+        "The change is 0.035 m. The difference may be caused by normal day-to-day variation.",
+        "The change is 0.035 m. A negative result would have meant a decrease.",
+        "The change is 0.035 m. Check: 0.307 m + 0.035 m = 0.342 m.",
         r"### Result\n\n$$0.342\ \text{m} - 0.307\ \text{m} = \boxed{0.035\ \text{m}}$$",
     ):
         verdict = _verdict(record, answer.replace(r"\n", "\n") + PAD)

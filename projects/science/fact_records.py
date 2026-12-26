@@ -789,10 +789,16 @@ def _engine_conflicts(
     found = []
     # The values of baseline and follow-up may not be exchanged.
     given = statements.occasions(record.engine_setup)
+    inputs = [q.parsed for q in record.quantities if q.role == "input"]
     for occasion, values in statements.occasions(answer).items():
-        if occasion in given and not all(
-            any(statements.same(v, g) for g in given[occasion]) for v in values
-        ):
+        # Only an input can be misplaced. "The change from baseline is ..." states a result.
+        misplaced = [
+            v
+            for v in values
+            if any(statements.same(v, i) for i in inputs)
+            and not any(statements.same(v, g) for g in given.get(occasion, [v]))
+        ]
+        if misplaced:
             found.append("engine_conflict: a value is given to the wrong occasion")
     endpoints = [q.parsed for q in spec.expected_endpoints]
     if not endpoints:
@@ -801,8 +807,8 @@ def _engine_conflicts(
     for stated in statements.results(answer):
         if stated.has_unit and not any(statements.same(stated, e) for e in endpoints):
             found.append(f"engine_conflict: {stated.text!r} is stated as the result")
-    # No calculation beyond the registered working.
-    known = [
+    # No calculation beyond the registered working. Checking back to an input is fine.
+    known = inputs + [
         value
         for q in record.quantities
         for equation in quantities.equations_strict(q.formula_text)

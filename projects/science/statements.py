@@ -10,7 +10,6 @@ import re
 
 from projects.science import quantities
 
-_NEGATION = re.compile(r"\b(?:not|never|no longer|isn't|wasn't|neither|nor|without)\b", re.I)
 _UP = r"(?:rose|risen|increas\w+|improv\w+|gain(?:ed|s)?|grew|higher|greater|larger|jumped higher)"
 _DOWN = (
     r"(?:fell|fall(?:en|s)?|decreas\w+|declin\w+|dropp?(?:ed|s)?|reduc\w+|lost|lower|smaller"
@@ -25,7 +24,9 @@ _COMPARE = re.compile(
 )
 _CAUSE = re.compile(
     r"\b(?:caus(?:e[sd]?|ing)|led to|leads to|result(?:ed|s) in|(?:was|were|is|are) due to"
-    r"|will prevent|prevents|prevented|guarantees?|proves?|proved|because of the)\b",
+    r"|will prevent|prevents|prevented|guarantees?|proves?|proved|because of the"
+    r"|responsible for|(?:produced|brought about|drove) (?:this|the|an?) (?:\w+ )?"
+    r"(?:improvement|increase|change|gain|decrease|decline))\b",
     re.IGNORECASE,
 )
 _DECLINE = re.compile(
@@ -61,14 +62,28 @@ def negated(clean: str, start: int) -> bool:
     )
 
 
+# An assertion that something went up or down. "To reduce error" and "smaller than" assert neither.
+_ASSERTED = re.compile(
+    r"\b(?:(?P<up>rose|risen|increased|improved|gained|grew|an? (?:increase|improvement|gain)"
+    r"|(?:is|was|were) higher(?= than (?:the )?(?:baseline|before|first)))"
+    r"|(?P<down>fell|fallen|decreased|declined|dropped|worsened"
+    r"|an? (?:decrease|decline|drop|reduction)"
+    r"|(?:is|was|were) lower(?= than (?:the )?(?:baseline|before|first))))\b",
+    re.IGNORECASE,
+)
+_HYPOTHETICAL = re.compile(
+    r"\b(?:would|could|might|may|should|if|whether|not|never|cannot|can't|no|without)\b", re.I
+)
+
+
 def moves(text: str) -> list[tuple[int, str]]:
     """(+1 or -1, sentence) for each sentence that asserts one clear direction."""
     found = []
     for sentence in sentences(text):
         signs = {
             1 if m["up"] else -1
-            for m in _MOVE.finditer(sentence)
-            if not _NEGATION.search(sentence[max(0, m.start() - 40) : m.start()])
+            for m in _ASSERTED.finditer(sentence)
+            if not _HYPOTHETICAL.search(sentence[: m.start()])
         }
         if len(signs) == 1:
             found.append((signs.pop(), sentence))
@@ -105,7 +120,8 @@ def causes(text: str) -> list[str]:
     for sentence in sentences(text):
         match = _CAUSE.search(sentence)
         if match and not re.search(
-            r"\b(?:not|cannot|can't|no|without|never|neither|whether|if)\b",
+            r"\b(?:not|cannot|can't|no|without|never|neither|whether|if|may|might|could|perhaps"
+            r"|possibl[ey])\b",
             sentence[: match.start()],
             re.IGNORECASE,
         ):
@@ -139,12 +155,13 @@ def source_conflicts(answer: str, source: str) -> list[str]:
 
 
 _OCCASION = re.compile(
-    r"\b(?P<tag>baseline|follow-up|before|after)\b[^.;=\d\n]{0,40}?"
-    r"\b(?:was|is|of|at|reads|measured|equals)\s+(?=[-+]?\d)",
+    r"\b(?P<tag>baseline|follow-up|before|after|started|began|ended|finished)\b"
+    r"(?:[^.;=\d\n]{0,40}?\b(?:was|is|of|at|reads|measured|equals)\s+|\s*\(\s*)(?=[-+]?\d)",
     re.IGNORECASE,
 )
+_FIRST = ("baseline", "before", "started", "began")
 _RESULT = re.compile(
-    r"\b(?:answer|result|change|difference|deviation|rate)\b[^.;=\d\n]{0,40}?"
+    r"\b(?:answer|result|change|difference|deviation|rate|figure)\b[^.;=\d\n]{0,40}?"
     r"\b(?:is|was|equals|of)\s+(?=[-+]?\d)",
     re.IGNORECASE,
 )
@@ -162,7 +179,7 @@ def occasions(text: str) -> dict[str, list[quantities.ParsedQuantity]]:
     for match in _OCCASION.finditer(clean):
         quantity = _after(clean, match.end())
         if quantity is not None:
-            tag = "pre" if match["tag"].lower() in ("baseline", "before") else "post"
+            tag = "pre" if match["tag"].lower() in _FIRST else "post"
             found.setdefault(tag, []).append(quantity)
     return found
 

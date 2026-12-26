@@ -330,10 +330,7 @@ def payloads(
             request["arm"] = "base" if stage == "base" else "adapted"
             files["slots.json"] = canonical([asdict(s) for s in stage_slots(study, stage)])
             if stage != "base":
-                files["adapter.bin"] = student_worker.join_parts(
-                    run.artifact("train", "adapter.json"),
-                    lambda name: run.artifact("train", name),
-                )
+                files["adapter.bin"] = _adapter(run)
             if backend == "fixture":
                 files["script.json"] = script or b"{}"
         return archive.build(WORKER, request, files)
@@ -387,6 +384,12 @@ def _replies(run: Run, study: Study, stage: str) -> dict[str, dict[str, Any]]:
     )
 
 
+def _adapter(run: Run) -> bytes:
+    return student_worker.join_parts(
+        run.artifact("train", "adapter.json"), lambda name: run.artifact("train", name)
+    )
+
+
 def screen_verdict(run: Run, study: Study) -> dict[str, Any]:
     """Recomputed from retained bytes each time, by the gate and again by the analysis."""
     check_study(run, study)
@@ -429,6 +432,7 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
         check_study(run, study, bank)
         verdict = screen_verdict(run, study)
         training = json.loads(run.artifact("train", "training.json"))
+        _adapter(run)  # The retained weights must still be the ones that were evaluated.
         metrics: dict[str, Any] = {
             "vetoed": verdict["vetoed"],
             # A diagnostic. The decision rules cannot use it in favour of the student.

@@ -42,7 +42,7 @@ This is engineering readiness. No model was loaded with real weights, trained or
 
 ### Defects found by independent review
 
-An agent that did not write the change reviewed commit `aa890a2` and reproduced six blocking defects. All are fixed, and each has a regression test.
+An agent that did not write the change reviewed commit `aa890a2` and reproduced six blocking defects. Five are fixed. The second is fixed for explicit wordings, and a paraphrase can still pass, which is why the human audit is required. Each has a regression test. A second pass on commit `64b7c74` found no blocker and six smaller defects, two of which rejected sound answers. Those are fixed too.
 
 - **The analysis could change after the results.** Clusters, limits and reference answers are now checked against the charter, and a decision is computed or replayed only by the code the charter binds. Replay an old study from its own commit.
 - **A correct number could hide a wrong answer.** An answer could swap baseline and follow-up, deny the right value, reverse a direction or a p-value bound, or say "caused". These are now rejected. Source records must also match a fresh extraction of their XML.
@@ -59,7 +59,7 @@ Split v3 has 31 training, 7 validation and 7 screening publications. These count
 
 | Role | Fact records | With quantities | Lineage groups |
 | --- | ---: | ---: | ---: |
-| Train | 505 | 203 | 20 |
+| Train | 505 | 204 | 20 |
 | Validation | 134 | 45 | 7 |
 | Screen | 135 | 55 | 7 |
 
@@ -105,7 +105,7 @@ The Colab adapter was tested against a simulated provider. It has not allocated 
 
 | Scenario | Outcome |
 | --- | --- |
-| Wrong number, unit or sign, swapped occasions, reversed direction or an explicit causal claim | Row rejected |
+| Wrong number, unit or sign, swapped occasions, reversed direction or a causal claim, in the checked wordings | Row rejected |
 | Training lineage inside the screen or another role | Charter or screen refused |
 | Loss falls while answers degrade | `VETOED` |
 | Judge fails calibration | `INCONCLUSIVE` |

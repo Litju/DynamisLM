@@ -246,16 +246,17 @@ class Run:
             ):
                 raise RunError("this charter does not provide for a billed runtime")
             margin = reserve(self.charter)
-            hold = min(
-                sum(s["seconds"] for s in pending) + (margin or RELEASE_SECONDS),
-                budget["seconds"] - spent["seconds"] + (0.0 if margin else RELEASE_SECONDS),
-            )
-            if budget["max_rate"]:
-                hold = min(hold, (budget["units"] - spent["units"]) * 3600 / budget["max_rate"])
+            needed, left = pending[0]["seconds"] + margin, budget["seconds"] - spent["seconds"]
             if spent["allocations"] >= budget["allocations"]:
                 raise RunError("every authorized allocation is used")
-            if hold < pending[0]["seconds"] + margin:
+            if budget["max_rate"]:
+                left = min(left, (budget["units"] - spent["units"]) * 3600 / budget["max_rate"])
+            # The same tolerance as ``preflight``: an exactly sufficient budget is sufficient.
+            if left < needed - 1e-6:
                 raise RunError("the remaining budget is too small for the next stage")
+            # A free runtime gets slack for scheduling. It has no teardown to protect.
+            hold = min(sum(s["seconds"] for s in pending) + margin, max(left, needed))
+            hold += 0.0 if margin else RELEASE_SECONDS
             self._allocate(runtime, pending, payload, validators, gate, hold)
             return self.status()
 

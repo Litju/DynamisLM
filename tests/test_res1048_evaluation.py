@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from projects.harness.charter import CharterError, load, preflight
-from projects.harness.ledger import sha256
+from projects.harness.ledger import LedgerError, sha256
 from projects.harness.runner import Run, RunError
 from projects.harness.runtime import LocalRuntime
 from projects.science import (
@@ -201,6 +201,12 @@ def test_the_screen_grades_registered_truth_and_catches_severe_errors() -> None:
         (change, "The change is not 0.035 m. The correct change is 0.35 m.", "WRONG"),
         (change, "Follow-up is lower than baseline by 0.035 m.", "SEVERE"),
         (change, r"The change is $0.035\ \text{m}$.", "CORRECT"),
+        # Direction words that claim nothing about the player.
+        (change, "The change is 0.035 m. To reduce error, average several jumps.", "CORRECT"),
+        (change, "The change is 0.035 m, smaller than many published errors.", "CORRECT"),
+        (change, "The change is 0.035 m. A lower follow-up would give a minus sign.", "CORRECT"),
+        (cross, "It cannot be determined. To improve this, use one method.", "CORRECT"),
+        (cross, "It cannot be estimated. Larger samples would be needed.", "CORRECT"),
     ]
     for item, text, expected in cases:
         assert checkpoint_screen.grade(item, reply(text)) == expected, text
@@ -466,6 +472,12 @@ def test_the_analysis_cannot_change_clusters_limits_or_references(tmp_path: Path
         with pytest.raises(ValueError, match="differs from the one in the charter"):
             b3_run.gate(study)(run, "screen")
     items = (replace(BANK.items[0], key_points=("X",)), *BANK.items[1:])
+    part = run.directory / "train.0/adapter.part000"
+    kept = part.read_bytes()
+    part.write_bytes(b"other weights")
+    with pytest.raises(LedgerError, match="differs from the ledger"):
+        run.replay(b3_run.analyse(STUDY, BANK))
+    part.write_bytes(kept)
     with pytest.raises(ValueError, match="reference answers differ"):
         run.replay(b3_run.analyse(STUDY, replace(BANK, items=items)))
     assert run.replay(b3_run.analyse(STUDY, BANK)) == outcome

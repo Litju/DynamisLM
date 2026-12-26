@@ -358,6 +358,29 @@ def test_the_budget_covers_startup_and_teardown(repo: Path) -> None:
         run.execute(LyingRuntime(), payload(repo))
 
 
+def test_an_exact_budget_is_enough_and_a_free_run_keeps_its_time_limit(
+    repo: Path, tmp_path: Path
+) -> None:
+    changes = paid(repo)
+    changes["stages"] = [{**changes["stages"][0], "seconds": 2000}]
+    units = (2000 + charters.STARTUP_SECONDS + charters.RELEASE_SECONDS) * 1.5 / 3600
+    changes["budget"]["units"] = changes["authorization"]["gpu"]["units"] = units
+    run = new_run(repo, **changes)
+    assert charters.preflight(run.charter, repo) == []
+    runtime = LyingRuntime()
+    run.execute(runtime, payload(repo))
+    assert runtime.opened == 1
+
+    raw = canonical(body(repo, budget={**TEMPLATE["budget"], "allocations": 2, "seconds": 40}))
+    free = Run.create(repo.parent / "free", raw, sha256(raw), root=repo)
+    free.ledger.append("allocation", session="s", hold_seconds=30.0, max_rate=0.0)
+    free.ledger.append(
+        "released", session="s", verified=True, elapsed_seconds=30.0, rate=0.0, settled_units=None
+    )
+    with pytest.raises(RunError, match="too small"):
+        free.execute(LocalRuntime(tmp_path / "work"), payload(repo))
+
+
 def test_a_source_that_was_not_packed_fails_locally(repo: Path, tmp_path: Path) -> None:
     """This repository is installed in the test environment, so ``src`` must be hidden too."""
     (repo / "lab/worker.py").write_text(

@@ -289,23 +289,17 @@ def verify_numeric_endpoint(
     return EndpointVerdict("UNVERIFIABLE", "missing_endpoint")
 
 
-def _final_statements(text: str) -> str:
-    """What a chat model marks as its result: boxed or bold text, and lines that name an answer."""
-    marked = re.findall(r"\\boxed\{(?:[^{}]|\{[^{}]*\})*\}(?:[ \\,]*\\text\{[^{}]*\})?", text)
-    marked += re.findall(r"\*\*[^*\n]+\*\*", text)
-    marked += [
-        line
-        for line in text.splitlines()
-        if re.search(r"\b(?:answer|therefore|final|result is)\b", line, re.IGNORECASE)
-    ]
-    return "\n".join(marked)
+_CONCLUDES = re.compile(
+    r"\\boxed|\bso,|\b(?:answer|therefore|final|hence|thus|result is)\b", re.IGNORECASE
+)
+_GIVES = re.compile(r"(?:=|\bis|:|\u2248)\s*$", re.IGNORECASE)
 
 
 def check(text: str, item: benchmark.Item) -> EndpointVerdict:
     """``verify_numeric_endpoint``, and the reply may not deny the value or conclude another.
 
-    A right number in the working does not count when every value of its kind that the reply
-    presents as its result is a different one.
+    Only a value that the reply gives as its conclusion, after its last right value, is compared.
+    An input in bold or a comparison with another case says nothing against it.
     """
     verdict = verify_numeric_endpoint(text, item)
     if verdict.status != "VERIFIED_CORRECT" or not verdict.matched_text:
@@ -313,14 +307,25 @@ def check(text: str, item: benchmark.Item) -> EndpointVerdict:
     matched = quantities.extract_quantities(verdict.matched_text)
     if any(statements.denied(text, q) for q in matched):
         return EndpointVerdict("INCORRECT", "value_denied", verdict.matched_text)
-    final = [
-        q
-        for q in quantities.extract_quantities(_final_statements(text))
-        if any(q.has_unit == m.has_unit and quantities._same_dim(q.dim, m.dim) for m in matched)
-        and q.has_unit
+    parts = [p for p in re.split(r"(?<=[.!?])\s+|\n+", text) if p.strip()]
+    right = [
+        n
+        for n, part in enumerate(parts)
+        if verify_numeric_endpoint(part, item).status == "VERIFIED_CORRECT"
     ]
-    if final and verify_numeric_endpoint(_final_statements(text), item).status == "INCORRECT":
-        return EndpointVerdict("INCORRECT", "other_final_value", final[-1].text)
+    after = right[-1] + 1 if right else len(parts)
+    for n in range(after, len(parts)):
+        # The line under a "Final answer" heading is a conclusion as well.
+        if not (_CONCLUDES.search(parts[n]) or _CONCLUDES.search(parts[n - 1])):
+            continue
+        clean = statements.normal(parts[n])
+        for q in quantities.extract_quantities(clean):
+            if (
+                q.has_unit
+                and _GIVES.search(clean[: q.span[0]])
+                and any(m.has_unit and quantities._same_dim(q.dim, m.dim) for m in matched)
+            ):
+                return EndpointVerdict("UNVERIFIABLE", "other_final_value", q.text)
     return verdict
 
 
