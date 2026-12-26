@@ -87,3 +87,7 @@ projects/action/experiments/a1/.campaign/
 projects/action/experiments/a1/.runs/
 projects/action/experiments/a1/.runs-v2/
 projects/action/experiments/a1/.rehearsal/
+
+# Agent client entries made by scripts/skills.py; skills/ is the source
+.claude/skills/
+.codex/skills/

@@ -1,43 +1,42 @@
 ---
 name: dynamislm-scientific-constitution
-description: Protect DynamisLM's current V2 scientific scope and authority architecture during project-level changes.
+description: Check project scope and scientific authority before changing architecture, population, claim boundaries or what the model may compute. Use when a change touches docs/architecture, the target population, scientific domains, or the line between model and deterministic Python.
 ---
 
-## Purpose
+# Scientific constitution
 
-Prevent scope drift or accidental reopening of the V2 scientific constitution while allowing only authorized downstream implementation work.
+## Authority
 
-## When to use
+- Current: [SCIENTIFIC_CONSTITUTION_V2.md](../../docs/architecture/SCIENTIFIC_CONSTITUTION_V2.md).
+- Retained unless superseded: [measurement and provenance](../../docs/architecture/MEASUREMENT_DATA_PROVENANCE_V1.md) and [reasoning, claims and refusal](../../docs/architecture/REASONING_CLAIMS_EVALUATION_V1.md).
+- Provenance only: the V1 constitution and the P1 execution contract. Do not cite them for current scope.
 
-Use for changes to scientific architecture, ontology, data semantics, claim boundaries, or project scope.
+## Rules that a change must keep
 
-## Canonical authority
+- The canonical population is senior men's professional first-team football in a top domestic division. Other populations can support measurement methods, never football norms or thresholds.
+- The scientific world is performance testing, external load and longitudinal football context. The twelve test families are one part of it.
+- Knowing about a quantity, being allowed to compute it and being allowed to claim it are three separate scopes.
+- Accepted numbers come from registered deterministic Python.
+- `SCIENTIFIC_ENGINE_GATE` is `PASS` ([receipt](../../docs/qualification/RES71-GATE-RECEIPT.json)). That gate allows model work to be proposed. Each GPU run, training grant and release still needs its own authorization.
 
-Read [`docs/architecture/SCIENTIFIC_CONSTITUTION_V2.md`](../../docs/architecture/SCIENTIFIC_CONSTITUTION_V2.md). It is the repository representation of the current Linear authority. Read [`docs/architecture/SCIENTIFIC_CONSTITUTION_V1.md`](../../docs/architecture/SCIENTIFIC_CONSTITUTION_V1.md) only as historical provenance.
+## Procedure
 
-## Hard invariants
+1. Name the clause the change touches. If none, this skill does not apply.
+2. Decide whether it is a new identity, method or rule under the constitution, or a change to the constitution. The first is normal work. The second needs an explicit owner decision.
+3. For a new identity or method, continue with `dynamislm-evidence-decision`.
+4. Record the scope decision in the PR's authority-impact answers.
 
-- `P0.2 = SEALED`.
-- The canonical population is `SEX=MALE`, `AGE_CLASS=SENIOR`, `SPORT=ASSOCIATION_FOOTBALL`, `PROFESSIONAL_STATUS=PROFESSIONAL`, `SQUAD_LEVEL=FIRST_TEAM`, `COMPETITION_LEVEL=TOP_DOMESTIC_DIVISION`.
-- The three scientific domains are Performance Testing, External Load / Exposure and Longitudinal Football Context.
-- The original twelve families remain Performance Testing scope, not the complete DynamisLM scientific world.
-- `KNOWLEDGE_SCOPE != COMPUTATIONAL_AUTHORITY_SCOPE != CLAIM_AUTHORITY_SCOPE`.
-- `ALL_ACCEPTED_SYSTEM_GENERATED_NUMERICAL_SCIENCE = DETERMINISTIC_PYTHON_AUTHORITY`.
-- Model-runtime/inference/GPU work is prohibited until RES-71 records `SCIENTIFIC_ENGINE_GATE = PASS`.
-- A new metric, protocol, device, or estimator variant normally receives a distinct identity, method, evidence rule, or comparability rule; it does not silently reopen P0.
+## Verify
 
-## Required workflow
+```bash
+uv run python scripts/repository_policy.py
+uv run pytest -q tests/test_kernel.py
+```
 
-Check the requested change against the V2 constitution, preserve V1 as historical provenance, implement only the authorized unit, and preserve the pull-based research model: targeted evidence only when a concrete decision requires it.
+## If it fails
 
-## Failure/stop conditions
+Stop when a request would treat another population as canonical, move numerical authority into a model, or edit V1 history. Report the clause and the smallest owner decision that would resolve it.
 
-Stop and report the exact conflict if the request authorizes a noncanonical population as canonical evidence, treats the twelve families as the whole scientific world, moves numerical authority into the LM, begins operational model/GPU work before RES-71, or redesigns a retained V1 invariant.
+## Example
 
-## Required evidence/output
-
-Record the affected V2 authority document, the scope decision, and any new scientific decision record. Link implementation and tests. Existing RES-34→RES-50 CMJ authority remains valid unless a later method-level decision explicitly supersedes it.
-
-## Non-goals
-
-Do not duplicate the full constitution, perform project-wide literature review, mutate the historical V1 constitution, or create test-family skills before their contracts are authorized.
+A request to "add U21 norms for sprint speed" conflicts with the canonical population. The U21 study can still support the timing method, recorded as indirect measurement evidence.

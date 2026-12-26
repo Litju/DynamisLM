@@ -487,3 +487,61 @@ def by_id(raw: bytes) -> dict[str, Row]:
                 raise b2_corpus.CorpusError(f"repeated reply {record['id']}")
             out[record["id"]] = record
     return out
+
+
+def admit_verified_supervision(
+    rendered_rows: Sequence[Any],
+    records_by_id: Mapping[str, Any],
+    specs_by_id: Mapping[str, Any],
+    *,
+    split_manifest: Mapping[str, Any] | None = None,
+    screen: Any | None = None,
+    sources: Mapping[str, bytes] | None = None,
+) -> tuple[list[Any], dict[str, tuple[str, ...]]]:
+    """Admit only FactRecord-backed rows passing independent verification (no 4-word overlap)."""
+    from projects.science import fact_records
+
+    fact_records.check_lineage_isolation(list(records_by_id.values()))
+    admitted: list[Any] = []
+    seen: set[str] = set()
+    rejected: dict[str, tuple[str, ...]] = {}
+    for row in rendered_rows:
+        # Rejected variants can share an id, so each is reported under its exact bytes.
+        label = f"{row.id}@{row.row_sha256[:12]}"
+        rec = records_by_id.get(row.record_id)
+        spec = specs_by_id.get(row.spec_id)
+        if rec is None or spec is None:
+            rejected[label] = ("missing_fact_record_or_spec",)
+            continue
+        verdict = fact_records.verify_rendered_supervision(
+            row,
+            rec,
+            spec,
+            split_manifest=split_manifest,
+            screen=screen,
+            sources=sources,
+            question_trusted=False
+            if rec.origin_kind == fact_records.OriginKind.SOURCE_JATS_VERBATIM
+            else True,
+        )
+        if verdict.passed and row.id in seen:
+            rejected[label] = ("duplicate_row_id",)
+        elif verdict.passed:
+            admitted.append(row)
+            seen.add(row.id)
+        else:
+            rejected[label] = verdict.failures
+    return admitted, rejected
+
+
+def training_export(admitted: Sequence[Any]) -> bytes:
+    """The exact TRAIN bytes. Each row keeps its lineage, so a charter cannot be told another."""
+    if not admitted or any(row.split_role != "train" for row in admitted):
+        raise b2_corpus.CorpusError("a training export holds admitted train rows only")
+    return b"".join(
+        b2_corpus.canonical(
+            {"id": row.id, "lineage": row.lineage_group, "messages": list(row.messages)}
+        )
+        + b"\n"
+        for row in admitted
+    )

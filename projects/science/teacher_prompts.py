@@ -269,3 +269,53 @@ def review_requests(
         prompt = review_prompt(packet["passage"], row["question"], row["answer"], packet["open"])
         rows.append({"id": packet["id"], "messages": [{"role": "user", "content": prompt}]})
     return rows
+
+
+# ---------------------------------------------------------------- prospective FactRecord verbalizer
+
+STUDY_SPECIFIC_KINDS = ("interpretation", "limitation", "partial", "study_calculation")
+
+FACT_RECORD_VERBALIZER = """You verbalize an already verified ScientificFactRecord for sport \
+scientists. Your prose cannot invent facts, numbers, units, protocols or claims outside the \
+verified record.
+
+VERIFIED FACT RECORD (AUTHORITATIVE):
+{fact_record_json}
+
+VALIDATED QUESTION:
+{question}
+
+Rules:
+1. {visibility}
+2. Use natural, complete scientific exposition with task-appropriate length. Clear Markdown \
+headings, numbered derivations and bulleted applicability boundaries are permitted; do NOT \
+artificially compress reasoning into a fixed word window.
+3. Preserve every signed quantity, unit, physical dimension, interval, subject and trial exactly \
+as established in the verified record. Write calculations as explicit equations with units.
+4. Separate physical principles, empirical study findings, protocol conditions, uncertainty and \
+comparability limits. Never exceed the record's maximum supported claim level ({max_claim_level}).
+5. If the record specifies a refusal or partial-answer boundary, state explicitly what cannot be \
+concluded and which premise or comparability bridge is missing.
+
+Write only the assistant's scientific answer."""
+
+
+def fact_record_verbalization_prompt(
+    fact_record: Mapping[str, Any],
+    question: str,
+    *,
+    evidence_visible: bool,
+    max_claim_level: str,
+) -> str:
+    """Build a constrained verbalization prompt; downstream checks remain mandatory."""
+    import json
+
+    if fact_record.get("study_specific") and not evidence_visible:
+        raise ValueError("study-specific FactRecord requires visible evidence")
+    visibility = _OPEN if evidence_visible else _CLOSED
+    return FACT_RECORD_VERBALIZER.format(
+        fact_record_json=json.dumps(dict(fact_record), indent=2, sort_keys=True),
+        question=question,
+        visibility=visibility,
+        max_claim_level=max_claim_level,
+    )

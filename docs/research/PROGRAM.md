@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 24 December 2026. Scheduling authority lives in the Linear project
+Sequencing updated 24 December 2026; research infrastructure updated 26 December 2026. Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -33,10 +33,30 @@ assumption.
 
 | Track | Status | Linear milestone |
 | --- | --- | --- |
-| B — DynamisLM-Science: knowledge and domain adaptation | Science V1 INCOMPLETE: no qualified teacher, so no corpus and no student was trained ([RES-1029](RES-1029-CORRECTIVE-CAMPAIGN.md)). The untouched foundation is retained. A further attempt needs an owner decision. | Track B — Scientific Knowledge and Domain Adaptation |
+| B — DynamisLM-Science: knowledge and domain adaptation | Science V1 INCOMPLETE: no qualified teacher, so no corpus and no student was trained ([RES-1029](RES-1029-CORRECTIVE-CAMPAIGN.md)). The untouched foundation is retained. The method and tools are repaired ([RES-1048](RES-1048/IMPLEMENTATION-REPORT.md)). A corpus and a student are still missing. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: NO_CANDIDATE, release NO_GO ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). Reason V2 follows the Science decision. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling PAUSE, A6.1 manuscript RES-836 still prioritized. Action V2 follows Reason V2. | Track A — Scientific Action Selection and Tool Learning |
 | D — DynamisLM-Unified: integration | Deferred. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
+
+### Research method (26 December 2026)
+
+RES-1048 repaired supervision, training mechanics, judging and execution, on a CPU only. It
+changes no earlier result. These rules apply to new studies in every track:
+
+- One charter, one ledger and one decision per study, through `projects/harness`.
+- Supervision starts from registered computations or exact quotations. Teacher-invented questions
+  and answers are retired after two failed pilots in RES-1029.
+- Adaptation is compared with and without evidence, on identical prompts and random streams.
+- A screen or a loss can stop a checkpoint. Neither can recommend one.
+- Judges pass fresh planted-error controls before they grade. A corrected rate needs human grades.
+
+Science stays first. RES-1029 builds and audits the corpus. RES-1030 stays blocked until that
+corpus, its human audit, the training grant and a GPU authorization exist. Reason V2, Action V2
+and Unified wait for the Science decision.
+
+Reason V1 stays closed. RES-946, RES-948 and RES-949 are paused by the owner and are not open
+work. Unmerged RES-948 reports exist only on the local branch `work/res-948-public-inference` at
+`35c9d1c3f4dc5902bb1cca119cda8d2a88259cbe`.
 
 ### Owner sequencing decision (24 December 2026)
 

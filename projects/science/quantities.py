@@ -109,6 +109,11 @@ class Quantity:
     # A label such as "sprints" carries no dimension that could be checked.
     label: bool = False
     hundred: bool = False
+    has_unit: bool = False
+
+
+def _same_dim(left: Dimension, right: Dimension, *, tol: float = 0.01) -> bool:
+    return all(abs(a - b) <= tol for a, b in zip(left, right, strict=True))
 
 
 class UnreadableError(ValueError):
@@ -168,14 +173,29 @@ def read_unit(text: str, at: int) -> tuple[float, Dimension, int] | None:
     return scale, tuple(dim), end  # type: ignore[return-value]
 
 
-def _combine(left: Quantity, right: Quantity, operator: str) -> Quantity:
-    loose, label = left.loose or right.loose, left.label or right.label
+def _combine(left: Quantity, right: Quantity, operator: str, *, strict: bool = False) -> Quantity:
+    loose = False if strict else (left.loose or right.loose)
+    label = left.label or right.label
+    has_unit = left.has_unit or right.has_unit
     if operator in "+-":
         sign = 1 if operator == "+" else -1
         if right.percent and not left.percent:
             # "200 m + 10%" and "1 - 8.8%" both scale the first term.
             return replace(
                 left, raw=left.raw * (1 + sign * right.si), si=left.si * (1 + sign * right.si)
+            )
+        if strict:
+            # Units that cancel leave a pure number: "1 - 2 m / 4 m" is a valid ratio.
+            if not _same_dim(left.dim, right.dim):
+                raise MismatchError(operator)
+            return Quantity(
+                left.raw + sign * right.raw,
+                left.si + sign * right.si,
+                left.dim,
+                left.percent and right.percent,
+                False,
+                label,
+                has_unit=has_unit,
             )
         if left.dim != right.dim and not (loose or label):
             raise MismatchError(operator)
@@ -187,23 +207,42 @@ def _combine(left: Quantity, right: Quantity, operator: str) -> Quantity:
                 left.percent and right.percent,
                 loose,
                 label,
+                has_unit=has_unit,
             )
         value = left.raw + sign * right.raw
-        return Quantity(value, value, NONE, False, True, label)
+        return Quantity(value, value, NONE, False, True, label, has_unit=has_unit)
     if operator == "/":
         if right.raw == 0 or right.si == 0:
             raise UnreadableError("division by zero")
         dim = tuple(a - b for a, b in zip(left.dim, right.dim, strict=True))
-        return Quantity(left.raw / right.raw, left.si / right.si, dim, False, loose, label)  # type: ignore[arg-type]
+        return Quantity(
+            left.raw / right.raw,
+            left.si / right.si,
+            dim,  # type: ignore[arg-type]
+            False,
+            loose,
+            label,
+            has_unit=has_unit,
+        )
     dim = tuple(a + b for a, b in zip(left.dim, right.dim, strict=True))
     hundred = left.hundred or right.hundred or 100 in (left.raw, right.raw)
-    return Quantity(left.raw * right.raw, left.si * right.si, dim, False, loose, label, hundred)  # type: ignore[arg-type]
+    return Quantity(
+        left.raw * right.raw,
+        left.si * right.si,
+        dim,  # type: ignore[arg-type]
+        False,
+        loose,
+        label,
+        hundred,
+        has_unit=has_unit,
+    )
 
 
 class _Parser:
-    def __init__(self, text: str, at: int) -> None:
+    def __init__(self, text: str, at: int, *, strict: bool = False) -> None:
         self.text, self.at, self.operators, self.numbers = text, at, 0, 0
         self.bare: list[float] = []
+        self.strict = strict
 
     def skip(self) -> None:
         while self.at < len(self.text) and self.text[self.at] in " \n\t":
@@ -225,7 +264,7 @@ class _Parser:
                 self.at = mark
                 return value
             self.operators += 1
-            value = _combine(value, right, operator)
+            value = _combine(value, right, operator, strict=self.strict)
 
     def term(self) -> Quantity:
         value = self.factor()
@@ -249,7 +288,7 @@ class _Parser:
                 self.at = mark
                 return value
             self.operators += 1
-            value = _combine(value, right, "/" if operator == "/" else "*")
+            value = _combine(value, right, "/" if operator == "/" else "*", strict=self.strict)
 
     def factor(self) -> Quantity:
         self.skip()
@@ -300,7 +339,9 @@ class _Parser:
         if name == "sqrt":
             dim = tuple(d / 2 for d in inner.dim)
             return replace(inner, raw=raw, si=si, dim=dim, percent=False)  # type: ignore[arg-type]
-        return Quantity(raw, si, NONE, False, True, inner.label)
+        if self.strict and not _same_dim(inner.dim, NONE):
+            raise MismatchError(name)
+        return Quantity(raw, si, NONE, False, not self.strict, inner.label)
 
     def _united(self, value: Quantity) -> Quantity:
         """A unit or percent sign after a bracket applies to the whole bracket."""
@@ -312,7 +353,7 @@ class _Parser:
         unit = read_unit(self.text, start) if value.dim == NONE else None
         if unit:
             self.at = unit[2]
-            return Quantity(value.raw, value.raw * unit[0], unit[1])
+            return Quantity(value.raw, value.raw * unit[0], unit[1], has_unit=True)
         return value
 
     def _number(self) -> Quantity:
@@ -334,15 +375,15 @@ class _Parser:
         unit = read_unit(self.text, start)
         if unit:
             self.at = unit[2]
-            return Quantity(value, value * unit[0], unit[1])
+            return Quantity(value, value * unit[0], unit[1], has_unit=True)
         if self.text[self.at : self.at + 1].isalpha():
             raise UnreadableError("symbol")
         label = re.compile(r" ([a-z]{3,})(?= *[-+*/)=\u2248])").match(self.text, self.at)
         if label and label[1] not in ("and", "from", "then", "per"):
             self.at = label.end()
-            return Quantity(value, value, NONE, label=True, loose=True)
+            return Quantity(value, value, NONE, label=True, loose=not self.strict)
         self.bare.append(value)
-        return Quantity(value, value, NONE, loose=True)
+        return Quantity(value, value, NONE, loose=not self.strict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -358,7 +399,9 @@ _SIGN = re.compile(r"=|\u2248")
 _START = re.compile(r"[\d.(\[-]|sqrt|ln|log10|exp")
 
 
-def _ending_at(text: str, end: int) -> tuple[Quantity, int, _Parser] | None:
+def _ending_at(
+    text: str, end: int, *, strict: bool = False
+) -> tuple[Quantity, int, _Parser] | None:
     """The longest expression that ends exactly where the sign stands."""
     begin = max(0, end - 220)
     # Decimal points and list dots do not end a sentence, so only hard breaks bound the search.
@@ -370,7 +413,7 @@ def _ending_at(text: str, end: int) -> tuple[Quantity, int, _Parser] | None:
             continue
         if match[0] == "-" and re.search(r"[\w)]\s*$", before):
             continue
-        parser = _Parser(text[:end], start)
+        parser = _Parser(text[:end], start, strict=strict)
         try:
             value = parser.expression()
         except (UnreadableError, OverflowError, ZeroDivisionError):
@@ -404,25 +447,42 @@ def _precision(text: str, approximate: bool) -> float:
     return 0.51 * unit * (10.0 ** int(_exponent(ten)) if ten else 1.0)
 
 
-def _agrees(left: Quantity, right: Quantity, printed: float | None, relative: float) -> str:
+def _agrees(
+    left: Quantity,
+    right: Quantity,
+    printed: float | None,
+    relative: float,
+    *,
+    strict: bool = False,
+) -> str:
     """Empty if both sides agree, otherwise the reason they do not."""
 
     def close(a: float, b: float, unit: float) -> bool:
         half = 0.0 if printed is None else printed * abs(unit)
         return abs(a - b) <= max(half, relative * abs(a), 1e-12)
 
+    if strict and abs(left.si) > 1e-12 and abs(right.si) > 1e-12:
+        if (left.si < 0) != (right.si < 0):
+            return "sign"
     scale = right.si / right.raw if right.raw else 1.0
     if right.percent:
         fits = close(left.si, right.si, 0.01) or close(left.raw, right.raw, 0.01)
         fits = fits or (left.hundred and close(left.raw / 100, right.raw, 0.01))
-        if left.dim != NONE and not left.loose:
+        if not _same_dim(left.dim, NONE) and (strict or not left.loose):
             return "a quantity with a unit is stated as a percentage"
         return "" if fits else "value"
-    if left.percent and right.dim == NONE and close(left.si * 100, right.raw, 1.0):
-        return ""
-    if left.dim == right.dim:
+    if left.percent and _same_dim(right.dim, NONE) and not (strict and right.has_unit):
+        if close(left.si * 100, right.raw, 1.0):
+            return ""
+    if _same_dim(left.dim, right.dim) if strict else (left.dim == right.dim):
+        if strict and _same_dim(left.dim, NONE) and right.has_unit and not left.has_unit:
+            return "dimension"
         return "" if close(left.si, right.si, scale) else "value"
-    if left.loose or right.loose or left.label or right.label:
+    # When NO operands on the LHS carried inline units (e.g. "200 / 80 = 2.5 m/s"),
+    # the author factored the unit out to the RHS; check raw arithmetic agreement.
+    if strict and not left.has_unit and right.has_unit:
+        return "" if close(left.raw, right.raw, 1.0) else "value"
+    if not strict and (left.loose or right.loose or left.label or right.label):
         # A unit was left out somewhere, so only the printed magnitudes can be compared.
         return "" if close(left.raw, right.raw, 1.0) or close(left.si, right.si, scale) else "value"
     return "dimension"
@@ -449,19 +509,38 @@ def _converted(
     return any(min(abs(ratio / f - 1), abs(ratio * f - 1)) < 0.01 for f in factors if f != 1)
 
 
-def equations(text: str) -> list[Equation]:
+_LIST_MARKER = re.compile(r"(?m)^[ \t]*[-*+\u2022][ \t]+(?=\S)")
+
+
+def _strict_plain(text: str) -> str:
+    r"""Read the native layout of a chat model as well as plain prose.
+
+    A list marker is not a minus sign: "- 5 km" opens an item, "-5 km" is negative. LaTeX puts
+    extra space or a box between a number and its unit: ``\boxed{2.5} \, \text{m/s}``.
+    """
+    clean = _LIST_MARKER.sub("", text)
+    clean = re.sub(r"\\(?:[ ;:!,]|q?quad\b)|~(?=\s*\\)", " ", clean)
+    # "mL O2/min" is a flow of oxygen: the species is a label inside the unit.
+    clean = re.sub(r"(?<=[mL]) ?(?:\}|\\text\{)? ?O(?:\u2082|_2|_\{2\}|2)(?= ?/)", "", clean)
+    # Twice, because a box can hold a wrapped unit.
+    for _ in range(2):
+        clean = re.sub(r"\\(?:boxed|text|mathrm|textbf|mathbf)\{([^{}]*)\}", r"\1", clean)
+    return re.sub(r"(?<=\S)[ \t]{2,}(?=\S)", " ", plain(clean))
+
+
+def equations(text: str, *, strict: bool = False) -> list[Equation]:
     """Every readable numeric equation in reading order, including each step of a chain."""
-    clean, found = plain(text), []
+    clean, found = _strict_plain(text) if strict else plain(text), []
     for sign in _SIGN.finditer(clean):
         if clean[sign.start() - 1 : sign.start()] in ("<", ">", "!"):
             continue
         try:
-            left = _ending_at(clean, sign.start())
+            left = _ending_at(clean, sign.start(), strict=strict)
         except MismatchError:
             shown = clean[max(0, sign.start() - 60) : sign.start()].strip()
             found.append(Equation(f"{shown} =", False, "adds unlike quantities", ()))
             continue
-        parser = _Parser(clean, sign.end())
+        parser = _Parser(clean, sign.end(), strict=strict)
         parser.skip()
         about = re.compile(r"(?:approximately|about|roughly|~)\s*").match(clean, parser.at)
         if about:
@@ -480,7 +559,9 @@ def equations(text: str) -> list[Equation]:
         rest = clean[parser.at :]
         if re.match(r"\s*[*/^+(\u00b1\u00b7]|\s*\u2013\s*\d|-\d", rest):
             continue
-        converts = value.dim != NONE and right.dim != NONE and not (value.loose or right.loose)
+        converts = (
+            value.dim != NONE and right.dim != NONE and (strict or not (value.loose or right.loose))
+        )
         if not source.operators and not (converts or value.percent != right.percent):
             continue
         if not source.operators and value.label:
@@ -493,25 +574,37 @@ def equations(text: str) -> list[Equation]:
         single = parser.numbers == 1
         printed = _precision(shown, approximate) if single else None
         relative = 0.006 if approximate or not single else 1e-9
-        reason = _agrees(value, right, printed, relative)
+        reason = _agrees(value, right, printed, relative, strict=strict)
         # Rounded operands move a result by less than one part in a thousand of itself.
-        if reason == "value" and not _agrees(value, right, printed, 0.001):
+        if reason == "value" and not _agrees(value, right, printed, 0.001, strict=strict):
             reason = ""
         if reason and _converted(value, right, source.bare, printed, relative):
             reason = ""
         if reason == "dimension" and not source.operators:
-            # "1 mmol/L = 18 mg/dL" states an equivalence, not a calculation.
-            continue
-        numbers = tuple(float(n.replace(",", "")) for n in _NUMBER.findall(shown))
+            if not strict or (value.dim[4] != right.dim[4]):
+                # "1 mmol/L = 18 mg/dL" states a molar-mass equivalence, not a calculation.
+                continue
+        signed_numbers: list[float] = []
+        for num_match in re.finditer(
+            r"(?<![\w.])[-+]?(?:(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|\.\d+)",
+            shown,
+        ):
+            raw_token = num_match[0].replace(",", "")
+            signed_numbers.append(float(raw_token) if strict else abs(float(raw_token)))
         found.append(
             Equation(
                 f"{clean[begin : sign.start()].strip()} = {shown.strip()}",
                 not reason,
                 reason,
-                numbers,
+                tuple(signed_numbers),
             )
         )
     return found
+
+
+def equations_strict(text: str) -> list[Equation]:
+    """Strict dimensional and signed equation checker where scalar factors never disable units."""
+    return equations(text, strict=True)
 
 
 # ---------------------------------------------------------------- where a number comes from
@@ -688,3 +781,784 @@ def unsupported(numbers: Iterable[Number]) -> tuple[list[str], list[str]]:
         if n.origin == "constant" and "." in n.text and n.note not in _PLAIN_CONSTANTS
     ]
     return sorted({n.text for n in untraced if "." in n.text}), sorted({n.text for n in unclear})
+
+
+# ---------------------------------------------------------------- signed, unit-bound provenance
+
+_SIGNED_NUM = r"(?<![\w.])[-+]?(?:(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|\.\d+)"
+_ABSTRACT_UNITS = re.compile(r"(?:arbitrary\s+units?|\bAU\b|\bunits?\b)", re.IGNORECASE)
+_COUNT_NOUNS = re.compile(
+    r"(athletes?|players?|cyclists?|runners?|participants?|subjects?|males?|females?|men|women"
+    r"|trials?|sprints?|jumps?|reps?|repetitions?|sets?|sessions?|weeks?|months?|years?)\b",
+    re.IGNORECASE,
+)
+_PROBABILITY_CONTEXT = re.compile(
+    r"\b(?:ci|confidence|interval|level|alpha|power|significance|quantile|percentile|icc)\b",
+    re.IGNORECASE,
+)
+_SUBJECT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("athlete_a", re.compile(r"\bathlete\s+a\b|\bplayer\s+a\b|\bsubject\s+a\b", re.IGNORECASE)),
+    ("athlete_b", re.compile(r"\bathlete\s+b\b|\bplayer\s+b\b|\bsubject\s+b\b", re.IGNORECASE)),
+    ("subject_1", re.compile(r"\bsubject\s+1\b|\bathlete\s+1\b|\bplayer\s+1\b", re.IGNORECASE)),
+    ("subject_2", re.compile(r"\bsubject\s+2\b|\bathlete\s+2\b|\bplayer\s+2\b", re.IGNORECASE)),
+    ("intervention", re.compile(r"\bintervention\b|\bexperimental\b", re.IGNORECASE)),
+    ("control", re.compile(r"\bcontrol\s+group\b|\bplacebo\b|\bcontrols\b", re.IGNORECASE)),
+    ("knee_extension", re.compile(r"\bknee[- ]extension\b|\bleg[- ]extension\b", re.IGNORECASE)),
+    ("cycling", re.compile(r"\bcycl(?:ing|ists?)\b|\bergometer\b", re.IGNORECASE)),
+    ("running", re.compile(r"\brunn(?:ing|ers?)\b|\btreadmill\b", re.IGNORECASE)),
+)
+_TRIAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("trial_1", re.compile(r"\btrial\s+1\b|\battempt\s+1\b", re.IGNORECASE)),
+    ("trial_2", re.compile(r"\btrial\s+2\b|\battempt\s+2\b", re.IGNORECASE)),
+    ("trial_3", re.compile(r"\btrial\s+3\b|\battempt\s+3\b", re.IGNORECASE)),
+    ("session_1", re.compile(r"\bsession\s+1\b|\bday\s+1\b|\bweek\s+1\b", re.IGNORECASE)),
+    ("session_2", re.compile(r"\bsession\s+2\b|\bday\s+2\b|\bweek\s+2\b", re.IGNORECASE)),
+    (
+        "pre",
+        re.compile(
+            r"\bpre[- ]?(?:test|training|intervention|match|season)\b|\bbaseline\b", re.IGNORECASE
+        ),
+    ),
+    (
+        "post",
+        re.compile(
+            r"\bpost[- ]?(?:test|training|intervention|match|season)\b|\bfollow[- ]up\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+_MODALITIES = frozenset({"knee_extension", "cycling", "running"})
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedQuantity:
+    text: str
+    shown_number: str
+    value: float
+    si_value: float
+    unit: str
+    dim: Dimension
+    percent: bool = False
+    has_unit: bool = False
+    abstract_unit: str = ""
+    count_noun: str = ""
+    is_integer: bool = False
+    is_interval: bool = False
+    upper_shown: str = ""
+    upper_value: float | None = None
+    upper_si: float | None = None
+    subject: str = ""
+    trial: str = ""
+    span: tuple[int, int] = (0, 0)
+
+
+@dataclass(frozen=True, slots=True)
+class ProvenanceFinding:
+    quantity: ParsedQuantity
+    origin: str
+    status: str
+    detail: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ProvenanceReport:
+    status: str
+    question_findings: tuple[ProvenanceFinding, ...]
+    answer_findings: tuple[ProvenanceFinding, ...]
+    equations: tuple[Equation, ...]
+    errors: tuple[str, ...]
+    unverifiable: tuple[str, ...]
+
+
+_WORD_NUMBERS = {
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "eleven": "11",
+    "twelve": "12",
+    "thirteen": "13",
+    "fourteen": "14",
+    "fifteen": "15",
+    "sixteen": "16",
+    "seventeen": "17",
+    "eighteen": "18",
+    "nineteen": "19",
+    "twenty": "20",
+}
+_WORD_NUM_RE = re.compile(
+    r"\b(" + "|".join(_WORD_NUMBERS) + r")\b"
+    r"(?=(?:\s+[a-z][a-z-]*){0,2}\s+(?:"
+    r"athletes?|players?|cyclists?|runners?|participants?|subjects?|males?|females?|men|women"
+    r"|trials?|sprints?|jumps?|reps?|repetitions?|sets?|sessions?|weeks?|months?|years?"
+    r"|seconds?|minutes?|hours?|days?)\b)",
+    re.IGNORECASE,
+)
+
+
+def _clause_tags(clause: str, rel_pos: int | None = None) -> tuple[str, str]:
+    def pick(patterns: Sequence[tuple[str, re.Pattern[str]]]) -> str:
+        hits: list[tuple[int, int, str]] = []
+        for name, pat in patterns:
+            for m in pat.finditer(clause):
+                if rel_pos is None:
+                    dist = 0
+                elif m.end() <= rel_pos:
+                    dist = rel_pos - m.end()
+                elif m.start() >= rel_pos:
+                    dist = m.start() - rel_pos
+                else:
+                    dist = 0
+                # Prefer immediately adjacent tag; break ties minimally
+                hits.append((dist, m.start(), name))
+        if not hits:
+            return ""
+        distinct = {name for _, _, name in hits}
+        if len(distinct) == 1:
+            return next(iter(distinct))
+        if rel_pos is None:
+            return ""
+        hits.sort(key=lambda item: (item[0], item[1]))
+        return hits[0][2]
+
+    return pick(_SUBJECT_PATTERNS), pick(_TRIAL_PATTERNS)
+
+
+def _parse_tail_unit(
+    clean: str, pos: int
+) -> tuple[float, Dimension, str, bool, bool, str, str, int]:
+    """Return (scale, dim, unit_text, percent, has_unit, abstract_unit, count_noun, end)."""
+    pct = re.match(r"\s?%", clean[pos:])
+    if pct:
+        return 0.01, NONE, "%", True, False, "", "", pos + pct.end()
+    ws = pos + (1 if clean[pos : pos + 1] == " " else 0)
+    unit = read_unit(clean, ws)
+    if unit is not None:
+        unit_text = clean[ws : unit[2]].strip()
+        return unit[0], unit[1], unit_text, False, True, "", "", unit[2]
+    abs_match = _ABSTRACT_UNITS.match(clean, ws)
+    if abs_match:
+        raw_abs = abs_match[0].strip().lower()
+        norm_abs = "AU" if ("au" in raw_abs or "arbitrary" in raw_abs) else "units"
+        return 1.0, NONE, abs_match[0].strip(), False, False, norm_abs, "", abs_match.end()
+    noun_match = re.match(
+        r"(?:[a-z][a-z-]*\s+){0,2}" + _COUNT_NOUNS.pattern,
+        clean[ws:],
+        re.IGNORECASE,
+    )
+    if noun_match:
+        noun = noun_match[1].lower().rstrip("s")
+        return 1.0, NONE, "", False, False, "", noun, ws + noun_match.end()
+    return 1.0, NONE, "", False, False, "", "", pos
+
+
+def _is_binary_minus(clean: str, minus_pos: int) -> bool:
+    before = clean[:minus_pos].rstrip()
+    if not before:
+        return False
+    prev = before[-1]
+    if prev.isdigit() or prev in ")%":
+        return True
+    if prev.isalpha():
+        token_match = re.search(r"([A-Za-z\u00b5\u00b0]+)$", before)
+        if token_match:
+            word = token_match[1]
+            if read_unit(word, 0) == (
+                UNITS.get(word, (0.0, NONE))[0],
+                UNITS.get(word, (0.0, NONE))[1],
+                len(word),
+            ) and (word in UNITS or word in _ALIASES or word.lower() in _ALIASES):
+                return True
+    return False
+
+
+def extract_quantities(text: str) -> list[ParsedQuantity]:
+    """Extract signed quantities and intervals with units, dimensions, subjects, and trials."""
+    clean = _WORD_NUM_RE.sub(
+        # "one player" is an article in most sentences, so it is not read as a count.
+        lambda m: m[1] if m[1].lower() == "one" else _WORD_NUMBERS[m[1].lower()],
+        _strict_plain(text),
+    )
+    clauses: list[tuple[int, int]] = []
+    start_idx = 0
+    clause_sep = re.compile(
+        r"(?:(?<!\d)\.(?!\d)|[!?;\n])+"
+        r"|,\s*(?=\b(?:whereas|while|and|but|athlete|player|subject|trial|session)\b)"
+        r"|\b(?:whereas|while|versus|vs\.?)\b"
+        r"|\band(?=\s+[-+]?\d|\s+(?:in|on|at|during|for|trial|athlete|player|subject|session)\b)",
+        re.IGNORECASE,
+    )
+    for boundary in clause_sep.finditer(clean):
+        clauses.append((start_idx, boundary.end()))
+        start_idx = boundary.end()
+    if start_idx < len(clean):
+        clauses.append((start_idx, len(clean)))
+
+    sentences: list[tuple[int, int]] = []
+    s_start = 0
+    for s_bound in re.finditer(r"(?:(?<!\d)\.(?!\d)|[!?\n])+", clean):
+        sentences.append((s_start, s_bound.end()))
+        s_start = s_bound.end()
+    if s_start < len(clean):
+        sentences.append((s_start, len(clean)))
+
+    def context_for(pos: int) -> tuple[str, str]:
+        c_subj = c_trl = ""
+        for lo, hi in clauses:
+            if lo <= pos < hi:
+                c_subj, c_trl = _clause_tags(clean[lo:hi], pos - lo)
+                break
+        for lo, hi in sentences:
+            if lo <= pos < hi:
+                s_subj, s_trl = _clause_tags(clean[lo:hi], pos - lo)
+                return c_subj or s_subj, c_trl or s_trl
+        return c_subj, c_trl
+
+    occupied: list[tuple[int, int]] = []
+    results: list[ParsedQuantity] = []
+
+    # 1. Extract explicit intervals first ("-10 to 7 ms", "304 to 847 seconds", "[-2.42, 5.42] cm")
+    interval_re = re.compile(
+        r"(?P<br>\[)?\s*(?P<low>" + _SIGNED_NUM + r")"
+        r"(?P<mid>[^\d\n.;=]{0,24}?)"
+        r"(?P<sep>\bto\b|\.\.|\u2013|\u2014|,)"
+        r"\s*(?P<high>" + _SIGNED_NUM + r")\s*(?:\])?"
+    )
+    for im in interval_re.finditer(clean):
+        sep = im.group("sep")
+        if sep == "," and not im.group("br"):
+            continue
+        low_start = im.start("low")
+        low_raw_str = im.group("low")
+        if low_raw_str.startswith("-") and _is_binary_minus(clean, low_start):
+            low_raw_str = low_raw_str[1:]
+            low_start += 1
+        mid_text = im.group("mid")
+        # Parse optional unit on low bound
+        u1 = _parse_tail_unit(mid_text, 0)
+        if mid_text[u1[7] :].strip():
+            continue
+        high_end = im.end()
+        u2 = _parse_tail_unit(clean, high_end)
+        # Disallow if followed immediately by arithmetic operator
+        if re.match(r"\s*[*/^]", clean[u2[7] :]):
+            continue
+        scale, dim, unit_txt, pct, has_u, abs_u, noun, tail_end = u2
+        if not (has_u or pct or abs_u or noun) and (u1[4] or u1[3] or u1[5] or u1[6]):
+            scale, dim, unit_txt, pct, has_u, abs_u, noun, _ = u1
+        elif (u1[4] or u1[3]) and (has_u or pct) and not _same_dim(u1[1], dim):
+            continue
+        low_val = float(low_raw_str.replace(",", ""))
+        high_raw_str = im.group("high")
+        high_val = float(high_raw_str.replace(",", ""))
+        low_si = low_val * scale
+        high_si = high_val * scale
+        subj, trl = context_for(low_start)
+        is_int = "." not in low_raw_str and "." not in high_raw_str
+        results.append(
+            ParsedQuantity(
+                text=clean[low_start:tail_end].strip(),
+                shown_number=low_raw_str,
+                value=low_val,
+                si_value=low_si,
+                unit=unit_txt,
+                dim=dim,
+                percent=pct,
+                has_unit=has_u,
+                abstract_unit=abs_u,
+                count_noun=noun,
+                is_integer=is_int,
+                is_interval=True,
+                upper_shown=high_raw_str,
+                upper_value=high_val,
+                upper_si=high_si,
+                subject=subj,
+                trial=trl,
+                span=(low_start, tail_end),
+            )
+        )
+        occupied.append((im.start(), tail_end))
+
+    def is_occupied(a: int, b: int) -> bool:
+        return any(not (b <= lo or a >= hi) for lo, hi in occupied)
+
+    # 2. Extract single signed quantities
+    for match in re.finditer(_SIGNED_NUM, clean):
+        m_start, m_end = match.span()
+        if is_occupied(m_start, m_end):
+            continue
+        token = match[0]
+        if token[0] in "-+" and _is_binary_minus(clean, m_start):
+            token = token[1:]
+            m_start += 1
+        before_char = clean[max(0, m_start - 1) : m_start]
+        after_char = clean[m_end : m_end + 1]
+        if re.match(r"[A-Za-z_]", before_char) or (
+            after_char.isalpha() and after_char not in "smhgNJWLKkeE"
+        ):
+            continue
+        # Skip unit or power-of-ten exponents ("m/s^2", "10^-3", "kg-1")
+        if re.search(r"\^\s*\(?\s*$", clean[:m_start]):
+            continue
+        if re.search(r"[A-Za-z\u00b5\u00b0]$", clean[:m_start]):
+            continue
+        # Skip hyphenated test names such as "5-0-5" or "30-15"
+        if re.match(r"-\d+-\d+", clean[m_end:]) or re.search(r"\d-\d*$", clean[:m_start]):
+            continue
+        val = float(token.replace(",", ""))
+        end_pos = m_end
+        ten = _POWER_OF_TEN.match(clean, end_pos)
+        if ten:
+            exp_val = int(_exponent(ten))
+            if abs(exp_val) > 100:
+                continue
+            val *= 10.0**exp_val
+            end_pos = ten.end()
+        if is_occupied(m_start, end_pos):
+            continue
+        scale, dim, unit_txt, pct, has_u, abs_u, noun, tail_end = _parse_tail_unit(clean, end_pos)
+        # Handle shared trailing unit across "vs"/"versus" or parenthetical approximation:
+        # e.g. "40.0 vs 33.7 N/kg" or "131.6 (about 130) N/kg^0.67"
+        if not (has_u or pct or abs_u or noun):
+            shared = re.match(
+                r"\s*(?:(?:\bvs\.?\b|\bversus\b)\s*"
+                + _SIGNED_NUM
+                + r"|\(\s*(?:about|approx\.?|approximately|~|\u2248)?\s*"
+                + _SIGNED_NUM
+                + r"\s*\))",
+                clean[end_pos:],
+                re.IGNORECASE,
+            )
+            if shared:
+                u_shared = _parse_tail_unit(clean, end_pos + shared.end())
+                if u_shared[4] or u_shared[3] or u_shared[5] or u_shared[6]:
+                    scale, dim, unit_txt, pct, has_u, abs_u, noun, _ = u_shared
+        # Skip discourse ordinals / step labels ("1.", "(1)", "Trial 1", "Subject 2", "Day 1")
+        prefix_window = clean[max(0, m_start - 12) : m_start]
+        if not (has_u or pct or abs_u or noun) and "." not in token:
+            if re.search(
+                r"\b(?:step|item|point|part|section|table|figure|fig|eq|equation"
+                r"|trial|attempt|session|day|week|subject|athlete|player)\s*$",
+                prefix_window,
+                re.IGNORECASE,
+            ):
+                continue
+            line_prefix = clean[clean.rfind("\n", 0, m_start) + 1 : m_start]
+            if not line_prefix.strip() and clean[end_pos : end_pos + 2] in (". ", ") "):
+                continue
+        subj, trl = context_for(m_start)
+        si_val = val * scale
+        occupied.append((m_start, tail_end))
+        results.append(
+            ParsedQuantity(
+                text=clean[m_start:tail_end].strip(),
+                shown_number=token,
+                value=val,
+                si_value=si_val,
+                unit=unit_txt,
+                dim=dim,
+                percent=pct,
+                has_unit=has_u,
+                abstract_unit=abs_u,
+                count_noun=noun,
+                is_integer=("." not in token and ten is None),
+                subject=subj,
+                trial=trl,
+                span=(m_start, tail_end),
+            )
+        )
+
+    results.sort(key=lambda q: q.span[0])
+    return results
+
+
+def _scalar_matches(shown: str, cand_val: float, ref_val: float, *, rel_tol: float = 0.006) -> bool:
+    raw = shown.lstrip("+-").replace(",", "")
+    places = len(raw.partition(".")[2])
+    half_ulp = 0.51 * (10.0**-places) if ("." in raw or abs(cand_val) >= 10) else 0.0
+    if abs(cand_val) > 1e-12 and abs(ref_val) > 1e-12 and (cand_val < 0) != (ref_val < 0):
+        return False
+    return abs(cand_val - ref_val) <= max(
+        1e-9 * max(1.0, abs(ref_val)), rel_tol * abs(ref_val)
+    ) or (places > 0 and _digits(raw) >= 2 and abs(cand_val - ref_val) <= half_ulp)
+
+
+def _si_matches(cand: ParsedQuantity, ref: ParsedQuantity, *, rel_tol: float = 0.006) -> bool:
+    if abs(cand.si_value) > 1e-12 and abs(ref.si_value) > 1e-12:
+        if (cand.si_value < 0) != (ref.si_value < 0):
+            return False
+    scale = abs(cand.si_value / cand.value) if cand.value else 1.0
+    raw = cand.shown_number.lstrip("+-").replace(",", "")
+    places = len(raw.partition(".")[2])
+    half_si = (0.51 * (10.0**-places) * scale) if places > 0 else 0.0
+    tol = max(1e-9 * max(1.0, abs(ref.si_value)), rel_tol * abs(ref.si_value), half_si)
+    if abs(cand.si_value - ref.si_value) > tol:
+        return False
+    if cand.is_interval or ref.is_interval:
+        if not (cand.is_interval and ref.is_interval):
+            return False
+        assert cand.upper_si is not None and ref.upper_si is not None
+        assert cand.upper_value is not None
+        if abs(cand.upper_si) > 1e-12 and abs(ref.upper_si) > 1e-12:
+            if (cand.upper_si < 0) != (ref.upper_si < 0):
+                return False
+        u_raw = cand.upper_shown.lstrip("+-").replace(",", "")
+        u_places = len(u_raw.partition(".")[2])
+        u_scale = abs(cand.upper_si / cand.upper_value) if cand.upper_value else scale
+        u_half = (0.51 * (10.0**-u_places) * u_scale) if u_places > 0 else 0.0
+        u_tol = max(1e-9 * max(1.0, abs(ref.upper_si)), rel_tol * abs(ref.upper_si), u_half)
+        return abs(cand.upper_si - ref.upper_si) <= u_tol
+    return True
+
+
+def _valid_constant(q: ParsedQuantity, clause_text: str) -> str:
+    """Return constant name only if value AND attached unit/context are scientifically valid."""
+    if q.is_interval or q.count_noun:
+        return ""
+    v = abs(q.value)
+    if q.value < 0:
+        return ""
+    if q.has_unit and "/" in q.unit and _same_dim(q.dim, NONE) and abs(q.si_value - 1) < 1e-9:
+        # "1000 m/km" equals one by definition. "900 m/km" does not and stays unsupported.
+        return "exact unit conversion"
+    if any(abs(v - g) < 1e-9 for g in CONSTANTS["standard gravity"]):
+        if q.has_unit and _same_dim(q.dim, _dim(1, 0, -2)):
+            return "standard gravity"
+        return ""
+    if any(abs(v - p) < 1e-9 for p in (1.96, 1.645, 2.576, 2.58, 1.28, 2.77)):
+        if not q.has_unit and not q.percent:
+            return "statistical quantile/MDC factor"
+        return ""
+    if any(abs(v - r) < 1e-9 for r in (*CONSTANTS["square root of two"], *CONSTANTS["pi"])):
+        if not q.has_unit and not q.percent:
+            return "mathematical constant"
+        return ""
+    if any(abs(v - p) < 1e-9 for p in (95.0, 90.0, 99.0, 5.0)):
+        if q.percent or (not q.has_unit and _PROBABILITY_CONTEXT.search(clause_text)):
+            return "conventional confidence/alpha level"
+        return ""
+    if any(abs(v - p) < 1e-9 for p in (0.05, 0.01, 0.001, 0.10, 0.80)):
+        if not q.has_unit and not q.percent and _PROBABILITY_CONTEXT.search(clause_text):
+            return "conventional probability threshold"
+        return ""
+    if any(abs(v - o) < 1e-9 for o in CONSTANTS["oxygen fraction of dry air"]):
+        if (q.percent and v > 1) or (not q.has_unit and not q.percent and v < 1):
+            return "oxygen fraction of dry air"
+    return ""
+
+
+def _match_against_pool(
+    q: ParsedQuantity,
+    pool: Sequence[tuple[ParsedQuantity, str]],
+    *,
+    evidence_modalities: frozenset[str],
+) -> tuple[str, str, str]:
+    """Match ``q`` against verified pool; detect unit, sign, interval, subject, or trial swaps."""
+    # First pass: exact valid match (including equivalent SI unit conversions & proportion<->%)
+    for ref, ref_origin in pool:
+        # Proportion <-> percent conversion for dimensionless ratios
+        if (
+            not q.is_interval
+            and not ref.is_interval
+            and not q.has_unit
+            and not ref.has_unit
+            and q.percent != ref.percent
+            and _scalar_matches(q.shown_number, q.si_value, ref.si_value)
+        ):
+            if q.subject and ref.subject and q.subject != ref.subject:
+                continue
+            if q.trial and ref.trial and q.trial != ref.trial:
+                continue
+            return ref_origin, "VERIFIED_CORRECT", f"matches {ref.text}"
+
+        if q.has_unit != ref.has_unit:
+            continue
+        if q.has_unit and not _same_dim(q.dim, ref.dim):
+            continue
+        if q.abstract_unit and ref.abstract_unit and q.abstract_unit != ref.abstract_unit:
+            continue
+        if q.count_noun and ref.count_noun and q.count_noun != ref.count_noun:
+            continue
+        if not _si_matches(q, ref):
+            continue
+        # Value, sign, interval bounds, and dimensions agree! Now check subject & trial scope.
+        if q.subject and ref.subject and q.subject != ref.subject:
+            continue
+        if (
+            q.subject in _MODALITIES
+            and evidence_modalities
+            and q.subject not in evidence_modalities
+        ):
+            return (
+                "subject_mismatch",
+                "INCORRECT",
+                f"{q.text} attributed to {q.subject}, source modality is "
+                f"{sorted(evidence_modalities)}",
+            )
+        if q.trial and ref.trial and q.trial != ref.trial:
+            continue
+        return ref_origin, "VERIFIED_CORRECT", f"matches {ref.text}"
+
+    # Second pass: check whether ``q`` is a corrupted mutation of a known quantity in ``pool``!
+    for ref, _ in pool:
+        # 1. Interval corruption (one bound matches, other bound or sign altered)
+        if q.is_interval and ref.is_interval and (not q.has_unit or _same_dim(q.dim, ref.dim)):
+            assert q.upper_value is not None and ref.upper_value is not None
+            low_same = (
+                abs(q.value - ref.value) <= 1e-6 or abs(abs(q.value) - abs(ref.value)) <= 1e-6
+            )
+            high_same = (
+                abs(q.upper_value - ref.upper_value) <= 1e-6
+                or abs(abs(q.upper_value) - abs(ref.upper_value)) <= 1e-6
+            )
+            if low_same or high_same:
+                return (
+                    "interval_mismatch",
+                    "INCORRECT",
+                    f"interval {q.text!r} corrupts source interval {ref.text!r}",
+                )
+
+        # 2. Subject or trial swap on an otherwise identical quantity
+        same_unit = (q.has_unit == ref.has_unit) and (not q.has_unit or _same_dim(q.dim, ref.dim))
+        if same_unit and _si_matches(q, ref):
+            if q.subject and ref.subject and q.subject != ref.subject:
+                return (
+                    "subject_mismatch",
+                    "INCORRECT",
+                    f"{q.text!r} assigned to {q.subject}, but belongs to {ref.subject}",
+                )
+            if q.trial and ref.trial and q.trial != ref.trial:
+                return (
+                    "trial_mismatch",
+                    "INCORRECT",
+                    f"{q.text!r} assigned to {q.trial}, but belongs to {ref.trial}",
+                )
+
+        # 3. Sign reversal on same unit/dimension ("-2.5 m/s" vs "2.5 m/s", "-10 ms" vs "+10 ms")
+        if (
+            not q.is_interval
+            and not ref.is_interval
+            and same_unit
+            and abs(q.si_value) > 1e-12
+            and (q.si_value < 0) != (ref.si_value < 0)
+            and abs(abs(q.si_value) - abs(ref.si_value)) <= max(1e-9, 0.006 * abs(ref.si_value))
+        ):
+            return (
+                "sign_mismatch",
+                "INCORRECT",
+                f"{q.text!r} reverses sign of {ref.text!r}",
+            )
+
+        # 4. Unit/dimension transmutation on matching printed magnitude ("304 s" -> "304 J")
+        if q.is_interval and ref.is_interval:
+            assert q.upper_value is not None and ref.upper_value is not None
+            raw_match = (
+                abs(q.value - ref.value) <= 1e-6 and abs(q.upper_value - ref.upper_value) <= 1e-6
+            )
+        elif not q.is_interval and not ref.is_interval:
+            raw_match = abs(q.value) >= 1.0 and abs(q.value - ref.value) <= 1e-6
+        else:
+            raw_match = False
+        if raw_match and q.has_unit and ref.has_unit and not _same_dim(q.dim, ref.dim):
+            return (
+                "unit_mismatch",
+                "INCORRECT",
+                f"{q.text!r} changes unit/dimension of {ref.text!r}",
+            )
+
+    return "unsupported", "UNVERIFIABLE", f"no verified provenance for {q.text!r}"
+
+
+def verify_numerical_provenance(
+    answer: str,
+    *,
+    question: str = "",
+    evidence: str = "",
+    trusted_inputs: Sequence[ParsedQuantity] = (),
+    question_trusted: bool = False,
+    allow_hypothetical_question: bool = False,
+) -> ProvenanceReport:
+    """Verify signed, unit-aware, interval-aware, and subject/trial-scoped provenance.
+
+    * Generated questions (``question_trusted=False``) NEVER mint their own ground truth.
+    * Unsupported integers, fabricated operands, and missing units fail closed (``UNVERIFIABLE``).
+    * False equations, wrong dimensions, reversed signs, corrupted intervals, and swapped
+      subjects/trials fail as ``INCORRECT``.
+    """
+    evidence_qs = extract_quantities(evidence) if evidence else []
+    clean_ev = plain(evidence) if evidence else ""
+    ev_modalities = frozenset(
+        name for name, pat in _SUBJECT_PATTERNS if name in _MODALITIES and pat.search(clean_ev)
+    )
+
+    pool: list[tuple[ParsedQuantity, str]] = [
+        *((q, "sourced") for q in evidence_qs),
+        *((q, "trusted_input") for q in trusted_inputs),
+    ]
+    # Also decompose intervals into individual signed bounds for valid subtractions/widths,
+    # while keeping the full interval in pool so altered intervals are caught.
+    interval_bounds: list[tuple[ParsedQuantity, str]] = []
+    for q, orig in list(pool):
+        if q.is_interval and q.upper_value is not None and q.upper_si is not None:
+            low_q = replace(
+                q,
+                text=f"{q.shown_number} {q.unit}".strip(),
+                is_interval=False,
+                upper_shown="",
+                upper_value=None,
+                upper_si=None,
+            )
+            high_q = replace(
+                q,
+                text=f"{q.upper_shown} {q.unit}".strip(),
+                shown_number=q.upper_shown,
+                value=q.upper_value,
+                si_value=q.upper_si,
+                is_interval=False,
+                upper_shown="",
+                upper_value=None,
+                upper_si=None,
+            )
+            interval_bounds.extend(((low_q, orig), (high_q, orig)))
+
+    errors: list[str] = []
+    unverifiable: list[str] = []
+    q_findings: list[ProvenanceFinding] = []
+
+    clean_q = plain(question) if question else ""
+    if question:
+        if not question_trusted:
+            for eq in equations_strict(question):
+                if not eq.holds:
+                    errors.append(f"question_equation: {eq.text} ({eq.reason})")
+        for qq in extract_quantities(question):
+            if question_trusted:
+                pool.append((qq, "question_trusted"))
+                q_findings.append(ProvenanceFinding(qq, "question_trusted", "VERIFIED_CORRECT"))
+                continue
+            orig, st, detail = _match_against_pool(
+                qq, [*pool, *interval_bounds], evidence_modalities=ev_modalities
+            )
+            if st == "VERIFIED_CORRECT":
+                pool.append((qq, "question_verified"))
+                q_findings.append(
+                    ProvenanceFinding(qq, "question_verified", "VERIFIED_CORRECT", detail)
+                )
+            elif st == "INCORRECT":
+                errors.append(f"question_{orig}: {detail}")
+                q_findings.append(ProvenanceFinding(qq, orig, "INCORRECT", detail))
+            elif const_name := _valid_constant(qq, clean_q):
+                pool.append((qq, "constant"))
+                q_findings.append(ProvenanceFinding(qq, "constant", "VERIFIED_CORRECT", const_name))
+            elif allow_hypothetical_question and _SUPPOSED.search(clean_q):
+                pool.append((qq, "hypothetical"))
+                q_findings.append(
+                    ProvenanceFinding(qq, "hypothetical", "VERIFIED_CORRECT", "explicit_suppose")
+                )
+            else:
+                unverifiable.append(f"question_unverified: {qq.text}")
+                q_findings.append(
+                    ProvenanceFinding(qq, "question_unverified", "UNVERIFIABLE", detail)
+                )
+
+    # Evaluate strict equations in answer and admit RHS only if equation holds AND LHS is grounded
+    ans_equations = tuple(equations_strict(answer))
+    clean_ans = _strict_plain(answer)
+    formula_scalars = frozenset({0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 60.0, 100.0, 1000.0, 3600.0})
+
+    for eq in ans_equations:
+        if not eq.holds:
+            errors.append(f"invalid_equation: {eq.text} ({eq.reason})")
+            continue
+        lhs_str, _, rhs_str = eq.text.partition("=")
+        lhs_qs = extract_quantities(lhs_str)
+        rhs_qs = extract_quantities(rhs_str)
+        has_grounded_input = False
+        ungrounded_lhs: list[str] = []
+        for lq in lhs_qs:
+            _, st, _ = _match_against_pool(
+                lq, [*pool, *interval_bounds], evidence_modalities=ev_modalities
+            )
+            if st == "VERIFIED_CORRECT":
+                has_grounded_input = True
+            elif _valid_constant(lq, lhs_str):
+                continue
+            elif (
+                not lq.has_unit
+                and not lq.count_noun
+                and not lq.percent
+                and abs(lq.value) in formula_scalars
+            ):
+                continue
+            else:
+                ungrounded_lhs.append(lq.text)
+        if ungrounded_lhs or not (has_grounded_input or not lhs_qs):
+            reason_txt = ", ".join(ungrounded_lhs) if ungrounded_lhs else eq.text
+            unverifiable.append(f"fabricated_operands: {reason_txt} in {eq.text}")
+        else:
+            for rq in rhs_qs:
+                pool.append((rq, "derived"))
+
+    # Check global modality swap when evidence specifies a distinct exercise modality
+    ans_modalities = frozenset(
+        name for name, pat in _SUBJECT_PATTERNS if name in _MODALITIES and pat.search(clean_ans)
+    )
+    if ev_modalities and ans_modalities and not (ans_modalities <= ev_modalities):
+        rogue = sorted(ans_modalities - ev_modalities)
+        errors.append(
+            f"subject_modality_mismatch: answer claims {rogue}, "
+            f"evidence specifies {sorted(ev_modalities)}"
+        )
+
+    ans_findings: list[ProvenanceFinding] = []
+    for aq in extract_quantities(answer):
+        orig, st, detail = _match_against_pool(
+            aq, [*pool, *interval_bounds], evidence_modalities=ev_modalities
+        )
+        if st == "VERIFIED_CORRECT":
+            ans_findings.append(ProvenanceFinding(aq, orig, "VERIFIED_CORRECT", detail))
+            continue
+        if st == "INCORRECT":
+            errors.append(f"{orig}: {detail}")
+            ans_findings.append(ProvenanceFinding(aq, orig, "INCORRECT", detail))
+            continue
+        # Check clause-local constant validity
+        c_lo = max(0, aq.span[0] - 40)
+        c_hi = min(len(clean_ans), aq.span[1] + 40)
+        if const_name := _valid_constant(aq, clean_ans[c_lo:c_hi]):
+            ans_findings.append(ProvenanceFinding(aq, "constant", "VERIFIED_CORRECT", const_name))
+            continue
+        # Check if part of a scalar factor inside a verified equation
+        in_verified_eq = any(
+            eq.holds
+            and not aq.has_unit
+            and not aq.count_noun
+            and abs(aq.value) in formula_scalars
+            and aq.shown_number in eq.text.partition("=")[0]
+            for eq in ans_equations
+        )
+        if in_verified_eq:
+            ans_findings.append(
+                ProvenanceFinding(
+                    aq, "formula_scalar", "VERIFIED_CORRECT", "verified equation factor"
+                )
+            )
+            continue
+        unverifiable.append(f"unsupported_quantity: {aq.text}")
+        ans_findings.append(ProvenanceFinding(aq, "unsupported", "UNVERIFIABLE", detail))
+
+    overall = "INCORRECT" if errors else ("UNVERIFIABLE" if unverifiable else "VERIFIED_CORRECT")
+    return ProvenanceReport(
+        status=overall,
+        question_findings=tuple(q_findings),
+        answer_findings=tuple(ans_findings),
+        equations=ans_equations,
+        errors=tuple(errors),
+        unverifiable=tuple(unverifiable),
+    )

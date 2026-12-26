@@ -1,48 +1,40 @@
 ---
 name: dynamislm-evidence-decision
-description: Enforce pull-based, explicit scientific decisions when an authorized implementation unit encounters unresolved definitions.
+description: Settle one unresolved scientific definition with targeted evidence and a decision record. Use when implementation is blocked by a missing measurement definition, estimator, threshold, uncertainty model or comparability rule.
 ---
 
-## Purpose
+# Evidence decision
 
-Keep evidence work proportional to a concrete scientific implementation decision.
+## Authority
 
-## When to use
+[docs/decisions](../../docs/decisions/README.md), under the V2 constitution.
 
-Use when a measurement definition, method, applicability, comparability rule, uncertainty model, or claim boundary is unresolved.
+## Rules
 
-## Canonical authority
+- Research is pulled by a concrete implementation question. A literature sweep without one is out of scope.
+- A decision comes before the code that depends on it.
+- Pooled statistics come from deterministic Python, never from a model's reading.
+- A decision that changes scientific authority or an acceptance threshold needs independent human review.
 
-Read [`docs/architecture/P1_EXECUTION_CONTRACT.md`](../../docs/architecture/P1_EXECUTION_CONTRACT.md) and [`docs/decisions/README.md`](../../docs/decisions/README.md).
+## Procedure
 
-## Hard invariants
+1. Search existing decisions first. Many definitions are settled.
+2. Write the question so that it has one answer.
+3. Read primary sources. Record population, method and whether each source is direct or indirect evidence.
+4. Write a record in `docs/decisions`, named like the existing ones: question, sources, applicability, decision, alternatives, assumptions, limits, version, and the code and tests that realize it.
+5. Add the file to `.repo-policy/noncode-inventory.tsv`.
+6. Register the identity or method, implement it, then test it.
 
-```text
-IMPLEMENTATION UNIT
-→ SCIENTIFIC DECISION REQUIRED?
-→ TARGETED RESEARCH IF NECESSARY
-→ EXPLICIT DECISION RECORD
-→ REGISTER METHOD / IDENTITY
-→ IMPLEMENT
-→ TEST
-→ EVIDENCE RECORD
-→ SEAL
+## Verify
+
+```bash
+uv run python scripts/repository_policy.py
 ```
 
-Record the exact question, sources inspected, population/method applicability, adopted decision, material alternatives, assumptions, limitations, registry/method version, and realizing implementation/tests.
+## If it fails
 
-## Required workflow
+If the evidence does not settle the question, record that and refuse the operation. An open question is a valid outcome.
 
-First check whether sealed authority already resolves the question. If not, perform only targeted research, write the decision record, then register the identity/method before coding.
+## Example
 
-## Failure/stop conditions
-
-Stop on project-wide literature sweeps, undocumented evidence conclusions, or pooled statistics produced by an LM. Use deterministic Python for any authorized quantitative synthesis.
-
-## Required evidence/output
-
-Link the decision record to the registry object, code, tests, and provenance implications.
-
-## Non-goals
-
-Do not reopen P0 or launch literature/reliability/meta-analysis work without a concrete authorized decision.
+Takeoff could be detected at 10 N or 20 N. The decision names the threshold for this method version. The other threshold becomes a different method, not a correction.

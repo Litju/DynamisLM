@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import re
 import sys
+from collections.abc import Callable
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -93,3 +96,30 @@ def _fast_watchdog_retry(monkeypatch: Any) -> None:
     from projects.action.operations import a02_v3_execution
 
     monkeypatch.setattr(a02_v3_execution, "WATCHDOG_RETRY_SECONDS", 0.0)
+
+
+_TRUST = Path(__file__).resolve().parents[3] / "registries/training_authority.json"
+_EMPTY_TRUST = b"24ad3b963cfe0243bd779647a9b02d4ea293190ffacdf2e52f42acdee57151df"
+_COMMITMENT = re.compile(rb'(?m)^(_PRODUCTION_TRUST_SHA256 = "sha256:)([0-9a-f]{64})"$')
+
+
+def without_grants(source: bytes, trust: bytes) -> bytes:
+    """Undo the one line that a reviewed RES-416 grant changes in ``admission.py``.
+
+    Frozen Action evidence hashes every scientific source file from when the registry was empty.
+    A grant changes the registry and this commitment, and it changes no scientific code. The line
+    is restored only while it pins exactly the registry in the tree, so a commitment to anything
+    else, and any other edit to the file, still fails against the unchanged frozen hash. Admission
+    itself never uses this function.
+    """
+    live = hashlib.sha256(trust).hexdigest().encode()
+
+    def restore(match: re.Match[bytes]) -> bytes:
+        return match[1] + _EMPTY_TRUST + b'"' if match[2] == live else match[0]
+
+    return _COMMITMENT.sub(restore, source)
+
+
+@pytest.fixture
+def before_grants() -> Callable[[bytes], bytes]:
+    return lambda source: without_grants(source, _TRUST.read_bytes())

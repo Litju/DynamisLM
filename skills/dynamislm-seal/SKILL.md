@@ -1,38 +1,49 @@
 ---
 name: dynamislm-seal
-description: Enforce evidence-backed completion, Git sealing, and exact handoff discipline for DynamisLM units.
+description: Verify, review, publish and hand off a finished unit of work. Use before claiming completion, pushing, opening or merging a PR, or changing a Linear status.
 ---
 
-## Purpose
+# Seal a unit of work
 
-Prevent a unit from being declared complete merely because code exists.
+## Authority
 
-## When to use
+- [AGENTS.md](../../AGENTS.md) and [CONTRIBUTING.md](../../CONTRIBUTING.md)
+- [HOSTED_CI.md](../../docs/operations/HOSTED_CI.md) for gates, review and merge policy
 
-Use before completion claims, PR merge, Linear status transitions, or handoff.
+## Four states that are not the same
 
-## Canonical authority
+| State | Evidence |
+| --- | --- |
+| Engineering ready | Tests, review and hosted CI pass |
+| Experiment complete | The ledger holds a decision that replays |
+| Candidate | A favourable decision, and the owner accepts it for a confirmatory study |
+| Qualified | A confirmatory study and an independent human review pass |
 
-Read the active Linear issue and [`docs/architecture/P1_EXECUTION_CONTRACT.md`](../../docs/architecture/P1_EXECUTION_CONTRACT.md).
+Claim only the state that the evidence shows.
 
-## Hard invariants
+## Procedure
 
-Before sealing, verify: authorized scope; scientific decision where required; implementation; tests; static QA; evidence; provenance/version implications; comparability/refusal implications; an achievement commit; passing remote CI where applicable; clean worktree; synchronized Linear; and an exact next unit.
+1. Reread the issue. List each requirement with its evidence.
+2. Read the whole diff for scope, secrets and accidental files.
+3. Commit. The subject starts with `RES-n: `.
+4. Run `./scripts/ci-push.sh`. Changes to shared settings or test configuration need `./scripts/ci.sh`.
+5. Ask an agent that did not write the change to review the exact head. Check each finding against the code, then fix it or record why not.
+6. Push and complete the PR template with the current head and base.
+7. Wait for hosted `ci` on that head. A new commit needs a new review of the change and a new run.
+8. Merge only under the standing policy. Changes to scientific authority, thresholds, protected data, qualification or release need human review.
+9. Confirm the merge, then update Linear and [PROGRAM.md](../../docs/research/PROGRAM.md).
 
-Every independently complete and qualified achievement receives its own commit before work proceeds.
+## Verify
 
-## Required workflow
+```bash
+gh pr checks PR_NUMBER
+gh pr view PR_NUMBER --json headRefOid,mergeStateStatus,reviewDecision
+```
 
-Run the local core gate, inspect the full diff for secrets/blobs/scope drift, run the applicable independent review, push/open or update the PR, wait for CI, verify the merged SHA and clean `main`, then write exact Linear evidence.
+## If it fails
 
-## Failure/stop conditions
+Red CI, an unresolved finding or missing evidence means not done. Say which one. Never bypass a hook, and never edit an expected hash or count to pass.
 
-Do not mark a unit Done with red CI, uncommitted work, stale architecture, unsupported claims, missing evidence, or an unnamed next authorization. Never use "mostly done" as a status.
+## Example
 
-## Required evidence/output
-
-Report repository visibility/license, canonical path/environment, branch/PR/merge SHA, exact QA commands and test count, CI run, worktree state, skill checks, Linear states, and next authorized unit.
-
-## Non-goals
-
-Do not use sealing as permission to expand scope, deploy, train, or implement the next unit.
+All tests pass for a new trainer, and no model has been trained with it. The claim is "engineering ready", and the report says that learning is untested.

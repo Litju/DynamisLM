@@ -1,43 +1,40 @@
 ---
 name: dynamislm-comparability
-description: Enforce claim-relative comparability and deterministic-rule authority across measurement identities.
+description: Decide whether two measurements may be compared, pooled or converted for a given claim. Use when work combines sessions, devices, protocols, methods, software versions or sources, including rows built from several studies.
 ---
 
-## Purpose
+# Comparability
 
-Prevent silent harmonization of measurements that share labels or units but differ scientifically.
+## Authority
 
-## When to use
+- [MEASUREMENT_DATA_PROVENANCE_V1.md](../../docs/architecture/MEASUREMENT_DATA_PROVENANCE_V1.md), sections on comparability
+- `dynamislm.comparability` and the `comparability.py` module of each test family
 
-Use for multi-session, cross-device, cross-protocol, cross-method, cross-software, or longitudinal comparison work.
+## Rules
 
-## Canonical authority
+- The same label is not the same identity. The same unit is not the same measurand.
+- High correlation is not agreement.
+- Comparability belongs to a claim. Two values can support one claim together and not another.
+- The states are `COMPARABLE`, `COMPARABLE_WITH_CONDITIONS`, `REQUIRES_TRANSFORMATION`, `BRIDGE_VALIDATION_REQUIRED`, `NOT_COMPARABLE` and `INSUFFICIENT_INFORMATION`.
 
-Read [`docs/architecture/MEASUREMENT_DATA_PROVENANCE_V1.md`](../../docs/architecture/MEASUREMENT_DATA_PROVENANCE_V1.md).
+## Procedure
 
-## Hard invariants
+1. State the claim, then list both identities: measurand, protocol, device, method, software and population.
+2. Call the registered comparison for the family. A rule returns the verdict; a model never does.
+3. Without a rule or a required field, return `INSUFFICIENT_INFORMATION` with the missing fields.
+4. A transformation needs a registered conversion. Requesting one is not a verdict.
+5. Keep each value describable on its own when the comparison is refused.
 
-```text
-SAME_LABEL != SAME_IDENTITY
-SAME_UNIT != SAME_MEASURAND
-HIGH_CORRELATION != MEASUREMENT_AGREEMENT
-VALID_IN_ISOLATION != INTERCHANGEABLE
+## Verify
+
+```bash
+uv run pytest -q tests/test_res70_bridges.py tests/test_res70_comparability.py
 ```
 
-Use only these states: `COMPARABLE`, `COMPARABLE_WITH_CONDITIONS`, `REQUIRES_TRANSFORMATION`, `BRIDGE_VALIDATION_REQUIRED`, `NOT_COMPARABLE`, and `INSUFFICIENT_INFORMATION`.
+## If it fails
 
-## Required workflow
+Do not widen a rule to make a dataset usable. Report the missing bridge and use `dynamislm-evidence-decision` if a new rule is justified.
 
-Accept a typed, claim-relative request containing candidate observations and any explicitly requested transformation. If a registered deterministic rule exists, invoke it and return its versioned result. A transformation request is not a comparability verdict.
+## Example
 
-## Failure/stop conditions
-
-Without a registered rule or required metadata, return an explicit insufficient/unresolved result with missing information or `COMPARABILITY_NOT_REGISTERED`. Never accept an LM-supplied verdict as an override.
-
-## Required evidence/output
-
-Return state, granular reasons, conditions, transformations required, missing information, and rule/evidence references. Test deterministic round-trip and no-rule refusal paths.
-
-## Non-goals
-
-Do not add CMJ/VBT/device rules, global label merging, correlation-as-agreement logic, or an ontology of all comparability bridges in P1A.
+Two jump heights come from different processing methods with no calibration. The change between them is refused, and both heights are still reported with their methods.

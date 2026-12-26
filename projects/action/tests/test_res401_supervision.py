@@ -1,7 +1,9 @@
 """Original synthetic closed-catalogue regression/adversarial checks; no training."""
 
+import hashlib
 import json
 import os
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -9,9 +11,11 @@ from typing import Any
 import pytest
 
 from dynamislm.serialization import canonical_bytes, canonical_hash
+from dynamislm.training_data import admission, scientific_sft
 from dynamislm.training_data.processing import sha256
 from dynamislm.training_data.scientific_sft import generate_development_set
 from dynamislm.training_data.sft_cpu import load_training_corpus
+from projects.action.tests.conftest import without_grants
 from projects.action.training import res401_supervision as s
 
 
@@ -20,10 +24,46 @@ def rows() -> list[tuple[Any, dict[str, Any]]]:
     return [(e, s.project(e)) for e in generate_development_set().examples]
 
 
-def test_v2_bytes_unchanged() -> None:
-    assert canonical_hash(generate_development_set()) == (
-        "sha256:1c0e2adc5596b62b1fee3dad17e5b0b79fff524a037347fa45ed419852a23e48"
-    )
+FROZEN = "sha256:1c0e2adc5596b62b1fee3dad17e5b0b79fff524a037347fa45ed419852a23e48"
+
+
+def _generated(monkeypatch: pytest.MonkeyPatch, normal: Callable[[bytes], bytes]) -> str:
+    scientific_sft.authority_identity.cache_clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(scientific_sft, "sha256", lambda raw: sha256(normal(raw)))
+        digest = canonical_hash(generate_development_set())
+    scientific_sft.authority_identity.cache_clear()
+    return digest
+
+
+def test_v2_bytes_unchanged(
+    monkeypatch: pytest.MonkeyPatch, before_grants: Callable[[bytes], bytes]
+) -> None:
+    assert _generated(monkeypatch, before_grants) == FROZEN
+
+
+def test_a_reviewed_grant_keeps_frozen_identities_and_other_edits_break_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RES-1048 F-12: a grant needs no test edit, and nothing else hides behind it."""
+    path = Path(scientific_sft.__file__).with_name("admission.py")
+    empty = path.read_bytes()
+    trust = b'{"schema":"RES416-TRUST-1","grants":["SYNTHETIC"]}\n'
+    line = admission._PRODUCTION_TRUST_SHA256.removeprefix("sha256:").encode()
+
+    def tree(source: bytes) -> Callable[[bytes], bytes]:
+        # Hash the package as if admission.py held ``source``.
+        return lambda raw: without_grants(source if raw == empty else raw, trust)
+
+    granted = empty.replace(line, hashlib.sha256(trust).hexdigest().encode())
+    assert granted != empty
+    assert _generated(monkeypatch, tree(granted)) == FROZEN
+    for other in (
+        empty.replace(line, b"0" * 64),  # pins a registry that is not in the tree
+        granted.replace(b"Code.REVOKED", b"Code.ADMITTED"),
+        granted + b"\n",
+    ):
+        assert _generated(monkeypatch, tree(other)) != FROZEN
 
 
 def test_external_audit_and_visible_targets(rows: list[tuple[Any, dict[str, Any]]]) -> None:
