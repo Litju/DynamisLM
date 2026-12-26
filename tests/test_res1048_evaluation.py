@@ -579,7 +579,7 @@ MARKS = ((0, "adapted", True), (1, "adapted", True))
     ],
 )
 def test_weak_judging_or_no_change_gives_no_favourable_result(
-    tmp_path: Path, behaviour: str, review: dict[str, bool], decision: str, reason: str
+    tmp_path: Path, behaviour: str, review: dict[str, Any], decision: str, reason: str
 ) -> None:
     run, train = make(tmp_path)
     execute(run, train, tmp_path, behaviour)
@@ -782,16 +782,15 @@ def test_the_human_sample_is_registered_and_cannot_be_chosen_later(tmp_path: Pat
     execute(run, train, tmp_path, "improves")
     packets = b3_run.human_packets(run, STUDY, BANK)
     assert len(packets) == 24 and not {"arm", "item"} & set(packets[0])
-    for number, (changes, message) in enumerate(
-        (
-            ({"packets_sha256": "0" * 64}, "other packets"),
-            ({"grades": []}, "every reply once"),
-            ({"kind": "AI"}, "one named person"),
-            ({"reviewer": "judge-1"}, "one named person"),
-            ({"reviewer": " "}, "one named person"),
-            ({"rulings": [{"id": "x", "severe": True}]}, "a ruling says"),
-        )
-    ):
+    cases: tuple[tuple[dict[str, Any], str], ...] = (
+        ({"packets_sha256": "0" * 64}, "other packets"),
+        ({"grades": []}, "every reply once"),
+        ({"kind": "AI"}, "one named person"),
+        ({"reviewer": "judge-1"}, "one named person"),
+        ({"reviewer": " "}, "one named person"),
+        ({"rulings": [{"id": "x", "severe": True}]}, "a ruling says"),
+    )
+    for number, (changes, message) in enumerate(cases):
         folder = tmp_path / str(number)
         other, _ = make(folder)
         execute(other, train, folder, "improves")
