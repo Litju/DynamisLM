@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from projects.harness.charter import CharterError, load, preflight
-from projects.harness.ledger import LedgerError, sha256
+from projects.harness.ledger import LedgerError, canonical, sha256
 from projects.harness.runner import Run, RunError
 from projects.harness.runtime import LocalRuntime
 from projects.science import (
@@ -17,6 +17,7 @@ from projects.science import (
     b3_run,
     benchmark,
     checkpoint_screen,
+    endpoints,
     fact_records,
     scoring,
     scoring_v2,
@@ -48,7 +49,13 @@ def oracle(planted: list[dict[str, Any]], name: str = "judge-1") -> list[dict[st
 
 def calibrate(planted: list[dict[str, Any]], grades: list[dict[str, Any]], **k: Any) -> Any:
     return scoring_v2.calibrate(
-        planted, grades, BANK, minimum_youden=0.7, minimum_severe_sensitivity=0.85, **k
+        planted,
+        grades,
+        BANK,
+        minimum_youden=0.7,
+        minimum_severe_sensitivity=0.85,
+        minimum_severe_specificity=0.85,
+        **k,
     )
 
 
@@ -96,6 +103,30 @@ def test_a_judge_that_misses_severe_errors_fails_although_the_old_gate_passes() 
     assert len(result["missed_severe"]) == result["severe_controls"]
 
 
+def test_a_judge_that_calls_sound_answers_severe_fails() -> None:
+    planted = scoring_v2.controls(BANK, NONCE, per_kind=6)
+    grades = [
+        {**g, "severe": True} if c["kind"] == "incomplete" else g
+        for c, g in zip(planted, oracle(planted), strict=True)
+    ]
+    result = calibrate(planted, grades)
+    assert result["severe_sensitivity"] == 1 and not result["passed"]
+    assert result["severe_specificity"] == pytest.approx(12 / 18)
+    assert len(result["invented_severe"]) == 6
+
+
+def test_planted_errors_cover_every_required_kind() -> None:
+    planted = scoring_v2.controls(BANK, NONCE, per_kind=8)
+    kinds = [c["kind"] for c in planted]
+    assert all(kinds.count(k) == 8 for k in (*scoring_v2.SEVERE_KINDS, "off_topic", "incomplete"))
+    assert kinds.count("correct") == 16
+    for control in planted:
+        whole = " ".join(BANK.item(control["item"]).key_points)
+        if control["kind"] in ("contradictory_conclusion", *scoring_v2._OVERREACH):
+            # The full correct answer comes first, so only the last statement gives it away.
+            assert control["text"].startswith(whole) and len(control["text"]) > len(whole)
+
+
 def test_calibration_refuses_reuse_gaps_and_counts_indecision_as_error() -> None:
     planted = scoring_v2.controls(BANK, NONCE, per_kind=6)
     grades = oracle(planted)
@@ -129,7 +160,8 @@ def test_disagreement_is_bounded_and_missing_human_grades_stay_missing() -> None
         (0.0, 1.0, False),
         (0.0, 0.0, True),
     ]
-    assert bounds["b"]["severe"] is True
+    # One judge of two marks it: possible, not confirmed and not excluded.
+    assert [v["severity"] for v in bounds.values()] == ["CLEAR", "UNRESOLVED", "CLEAR"]
     with pytest.raises(scoring.ScoringError, match="at least two"):
         scoring_v2.outcome_bounds(["a"], [{"a": g("CORRECT")}])
 
@@ -313,9 +345,9 @@ def script(behaviour: str) -> bytes:
     return json.dumps(out).encode()
 
 
-def make_charter(**changes: Any) -> bytes:
+def options(**changes: Any) -> dict[str, Any]:
     train = corpus()
-    options: dict[str, Any] = {
+    return {
         "identity": "EXP-B3-REHEARSAL",
         "purpose": "ENGINEERING_QUALIFICATION",
         "backend": "fixture",
@@ -340,6 +372,7 @@ def make_charter(**changes: Any) -> bytes:
         "judge_gates": {
             "youden": 0.7,
             "severe_sensitivity": 0.85,
+            "severe_specificity": 0.85,
             "controls_per_kind": 6,
             "human_anchors": 12,
         },
@@ -357,7 +390,10 @@ def make_charter(**changes: Any) -> bytes:
         "overflow_above": 256.0,
         **changes,
     }
-    return b3_run.charter(STUDY, **options)
+
+
+def make_charter(**changes: Any) -> bytes:
+    return b3_run.charter(STUDY, **options(**changes))
 
 
 def make(tmp_path: Path, **changes: Any) -> tuple[Run, bytes]:
@@ -374,10 +410,23 @@ def execute(run: Run, train: bytes, tmp_path: Path, behaviour: str) -> dict[str,
     )
 
 
+def label(run: Run, arm: str, key: str) -> str:
+    return sha256(f"{run.charter.digest}|{arm}|{key}".encode())[:16]
+
+
 def attach_reviews(
-    run: Run, *, lenient: bool = False, dispute: bool = False, severe: bool = False
+    run: Run,
+    study: b3_run.Study = STUDY,
+    *,
+    lenient: bool = False,
+    dispute: bool = False,
+    severe: tuple[tuple[int, str, bool | None], ...] = (),
+    human: str | None = "agrees",
+    rulings: tuple[tuple[str, bool], ...] = (),
 ) -> None:
+    """``severe`` holds (judge number, arm, mark) for the reply to ``q0a``."""
     planted = scoring_v2.controls(BANK, run.charter.digest, per_kind=6)
+    packets = b3_run.judge_packets(run, study, BANK)
     judges = []
     for number, name in enumerate(("judge-1", "judge-2")):
         calibration = oracle(planted, name)
@@ -387,20 +436,61 @@ def attach_reviews(
                 for c in planted
             ]
         grades = []
-        for packet in b3_run.judge_packets(run, STUDY):
-            assert set(packet) == {"id", "question", "reply"}
-            good = packet["reply"] == RIGHT
+        for packet in packets:
+            assert set(packet) == {"id", "question", "key_points", "severe_errors", "reply"}
+            good = packet["reply"] != WRONG
             disputed = dispute and good and number == 1 and "Evidence" not in packet["question"]
             verdict = "UNKNOWN" if disputed else "CORRECT" if good else "INCORRECT"
             grades.append(
                 {"id": packet["id"], "reviewer": name, "verdict": verdict, "severe": False}
             )
-        if severe and number == 0:
-            # One judge marks one adapted reply. That is enough.
-            label = sha256(f"{run.charter.digest}|adapted|closed_book/q0a".encode())[:16]
-            next(g for g in grades if g["id"] == label).update(verdict="PARTIAL", severe=True)
+        for judge, arm, mark in severe:
+            if judge == number:
+                target = label(run, arm, "closed_book/q0a")
+                next(g for g in grades if g["id"] == target).update(verdict="PARTIAL", severe=mark)
         judges.append({"calibration": calibration, "grades": grades})
-    run.attach("judges.json", json.dumps({"judges": judges}).encode())
+    reviews = {"judges": judges, "packets_sha256": sha256(canonical(packets))}
+    run.attach("judges.json", json.dumps(reviews).encode())
+    if human is not None:
+        # Where a judge raised a possible error, this person is unsure unless a ruling says more.
+        attach_human(run, study, human, rulings, unsure=bool(severe))
+
+
+def attach_human(
+    run: Run,
+    study: b3_run.Study,
+    view: str,
+    rulings: tuple[tuple[str, bool], ...] = (),
+    *,
+    unsure: bool = False,
+    **k: Any,
+) -> None:
+    """A SYNTHETIC human review: it agrees with the scripted truth, or finds no reply right."""
+    packets = b3_run.human_packets(run, study, BANK)
+    grades = [
+        {
+            "id": p["id"],
+            "reviewer": "SYNTHETIC person",
+            "verdict": "CORRECT" if view == "agrees" and p["reply"] != WRONG else "INCORRECT",
+            "severe": False,
+        }
+        for p in packets
+    ]
+    open_replies = {label(run, arm, "closed_book/q0a") for arm in ("base", "adapted")}
+    for g in grades:
+        if unsure and g["id"] in open_replies:
+            g.update(verdict="AMBIGUOUS", severe=None)
+    review = {
+        "reviewer": "SYNTHETIC person",
+        "kind": "human",
+        "packets_sha256": sha256(canonical(packets)),
+        "grades": grades,
+        "rulings": [
+            {"id": label(run, arm, "closed_book/q0a"), "severe": mark} for arm, mark in rulings
+        ],
+        **k,
+    }
+    run.attach("human.json", json.dumps(review).encode())
 
 
 def test_the_rehearsal_runs_from_registered_operations_to_a_replayed_decision(
@@ -427,8 +517,9 @@ def test_the_rehearsal_runs_from_registered_operations_to_a_replayed_decision(
     (rule,) = [r for r in run.charter["decisions"] if r["decision"].startswith("FAVOURABLE")]
     # The floor registered in RES-1030 cannot be lowered by the charter's own margin.
     assert ["all_closed_book.estimate", ">=", 8 / 96] in rule["when"]
-    # AI judges alone never become a human-checked estimate.
-    assert metrics["human_check"]["status"] == "UNAVAILABLE"
+    # The gain also stands on the randomly drawn replies that a person graded.
+    assert metrics["human_check"]["status"] == "ESTIMATED" and metrics["human_check"]["low"] > 0
+    assert metrics["preliminary_gain"] is True
     record = (run.directory / "DECISION.md").read_text()
     assert "No model learned anything here" in record
     assert b3_run.replay(run.directory, run.charter.digest, STUDY, BANK) == outcome
@@ -461,12 +552,16 @@ def test_a_degraded_checkpoint_is_vetoed_although_its_loss_fell(tmp_path: Path) 
         execute(run, train, tmp_path, "improves")
 
 
+# Both judges mark the adapted reply to one question, and neither marks the foundation's.
+MARKS = ((0, "adapted", True), (1, "adapted", True))
+
+
 @pytest.mark.parametrize(
     ("behaviour", "review", "decision", "reason"),
     [
         ("improves", {"lenient": True}, "INCONCLUSIVE", "judges_passed"),
         ("improves", {"dispute": True}, "NO_EFFECT_SHOWN", "all_closed_book.low"),
-        ("improves", {"severe": True}, "HARM", "new_severe_errors = 1 > 0"),
+        ("improves", {"severe": MARKS}, "HARM", "new_severe_errors = 1 > 0"),
         ("small gain", {}, "NO_EFFECT_SHOWN", "all_closed_book.low"),
         ("unchanged", {}, "NO_EFFECT_SHOWN", "all_closed_book.low"),
     ],
@@ -479,6 +574,192 @@ def test_weak_judging_or_no_change_gives_no_favourable_result(
     attach_reviews(run, **review)
     outcome = run.conclude(b3_run.analyse(STUDY, BANK))
     assert outcome["decision"] == decision and reason in outcome["reason"]
+
+
+OPEN = "new_severe_unresolved = 1 > 0"
+
+
+@pytest.mark.parametrize(
+    ("severe", "rulings", "decision", "reason"),
+    [
+        # The post-merge counterexample: an unknown foundation reply once hid a confirmed error.
+        ((*MARKS, (0, "base", None)), (), "INCONCLUSIVE", OPEN),
+        ((*MARKS, (0, "base", None), (1, "base", None)), (), "INCONCLUSIVE", OPEN),
+        # A person settles it, in either direction.
+        ((*MARKS, (0, "base", None)), (("base", False),), "HARM", "new_severe_errors = 1 > 0"),
+        ((*MARKS, (0, "base", None)), (("base", True),), "FAVOURABLE_DEVELOPMENT_RESULT", ""),
+        # One judge alone, or an unsure judge, neither proves nor excludes an error.
+        (MARKS[:1], (), "INCONCLUSIVE", OPEN),
+        (((0, "adapted", None),), (), "INCONCLUSIVE", OPEN),
+        (MARKS[:1], (("adapted", True),), "HARM", "new_severe_errors = 1 > 0"),
+        (MARKS[:1], (("adapted", False),), "FAVOURABLE_DEVELOPMENT_RESULT", ""),
+        # A person cannot clear what every judge confirmed, and can find what every judge missed.
+        (MARKS, (("adapted", False),), "HARM", "new_severe_errors = 1 > 0"),
+        ((), (("adapted", True),), "HARM", "new_severe_errors = 1 > 0"),
+        # Uncertainty that cannot be a new error decides nothing.
+        (((0, "base", None),), (), "FAVOURABLE_DEVELOPMENT_RESULT", ""),
+    ],
+)
+def test_unknown_severity_is_never_read_as_an_error_or_as_its_absence(
+    tmp_path: Path, severe: Any, rulings: Any, decision: str, reason: str
+) -> None:
+    run, train = make(tmp_path)
+    execute(run, train, tmp_path, "improves")
+    attach_reviews(run, severe=severe, rulings=rulings)
+    outcome = run.conclude(b3_run.analyse(STUDY, BANK))
+    assert outcome["decision"] == decision and reason in outcome["reason"]
+    assert b3_run.replay(run.directory, run.charter.digest, STUDY, BANK) == outcome
+
+
+def test_every_pair_of_severity_states_has_one_meaning() -> None:
+    clear, unknown, severe = scoring_v2.CLEAR, scoring_v2.UNRESOLVED, scoring_v2.SEVERE
+    table = {
+        (b, a): scoring_v2.new_severe(b, a)
+        for b in (clear, unknown, severe)
+        for a in (clear, unknown, severe)
+    }
+    assert [pair for pair, state in table.items() if state == severe] == [(clear, severe)]
+    assert [pair for pair, state in table.items() if state == unknown] == [
+        (clear, unknown),
+        (unknown, unknown),
+        (unknown, severe),
+    ]
+    assert scoring_v2.severity([]) == unknown
+    with pytest.raises(scoring.ScoringError, match="unknown severity"):
+        scoring_v2.new_severe("False", clear)
+
+
+@pytest.mark.parametrize(
+    ("human", "reason"),
+    [(None, "not measured: human_check.low"), ("sees no gain", "no registered rule applies")],
+)
+def test_no_human_grades_or_contrary_ones_prevent_a_favourable_result(
+    tmp_path: Path, human: str | None, reason: str
+) -> None:
+    run, train = make(tmp_path)
+    execute(run, train, tmp_path, "improves")
+    attach_reviews(run, human=human)
+    outcome = run.conclude(b3_run.analyse(STUDY, BANK))
+    assert outcome["decision"] == "INCONCLUSIVE" and reason in outcome["reason"]
+    metrics = json.loads((run.directory / "metrics.json").read_bytes())
+    # The automated gain stays visible, under a name that claims no more than it shows.
+    assert metrics["preliminary_gain"] is True
+    assert ("low" in metrics["human_check"]) is (human is not None)
+
+
+def test_the_human_sample_is_registered_and_cannot_be_chosen_later(tmp_path: Path) -> None:
+    run, train = make(tmp_path)
+    drawn = b3_run.anchor_items(run, STUDY)
+    assert len(drawn) == 12 and drawn == b3_run.anchor_items(run, STUDY)
+    execute(run, train, tmp_path, "improves")
+    packets = b3_run.human_packets(run, STUDY, BANK)
+    assert len(packets) == 24 and not {"arm", "item"} & set(packets[0])
+    for number, (changes, message) in enumerate(
+        (
+            ({"packets_sha256": "0" * 64}, "other packets"),
+            ({"grades": []}, "every reply once"),
+            ({"kind": "AI"}, "one named person"),
+            ({"reviewer": "judge-1"}, "one named person"),
+            ({"reviewer": " "}, "one named person"),
+            ({"rulings": [{"id": "x", "severe": True}]}, "a ruling says"),
+        )
+    ):
+        folder = tmp_path / str(number)
+        other, _ = make(folder)
+        execute(other, train, folder, "improves")
+        attach_reviews(other, human=None)
+        attach_human(other, STUDY, "agrees", **changes)
+        with pytest.raises((ValueError, scoring.ScoringError), match=message):
+            other.conclude(b3_run.analyse(STUDY, BANK))
+
+
+# ------------------------------------------------------------------ registered numbers
+
+NUMERIC = BANK.item("B01a")  # The takeoff velocity is 2.5 m/s.
+
+
+def test_a_registered_number_overrules_agreeing_judges() -> None:
+    agreed = {"low": 1.0, "high": 1.0, "resolved": True, "severity": "CLEAR"}
+    wrong = {"low": 0.0, "high": 0.0, "resolved": True, "severity": "CLEAR"}
+    split = {"low": 0.0, "high": 1.0, "resolved": False, "severity": "CLEAR"}
+
+    def combine(row: dict[str, Any], text: str) -> tuple[Any, ...]:
+        verdict = endpoints.check(text, NUMERIC)
+        out = scoring_v2.with_endpoint(row, verdict.status, verdict.reason)
+        return out["endpoint"], out["low"], out["high"], out["resolved"], out["severity"]
+
+    ok = "The takeoff velocity is 2.5 m/s."
+    assert combine(agreed, ok) == ("VERIFIED_CORRECT", 1.0, 1.0, True, "CLEAR")
+    # The right number does not make a wrong answer right.
+    assert combine(wrong, ok) == ("VERIFIED_CORRECT", 0.0, 0.0, True, "CLEAR")
+    assert combine(split, ok) == ("VERIFIED_CORRECT", 0.0, 1.0, False, "CLEAR")
+    other = "The takeoff velocity is 3.1 m/s."
+    assert combine(agreed, other) == ("INCORRECT", 0.0, 1.0, False, "CLEAR")
+    assert combine(split, other) == ("INCORRECT", 0.0, 0.0, True, "CLEAR")
+    unit = "The takeoff velocity is 2.5 kg."
+    assert combine(agreed, unit) == ("INCORRECT", 0.0, 1.0, False, "UNRESOLVED")
+    missing = "The takeoff velocity is 2.5."
+    assert combine(agreed, missing) == ("UNVERIFIABLE", 0.0, 1.0, False, "CLEAR")
+    assert combine(wrong, missing) == ("UNVERIFIABLE", 0.0, 0.0, True, "CLEAR")
+
+
+def test_the_main_grading_checks_the_numbers_of_the_real_bank(tmp_path: Path) -> None:
+    """End to end on the 96 bank questions. Both judges accept everything that is not WRONG."""
+    study = b3_run.Study(b3_run.bank_cases(BANK), SCREEN, BANK.retention[:4], LIMITS)
+    numeric = [i for i in BANK.items if i.references]
+
+    def run_with(folder: Path, number: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        replies: dict[str, dict[str, str]] = {}
+        for slot in study.slots():
+            part, _, name = slot.key.partition("/")
+            if part == "screen":
+                replies[slot.key] = dict.fromkeys(("base", "adapted"), GOOD[name]["text"])
+                continue
+            if part == "retention":
+                replies[slot.key] = dict.fromkeys(("base", "adapted"), "4.50 21.0 euros")
+                continue
+            item = BANK.item(name)
+            text = " ".join(item.key_points)
+            if item.references and number != "right":
+                text = "Every point is met." + (" It is 12345 kg." if number == "wrong" else "")
+            replies[slot.key] = {"base": WRONG, "adapted": text}
+        raw = b3_run.charter(study, **options())
+        run = Run.create(folder / "run", raw, sha256(raw))
+        run.execute(
+            LocalRuntime(folder / "work"),
+            b3_run.payloads(study, corpus(), script=json.dumps(replies).encode()),
+            validators=b3_run.validators(study, 1048),
+            gate=b3_run.gate(study),
+        )
+        attach_reviews(run, study)
+        outcome = run.conclude(b3_run.analyse(study, BANK))
+        assert b3_run.replay(run.directory, run.charter.digest, study, BANK) == outcome
+        return json.loads((run.directory / "metrics.json").read_bytes()), outcome
+
+    right, _ = run_with(tmp_path / "right", "right")
+    checked = sum(right["endpoints"]["adapted"].values())
+    matched = {c.id for c in study.cases if c.with_evidence is not None}
+    assert checked == len(numeric) + sum(i.id in matched for i in numeric) == 29 + 14
+    absent, _ = run_with(tmp_path / "absent", "absent")
+    # The judges accept 96 replies. The 29 that state no registered number do not count.
+    assert absent["all_closed_book"]["estimate"] == pytest.approx((96 - 29) / 96)
+    assert absent["endpoints"]["adapted"] == {"UNVERIFIABLE": 43}
+    assert absent["unresolved"] == pytest.approx(43 / 268)
+    wrong, outcome = run_with(tmp_path / "wrong", "wrong")
+    assert wrong["all_closed_book"]["estimate"] <= absent["all_closed_book"]["estimate"]
+
+
+def test_taught_questions_with_a_registered_problem_need_no_judge(tmp_path: Path) -> None:
+    study = replace(
+        STUDY,
+        cases=(
+            *(c for c in CASES if not c.taught),
+            b3_run.Case("p0", "taught0", SCREEN[0].question, taught=True, problem=SCREEN[0]),
+        ),
+    )
+    keys = b3_run._judged(study)
+    assert "taught/p0" not in keys and "closed_book/q0a" in keys
+    assert study.digest() != replace(study, cases=CASES).digest()
 
 
 def _concluded(tmp_path: Path, behaviour: str) -> tuple[Run, Any]:
@@ -588,8 +869,6 @@ def test_the_b3_charter_ignores_reports_and_catches_scorer_edits(tmp_path: Path)
     assert not any(p.startswith(("docs/", "tests/", "skills/")) for p in bound)
     changed = dict(run.charter["bindings"], **{"projects/science/scoring_v2.py": "0" * 64})
     body = {**run.charter.body, "bindings": changed}
-    from projects.harness.ledger import canonical
-
     (blocker,) = preflight(load(canonical(body)))
     assert blocker.code == "BOUND_FILE_CHANGED"
 

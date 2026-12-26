@@ -136,6 +136,20 @@ All nine skills were rewritten against the current authority, and five were adde
 - Rank 32, accumulation 16 and the length ratio are choices to test. None is an established cause of an earlier failure.
 - RES-1030's gate stays: a net gain of at least 8 in 96 with a positive lower bound over concept groups, and no new severe error. The charter cannot lower it.
 
+## Follow-up after the merge
+
+A review of the merged code found three defects in how the comparison is decided. They are fixed, with regression tests in `tests/test_res1048_evaluation.py`. No earlier result was regraded.
+
+| Defect | Before | After |
+| --- | --- | --- |
+| Severity | An uncertain foundation reply counted as severe, so a confirmed new error of the student could disappear | Severity is clear, unresolved or severe. An open pair makes the study inconclusive until a person settles it |
+| Human anchor | A favourable result was possible with no human grades, or with grades that contradicted it | The lower bound of the human-anchored gain must be above zero. The charter draws the replies to grade. Judges alone give a `preliminary_gain`, which decides nothing |
+| Registered numbers | The signed, unit-aware check existed and the main grading did not call it | It runs on every numeric question in both arms. It can reject a reply that both judges accepted, and never the reverse |
+
+One change is a deliberate shift in meaning. A severe mark from one judge out of two used to end the study as `HARM`. It is now unresolved, which also blocks a favourable result, and becomes `HARM` if a person confirms it.
+
+Judges now also face wrong events, contradictory conclusions, unsupported causes, invalid comparisons and false certainty, and they fail if they call sound answers severe.
+
 ## Next steps
 
 1. **RES-1029:** give the verified records complete native answers, verify them, and have a human scientist audit a random sample. Wording by a model needs a GPU authorization, unless a person writes it.

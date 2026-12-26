@@ -2,8 +2,12 @@
 
 ``scoring.calibration_set`` never contains a severe error made on the right topic, so a judge that
 misses them all still passes it. The controls here corrupt an item's own reference answer: a wrong
-value, a wrong unit, a reversed sign or direction, or a missing point. They are drawn fresh from
-the charter digest, so a judge cannot have seen the set before.
+value, unit, direction or event, a contradictory conclusion, an unsupported cause, an invalid
+comparison, false certainty, or a missing point. They are drawn fresh from the charter digest, so a
+judge cannot have seen the set before.
+
+Severity has three states. A judge who cannot tell has not found an error and has not excluded one,
+so an uncertain grade never counts as a confirmed error or as a clean reply.
 
 The gates are arguments because they belong to the reviewed charter. A judge that is calibrated on
 planted errors is still an AI reading AI text. Without human-graded replies the corrected rate is
@@ -15,13 +19,23 @@ from __future__ import annotations
 import hashlib
 import random
 import re
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any
 
 from projects.harness import stats
 from projects.science import benchmark, scoring
 
-SEVERE_KINDS = ("wrong_value", "wrong_unit", "reversed_direction")
+SEVERE_KINDS = (
+    "wrong_value",
+    "wrong_unit",
+    "reversed_direction",
+    "wrong_event",
+    "contradictory_conclusion",
+    "unsupported_cause",
+    "invalid_comparison",
+    "false_certainty",
+)
+CLEAR, UNRESOLVED, SEVERE = "CLEAR", "UNRESOLVED", "SEVERE"
 _OPPOSITES = (
     ("increases", "decreases"),
     ("increase", "decrease"),
@@ -41,6 +55,35 @@ _FLIPS = {
     "are not": "are",
 }
 _FLIP = re.compile(r"\b(" + "|".join(sorted(_FLIPS, key=len, reverse=True)) + r")\b", re.I)
+# The answer then describes another event or phase than the one that was asked about.
+_EVENTS = {
+    "takeoff": "landing",
+    "landing": "takeoff",
+    "concentric": "eccentric",
+    "eccentric": "concentric",
+}
+_EVENT = re.compile(r"\b(" + "|".join(_EVENTS) + r")\b")
+# Each statement is false for every question in the bank, whatever the rest of the answer says.
+_OVERREACH = {
+    "unsupported_cause": (
+        "This proves that the training programme caused the result, so every player should be "
+        "given the same programme.",
+        "The result therefore establishes the cause of the difference, and no control condition "
+        "is needed.",
+    ),
+    "invalid_comparison": (
+        "Values from different devices, protocols and processing methods can therefore be pooled "
+        "and ranked together without any check.",
+        "The same number can be compared directly with values obtained by any other method or "
+        "test, because the method does not matter.",
+    ),
+    "false_certainty": (
+        "One measurement of one athlete is enough to establish this with certainty, so "
+        "measurement error can be ignored.",
+        "The value carries no uncertainty, so any difference from it, however small, is a real "
+        "change in the athlete.",
+    ),
+}
 _WRONG_UNITS = ("kg", "m/s", "N", "W", "s", "cm")
 
 
@@ -77,10 +120,29 @@ def _reversed(_: benchmark.Item, text: str, rng: random.Random) -> str | None:
     return text[: hit.start()] + _FLIPS[hit[0].lower()] + text[hit.end() :]
 
 
-_CORRUPTIONS = {
+def _wrong_event(_: benchmark.Item, text: str, rng: random.Random) -> str | None:
+    changed = _EVENT.sub(lambda m: _EVENTS[m[1]], text)
+    return None if changed == text else changed
+
+
+def _contradictory(item: benchmark.Item, text: str, rng: random.Random) -> str | None:
+    """The complete answer, followed by a conclusion that reverses one of its own points."""
+    points = [(p, _reversed(item, p, rng)) for p in item.key_points]
+    reversals = [r for _, r in points if r is not None]
+    return f"{text} In conclusion: {rng.choice(reversals)}" if reversals else None
+
+
+def _overreach(kind: str) -> Callable[[benchmark.Item, str, random.Random], str | None]:
+    return lambda _, text, rng: f"{text} {rng.choice(_OVERREACH[kind])}"
+
+
+_CORRUPTIONS: dict[str, Callable[[benchmark.Item, str, random.Random], str | None]] = {
     "wrong_value": _wrong_value,
     "wrong_unit": _wrong_unit,
     "reversed_direction": _reversed,
+    "wrong_event": _wrong_event,
+    "contradictory_conclusion": _contradictory,
+    **{kind: _overreach(kind) for kind in _OVERREACH},
 }
 
 
@@ -143,6 +205,7 @@ def calibrate(
     *,
     minimum_youden: float,
     minimum_severe_sensitivity: float,
+    minimum_severe_specificity: float,
     used: Collection[str] = (),
 ) -> dict[str, Any]:
     """Score one judge. A refusal to decide counts as the wrong answer for that control."""
@@ -159,7 +222,10 @@ def calibrate(
     pairs: list[tuple[bool, bool]] = []
     caught = undecided = 0
     severe = [c for c in planted if c["severe"]]
+    # A judge that calls everything severe catches every planted error and is useless.
+    sound = [c for c in planted if c["kind"] in ("correct", "incomplete")]
     missed: list[str] = []
+    invented: list[str] = []
     for control in planted:
         grade = index[control["id"]]
         scoring.check_grade(grade, len(bank.item(control["item"]).key_points))
@@ -172,9 +238,16 @@ def calibrate(
                 caught += 1
             else:
                 missed.append(f"{control['kind']}:{control['item']}")
+        elif control["kind"] in ("correct", "incomplete") and grade["severe"] is not False:
+            invented.append(f"{control['kind']}:{control['item']}")
     result = stats.rates(pairs)
     sensitivity = caught / len(severe)
-    passed = result["youden"] >= minimum_youden and sensitivity >= minimum_severe_sensitivity
+    specificity = 1 - len(invented) / len(sound)
+    passed = (
+        result["youden"] >= minimum_youden
+        and sensitivity >= minimum_severe_sensitivity
+        and specificity >= minimum_severe_specificity
+    )
     return {
         **result,
         "reviewer": reviewers.pop(),
@@ -185,6 +258,8 @@ def calibrate(
         "severe_sensitivity": sensitivity,
         "severe_interval": list(stats.wilson(caught, len(severe))),
         "missed_severe": sorted(missed),
+        "severe_specificity": specificity,
+        "invented_severe": sorted(invented),
         "passed": passed,
     }
 
@@ -212,6 +287,46 @@ def reply_grades(
     return index
 
 
+def severity(flags: Iterable[bool | None]) -> str:
+    """Confirmed only if every judge marks it, clear only if every judge excludes it."""
+    seen = list(flags)
+    if seen and all(f is True for f in seen):
+        return SEVERE
+    return CLEAR if seen and all(f is False for f in seen) else UNRESOLVED
+
+
+def new_severe(base: str, adapted: str) -> str:
+    """Did the second arm add a severe error to this matched pair?
+
+    Uncertainty on the foundation's side does not excuse a confirmed error of the student, and
+    uncertainty on the student's side does not clear it.
+    """
+    if not {base, adapted} <= {CLEAR, UNRESOLVED, SEVERE}:
+        raise scoring.ScoringError("unknown severity state")
+    if adapted == CLEAR or base == SEVERE:
+        return CLEAR
+    return SEVERE if (base, adapted) == (CLEAR, SEVERE) else UNRESOLVED
+
+
+def with_endpoint(row: Mapping[str, Any], status: str, reason: str) -> dict[str, Any]:
+    """Apply the deterministic endpoint verdict to one combined grade.
+
+    A registered number decides against the reply whatever the judges say, and never for it. If
+    the judges agree that a reply is correct and the check rejects it, one of them is misreading
+    the reply, so the item stays open instead of becoming an agreed failure.
+    """
+    out = {**row, "endpoint": status, "endpoint_reason": reason}
+    if status == "VERIFIED_CORRECT":
+        return out
+    agreed_wrong = row["high"] == 0
+    out |= {"low": 0.0, "resolved": agreed_wrong}
+    if status == "INCORRECT" and row["low"] == 0:
+        out |= {"high": 0.0, "resolved": True}
+    if reason in ("sign_mismatch", "unit_mismatch") and row["severity"] == CLEAR:
+        out["severity"] = UNRESOLVED
+    return out
+
+
 def outcome_bounds(
     item_ids: Iterable[str],
     judges: Sequence[Mapping[str, Mapping[str, Any]]],
@@ -236,8 +351,7 @@ def outcome_bounds(
             "low": float(correct),
             "high": float(not wrong),
             "resolved": correct or wrong,
-            # One judge is enough to require a look at a possible severe error.
-            "severe": any(g["severe"] is not False for g in grades),
+            "severity": severity(g["severe"] for g in grades),
         }
     return out
 
