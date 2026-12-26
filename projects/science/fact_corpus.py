@@ -436,7 +436,9 @@ class Study:
         if stage.endswith("-pilot"):
             return self.pilot
         early = {s.spec_id for _, s in self.pilot}
-        return [p for p in self.pairs if p[1].spec_id not in early]
+        rest = [p for p in self.pairs if p[1].spec_id not in early]
+        # A stage that ends early then loses a random part, and not one domain or view.
+        return sorted(rest, key=lambda p: _rank("queue", p[0]))
 
     def written(self, run: Run, stage: str) -> dict[str, dict[str, Any]]:
         return teacher_rows.by_id(run.artifact(stage, "replies.jsonl"))

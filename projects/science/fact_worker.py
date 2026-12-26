@@ -31,8 +31,8 @@ WRITER = {
 }
 
 
-# The longest reply of a full server, plus the last transfer.
-LAST_REPLY_SECONDS = 330
+# The longest reply of a full server at the measured rates, plus the last transfer.
+LAST_REPLY_SECONDS = {"writer": 340, "reviewer": 420}
 # A server that dies answers every later request with an error. That is not a finished stage.
 MAXIMUM_ERRORS = 0.05
 
@@ -69,7 +69,7 @@ def run(directory: Path) -> None:
         raise ValueError("unknown role")
     rows = [json.loads(line) for line in (directory / "rows.jsonl").read_bytes().splitlines()]
     if request["backend"] == "native":
-        until = started + request["seconds"] - LAST_REPLY_SECONDS
+        until = started + request["seconds"] - LAST_REPLY_SECONDS[request["role"]]
         _write(directory, request["role"], rows, output, request["base"], until)
     elif request["backend"] == "fixture":
         script = json.loads((directory / "script.json").read_bytes())

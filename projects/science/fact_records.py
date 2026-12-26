@@ -851,6 +851,12 @@ def _engine_conflicts(
     return found
 
 
+# "The lower limb" and "the lower limit" name a thing and state no direction.
+_NEUTRAL = re.compile(
+    r"(?:lower|higher)[- ](?:limbs?|limits?|bounds?|body|legs?|extremit\w+)\b", re.I
+)
+
+
 def _content(sentence: str) -> set[str]:
     return {w for w in re.findall(r"[a-z]{4,}", sentence.lower()) if w not in _COMMON}
 
@@ -867,6 +873,8 @@ def _contradicts(answer: str, opposite: re.Pattern[str], source: str) -> bool:
     ]
     for sentence in statements.sentences(answer):
         for match in opposite.finditer(sentence):
+            if _NEUTRAL.match(sentence, match.start()):
+                continue
             word = match[0].lower()
             about = _content(sentence) - {word}
             if not any(
@@ -1576,7 +1584,7 @@ def fact_record_from_jats_passage(
         for sent in verbatim_sentences
     )
 
-    quoted = _CITATION.sub(" ", " ".join(verbatim_sentences))
+    quoted = re.sub(r"\s+", " ", _CITATION.sub(" ", " ".join(verbatim_sentences)))
     # "80 mL kg-1 min-1" without its superscripts is cut inside the unit. Such a value is not used.
     extracted_qs = [
         q

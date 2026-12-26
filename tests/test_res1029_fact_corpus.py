@@ -102,6 +102,7 @@ def test_a_word_of_the_source_is_no_contradiction_but_a_reversal_still_is() -> N
 
     assert not contradictions("Heart rate was lower during recovery.")
     assert contradictions("Heart rate decreased in the second half.")
+    assert not contradictions("The evidence says nothing about the lower limb.")
     # The fall belongs to recovery. It does not excuse a fall in sprint time or in "slower".
     assert contradictions("Sprint performance was lower on the indoor surface.")
 
@@ -133,6 +134,15 @@ def test_selection_is_capped_shared_between_lineages_and_independent_of_order() 
     assert len(study) == fact_corpus.PER_DOMAIN["train"] and dropped["train"] == {"suitable": 70}
     # One long review does not crowd out the other lineages.
     assert {f"g{n}" for n in range(60, 71)} <= {r.lineage_group for r in study}
+
+
+def test_an_early_stop_loses_a_mixture_of_rows(tmp_path: Path) -> None:
+    records = [source_record(f"{PASSAGE} Remark {n}.", n) for n in range(1, 60)]
+    study = fact_corpus.Study(records, [], tmp_path)
+    rows = study.rows("write")
+    engine = [not r.study_specific for r, _ in rows]
+    tail = engine[-len(engine) // 3 :]
+    assert 0 < sum(tail) < sum(engine) and not all(tail)
 
 
 def test_no_screen_problem_type_is_taught() -> None:
@@ -259,7 +269,9 @@ def test_the_study_runs_from_records_to_exact_bytes_and_replays(
 
 
 def test_a_unit_cut_by_lost_superscripts_is_not_demanded() -> None:
-    text = PASSAGE.replace("on an indoor track.", "at 80 mL kg\u22121 min\u22121 of uptake.")
+    # The article separates the units with no-break spaces.
+    cut = "at 80\u00a0mL\u00a0kg\u22121\u00a0min\u22121 of uptake."
+    text = PASSAGE.replace("on an indoor track.", cut)
     texts = [q.parsed.text for q in source_record(text).quantities]
     assert any("30 m" in t for t in texts) and not any("mL" in t or "min" in t for t in texts)
 
