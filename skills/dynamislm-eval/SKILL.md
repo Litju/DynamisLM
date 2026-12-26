@@ -21,11 +21,11 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 
 ## Procedure
 
-1. Grade mechanically first: `endpoints.verify_numeric_endpoint` for values and units, `quantities.equations_strict` for equations.
+1. Grade mechanically first: `endpoints.check` for values, units and the stated final answer, `quantities.equations_strict` for equations.
 2. Draw controls with `scoring_v2.controls(bank, charter_digest, per_kind=n)`. Read them once: a mechanical reversal can be mild.
 3. Give judges `scoring_v2.blind(...)` and `b3_run.judge_packets(...)` only. Neither shows the arm.
 4. Gate each judge with `scoring_v2.calibrate`. An undecided control counts as an error.
-5. Combine at least two judges with `outcome_bounds`.
+5. Index each judge's grades with `reply_grades`, which accepts only the calibrated judge, then combine at least two judges with `outcome_bounds`.
 6. Estimate with `projects.harness.stats.factorial` or `cluster_bootstrap`.
 
 ## Verify

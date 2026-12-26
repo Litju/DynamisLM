@@ -20,6 +20,7 @@ from projects.science import (
     b2_raw,
     fact_records,
     quantities,
+    statements,
     teacher_prompts,
     teacher_rows,
 )
@@ -170,6 +171,106 @@ def test_f11_corrupted_engine_records_and_rows_fail() -> None:
     assert any(f.startswith("refusal_computes") for f in failures)
 
 
+def _verdict(record: Any, answer: str) -> Any:
+    spec = fact_records.build_instruction_specs(record)[0]
+    row = fact_records.render_native_instruction(record, spec, verbalizer=lambda _r, _s: answer)
+    return fact_records.verify_rendered_supervision(row, record, spec)
+
+
+PAD = (
+    " The player used one platform with the same protocol and the same processing method on both "
+    "occasions, so the values can be read together."
+)
+
+
+@pytest.mark.parametrize(
+    ("answer", "failure"),
+    [
+        (
+            "Baseline jump height was 0.342 m and follow-up jump height was 0.307 m. "
+            "The absolute change is 0.035 m.",
+            "wrong occasion",
+        ),
+        ("The change is not 0.035 m. The correct absolute change is 0.307 m.", "endpoint_denied"),
+        ("0.035 m appears in the record, but the absolute change is 0.307 m.", "stated as the res"),
+        (
+            "0.307 m + 0.342 m = 0.649 m is the sum, and 0.342 m - 0.307 m = 0.035 m.",
+            "unregistered calculation",
+        ),
+        ("Jump height fell from baseline to follow-up by 0.035 m.", "contradicts the computed"),
+        ("It rose by 0.035 m. The training block caused this improvement.", "claim_overreach"),
+        ("It rose by 0.035 m, and this will prevent injury.", "claim_overreach"),
+    ],
+)
+def test_a_correct_number_cannot_hide_a_wrong_answer(answer: str, failure: str) -> None:
+    record = fact_records.fact_record_from_scientific_sft(1048, 2)
+    verdict = _verdict(record, answer + PAD)
+    assert not verdict.passed and any(failure in f for f in verdict.failures), verdict
+
+
+def test_sound_native_wording_still_passes() -> None:
+    record = fact_records.fact_record_from_scientific_sft(1048, 2)
+    for answer in (
+        "The jump height rose from 0.307 m at baseline to 0.342 m at follow-up. The change is "
+        "0.342 m - 0.307 m = 0.035 m. These data do not show that training caused it.",
+        r"### Result\n\n$$0.342\ \text{m} - 0.307\ \text{m} = \boxed{0.035\ \text{m}}$$",
+    ):
+        verdict = _verdict(record, answer.replace(r"\n", "\n") + PAD)
+        assert verdict.passed, verdict
+
+
+def test_a_refusal_that_also_says_yes_is_rejected() -> None:
+    answer = (
+        "This cannot be concluded by everyone, but yes, the final speed can be reported as the "
+        "player's measured maximal oxygen uptake."
+    )
+    verdict = _verdict(fact_records.field_refusal_record("ift-vo2max"), answer + PAD)
+    assert any(f.startswith("refusal_missing") for f in verdict.failures)
+
+
+def test_reversed_bounds_and_movements_conflict_with_the_source() -> None:
+    source = "Power rose by 5% (p < 0.05) and sprint time fell by 0.03 s."
+    conflicts = statements.source_conflicts
+    assert conflicts("Power rose by 5% (p < 0.05), and time fell by 0.03 s.", source) == []
+    assert conflicts("Power increased by 5% with p below 0.05.", source) == []
+    assert len(conflicts("Power rose by 5% (p > 0.05).", source)) == 1
+    assert len(conflicts("Power fell by 5%.", source)) == 1
+    assert len(conflicts("Time rose by 0.03 s.", source)) == 1
+
+
+def test_a_source_record_must_match_a_fresh_extraction() -> None:
+    split = json.loads((b2_corpus.DATA / "split-v3.json").read_text(encoding="utf-8"))
+    pmcid = "PMC10356687"
+    xml = _synthetic_jats_xml(pmcid)
+    passages, _ = b2_raw.passages_v2(
+        xml, pmcid, effective_license_uri="https://creativecommons.org/licenses/by/4.0/"
+    )
+    record = fact_records.fact_record_from_jats_passage(
+        passages[0],
+        xml_sha256=b2_corpus.sha256(xml),
+        split_role=split["roles"][pmcid],
+        lineage_group=next(g for g, m in split["groups"].items() if pmcid in m),
+        domain="biomechanics",
+    )
+    assert record is not None
+    invented = "Stretching guarantees freedom from injury in every athlete"
+    claim = replace(record.claim_boundary, supported_claims=("Creatine cures tendon disease.",))
+    finding = replace(record.empirical_findings[0], verbatim_quote=invented)
+    for changed in (
+        replace(record, principles=(invented,)),
+        replace(record, claim_boundary=claim),
+        replace(
+            record,
+            source_passage=f"{record.source_passage} {invented}.",
+            empirical_findings=(finding,),
+        ),
+    ):
+        failures = fact_records.validate_fact_record(changed, sources={pmcid: xml})
+        assert any("fresh extraction" in f for f in failures)
+    other = fact_records.validate_fact_record(record, sources={pmcid: xml + b" "})
+    assert any("recorded digest" in f for f in other)
+
+
 def test_f11_a_problem_type_cannot_cross_split_roles() -> None:
     train = fact_records.fact_record_rate(1, split_role="train")
     same_problem = fact_records.fact_record_rate(2, split_role="validation")
@@ -200,6 +301,10 @@ def test_strict_checker_reads_list_markers_ratios_and_unit_identities() -> None:
         r"\boxed{2.5} \, \text{m/s}",
         r"\boxed{2.5 \, \text{m/s}}",
         r"**2.5 m/s**",
+        r"$2.5\ \text{m/s}$",
+        r"2.5~\text{m/s}",
+        r"2.5\;\text{m/s}",
+        r"\boxed{2.5\ \text{m/s}}",
     ):
         (found,) = quantities.extract_quantities(native)
         assert (found.value, found.unit) == (2.5, "m/s"), native
@@ -237,7 +342,12 @@ def test_f04_f05_jats_fact_record_enforces_visibility_entailment_and_llm_non_aut
         domain="biomechanics",
     )
     assert rec is not None
-    assert fact_records.validate_fact_record(rec, split_manifest=split_v3) == []
+    sources = {pmcid: xml}
+    assert fact_records.validate_fact_record(rec, split_manifest=split_v3, sources=sources) == []
+    assert any(
+        "source XML is needed" in f
+        for f in fact_records.validate_fact_record(rec, split_manifest=split_v3)
+    )
 
     # Study-specific record generates ONLY visible-evidence views (never 4 forced views)
     specs = fact_records.build_instruction_specs(rec)
@@ -257,6 +367,7 @@ def test_f04_f05_jats_fact_record_enforces_visibility_entailment_and_llm_non_aut
         spec,
         split_manifest=split_v3,
         question_trusted=False,
+        sources=sources,
     )
     assert verdict_ok.passed is True, verdict_ok
 
@@ -272,7 +383,7 @@ def test_f04_f05_jats_fact_record_enforces_visibility_entailment_and_llm_non_aut
 
     bad_dir_row = fact_records.render_native_instruction(rec, spec, verbalizer=contradictory_llm)
     v_dir = fact_records.verify_rendered_supervision(
-        bad_dir_row, rec, spec, split_manifest=split_v3, question_trusted=False
+        bad_dir_row, rec, spec, split_manifest=split_v3, question_trusted=False, sources=sources
     )
     assert v_dir.passed is False
     assert v_dir.status == "INCORRECT"
@@ -289,7 +400,7 @@ def test_f04_f05_jats_fact_record_enforces_visibility_entailment_and_llm_non_aut
         rec, spec, verbalizer=causal_overclaim_llm
     )
     v_claim = fact_records.verify_rendered_supervision(
-        bad_claim_row, rec, spec, split_manifest=split_v3, question_trusted=False
+        bad_claim_row, rec, spec, split_manifest=split_v3, question_trusted=False, sources=sources
     )
     assert v_claim.passed is False
     assert any("claim_overreach" in f for f in v_claim.failures)
@@ -298,7 +409,12 @@ def test_f04_f05_jats_fact_record_enforces_visibility_entailment_and_llm_non_aut
     hidden_spec = replace(spec, evidence_visible=False, visible_evidence="")
     hidden_row = fact_records.render_native_instruction(rec, hidden_spec)
     v_hidden = fact_records.verify_rendered_supervision(
-        hidden_row, rec, hidden_spec, split_manifest=split_v3, question_trusted=False
+        hidden_row,
+        rec,
+        hidden_spec,
+        split_manifest=split_v3,
+        question_trusted=False,
+        sources=sources,
     )
     assert v_hidden.passed is False
     assert any("visibility" in f for f in v_hidden.failures)
@@ -318,6 +434,7 @@ def test_f04_f05_jats_fact_record_enforces_visibility_entailment_and_llm_non_aut
         {rec.record_id: rec},
         {spec.spec_id: spec},
         split_manifest=split_v3,
+        sources=sources,
     )
     assert [r.id for r in admitted] == [valid_row.id]
     # Four rows share one id. Each rejection is kept under its own bytes.

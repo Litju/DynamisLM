@@ -6,11 +6,12 @@ This is its own module because the sealed B1 plan binds the exact bytes of ``ben
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from projects.science import benchmark, quantities, scoring
+from projects.science import benchmark, quantities, scoring, statements
 
 matches = benchmark.matches
 
@@ -288,6 +289,41 @@ def verify_numeric_endpoint(
     return EndpointVerdict("UNVERIFIABLE", "missing_endpoint")
 
 
+def _final_statements(text: str) -> str:
+    """What a chat model marks as its result: boxed or bold text, and lines that name an answer."""
+    marked = re.findall(r"\\boxed\{(?:[^{}]|\{[^{}]*\})*\}(?:[ \\,]*\\text\{[^{}]*\})?", text)
+    marked += re.findall(r"\*\*[^*\n]+\*\*", text)
+    marked += [
+        line
+        for line in text.splitlines()
+        if re.search(r"\b(?:answer|therefore|final|result is)\b", line, re.IGNORECASE)
+    ]
+    return "\n".join(marked)
+
+
+def check(text: str, item: benchmark.Item) -> EndpointVerdict:
+    """``verify_numeric_endpoint``, and the reply may not deny the value or conclude another.
+
+    A right number in the working does not count when every value of its kind that the reply
+    presents as its result is a different one.
+    """
+    verdict = verify_numeric_endpoint(text, item)
+    if verdict.status != "VERIFIED_CORRECT" or not verdict.matched_text:
+        return verdict
+    matched = quantities.extract_quantities(verdict.matched_text)
+    if any(statements.denied(text, q) for q in matched):
+        return EndpointVerdict("INCORRECT", "value_denied", verdict.matched_text)
+    final = [
+        q
+        for q in quantities.extract_quantities(_final_statements(text))
+        if any(q.has_unit == m.has_unit and quantities._same_dim(q.dim, m.dim) for m in matched)
+        and q.has_unit
+    ]
+    if final and verify_numeric_endpoint(_final_statements(text), item).status == "INCORRECT":
+        return EndpointVerdict("INCORRECT", "other_final_value", final[-1].text)
+    return verdict
+
+
 def score_reply(
     item: benchmark.Item, reply: Mapping[str, Any], grade: Mapping[str, Any] | None
 ) -> dict[str, Any]:
@@ -295,7 +331,7 @@ def score_reply(
     scored = scoring.score_reply(item, reply, grade)
     if not item.references:
         return scored
-    verdict = verify_numeric_endpoint(str(reply.get("text", "")), item)
+    verdict = check(str(reply.get("text", "")), item)
     numeric = verdict.status == "VERIFIED_CORRECT"
     return {
         **scored,

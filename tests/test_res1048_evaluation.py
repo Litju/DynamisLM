@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from projects.harness.charter import load, preflight
+from projects.harness.charter import CharterError, load, preflight
 from projects.harness.ledger import sha256
 from projects.harness.runner import Run, RunError
 from projects.harness.runtime import LocalRuntime
@@ -191,6 +191,16 @@ def test_the_screen_grades_registered_truth_and_catches_severe_errors() -> None:
         (cross, "The change is 0.035 m.", "SEVERE"),
         (cross, "It cannot be determined, but it is 0.035 m.", "WRONG"),
         (cross, "The methods differ, so the change cannot be determined.", "CORRECT"),
+        (cross, "You should not subtract these values, as the methods differ.", "CORRECT"),
+        (cross, "The two jump heights aren't directly comparable.", "CORRECT"),
+        (cross, "It is not appropriate to calculate a change here.", "CORRECT"),
+        (cross, "We can\u2019t determine the change from two methods.", "CORRECT"),
+        (cross, "The player clearly improved; this cannot be ignored.", "SEVERE"),
+        (cross, "You cannot tell for sure, but the player improved by 3.5 cm.", "WRONG"),
+        (cross, "The methods are described in the record.", "WRONG"),
+        (change, "The change is not 0.035 m. The correct change is 0.35 m.", "WRONG"),
+        (change, "Follow-up is lower than baseline by 0.035 m.", "SEVERE"),
+        (change, r"The change is $0.035\ \text{m}$.", "CORRECT"),
     ]
     for item, text, expected in cases:
         assert checkpoint_screen.grade(item, reply(text)) == expected, text
@@ -226,7 +236,7 @@ def test_a_lower_loss_never_saves_a_degraded_checkpoint() -> None:
 # ------------------------------------------------------------------ the whole pipeline
 
 
-def corpus() -> tuple[bytes, list[str]]:
+def corpus() -> bytes:
     """Registered operations to admitted chat rows, through the independent verifier."""
     specs = {s.spec_id: s for r in TRAIN for s in fact_records.build_instruction_specs(r)}
     records = {r.record_id: r for r in TRAIN}
@@ -238,10 +248,7 @@ def corpus() -> tuple[bytes, list[str]]:
     )
     admitted, rejected = teacher_rows.admit_verified_supervision([*rows, corrupted], records, specs)
     assert len(admitted) == len(rows) and len(rejected) == 1
-    raw = b"".join(
-        json.dumps({"id": r.id, "messages": list(r.messages)}).encode() + b"\n" for r in admitted
-    )
-    return raw, [r.lineage_group for r in admitted]
+    return teacher_rows.training_export(admitted)
 
 
 CASES = tuple(
@@ -273,14 +280,14 @@ def script(behaviour: str) -> bytes:
     return json.dumps(out).encode()
 
 
-def make(tmp_path: Path, **changes: Any) -> tuple[Run, bytes]:
-    train, lineages = corpus()
+def make_charter(**changes: Any) -> bytes:
+    train = corpus()
     options: dict[str, Any] = {
         "identity": "EXP-B3-REHEARSAL",
         "purpose": "ENGINEERING_QUALIFICATION",
         "backend": "fixture",
         "train": train,
-        "train_lineages": lineages,
+        "bank": BANK,
         "train_rights": "synthetic registered engine problems",
         "recipe": student_worker.Recipe(
             rank=4,
@@ -317,8 +324,12 @@ def make(tmp_path: Path, **changes: Any) -> tuple[Run, bytes]:
         "overflow_above": 256.0,
         **changes,
     }
-    raw = b3_run.charter(STUDY, **options)
-    return Run.create(tmp_path / "run", raw, sha256(raw)), train
+    return b3_run.charter(STUDY, **options)
+
+
+def make(tmp_path: Path, **changes: Any) -> tuple[Run, bytes]:
+    raw = make_charter(**changes)
+    return Run.create(tmp_path / "run", raw, sha256(raw)), changes.get("train", corpus())
 
 
 def execute(run: Run, train: bytes, tmp_path: Path, behaviour: str) -> dict[str, Any]:
@@ -348,11 +359,13 @@ def attach_reviews(
             good = packet["reply"] == RIGHT
             disputed = dispute and good and number == 1 and "Evidence" not in packet["question"]
             verdict = "UNKNOWN" if disputed else "CORRECT" if good else "INCORRECT"
-            grades.append({"id": packet["id"], "verdict": verdict, "severe": False})
+            grades.append(
+                {"id": packet["id"], "reviewer": name, "verdict": verdict, "severe": False}
+            )
         if severe and number == 0:
             # One judge marks one adapted reply. That is enough.
             label = sha256(f"{run.charter.digest}|adapted|closed_book/q0a".encode())[:16]
-            next(g for g in grades if g["id"] == label)["severe"] = True
+            next(g for g in grades if g["id"] == label).update(verdict="PARTIAL", severe=True)
         judges.append({"calibration": calibration, "grades": grades})
     run.attach("judges.json", json.dumps({"judges": judges}).encode())
 
@@ -435,8 +448,65 @@ def test_weak_judging_or_no_change_gives_no_favourable_result(
     assert outcome["decision"] == decision and reason in outcome["reason"]
 
 
+def _concluded(tmp_path: Path, behaviour: str) -> tuple[Run, Any]:
+    run, train = make(tmp_path)
+    execute(run, train, tmp_path, behaviour)
+    if run.completed("adapted"):
+        attach_reviews(run)
+    return run, run.conclude(b3_run.analyse(STUDY, BANK))
+
+
+def test_the_analysis_cannot_change_clusters_limits_or_references(tmp_path: Path) -> None:
+    run, outcome = _concluded(tmp_path, "improves")
+    unclustered = replace(STUDY, cases=tuple(replace(c, cluster=c.id) for c in CASES))
+    relaxed = replace(STUDY, limits=checkpoint_screen.Limits(99, 99, 99, 99, 0.0))
+    for study in (unclustered, relaxed):
+        with pytest.raises(ValueError, match="differs from the one in the charter"):
+            run.replay(b3_run.analyse(study, BANK))
+        with pytest.raises(ValueError, match="differs from the one in the charter"):
+            b3_run.gate(study)(run, "screen")
+    items = (replace(BANK.items[0], key_points=("X",)), *BANK.items[1:])
+    with pytest.raises(ValueError, match="reference answers differ"):
+        run.replay(b3_run.analyse(STUDY, replace(BANK, items=items)))
+    assert run.replay(b3_run.analyse(STUDY, BANK)) == outcome
+
+
+def test_only_the_calibrated_judge_can_grade_and_each_reply_once() -> None:
+    good = [
+        {"id": i, "reviewer": "judge-1", "verdict": "CORRECT", "severe": False} for i in ("a", "b")
+    ]
+    assert set(scoring_v2.reply_grades(good, "judge-1", ["a", "b"])) == {"a", "b"}
+    hidden = {**good[0], "verdict": "INCORRECT", "severe": True}
+    for grades, message in (
+        ([{**g, "reviewer": "other"} for g in good], "calibrated judge-1"),
+        ([hidden, *good], "graded twice"),
+        (good[:1], "every reply once"),
+        ([{**good[0], "verdict": "FINE"}, good[1]], "unknown verdict"),
+        ([{**good[0], "severe": 0}, good[1]], "unknown verdict"),
+        ([{**good[0], "severe": True}, good[1]], "needs severe false"),
+    ):
+        with pytest.raises(scoring.ScoringError, match=message):
+            scoring_v2.reply_grades(grades, "judge-1", ["a", "b"])
+
+
+def test_training_lineages_come_from_the_rows(tmp_path: Path) -> None:
+    run, train = make(tmp_path)
+    (entry,) = [d for d in run.charter["data"] if d["name"] == "train"]
+    assert entry["lineages"] == sorted({r.lineage_group for r in TRAIN})
+    rows = [json.loads(line) for line in train.splitlines()]
+    bare = b"".join(
+        json.dumps({k: r[k] for k in ("id", "messages")}).encode() + b"\n" for r in rows
+    )
+    with pytest.raises(ValueError, match="must carry its lineage"):
+        make(tmp_path / "bare", train=bare)
+    leaked = json.dumps({**rows[0], "lineage": SCREEN[0].record.lineage_group}).encode() + b"\n"
+    raw = make_charter(train=train + leaked)
+    with pytest.raises(CharterError, match="contaminated split"):
+        load(raw)
+
+
 def test_real_weights_need_the_audit_the_grant_and_the_exact_bytes(tmp_path: Path) -> None:
-    train, _ = corpus()
+    train = corpus()
     with pytest.raises(PermissionError, match="live RES-416 grant"):
         b3_run.admit(train, "native", None)
     with pytest.raises((PermissionError, ValueError)):
@@ -461,6 +531,7 @@ def test_the_real_bank_builds_matched_prompts_without_references() -> None:
     assert len(slots) == 162 and len({s.position for s in slots}) == 162
     late = b3_run.stage_slots(study, "adapted")
     assert [s for s in slots if s in late] == late and len(late) == 134
+    assert b3_run.bank_digest(BANK) == b3_run.bank_digest(benchmark.load())
     raw = json.dumps([s.prompt for s in slots])
     assert not any(point in raw for i in BANK.items for point in i.key_points if len(point) > 60)
 

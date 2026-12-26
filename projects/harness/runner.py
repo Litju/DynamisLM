@@ -15,7 +15,15 @@ from pathlib import Path
 from typing import Any
 
 from projects.harness import decision
-from projects.harness.charter import ROOT, Charter, load, preflight
+from projects.harness.charter import (
+    RELEASE_SECONDS,
+    ROOT,
+    Charter,
+    changed_files,
+    load,
+    preflight,
+    reserve,
+)
 from projects.harness.ledger import (
     Ledger,
     LedgerError,
@@ -29,8 +37,6 @@ from projects.harness.payload import members
 from projects.harness.runtime import Exit, Runtime
 
 RECEIPT = "finished.json"
-# Held back for the last transfer and teardown.
-RELEASE_SECONDS = 180.0
 
 Validator = Callable[[Mapping[str, bytes]], None]
 Payload = Callable[["Run", str], bytes]
@@ -135,13 +141,15 @@ class Run:
             raise RunError(f"missing or empty outputs: {', '.join(missing)}")
         try:
             receipt = json.loads(files[RECEIPT])
-            named = receipt["outputs"]
+            named = dict(receipt["outputs"])
             ran = receipt["dispatch_sha256"]
         except (ValueError, KeyError, TypeError):
             raise RunError("the worker receipt is unreadable") from None
         if ran != sha256(members(payload)["dispatch.json"]):
             raise RunError("the worker ran another dispatch")
-        if any(named.get(n) != sha256(files[n]) for n in stage["outputs"]):
+        if not set(stage["outputs"]) <= set(named) or any(
+            name not in files or sha256(files[name]) != digest for name, digest in named.items()
+        ):
             raise RunError("outputs differ from the worker receipt")
 
     def _attempt(
@@ -176,8 +184,9 @@ class Run:
             self._check(stage, files, payload)
             if validate is not None:
                 validate(files)
-        except (RunError, ValueError, KeyError, TypeError) as error:
-            self.ledger.end(name, number, "INVALID", reason=str(error)[:500])
+        except Exception as error:  # Whatever a validator raises, the output was not accepted.
+            reason = f"{type(error).__name__}: {error}"[:500]
+            self.ledger.end(name, number, "INVALID", reason=reason)
             return False
         self.ledger.end(name, number, "COMPLETED", reason=result.reason)
         return True
@@ -213,8 +222,10 @@ class Run:
             self.reconcile()
             if running := self.ledger.unreleased():
                 raise RunError(f"verify that {running} is released before a new allocation")
-            if closed := self.ledger.of("gate_closed"):
-                raise RunError(f"the gate after {closed[-1]['after']} closed this charter")
+            # A gate that was due and never recorded runs before anything else does.
+            for stage in self.charter["stages"]:
+                if self.completed(stage["name"]) and not self._gate(stage, gate):
+                    raise RunError(f"the gate after {stage['name']} closed this charter")
             pending = [
                 s for s in self.charter["stages"] if self.ledger.outcome(s["name"]) != "COMPLETED"
             ]
@@ -230,18 +241,35 @@ class Run:
                 raise RunError(
                     "; ".join(f"{b.code}: {b.problem} -> {b.action}" for b in blockers[:5])
                 )
+            if getattr(runtime, "bills", True) and not (
+                budget["max_rate"] and any("gpu" in s["uses"] for s in pending)
+            ):
+                raise RunError("this charter does not provide for a billed runtime")
+            margin = reserve(self.charter)
             hold = min(
-                sum(s["seconds"] for s in pending) + RELEASE_SECONDS,
-                budget["seconds"] - spent["seconds"],
+                sum(s["seconds"] for s in pending) + (margin or RELEASE_SECONDS),
+                budget["seconds"] - spent["seconds"] + (0.0 if margin else RELEASE_SECONDS),
             )
             if budget["max_rate"]:
                 hold = min(hold, (budget["units"] - spent["units"]) * 3600 / budget["max_rate"])
             if spent["allocations"] >= budget["allocations"]:
                 raise RunError("every authorized allocation is used")
-            if hold < min(s["seconds"] for s in pending[:1]):
+            if hold < pending[0]["seconds"] + margin:
                 raise RunError("the remaining budget is too small for the next stage")
             self._allocate(runtime, pending, payload, validators, gate, hold)
             return self.status()
+
+    def _gate(self, stage: Mapping[str, Any], gate: Gate | None) -> bool:
+        """The recorded verdict of a gated stage. It is computed once and then stands."""
+        if not stage["gated"]:
+            return True
+        recorded = self.ledger.of("gate", after=stage["name"])
+        if not recorded:
+            if gate is None:
+                raise RunError(f"{stage['name']} needs its gate before the study continues")
+            is_open = bool(gate(self, stage["name"]))
+            recorded = [self.ledger.append("gate", after=stage["name"], open=is_open)]
+        return bool(recorded[0]["open"])
 
     def _allocate(
         self,
@@ -269,7 +297,8 @@ class Run:
                 raise RunError(f"the provider charges {rate}, above {budget['max_rate']}")
             deadline = start + hold - (RELEASE_SECONDS if rate else 0.0)
             for stage in pending:
-                if deadline - time.monotonic() < min(stage["seconds"], 1.0):
+                if deadline - time.monotonic() < stage["seconds"]:
+                    self.ledger.append("not_started", slot=stage["name"], reason="too little time")
                     break
                 stage_end = min(deadline, time.monotonic() + stage["seconds"])
                 done = self._attempt(
@@ -282,8 +311,7 @@ class Run:
                 )
                 if not done:
                     break
-                if gate is not None and not gate(self, stage["name"]):
-                    self.ledger.append("gate_closed", after=stage["name"])
+                if not self._gate(stage, gate):
                     break
         finally:
             try:
@@ -324,11 +352,18 @@ class Run:
     # ------------------------------------------------------------ decision
 
     def _measure(self, analyse: Analysis) -> tuple[bytes, dict[str, Any]]:
+        if changed := changed_files(self.charter, self.root):
+            raise RunError(
+                f"{changed[0].problem} is not the reviewed version; compute results from the "
+                "commit that the charter binds"
+            )
         # A closed gate ends the study early. Its remaining stages were never due.
-        closed = {r["after"] for r in self.ledger.of("gate_closed")}
+        closed = {r["after"] for r in self.ledger.of("gate") if not r["open"]}
         for stage in self.charter["stages"]:
             for name in (*stage["outputs"], RECEIPT):
                 self.artifact(stage["name"], name)
+            if stage["gated"] and not self.ledger.of("gate", after=stage["name"]):
+                raise RunError(f"the gate after {stage['name']} was never recorded")
             if stage["name"] in closed:
                 break
         metrics = json.loads(canonical(dict(analyse(self))))

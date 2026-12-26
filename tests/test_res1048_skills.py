@@ -187,6 +187,18 @@ def test_install_never_replaces_foreign_content_or_leaves_the_worktree(
     assert list(outside.iterdir()) == []
 
 
+def test_a_linked_manifest_cannot_redirect_a_write(tree: Path, tmp_path: Path) -> None:
+    skills.install(tree, ["codex"], copy=True)
+    outside = tmp_path / "outside.json"
+    outside.write_text("keep")
+    manifest = tree / ".codex/skills" / skills.MANIFEST
+    manifest.unlink()
+    manifest.symlink_to(outside)
+    with pytest.raises(skills.SkillError, match="is a link"):
+        skills.install(tree, ["codex"], copy=True)
+    assert outside.read_text() == "keep"
+
+
 def test_doctor_reports_global_shadows_without_touching_them(tree: Path, tmp_path: Path) -> None:
     home = tmp_path / "home"
     old = home / ".codex/skills/dynamislm-alpha"

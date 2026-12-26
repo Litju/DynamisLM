@@ -3,7 +3,8 @@
 The transport, watchdog and teardown keep their historical modules, because sealed campaigns
 replay against those exact bytes. This adapter only gives them the ``Runtime`` interface. It is
 the one place in the harness that knows a provider. Opening it allocates a billed GPU, so the
-runner reaches it only after ``preflight`` finds the owner's authorization in the charter.
+runner opens it only if the charter has a GPU stage and records the owner's authorization for
+at least this budget.
 """
 
 from __future__ import annotations
@@ -47,6 +48,8 @@ def _transport() -> Any:
 
 
 class ColabRuntime:
+    bills = True
+
     def __init__(self, directory: Path, *, transport: Any = None, cli: Any = None) -> None:
         self.directory = directory
         self.transport = transport or _transport()
@@ -56,6 +59,10 @@ class ColabRuntime:
 
     def open(self, session: str, hold_seconds: float) -> Allocation:
         transport = self.transport
+        # Nothing from an earlier allocation may decide how this one is released.
+        self.watchdog = None
+        if self.cli is not None:
+            self.cli.target_endpoint = None
         if not WATCHDOG_LEAD_SECONDS < hold_seconds <= MAXIMUM_HOLD_SECONDS:
             raise ValueError("the hold is outside the supported range")
         self.watch = self.directory / f"allocation-{session}"

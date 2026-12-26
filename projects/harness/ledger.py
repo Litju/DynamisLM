@@ -201,13 +201,14 @@ class Ledger:
         allocations = self.of("allocation")
         for allocation in allocations:
             released = self.of("released", session=allocation["session"])
-            verified = bool(released) and released[-1]["verified"]
-            elapsed = released[-1]["elapsed_seconds"] if released else 0.0
-            held = elapsed if verified else max(elapsed, allocation["hold_seconds"])
-            rate = released[-1]["rate"] if verified else allocation["max_rate"]
-            settled = released[-1].get("settled_units") if released else None
+            # Later proof of release never lowers what an earlier record already charged.
+            certain = bool(released) and all(r["verified"] for r in released)
+            elapsed = max((r["elapsed_seconds"] for r in released), default=0.0)
+            held = elapsed if certain else max(elapsed, allocation["hold_seconds"])
+            rate = max(r["rate"] for r in released) if certain else allocation["max_rate"]
+            settled = max((r.get("settled_units") or 0.0 for r in released), default=0.0)
             seconds += held
-            units += max(held * rate / 3600, settled or 0.0)
+            units += max(held * rate / 3600, settled)
         return {"allocations": len(allocations), "seconds": seconds, "units": units}
 
     def unreleased(self) -> list[str]:

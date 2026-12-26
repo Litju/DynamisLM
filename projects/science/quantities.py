@@ -519,6 +519,9 @@ def _strict_plain(text: str) -> str:
     extra space or a box between a number and its unit: ``\boxed{2.5} \, \text{m/s}``.
     """
     clean = _LIST_MARKER.sub("", text)
+    clean = re.sub(r"\\(?:[ ;:!,]|q?quad\b)|~(?=\s*\\)", " ", clean)
+    # "mL O2/min" is a flow of oxygen: the species is a label inside the unit.
+    clean = re.sub(r"(?<=[mL]) ?(?:\}|\\text\{)? ?O(?:\u2082|_2|_\{2\}|2)(?= ?/)", "", clean)
     # Twice, because a box can hold a wrapped unit.
     for _ in range(2):
         clean = re.sub(r"\\(?:boxed|text|mathrm|textbf|mathbf)\{([^{}]*)\}", r"\1", clean)
@@ -977,7 +980,11 @@ def _is_binary_minus(clean: str, minus_pos: int) -> bool:
 
 def extract_quantities(text: str) -> list[ParsedQuantity]:
     """Extract signed quantities and intervals with units, dimensions, subjects, and trials."""
-    clean = _WORD_NUM_RE.sub(lambda m: _WORD_NUMBERS[m[1].lower()], _strict_plain(text))
+    clean = _WORD_NUM_RE.sub(
+        # "one player" is an article in most sentences, so it is not read as a count.
+        lambda m: m[1] if m[1].lower() == "one" else _WORD_NUMBERS[m[1].lower()],
+        _strict_plain(text),
+    )
     clauses: list[tuple[int, int]] = []
     start_idx = 0
     clause_sep = re.compile(

@@ -24,18 +24,10 @@ def _slots(directory: Path) -> list[student.Slot]:
     return [student.Slot(**row) for row in json.loads((directory / "slots.json").read_bytes())]
 
 
-def native_model(source: str, recipe: student.Recipe, *, quantized: bool) -> tuple[Any, Any]:
-    """The pinned foundation with a fresh float32 LoRA adapter, ready to train."""
+def add_adapter(model: Any, recipe: student.Recipe) -> Any:
+    """A fresh float32 LoRA on ``model``. Nothing else about the model changes."""
     torch, peft = import_module("torch"), import_module("peft")
-    if quantized:
-        worker = import_module("projects.reason.conversation.worker")
-        tokenizer, model = worker.load(source=source)
-        model = peft.prepare_model_for_kbit_training(model)
-    else:
-        transformers = import_module("transformers")
-        tokenizer = None
-        model = transformers.AutoModelForCausalLM.from_pretrained(source, dtype=torch.float32)
-        model.requires_grad_(False)
+    model.requires_grad_(False)
     torch.manual_seed(recipe.seed)
     model = peft.get_peft_model(
         model,
@@ -50,7 +42,22 @@ def native_model(source: str, recipe: student.Recipe, *, quantized: bool) -> tup
     for name, parameter in model.named_parameters():
         if "lora_" in name:
             parameter.data = parameter.data.float()
-    return tokenizer, model
+    return model
+
+
+def _load(source: str) -> tuple[Any, Any]:
+    return import_module("projects.reason.conversation.worker").load(source=source)  # type: ignore[no-any-return]
+
+
+def adapted_for_generation(model: Any, recipe: student.Recipe, adapter: bytes) -> Any:
+    """Attach the trained adapter to the model exactly as the base arm loads it.
+
+    Preparing a model for 4-bit training also raises its norms and head to float32. Answering with
+    that model would compare a precision change together with the adaptation.
+    """
+    model = add_adapter(model, recipe)
+    student.load_adapter(model, adapter)
+    return model.eval()
 
 
 def _foundation(request: dict[str, Any]) -> str:
@@ -65,7 +72,7 @@ def _foundation(request: dict[str, Any]) -> str:
     return str(snapshot)
 
 
-def _train(directory: Path, request: dict[str, Any], output: Path) -> None:
+def _train(directory: Path, request: dict[str, Any], output: Path) -> list[str]:
     recipe = student.Recipe(**request["recipe"])
     rows = [json.loads(line) for line in (directory / "train.jsonl").read_bytes().splitlines()]
     receipts: list[dict[str, Any]] = []
@@ -74,16 +81,17 @@ def _train(directory: Path, request: dict[str, Any], output: Path) -> None:
         tokenizer: Any = fixture.ToyTokenizer()
         engine: Any = fixture.ToyEngine(recipe, overflow_above=request["overflow_above"])
     else:
-        tokenizer, model = native_model(_foundation(request), recipe, quantized=True)
-        engine = student.TorchEngine(model, recipe)
+        tokenizer, model = _load(_foundation(request))
+        model = import_module("peft").prepare_model_for_kbit_training(model)
+        engine = student.TorchEngine(add_adapter(model, recipe), recipe)
     examples = [student.encode(tokenizer, row, recipe.max_tokens) for row in rows]
     metrics = student.fit(engine, examples, recipe, on_update=receipts.append)
-    if request["backend"] == "fixture":
-        (output / "adapter.bin").write_text(json.dumps(engine.weights))
-    else:
-        engine.save(output / "adapter.bin")
+    fixture_run = request["backend"] == "fixture"
+    raw = json.dumps(engine.weights).encode() if fixture_run else engine.adapter_bytes()
+    parts = student.write_parts(output, raw)
     (output / "receipts.json").write_text(json.dumps(receipts))
     (output / "training.json").write_text(json.dumps(metrics))
+    return [*parts, "receipts.json", "training.json"]
 
 
 def _generate(directory: Path, request: dict[str, Any], output: Path) -> None:
@@ -104,12 +112,9 @@ def _generate(directory: Path, request: dict[str, Any], output: Path) -> None:
         )
         return
     recipe = student.Recipe(**request["recipe"])
-    source = _foundation(request)
+    tokenizer, model = _load(_foundation(request))
     if arm == "adapted":
-        tokenizer, model = native_model(source, recipe, quantized=True)
-        student.TorchEngine(model, recipe).restore(adapter)
-    else:
-        tokenizer, model = import_module("projects.reason.conversation.worker").load(source=source)
+        model = adapted_for_generation(model, recipe, adapter.read_bytes())
     student.generate(
         tokenizer,
         model,
@@ -131,8 +136,7 @@ def run(directory: Path) -> None:
     if request["backend"] == "native":
         import_module("projects.reason.conversation.recovery_remote")._verify_runtime(output)
     if request["task"] == "train":
-        _train(directory, request, output)
-        write_receipt(directory, ["adapter.bin", "receipts.json", "training.json"])
+        write_receipt(directory, _train(directory, request, output))
     elif request["task"] == "generate":
         _generate(directory, request, output)
         write_receipt(directory, ["replies.jsonl"])

@@ -57,9 +57,15 @@ class Finding:
 
 def digest(directory: Path) -> str:
     total = hashlib.sha256()
-    for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink():
+            raw = b"link " + os.readlink(path).encode()
+        elif path.is_file():
+            raw = path.read_bytes()
+        else:
+            continue
         total.update(path.relative_to(directory).as_posix().encode() + b"\0")
-        total.update(hashlib.sha256(path.read_bytes()).digest())
+        total.update(hashlib.sha256(raw).digest())
     return total.hexdigest()
 
 
@@ -211,6 +217,8 @@ def install(root: Path = ROOT, clients: list[str] | None = None, *, copy: bool =
             if probe.is_symlink():
                 raise SkillError(f"{probe} is a link; install writes only inside this worktree")
             probe = probe.parent
+        if (folder / MANIFEST).is_symlink():
+            raise SkillError(f"{folder / MANIFEST} is a link; install writes only here")
         for name in current:
             entry = folder / name
             if (entry.is_symlink() or entry.exists()) and not _ours(entry, name):

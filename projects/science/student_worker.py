@@ -19,6 +19,7 @@ the accounting is tested in ordinary CI; ``TorchEngine`` supplies the tensors.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import math
 import random
@@ -336,6 +337,12 @@ class TorchEngine:
         )
         pending.replace(path)
 
+    def adapter_bytes(self) -> bytes:
+        """The adapter alone. Optimizer state is twice its size and serves only a resumed run."""
+        buffer = io.BytesIO()
+        self.torch.save({n: p.detach().cpu().clone() for n, p in self.trainable}, buffer)
+        return buffer.getvalue()
+
     def restore(self, path: Path) -> None:
         state = self.torch.load(path, map_location="cpu", weights_only=True)
         if set(state["adapter"]) != {n for n, _ in self.trainable}:
@@ -344,6 +351,41 @@ class TorchEngine:
             for name, parameter in self.trainable:
                 parameter.copy_(state["adapter"][name])
         self.optimizer.load_state_dict(state["optimizer"])
+
+
+PART_BYTES = 32 * 1024 * 1024
+
+
+def write_parts(output: Path, raw: bytes, size: int = PART_BYTES) -> list[str]:
+    """Split the adapter, so that no transfer depends on one large request."""
+    names = []
+    for number, start in enumerate(range(0, len(raw), size)):
+        name = f"adapter.part{number:03d}"
+        (output / name).write_bytes(raw[start : start + size])
+        names.append(name)
+    manifest = {"sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw), "parts": names}
+    (output / "adapter.json").write_text(json.dumps(manifest))
+    return ["adapter.json", *names]
+
+
+def join_parts(manifest: bytes, read: Callable[[str], bytes]) -> bytes:
+    expected = json.loads(manifest)
+    raw = b"".join(read(name) for name in expected["parts"])
+    if not raw or hashlib.sha256(raw).hexdigest() != expected["sha256"]:
+        raise TrainingError("the adapter parts do not form the exported adapter")
+    return raw
+
+
+def load_adapter(model: Any, raw: bytes) -> None:
+    """Write exported weights into the adapter of ``model``. Every tensor must be present."""
+    torch = import_module("torch")
+    state = torch.load(io.BytesIO(raw), map_location="cpu", weights_only=True)
+    target = {n: p for n, p in model.named_parameters() if "lora_" in n}
+    if set(state) != set(target) or any(state[n].shape != p.shape for n, p in target.items()):
+        raise TrainingError("the exported weights belong to another adapter")
+    with torch.no_grad():
+        for name, parameter in target.items():
+            parameter.copy_(state[name])
 
 
 # ------------------------------------------------------------------ generation

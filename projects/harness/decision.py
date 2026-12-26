@@ -33,14 +33,23 @@ _LOSS = ("loss", "nll", "perplexity")
 def check_rules(rules: Sequence[Any], metrics: set[str]) -> None:
     if not rules:
         raise ValueError("write the decision rules before the results")
+    favourable = False
     for rule in rules:
         if not isinstance(rule, Mapping) or set(rule) != {"decision", "when"} or not rule["when"]:
             raise ValueError("each rule needs a decision and at least one condition")
         if rule["decision"] not in DECISIONS:
             raise ValueError(f"decision must be one of {DECISIONS}")
+        if favourable and rule["decision"] in ("VETOED", "HARM"):
+            raise ValueError("a veto or harm rule must come before any favourable rule")
+        favourable |= rule["decision"] == "FAVOURABLE_DEVELOPMENT_RESULT"
         for condition in rule["when"]:
-            if len(condition) != 3 or condition[1] not in _OPERATORS:
-                raise ValueError("a condition is [metric, operator, value]")
+            if (
+                len(condition) != 3
+                or condition[1] not in _OPERATORS
+                or type(condition[2]) not in (int, float)
+                or not math.isfinite(condition[2])
+            ):
+                raise ValueError("a condition is [metric, operator, finite number]")
             name = condition[0]
             if name.partition(".")[0] not in metrics:
                 raise ValueError(f"{name} is not a registered metric")

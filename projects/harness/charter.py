@@ -43,6 +43,7 @@ _FIELDS: dict[str, type | tuple[type, ...]] = {
     "analysis": dict,
     "budget": dict,
     "stages": list,
+    "controllers": list,
     "decisions": list,
     "bindings": dict,
     "authorization": dict,
@@ -50,7 +51,10 @@ _FIELDS: dict[str, type | tuple[type, ...]] = {
 PURPOSES = ("ENGINEERING_QUALIFICATION", "DEVELOPMENT", "CONFIRMATORY")
 DATA_ROLES = ("train", "validation", "screen", "test", "exposed_benchmark", "calibration")
 # Rows in these roles inform training or selection, so they may not share a lineage with others.
-FITTED_ROLES = frozenset({"train", "calibration"})
+FITTED_ROLES = frozenset({"train", "validation", "screen", "calibration"})
+# Kept back from every billed allocation for start-up, the last transfer and teardown.
+STARTUP_SECONDS = 420.0
+RELEASE_SECONDS = 180.0
 
 
 class CharterError(ValueError):
@@ -127,6 +131,10 @@ def load(raw: bytes, expected: str | None = None) -> Charter:
         "bindings must map repository paths to SHA-256 digests",
     )
     _need(bool(body["bindings"]), "bind the code that will run")
+    _need(
+        bool(body["controllers"]) and all(isinstance(m, str) for m in body["controllers"]),
+        "name the modules that gate, score and decide",
+    )
     return Charter(body, raw)
 
 
@@ -199,13 +207,14 @@ def _check_budget(budget: Mapping[str, Any], stages: list[Any]) -> None:
     for stage in stages:
         _need(
             isinstance(stage, dict)
-            and set(stage) == {"name", "module", "outputs", "seconds", "attempts", "uses"},
-            "each stage needs name, module, outputs, seconds, attempts and uses",
+            and set(stage) == {"name", "module", "outputs", "seconds", "attempts", "uses", "gated"},
+            "each stage needs name, module, outputs, seconds, attempts, uses and gated",
         )
         names.append(stage["name"])
         _need(bool(stage["outputs"]), f"{stage['name']}: name the outputs that prove it ran")
         _need(_number(stage["seconds"], 1), f"{stage['name']}: seconds must be positive")
         _need(type(stage["attempts"]) is int and stage["attempts"] >= 1, "attempts >= 1")
+        _need(type(stage["gated"]) is bool, f"{stage['name']}: gated must be true or false")
         _need(set(stage["uses"]) <= {"gpu", "training"}, "uses may name only gpu and training")
     _need(len(set(names)) == len(names), "stage names must be distinct")
 
@@ -275,16 +284,22 @@ def _locate(module: str, root: Path) -> list[Path]:
 
 
 def bind(modules: Iterable[str], files: Iterable[str] = (), root: Path = ROOT) -> dict[str, str]:
-    """Digests of every executed source and of each named input file."""
+    """Digests of every imported source and of each named input file.
+
+    Imports by a computed name cannot be seen in the source. Name such files in ``files``.
+    """
     paths = {*files, *(p for module in modules for p in imports(module, root))}
     return {p: sha256((root / p).read_bytes()) for p in sorted(paths)}
 
 
-def preflight(
-    charter: Charter, root: Path = ROOT, spent: Mapping[str, float] | None = None
-) -> list[Blocker]:
-    """Everything that still blocks a run, each with the one action that clears it."""
-    found: list[Blocker] = []
+def reserve(charter: Charter) -> float:
+    """Seconds a billed allocation needs beyond its stages."""
+    return STARTUP_SECONDS + RELEASE_SECONDS if charter["budget"]["max_rate"] else 0.0
+
+
+def changed_files(charter: Charter, root: Path = ROOT) -> list[Blocker]:
+    """Bound files that are missing or differ. A result is computed only when there are none."""
+    found = []
     for path, expected in sorted(charter["bindings"].items()):
         target = root / path
         if not target.is_file():
@@ -293,45 +308,67 @@ def preflight(
             found.append(
                 Blocker("BOUND_FILE_CHANGED", path, "review the change and issue a new charter")
             )
-    for stage in charter["stages"]:
+    return found
+
+
+def _gpu_authorized(charter: Charter) -> bool:
+    """The owner's words together with the envelope they cover."""
+    grant, budget = charter["authorization"].get("gpu"), charter["budget"]
+    return (
+        isinstance(grant, dict)
+        and set(grant) == {"quote", "units", "seconds", "allocations"}
+        and bool(str(grant["quote"]).strip())
+        and all(
+            _number(grant[k]) and budget[k] <= grant[k] for k in ("units", "seconds", "allocations")
+        )
+    )
+
+
+def preflight(
+    charter: Charter, root: Path = ROOT, spent: Mapping[str, float] | None = None
+) -> list[Blocker]:
+    """Everything that still blocks a run, each with the one action that clears it."""
+    found = changed_files(charter, root)
+    modules = [*(s["module"] for s in charter["stages"]), *charter["controllers"]]
+    for module in dict.fromkeys(modules):
         try:
-            unbound = set(imports(stage["module"], root)) - set(charter["bindings"])
+            unbound = set(imports(module, root)) - set(charter["bindings"])
         except CharterError as error:
-            found.append(Blocker("UNKNOWN_MODULE", str(error), "fix the stage module"))
+            found.append(Blocker("UNKNOWN_MODULE", str(error), "fix the module name"))
             continue
         for path in sorted(unbound):
-            found.append(
-                Blocker("UNBOUND_CODE", f"{stage['name']} executes {path}", "bind it with bind()")
-            )
+            found.append(Blocker("UNBOUND_CODE", f"{module} imports {path}", "bind it with bind()"))
     uses = {use for stage in charter["stages"] for use in stage["uses"]}
-    if "gpu" in uses and not str(charter["authorization"].get("gpu") or "").strip():
+    if ("gpu" in uses or charter["budget"]["max_rate"]) and not _gpu_authorized(charter):
         found.append(
             Blocker(
                 "GPU_NOT_AUTHORIZED",
-                "a stage allocates a GPU",
-                "ask the owner to authorize this budget and quote the reply in authorization.gpu",
+                "this charter can spend compute units",
+                "ask the owner to authorize this budget, then record the quote and its limits in "
+                "authorization.gpu",
             )
         )
     if "training" in uses:
         if charter["training"] is None:
             found.append(Blocker("NO_RECIPE", "a stage trains", "freeze the training recipe"))
-        if not str(charter["authorization"].get("training_grant") or "").strip():
+        if not _DIGEST.fullmatch(str(charter["authorization"].get("training_grant") or "")):
             found.append(
                 Blocker(
                     "NO_TRAINING_GRANT",
                     "a stage trains on admitted bytes",
-                    "obtain the reviewed RES-416 grant for the exact bytes; admission is "
-                    "checked again at dispatch",
+                    "obtain the reviewed RES-416 grant for the exact bytes and record its SHA-256; "
+                    "admission is checked again at dispatch",
                 )
             )
     used = dict(spent or {"allocations": 0, "seconds": 0.0, "units": 0.0})
     budget = charter["budget"]
-    needed = sum(stage["seconds"] for stage in charter["stages"])
+    needed = sum(stage["seconds"] for stage in charter["stages"]) + reserve(charter)
     if needed > budget["seconds"] - used["seconds"]:
         found.append(
             Blocker(
                 "TIME_BUDGET",
-                f"stages need {needed:.0f} s; {budget['seconds'] - used['seconds']:.0f} s remain",
+                f"stages and teardown need {needed:.0f} s, "
+                f"{budget['seconds'] - used['seconds']:.0f} s remain",
                 "shorten a stage or ask for a larger envelope",
             )
         )

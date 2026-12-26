@@ -333,3 +333,15 @@ def test_f08_the_sealed_b1_benchmark_identity_is_unchanged() -> None:
     assert benchmark.manifest(benchmark.load())["manifest_sha256"] == (
         "39c44f657dc76642ed061defb23c85f3aae3d52d84fb266f10c635fe3817ee1f"
     )
+
+
+def test_f08_a_right_number_in_the_working_does_not_excuse_a_wrong_final_answer() -> None:
+    bank = benchmark.load()
+    uptake, velocity = bank.item("P02a"), bank.item("B01a")
+    # The sealed reply to P02a states 4 L/min once and concludes 400 mL/min.
+    wrong = "That is 4 L/min.\n\n### Final answer\n\n**VO2 = 400 mL O\u2082/min**"
+    assert endpoints.check(wrong, uptake).reason == "other_final_value"
+    right = "That is 4 L/min.\n\n**VO2 = 4000 mL O\u2082/min**"
+    assert endpoints.check(right, uptake).status == "VERIFIED_CORRECT"
+    denied = "The velocity is not 2.5 m/s; it is 5 m/s."
+    assert endpoints.check(denied, velocity).reason == "value_denied"

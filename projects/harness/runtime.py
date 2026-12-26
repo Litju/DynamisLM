@@ -31,6 +31,9 @@ class Exit:
 
 
 class Runtime(Protocol):
+    # Whether opening it can cost compute units. The runner treats a missing value as True.
+    bills: bool
+
     def open(self, session: str, hold_seconds: float) -> Allocation: ...
 
     def run(
@@ -59,11 +62,16 @@ class LocalRuntime:
     """Run ``python -m MODULE run DIRECTORY`` from the unpacked payload in a CPU subprocess.
 
     The worker sees only the payload, as it would on a remote machine, so a source that was not
-    packed fails here and not after a GPU has been allocated.
+    packed fails here and not after a GPU has been allocated. Installed packages are hidden for the
+    same reason: this repository is itself installed. Set ``packages`` for a worker that needs
+    torch, and then only sources outside ``src`` are proved to be packed.
     """
 
-    def __init__(self, work: Path, python: str = sys.executable) -> None:
+    bills = False
+
+    def __init__(self, work: Path, python: str = sys.executable, *, packages: bool = False) -> None:
         self.work, self.python = work, python
+        self.options = [] if packages else ["-S"]
         self.active: set[str] = set()
 
     def open(self, session: str, hold_seconds: float) -> Allocation:
@@ -83,7 +91,7 @@ class LocalRuntime:
         environment = {"PATH": "/usr/bin:/bin", "PYTHONUNBUFFERED": "1", "HOME": str(directory)}
         with (output / "worker.log").open("wb") as log:
             process = subprocess.Popen(
-                [self.python, "-m", module, "run", str(directory)],
+                [self.python, *self.options, "-m", module, "run", str(directory)],
                 cwd=directory,
                 env=environment,
                 stdin=subprocess.DEVNULL,

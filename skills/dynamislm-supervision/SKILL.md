@@ -24,9 +24,9 @@ description: Build, verify and admit training supervision from registered operat
 
 1. Extract sources with `b2_raw.passages_v2`, using their licence and split role.
 2. Build records with `fact_record_from_jats_passage`, `engine_catalog` or a new registered builder.
-3. Run `validate_fact_record` with the split manifest and the exclusion screen. Engine records are executed again and must match.
+3. Run `validate_fact_record` with the split manifest, the exclusion screen and the stored XML in `sources`. Engine records are executed again and source records are extracted again. Both must match.
 4. Build questions with `build_instruction_specs` and answers with `render_native_instruction`. A model may word the answer through `verbalizer`.
-5. Admit rows only through `teacher_rows.admit_verified_supervision`.
+5. Admit rows only through `teacher_rows.admit_verified_supervision`, and export them with `training_export`, which keeps each row's lineage.
 6. Report real supply: records, lineages and answer lengths per domain. Another seed adds numbers, not concepts.
 7. Have a human scientist audit a random sample, blind to the source of each row, before asking for a grant.
 8. Request the RES-416 grant for the exact bytes. Installing it changes the registry and its commitment, and needs no test edit.
@@ -41,7 +41,7 @@ uv run pytest -q tests/test_res1048_phase_a.py tests/test_res1048_phase_b.py tes
 
 Reject the row and keep the reason. If many rows fail for one reason, repair the builder and rebuild. Never edit a row by hand or loosen a check to reach a count.
 
-The checks find wrong numbers, units, directions and quotations. They do not understand a paragraph. That is why the human audit is required.
+The checks find wrong numbers, units, quotations and a short list of explicit wordings. They do not understand a paragraph. That is why the human audit is required.
 
 ## Example
 

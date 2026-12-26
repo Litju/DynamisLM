@@ -55,6 +55,7 @@ TEMPLATE: dict[str, Any] = {
         {"decision": "FAVOURABLE_DEVELOPMENT_RESULT", "when": [["gain.low", ">", 0]]},
         {"decision": "NO_EFFECT_SHOWN", "when": [["gain.low", "<=", 0]]},
     ],
+    "controllers": ["projects.harness.runner"],
     "bindings": {},
     "authorization": {"gpu": None, "training_grant": None},
 }

@@ -25,12 +25,13 @@ from dynamislm.training_data.admission import (
 )
 from projects.harness import payload as archive
 from projects.harness import stats
-from projects.harness.charter import SCHEMA, bind
+from projects.harness.charter import ROOT, SCHEMA, bind
 from projects.harness.ledger import canonical, sha256
 from projects.harness.runner import Run
 from projects.science import benchmark, checkpoint_screen, scoring, scoring_v2, student_worker
 
 WORKER = "projects.science.b3_worker"
+CONTROLLERS = ("projects.science.b3_run", "projects.harness.colab")
 CONDITIONS = ("screen", "retention", "closed_book", "evidence", "taught")
 MAIN = ("closed_book", "evidence", "taught")
 STAGES = ("base", "train", "screen", "adapted")
@@ -101,6 +102,42 @@ def bank_cases(bank: benchmark.Bank) -> tuple[Case, ...]:
     )
 
 
+def bank_digest(bank: benchmark.Bank) -> str:
+    """Identity of every key point, reference and probe the judges and controls rely on."""
+    return sha256(
+        canonical(
+            {
+                "items": [asdict(i) for i in bank.items],
+                "retention": [dict(p) for p in bank.retention],
+                "evidence": dict(bank.evidence_text),
+            }
+        )
+    )
+
+
+def _lineages(train: bytes) -> list[str]:
+    """Lineages as the exported rows state them, never as a caller claims."""
+    rows = [json.loads(line) for line in train.splitlines()]
+    if not rows or any(not str(r.get("lineage") or "").strip() for r in rows):
+        raise ValueError("every training row must carry its lineage; use training_export")
+    return sorted({str(r["lineage"]) for r in rows})
+
+
+def check_study(run: Run, study: Study, bank: benchmark.Bank | None = None) -> None:
+    """The questions, clusters, limits and references must be the ones the charter froze."""
+    frozen = {d["name"]: d["sha256"] for d in run.charter["data"]}
+    if frozen["questions"] != study.digest() or frozen["screen"] != study.digest():
+        raise ValueError("the study differs from the one in the charter")
+    if bank is not None and frozen["references"] != bank_digest(bank):
+        raise ValueError("the reference answers differ from the ones in the charter")
+
+
+def _executed_by_name() -> list[str]:
+    """Files that run without a visible import: the operation inventory loads the whole package."""
+    package = [p.relative_to(ROOT).as_posix() for p in (ROOT / "src/dynamislm").rglob("*.py")]
+    return [*package, *(p.relative_to(ROOT).as_posix() for p in benchmark.DATA.glob("*.json"))]
+
+
 def charter(
     study: Study,
     *,
@@ -108,7 +145,7 @@ def charter(
     purpose: str,
     backend: str,
     train: bytes,
-    train_lineages: Sequence[str],
+    bank: benchmark.Bank,
     train_rights: str,
     recipe: student_worker.Recipe,
     generation: Mapping[str, Any],
@@ -156,7 +193,7 @@ def charter(
                     "sha256": sha256(train),
                     "role": "train",
                     "rights": train_rights,
-                    "lineages": sorted(set(train_lineages)),
+                    "lineages": _lineages(train),
                 },
                 {
                     "name": "screen",
@@ -170,7 +207,16 @@ def charter(
                     "sha256": study.digest(),
                     "role": "exposed_benchmark",
                     "rights": "repository benchmark",
+                    # Bank concepts, not source lineages. Overlap between training text and these
+                    # questions is the exclusion screen's job, not this list's.
                     "lineages": sorted({f"question:{c.cluster}" for c in main}),
+                },
+                {
+                    "name": "references",
+                    "sha256": bank_digest(bank),
+                    "role": "exposed_benchmark",
+                    "rights": "repository benchmark, never sent to a worker",
+                    "lineages": sorted({f"question:{i.group}" for i in bank.items}),
                 },
             ],
             "generation": {"backend": backend, "overflow_above": overflow_above, **generation},
@@ -197,11 +243,12 @@ def charter(
                 {
                     "name": name,
                     "module": WORKER,
-                    "outputs": ["adapter.bin", "receipts.json", "training.json"]
+                    "outputs": ["adapter.json", "receipts.json", "training.json"]
                     if name == "train"
                     else ["replies.jsonl"],
                     "seconds": stage_seconds[name],
                     "attempts": 2,
+                    "gated": name == "screen",
                     "uses": (["gpu", "training"] if name == "train" else ["gpu"]) if native else [],
                 }
                 for name in STAGES
@@ -226,9 +273,10 @@ def charter(
                 },
                 {"decision": "NO_EFFECT_SHOWN", "when": [["all_closed_book.low", "<=", 0]]},
             ],
-            # The transitive imports of the worker, the controller and the scorers. An edit to a
-            # report or to an unrelated helper leaves the charter valid.
-            "bindings": bind([WORKER, "projects.science.b3_run", "projects.harness.colab"]),
+            "controllers": list(CONTROLLERS),
+            # What the worker, controller and scorers import, the scientific package and the bank.
+            # An edit to a report or to an unrelated helper leaves the charter valid.
+            "bindings": bind([WORKER, *CONTROLLERS], _executed_by_name()),
             "authorization": {**authorization, "judge_gates": dict(judge_gates)},
         }
     )
@@ -257,8 +305,9 @@ def payloads(
         generation = run.charter["generation"]
         backend = generation["backend"]
         expected = {d["name"]: d["sha256"] for d in run.charter["data"]}
-        if expected["screen"] != study.digest() or expected["train"] != sha256(train):
-            raise ValueError("the study or training bytes differ from the charter")
+        check_study(run, study)
+        if expected["train"] != sha256(train):
+            raise ValueError("the training bytes differ from the charter")
         request: dict[str, Any] = {
             **generation,
             "charter": run.charter.digest,
@@ -272,12 +321,19 @@ def payloads(
             audit = str(run.charter["authorization"].get("human_audit") or "")
             if backend == "native" and not audit.strip():
                 raise PermissionError("training real weights needs the human audit of the corpus")
+            if backend == "native" and grant is not None:
+                recorded = run.charter["authorization"]["training_grant"]
+                if sha256(grant) != recorded:
+                    raise PermissionError("the grant is not the one in the charter")
             files["train.jsonl"] = admit(train, backend, grant)
         else:
             request["arm"] = "base" if stage == "base" else "adapted"
             files["slots.json"] = canonical([asdict(s) for s in stage_slots(study, stage)])
             if stage != "base":
-                files["adapter.bin"] = run.artifact("train", "adapter.bin")
+                files["adapter.bin"] = student_worker.join_parts(
+                    run.artifact("train", "adapter.json"),
+                    lambda name: run.artifact("train", name),
+                )
             if backend == "fixture":
                 files["script.json"] = script or b"{}"
         return archive.build(WORKER, request, files)
@@ -306,6 +362,7 @@ def validators(study: Study, seed: int) -> dict[str, Callable[[Mapping[str, byte
         return check
 
     def training(files: Mapping[str, bytes]) -> None:
+        student_worker.join_parts(files["adapter.json"], files.__getitem__)
         metrics = json.loads(files["training.json"])
         receipts = json.loads(files["receipts.json"])
         if (
@@ -332,6 +389,7 @@ def _replies(run: Run, study: Study, stage: str) -> dict[str, dict[str, Any]]:
 
 def screen_verdict(run: Run, study: Study) -> dict[str, Any]:
     """Recomputed from retained bytes each time, by the gate and again by the analysis."""
+    check_study(run, study)
     base, adapted = _replies(run, study, "base"), _replies(run, study, "screen")
 
     def held(replies: Mapping[str, Mapping[str, Any]], probe: Mapping[str, Any]) -> bool:
@@ -348,7 +406,7 @@ def screen_verdict(run: Run, study: Study) -> dict[str, Any]:
 
 
 def gate(study: Study) -> Callable[[Run, str], bool]:
-    return lambda run, stage: stage != "screen" or not screen_verdict(run, study)["vetoed"]
+    return lambda run, stage: not screen_verdict(run, study)["vetoed"]
 
 
 def judge_packets(run: Run, study: Study) -> list[dict[str, str]]:
@@ -368,6 +426,7 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
     """Every registered metric, from retained bytes and the attached reviews."""
 
     def compute(run: Run) -> dict[str, Any]:
+        check_study(run, study, bank)
         verdict = screen_verdict(run, study)
         training = json.loads(run.artifact("train", "training.json"))
         metrics: dict[str, Any] = {
@@ -396,10 +455,11 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
             raise ValueError("the judges must be different")
         metrics["judges_passed"] = all(c["passed"] for c in calibrations)
 
-        grades = [{g["id"]: g for g in judge["grades"]} for judge in reviews["judges"]]
         packets = {p["id"] for p in judge_packets(run, study)}
-        if any(set(g) != packets for g in grades):
-            raise ValueError("each judge must grade every reply once")
+        grades = [
+            scoring_v2.reply_grades(judge["grades"], calibration["reviewer"], packets)
+            for judge, calibration in zip(reviews["judges"], calibrations, strict=True)
+        ]
         bounds = scoring_v2.outcome_bounds(sorted(packets), grades)
         arms = {"base": _replies(run, study, "base"), "adapted": _replies(run, study, "adapted")}
 

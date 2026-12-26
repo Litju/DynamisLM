@@ -8,7 +8,7 @@ description: Run, resume, account for and tear down an authorized experiment on 
 ## Authority
 
 - `projects/harness` for the ledger, runner and runtimes
-- The charter's `authorization` field, which quotes the owner. A budget that is left over from another study is not authorization.
+- The charter's `authorization.gpu`, which records the owner's words with the units, seconds and allocations they cover. A budget that is left over from another study is not authorization.
 
 ## Rules
 
@@ -24,7 +24,7 @@ description: Run, resume, account for and tear down an authorized experiment on 
 1. Clear every blocker that `check` reports.
 2. Freeze: `Run.create(directory, charter_bytes, digest)`.
 3. Rehearse with `LocalRuntime`, then dispatch with `ColabRuntime` if the charter authorizes a GPU. Both use `run.execute(...)`.
-4. Let a gate decide each expensive stage. A closed gate ends the study.
+4. Mark a stage `gated` when its result decides whether to continue. The verdict is recorded once, and a closed gate ends the study.
 5. Attach reviews with `run.attach`, conclude once with `run.conclude`, then replay.
 6. Confirm that no session is left: `status` must show an empty `possibly_running`.
 
@@ -43,7 +43,7 @@ uv run pytest -q tests/test_res1048_harness.py
 | Teardown is unverified | Check the provider at once. The watchdog stays armed. Then record the proof with `confirm_released`. |
 | Bootstrap failed but the CLI returned 0 | The stage is `INVALID` or the start raises. Read `worker.log`, repair, and use the next attempt. |
 | Attempts or budget are used up | Stop. A larger envelope needs a new charter and a new authorization. |
-| Bound code changed | Review the change and issue a new charter. |
+| Bound code changed | Before results: review the change and issue a new charter. After results: conclude and replay from the commit the charter binds. |
 
 ## If it fails
 

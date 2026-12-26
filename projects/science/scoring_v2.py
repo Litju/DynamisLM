@@ -120,8 +120,8 @@ def controls(bank: benchmark.Bank, nonce: str, *, per_kind: int) -> list[dict[st
             if text is not None and found < per_kind:
                 add(kind, item, text)
                 found += 1
-        if not found:
-            raise scoring.ScoringError(f"the bank yields no {kind} control")
+        if found < per_kind:
+            raise scoring.ScoringError(f"the bank yields only {found} {kind} controls")
     rng.shuffle(built)
     # The id says nothing about the kind, so it can be shown to the judge.
     return [{"id": f"K{number:03d}", **control} for number, control in enumerate(built)]
@@ -187,6 +187,29 @@ def calibrate(
         "missed_severe": sorted(missed),
         "passed": passed,
     }
+
+
+def reply_grades(
+    grades: Sequence[Mapping[str, Any]], reviewer: str, expected: Collection[str]
+) -> dict[str, Mapping[str, Any]]:
+    """Index one judge's grades. Only the calibrated judge may grade, and each reply once."""
+    index: dict[str, Mapping[str, Any]] = {}
+    for grade in grades:
+        name = str(grade.get("id"))
+        if name in index:
+            raise scoring.ScoringError(f"{name} is graded twice by one judge")
+        if grade.get("reviewer") != reviewer:
+            raise scoring.ScoringError(f"{name} is not graded by the calibrated {reviewer}")
+        if grade.get("verdict") not in scoring.VERDICTS or not any(
+            grade.get("severe") is allowed for allowed in (True, False, None)
+        ):
+            raise scoring.ScoringError(f"{name} has an unknown verdict or severity")
+        if grade["verdict"] == "CORRECT" and grade["severe"] is not False:
+            raise scoring.ScoringError(f"{name}: CORRECT needs severe false")
+        index[name] = grade
+    if set(index) != set(expected):
+        raise scoring.ScoringError("each judge must grade every reply once")
+    return index
 
 
 def outcome_bounds(

@@ -72,6 +72,7 @@ def body(repo: Path, **changes: Any) -> dict[str, Any]:
         "seconds": 20,
         "attempts": 2,
         "uses": [],
+        "gated": False,
     }
     return {
         **TEMPLATE,
@@ -79,7 +80,8 @@ def body(repo: Path, **changes: Any) -> dict[str, Any]:
         "purpose": "ENGINEERING_QUALIFICATION",
         "stages": [{"name": "one", **stage}, {"name": "two", **stage}],
         "budget": {**TEMPLATE["budget"], "allocations": 2},
-        "bindings": charters.bind(["lab.worker"], root=repo),
+        "controllers": ["projects.harness.runner"],
+        "bindings": charters.bind(["lab.worker", "projects.harness.runner"], root=repo),
         **changes,
     }
 
@@ -173,6 +175,8 @@ def test_exit_status_alone_never_completes_a_stage(
 class LyingRuntime:
     """A transport that reports success although the remote bootstrap failed."""
 
+    bills = True
+
     def __init__(self, *, absent: bool = True, rate: float = 1.2) -> None:
         self.absent, self.rate, self.opened = absent, rate, 0
 
@@ -190,13 +194,21 @@ class LyingRuntime:
         return 99.5
 
 
-def paid(units: float = 5.0, **changes: Any) -> dict[str, Any]:
-    budget = {"units": units, "seconds": 3600, "allocations": 2, "max_rate": 1.5}
-    return {"budget": {**budget, "purchase": False}, **changes}
+def paid(repo: Path, units: float = 5.0, **changes: Any) -> dict[str, Any]:
+    limits = {"units": units, "seconds": 3600, "allocations": 2}
+    stages = body(repo)["stages"]
+    for stage in stages:
+        stage["uses"] = ["gpu"]
+    return {
+        "budget": {**limits, "max_rate": 1.5, "purchase": False},
+        "authorization": {"gpu": {"quote": "SYNTHETIC approval", **limits}, "training_grant": None},
+        "stages": stages,
+        **changes,
+    }
 
 
 def test_a_failed_bootstrap_that_reports_success_is_invalid_and_charged(repo: Path) -> None:
-    run = new_run(repo, **paid())
+    run = new_run(repo, **paid(repo))
     status = run.execute(LyingRuntime(), payload(repo))
     assert status["stages"]["one"] == "INVALID"
     # The settled balance dropped by more than the elapsed time explains, so it is what counts.
@@ -244,6 +256,49 @@ def test_a_dead_controller_is_reconciled_once_and_never_hidden(repo: Path, tmp_p
         resumed.execute(LocalRuntime(tmp_path / "w3"), payload(repo))
 
 
+def gated(repo: Path) -> dict[str, Any]:
+    stages = body(repo)["stages"]
+    stages[0]["gated"] = True
+    return {"stages": stages}
+
+
+def test_a_crashed_or_missing_gate_is_not_skipped_on_resume(repo: Path, tmp_path: Path) -> None:
+    run = new_run(repo, **gated(repo))
+
+    def crash(run: Run, stage: str) -> bool:
+        raise OSError("disk")
+
+    with pytest.raises(OSError, match="disk"):
+        run.execute(LocalRuntime(tmp_path / "w1"), payload(repo), gate=crash)
+    assert run.ledger.outcome("one") == "COMPLETED"
+    with pytest.raises(RunError, match="needs its gate"):
+        reopen(run).execute(LocalRuntime(tmp_path / "w2"), payload(repo))
+    with pytest.raises(RunError, match="never recorded"):
+        reopen(run).conclude(analyse)
+    seen: list[str] = []
+
+    def closes(run: Run, stage: str) -> bool:
+        seen.append(stage)
+        return False
+
+    with pytest.raises(RunError, match="closed this charter"):
+        reopen(run).execute(LocalRuntime(tmp_path / "w3"), payload(repo), gate=closes)
+    # The recorded verdict stands. A later, kinder gate is not asked.
+    with pytest.raises(RunError, match="closed this charter"):
+        reopen(run).execute(LocalRuntime(tmp_path / "w4"), payload(repo), gate=lambda *_: True)
+    assert seen == ["one"] and reopen(run).ledger.outcome("two") is None
+
+
+def test_any_validator_error_makes_the_output_invalid(repo: Path, tmp_path: Path) -> None:
+    run = new_run(repo)
+
+    def broken(files: Mapping[str, bytes]) -> None:
+        raise IndexError("empty")
+
+    status = run.execute(LocalRuntime(tmp_path / "work"), payload(repo), validators={"one": broken})
+    assert status["stages"]["one"] == "INVALID" and not run.ledger.open_attempts()
+
+
 def test_one_controller_at_a_time(tmp_path: Path) -> None:
     with exclusive(tmp_path), pytest.raises(LedgerError, match="another controller"):
         with exclusive(tmp_path):
@@ -254,7 +309,7 @@ def test_one_controller_at_a_time(tmp_path: Path) -> None:
 
 
 def test_unverified_teardown_blocks_and_charges_the_whole_hold(repo: Path) -> None:
-    run = new_run(repo, **paid())
+    run = new_run(repo, **paid(repo))
     with pytest.raises(RunError, match="teardown .* is unverified"):
         run.execute(LyingRuntime(absent=False), payload(repo))
     hold = run.ledger.of("allocation")[0]["hold_seconds"]
@@ -264,8 +319,58 @@ def test_unverified_teardown_blocks_and_charges_the_whole_hold(repo: Path) -> No
         reopen(run).execute(LyingRuntime(), payload(repo))
 
 
+def test_later_proof_of_release_never_lowers_a_charge(tmp_path: Path) -> None:
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    ledger.append("allocation", session="s", hold_seconds=100.0, max_rate=1.5)
+    base: dict[str, Any] = {"session": "s", "rate": 1.5}
+    ledger.append("released", verified=False, elapsed_seconds=5000.0, settled_units=3.0, **base)
+    before = ledger.spent()
+    ledger.append("released", verified=True, elapsed_seconds=100.0, settled_units=None, **base)
+    assert ledger.spent() == before == {"allocations": 1, "seconds": 5000.0, "units": 3.0}
+    assert ledger.unreleased() == []
+
+
+def test_a_billed_runtime_needs_a_gpu_stage_and_the_owners_limits(repo: Path) -> None:
+    runtime = LyingRuntime()
+    free = new_run(repo)
+    with pytest.raises(RunError, match="does not provide for a billed runtime"):
+        free.execute(runtime, payload(repo))
+    for authorization in (None, "approved", {"quote": "ok", "units": 1, "seconds": 1}):
+        changes = paid(repo)
+        changes["authorization"]["gpu"] = authorization
+        loaded = charters.load(canonical(body(repo, **changes)))
+        assert "GPU_NOT_AUTHORIZED" in {b.code for b in charters.preflight(loaded, repo)}
+    larger = paid(repo)
+    larger["authorization"]["gpu"]["units"] = 1.0
+    raw = canonical(body(repo, **larger))
+    run = Run.create(repo.parent / "larger", raw, sha256(raw), root=repo)
+    with pytest.raises(RunError, match="GPU_NOT_AUTHORIZED"):
+        run.execute(runtime, payload(repo))
+    assert runtime.opened == 0
+
+
+def test_the_budget_covers_startup_and_teardown(repo: Path) -> None:
+    changes = paid(repo)
+    changes["budget"]["seconds"] = changes["authorization"]["gpu"]["seconds"] = 40
+    run = new_run(repo, **changes)
+    assert "TIME_BUDGET" in {b.code for b in charters.preflight(run.charter, repo)}
+    with pytest.raises(RunError, match="too small"):
+        run.execute(LyingRuntime(), payload(repo))
+
+
+def test_a_source_that_was_not_packed_fails_locally(repo: Path, tmp_path: Path) -> None:
+    """This repository is installed in the test environment, so ``src`` must be hidden too."""
+    (repo / "lab/worker.py").write_text(
+        "from importlib import import_module as i\ni('dynam' + 'islm')\n"
+    )
+    run = new_run(repo)
+    status = run.execute(LocalRuntime(tmp_path / "work"), payload(repo))
+    assert status["stages"]["one"] == "FAILED"
+    assert "No module named 'dynamislm'" in (run.directory / "one.0/worker.log").read_text()
+
+
 def test_resource_limits_stop_before_and_after_allocation(repo: Path) -> None:
-    run = new_run(repo, **paid(units=0.005))
+    run = new_run(repo, **paid(repo, units=0.005))
     runtime = LyingRuntime()
     with pytest.raises(RunError, match="too small"):
         run.execute(runtime, payload(repo))
@@ -274,13 +379,13 @@ def test_resource_limits_stop_before_and_after_allocation(repo: Path) -> None:
     assert "UNIT_BUDGET" in blockers
 
     dear = LyingRuntime(rate=9.0)
-    raw = canonical(body(repo, **paid()))
+    raw = canonical(body(repo, **paid(repo)))
     other = Run.create(repo.parent / "run2", raw, sha256(raw), root=repo)
     with pytest.raises(RunError, match="provider charges"):
         other.execute(dear, payload(repo))
     assert other.ledger.of("released")[0]["verified"] is True
     with pytest.raises(charters.CharterError, match="purchase"):
-        charters.load(canonical(body(repo, budget={**paid()["budget"], "purchase": True})))
+        charters.load(canonical(body(repo, budget={**paid(repo)["budget"], "purchase": True})))
 
 
 # ------------------------------------------------------------------ the charter
@@ -297,6 +402,32 @@ def test_a_charter_binds_executed_code_and_nothing_else(repo: Path, tmp_path: Pa
     assert (blocker.code, blocker.problem) == ("BOUND_FILE_CHANGED", "lab/helper.py")
     with pytest.raises(RunError, match="BOUND_FILE_CHANGED"):
         run.execute(LocalRuntime(tmp_path / "work"), payload(repo))
+
+
+def test_a_result_is_computed_only_by_the_reviewed_code(repo: Path, tmp_path: Path) -> None:
+    run = new_run(repo)
+    run.execute(LocalRuntime(tmp_path / "work"), payload(repo))
+    helper = repo / "lab/helper.py"
+    helper.write_text("VALUE = 3\n")
+    with pytest.raises(RunError, match="not the reviewed version"):
+        run.conclude(analyse)
+    helper.write_text("VALUE = 2\n")
+    outcome = run.conclude(analyse)
+    helper.write_text("VALUE = 3\n")
+    with pytest.raises(RunError, match="not the reviewed version"):
+        run.replay(analyse)
+    helper.write_text("VALUE = 2\n")
+    assert run.replay(analyse) == outcome
+
+
+def test_an_unbound_scorer_is_a_blocker(repo: Path) -> None:
+    (repo / "lab/scorer.py").write_text("from lab.unrelated import NOTE\n")
+    loaded = charters.load(canonical(body(repo, controllers=["lab.scorer"])))
+    problems = {b.problem for b in charters.preflight(loaded, repo) if b.code == "UNBOUND_CODE"}
+    assert problems == {
+        "lab.scorer imports lab/scorer.py",
+        "lab.scorer imports lab/unrelated.py",
+    }
 
 
 def test_import_closure_follows_relative_package_and_literal_dynamic_imports(repo: Path) -> None:
@@ -329,7 +460,13 @@ def data(role: str, *lineages: str) -> dict[str, Any]:
     ("change", "message"),
     [
         ({"data": [data("train", "g1", "g2"), data("screen", "g2")]}, "contaminated split"),
+        ({"data": [data("validation", "g"), data("test", "g")]}, "contaminated split"),
+        ({"data": [data("screen", "g"), data("exposed_benchmark", "g")]}, "contaminated split"),
         ({"data": [{**data("train", "g1"), "rights": " "}]}, "rights basis"),
+        ({"controllers": []}, "name the modules"),
+        ({"decisions": [{"decision": "HARM", "when": [["gain", ">", "0"]]}]}, "finite number"),
+        ({"decisions": [{"decision": "HARM", "when": [["gain", ">", None]]}]}, "finite number"),
+        ({"decisions": TEMPLATE["decisions"][::-1]}, "must come before"),
         ({"foundation": {"model": "m", "revision": "main"}}, "full 40-character commit"),
         ({"controls": []}, "at least one control"),
         ({"arms": ["only"]}, "at least two"),
@@ -488,6 +625,8 @@ class FakeTransport:
 
 
 class FakeCli:
+    target_endpoint: str | None = "stale"
+
     def __init__(self) -> None:
         self.disarmed: list[bool] = []
 
@@ -517,7 +656,7 @@ class FakeCli:
 def test_colab_failures_release_the_gpu_or_leave_the_watchdog_armed(
     repo: Path, failure: str, error: str, log: list[str], disarmed: list[bool]
 ) -> None:
-    run = new_run(repo, **paid())
+    run = new_run(repo, **paid(repo))
     transport, cli = FakeTransport(failure), FakeCli()
     runtime = colab.ColabRuntime(run.directory, transport=transport, cli=cli)
     with pytest.raises(RuntimeError, match=error):
@@ -526,8 +665,20 @@ def test_colab_failures_release_the_gpu_or_leave_the_watchdog_armed(
     assert run.ledger.outcome("one") != "COMPLETED"
 
 
+def test_a_reused_colab_runtime_forgets_the_earlier_allocation(tmp_path: Path) -> None:
+    transport, cli = FakeTransport(), FakeCli()
+    runtime = colab.ColabRuntime(tmp_path, transport=transport, cli=cli)
+    runtime.open("first", 1000)
+    assert cli.target_endpoint is None and runtime.close("first")
+    transport.failure = "busy"
+    with pytest.raises(RuntimeError, match="must be idle"):
+        runtime.open("second", 1000)
+    # Nothing was allocated, so nothing is torn down through the old watchdog.
+    assert runtime.close("second") and transport.log == ["allocated", "teardown"]
+
+
 def test_an_incomplete_colab_transfer_is_not_a_result(repo: Path) -> None:
-    run = new_run(repo, **paid())
+    run = new_run(repo, **paid(repo))
     runtime = colab.ColabRuntime(run.directory, transport=FakeTransport("transfer"), cli=FakeCli())
     assert run.execute(runtime, payload(repo))["stages"]["one"] == "INTERRUPTED"
     assert run.ledger.of("released")[0]["rate"] == 1.19

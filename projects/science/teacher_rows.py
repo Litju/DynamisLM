@@ -496,6 +496,7 @@ def admit_verified_supervision(
     *,
     split_manifest: Mapping[str, Any] | None = None,
     screen: Any | None = None,
+    sources: Mapping[str, bytes] | None = None,
 ) -> tuple[list[Any], dict[str, tuple[str, ...]]]:
     """Admit only FactRecord-backed rows passing independent verification (no 4-word overlap)."""
     from projects.science import fact_records
@@ -518,6 +519,7 @@ def admit_verified_supervision(
             spec,
             split_manifest=split_manifest,
             screen=screen,
+            sources=sources,
             question_trusted=False
             if rec.origin_kind == fact_records.OriginKind.SOURCE_JATS_VERBATIM
             else True,
@@ -530,3 +532,16 @@ def admit_verified_supervision(
         else:
             rejected[label] = verdict.failures
     return admitted, rejected
+
+
+def training_export(admitted: Sequence[Any]) -> bytes:
+    """The exact TRAIN bytes. Each row keeps its lineage, so a charter cannot be told another."""
+    if not admitted or any(row.split_role != "train" for row in admitted):
+        raise b2_corpus.CorpusError("a training export holds admitted train rows only")
+    return b"".join(
+        b2_corpus.canonical(
+            {"id": row.id, "lineage": row.lineage_group, "messages": list(row.messages)}
+        )
+        + b"\n"
+        for row in admitted
+    )

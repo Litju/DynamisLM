@@ -25,7 +25,7 @@
         "tests/test_res1048_phase_a.py::test_f02_strict_equations_enforce_dimensions_and_signs_with_scalar_constants",
         "tests/test_res1048_phase_b.py::test_strict_checker_reads_list_markers_ratios_and_unit_identities"
       ],
-      "evidence": "A pure number no longer switches off the dimension check. Valid ratios, list items and Qwen's LaTeX are read correctly.",
+      "evidence": "A pure number no longer switches off the dimension check. Valid ratios, list items and the LaTeX spacing seen in Qwen replies are read correctly.",
       "remaining": ""
     },
     {
@@ -49,10 +49,12 @@
       ],
       "tests": [
         "tests/test_res1048_phase_b.py::test_f04_f05_jats_fact_record_enforces_visibility_entailment_and_llm_non_authority",
-        "tests/test_res1048_phase_b.py::test_f11_corrupted_engine_records_and_rows_fail"
+        "tests/test_res1048_phase_b.py::test_f11_corrupted_engine_records_and_rows_fail",
+        "tests/test_res1048_phase_b.py::test_a_correct_number_cannot_hide_a_wrong_answer",
+        "tests/test_res1048_phase_b.py::test_a_source_record_must_match_a_fresh_extraction"
       ],
       "evidence": "Rows come from exact quotations or registered computations and pass an independent check. Word overlap supports nothing.",
-      "remaining": "The human precision audit of a real corpus has not been done."
+      "remaining": "The checks know explicit wordings, not meaning. The human precision audit of a real corpus has not been done."
     },
     {
       "id": "F-05",
@@ -77,7 +79,8 @@
       "tests": [
         "tests/test_res1048_student.py::test_an_overflow_is_retried_on_the_same_rows_and_changes_nothing_else",
         "tests/test_res1048_student.py::test_a_resumed_run_equals_an_uninterrupted_one",
-        "tests/test_res1048_student.py::test_replies_do_not_depend_on_batch_size_or_order"
+        "tests/test_res1048_student.py::test_replies_do_not_depend_on_batch_size_or_order",
+        "tests/test_res1048_student.py::test_both_arms_answer_at_the_same_precision"
       ],
       "evidence": "Every planned update is applied once, a resumed run equals an uninterrupted one, and replies do not depend on batch size. Checked with a pure-Python model in CI and a tiny random Qwen3 in the worker environment.",
       "remaining": "No real weight was trained. The 4-bit path and its memory use on a T4 are untested."
@@ -91,7 +94,8 @@
       ],
       "tests": [
         "tests/test_res1048_evaluation.py::test_a_judge_that_misses_severe_errors_fails_although_the_old_gate_passes",
-        "tests/test_res1048_evaluation.py::test_disagreement_is_bounded_and_missing_human_grades_stay_missing"
+        "tests/test_res1048_evaluation.py::test_disagreement_is_bounded_and_missing_human_grades_stay_missing",
+        "tests/test_res1048_evaluation.py::test_only_the_calibrated_judge_can_grade_and_each_reply_once"
       ],
       "evidence": "Controls contain wrong values, units and directions on the right topic. A judge that misses them passes the old gate and fails the new one.",
       "remaining": "No real judge has been calibrated on the new controls, and no human-graded replies exist."
@@ -100,13 +104,13 @@
       "id": "F-08",
       "disposition": "FIXED",
       "code": [
-        "projects/science/endpoints.py::verify_numeric_endpoint"
+        "projects/science/endpoints.py::check"
       ],
       "tests": [
         "tests/test_res1048_phase_a.py::test_f08_prospective_endpoint_scoring_blocks_unit_sign_and_coincidence_errors",
         "tests/test_res1048_phase_a.py::test_f08_the_sealed_b1_benchmark_identity_is_unchanged"
       ],
-      "evidence": "Sealed B1 rescored beside the historical result: 23 to 21 of 29 closed book, 12 of 14 unchanged with evidence. The historical scores stand.",
+      "evidence": "Sealed B1 checked beside the historical result: 23 to 21 of 29 closed book, 12 of 14 unchanged with evidence. The historical scores stand.",
       "remaining": ""
     },
     {
@@ -131,7 +135,8 @@
       ],
       "tests": [
         "tests/test_res1048_evaluation.py::test_the_rehearsal_runs_from_registered_operations_to_a_replayed_decision",
-        "tests/test_res1048_evaluation.py::test_the_real_bank_builds_matched_prompts_without_references"
+        "tests/test_res1048_evaluation.py::test_the_real_bank_builds_matched_prompts_without_references",
+        "tests/test_res1048_evaluation.py::test_the_analysis_cannot_change_clusters_limits_or_references"
       ],
       "evidence": "Both arms answer the same prompts from the same random streams, with and without evidence. The rehearsal runs, decides and replays on a CPU.",
       "remaining": "The rehearsal uses scripted replies."
@@ -173,7 +178,7 @@
         "tests/test_res1048_harness.py::test_a_charter_binds_executed_code_and_nothing_else",
         "tests/test_res1048_evaluation.py::test_the_b3_charter_ignores_reports_and_catches_scorer_edits"
       ],
-      "evidence": "A charter binds the transitive imports of what runs and scores. Reports and unrelated helpers do not invalidate it.",
+      "evidence": "A charter binds what the worker, controller and scorers import, the whole scientific package and the reference answers. Reports and unrelated helpers do not invalidate it.",
       "remaining": ""
     },
     {

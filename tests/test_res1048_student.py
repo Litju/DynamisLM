@@ -216,17 +216,63 @@ def tiny(tmp_path: Path) -> str:
     return str(tmp_path / "tiny")
 
 
-def test_torch_training_applies_resumes_and_leaves_the_foundation(tmp_path: Path) -> None:
-    pytest.importorskip("peft")
+def trainable(source: str, recipe: student.Recipe) -> Any:
     from projects.science import b3_worker
 
+    transformers = pytest.importorskip("transformers")
+    torch = pytest.importorskip("torch")
+    model = transformers.AutoModelForCausalLM.from_pretrained(source, dtype=torch.float32)
+    return b3_worker.add_adapter(model, recipe)
+
+
+def test_adapter_parts_round_trip_and_detect_loss(tmp_path: Path) -> None:
+    raw = bytes(range(256)) * 10
+    names = student.write_parts(tmp_path, raw, size=1000)
+    assert names == ["adapter.json", *(f"adapter.part{n:03d}" for n in range(3))]
+
+    def read(name: str) -> bytes:
+        return (tmp_path / name).read_bytes()
+
+    assert student.join_parts(read("adapter.json"), read) == raw
+    (tmp_path / "adapter.part001").write_bytes(b"short")
+    with pytest.raises(student.TrainingError, match="do not form"):
+        student.join_parts(read("adapter.json"), read)
+
+
+def test_both_arms_answer_at_the_same_precision(tmp_path: Path) -> None:
+    """A zero adapter must reproduce the foundation exactly, in its own FP16."""
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("peft")
+    transformers = pytest.importorskip("transformers")
+    from projects.science import b3_worker
+
+    source, ids = tiny(tmp_path), torch.arange(5, 25)[None]
+
+    def load() -> Any:
+        return transformers.AutoModelForCausalLM.from_pretrained(source, dtype=torch.float16).eval()
+
+    fresh = student.TorchEngine(trainable(source, RECIPE), RECIPE)
+    zero = fresh.adapter_bytes()
+    adapted = b3_worker.adapted_for_generation(load(), RECIPE, zero)
+    with torch.inference_mode():
+        base, same = load()(input_ids=ids).logits, adapted(input_ids=ids).logits
+    assert base.dtype == same.dtype == torch.float16 and torch.equal(base, same)
+
+    student.fit(fresh, EXAMPLES, RECIPE)
+    trained = b3_worker.adapted_for_generation(load(), RECIPE, fresh.adapter_bytes())
+    with torch.inference_mode():
+        assert not torch.equal(base, trained(input_ids=ids).logits)
+    with pytest.raises(student.TrainingError, match="another adapter"):
+        b3_worker.adapted_for_generation(load(), replace(RECIPE, rank=2), zero)
+
+
+def test_torch_training_applies_resumes_and_leaves_the_foundation(tmp_path: Path) -> None:
+    pytest.importorskip("peft")
     source = tiny(tmp_path)
     recipe = replace(RECIPE, dropout=0.1, learning_rate=0.01, initial_scale=2.0**8)
 
     def engine() -> student.TorchEngine:
-        return student.TorchEngine(
-            b3_worker.native_model(source, recipe, quantized=False)[1], recipe
-        )
+        return student.TorchEngine(trainable(source, recipe), recipe)
 
     first, kept = engine(), []
 
@@ -245,7 +291,7 @@ def test_torch_training_applies_resumes_and_leaves_the_foundation(tmp_path: Path
     assert again["adapter_sha256"] == metrics["adapter_sha256"]
 
     # Half-precision adapter weights are refused.
-    model = b3_worker.native_model(source, recipe, quantized=False)[1]
+    model = trainable(source, recipe)
     with pytest.raises(student.TrainingError, match="float32"):
         student.TorchEngine(model.half(), recipe)
 
@@ -253,11 +299,7 @@ def test_torch_training_applies_resumes_and_leaves_the_foundation(tmp_path: Path
 def test_torch_loss_matches_the_library_and_masks_the_prompt(tmp_path: Path) -> None:
     torch = pytest.importorskip("torch")
     pytest.importorskip("peft")
-    from projects.science import b3_worker
-
-    engine = student.TorchEngine(
-        b3_worker.native_model(tiny(tmp_path), RECIPE, quantized=False)[1], RECIPE
-    )
+    engine = student.TorchEngine(trainable(tiny(tmp_path), RECIPE), RECIPE)
     example = EXAMPLES[1]
     engine.begin(0)
     ours = engine.backward(example, example.supervised, 1.0) / example.supervised

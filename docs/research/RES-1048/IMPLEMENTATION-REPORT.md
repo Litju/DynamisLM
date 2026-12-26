@@ -8,7 +8,7 @@ This is engineering readiness. No model was loaded with real weights, trained or
 
 | Question | Answer |
 | --- | --- |
-| Can bad numbers, units, signs or copied words enter the training rows? | The known failures are rejected, and corrupted copies of valid rows fail. The checks do not understand a paragraph, so a human audit is still required. |
+| Can bad numbers, units, signs or copied words enter the training rows? | The known failures are rejected, and corrupted copies of valid rows fail. The checks know explicit wordings and do not understand a paragraph, so a human audit is still required. |
 | Is there a corpus? | No. There is enough verified material to build one. |
 | Do the training mechanics work? | Yes on a CPU, with a pure-Python model and with a tiny random Qwen3. The 4-bit path on a T4 is untested. |
 | Is there a calibrated judge? | No. The new controls exist, and no judge has taken them. |
@@ -29,7 +29,7 @@ This is engineering readiness. No model was loaded with real weights, trained or
 | F-09 checkpoint screen | A teacher wrote it, and loss decided | Python grades registered problems. The screen can only reject |
 | F-10 comparison | The adapted model was never tested with evidence | Both arms answer the same prompts, with and without evidence |
 | F-12 training grants | Each grant needed edits to Action tests | None |
-| F-13 plan binding | 28 listed files, whether or not they ran | Exactly the code that runs and scores |
+| F-13 plan binding | 28 listed files, whether or not they ran | What the worker, controller and scorers import, the scientific package and the reference answers |
 | F-14 records | Reported as stale | RES-946, RES-948 and RES-949 already carry owner pause notes |
 
 ### Defects found while finishing the work
@@ -39,6 +39,19 @@ This is engineering readiness. No model was loaded with real weights, trained or
 - Repository codes such as `RES-70` appeared in lesson text. They are now removed and rejected.
 - One engine fixture described a player covering a few metres in 45 minutes. It is refused, and match-scale inputs replace it.
 - Engine rows with the same wording and different numbers could sit in different splits. A problem type now belongs to one role.
+
+### Defects found by independent review
+
+An agent that did not write the change reviewed commit `aa890a2` and reproduced six blocking defects. All are fixed, and each has a regression test.
+
+- **The analysis could change after the results.** Clusters, limits and reference answers are now checked against the charter, and a decision is computed or replayed only by the code the charter binds. Replay an old study from its own commit.
+- **A correct number could hide a wrong answer.** An answer could swap baseline and follow-up, deny the right value, reverse a direction or a p-value bound, or say "caused". These are now rejected. Source records must also match a fresh extraction of their XML.
+- **A gate that crashed was skipped on resume.** Its verdict is now recorded, and a missing one runs first.
+- **An uncalibrated judge could supply the grades**, and a duplicate could replace a severe one. Both are refused.
+- **A billed runtime could open without authorization.** It now needs a GPU stage and the owner's recorded limits.
+- **The two arms ran at different precision.** Preparing the model for training raised some layers to float32. The adapted arm now loads like the base arm, and a zero adapter reproduces it exactly in the CPU test.
+
+The review also led to a stricter checkpoint screen, a final-answer check, adapter transfer in parts without optimizer state, budget room for start-up and teardown, and charges that later evidence cannot lower.
 
 ## Measured supply
 
@@ -63,7 +76,7 @@ The strict check was run beside the historical one on the sealed B1 replies. Not
 | Closed book | 29 | 23 | 21 |
 | With evidence | 14 | 12 | 12 |
 
-Three replies lose the point: one states `4320 mL` where a rate is needed, and two give no recognized unit. One gains it, because its value was right in a unit the old check could not read.
+Two replies lose the point because they give no recognized unit for a value that the bank defines with one.
 
 Both decisions of the corrective teacher pilot also reproduce with the current code. Their full replay stays pinned to commit `9a1b3c5`, because that plan binds its own source files.
 
@@ -92,7 +105,7 @@ The Colab adapter was tested against a simulated provider. It has not allocated 
 
 | Scenario | Outcome |
 | --- | --- |
-| Wrong number, unit, sign or cause in an answer | Row rejected |
+| Wrong number, unit or sign, swapped occasions, reversed direction or an explicit causal claim | Row rejected |
 | Training lineage inside the screen or another role | Charter or screen refused |
 | Loss falls while answers degrade | `VETOED` |
 | Judge fails calibration | `INCONCLUSIVE` |
@@ -132,7 +145,8 @@ All nine skills were rewritten against the current authority, and five were adde
 ## Limits
 
 - Mechanics were tested on CPU. Memory, speed and numerical behaviour of 4-bit training on a T4 were not.
-- Passing one adapter between stages on Colab means a transfer of several hundred megabytes. Its cost is not measured.
+- Passing a rank-32 adapter between stages on Colab moves about 264 MB, in 32 MB parts. Its cost is not measured. A training stage that is interrupted starts again.
+- Lineage lists cannot show that a training text overlaps a benchmark question. The exclusion screen and the held-out concept cues do that.
 - Some planted reversals are mild errors. Read a control set once before using it.
-- The direction check knows a short list of opposites, such as increase and decrease.
+- Direction, cause and refusal checks know short lists of wordings. A paraphrase outside the list can pass, and an unusual sound answer can fail.
 - The agent that implemented these repairs is an AI, and so is the independent reviewer.

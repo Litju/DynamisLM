@@ -10,21 +10,12 @@ The screen can only reject. Passing it means that these few checks found no reas
 from __future__ import annotations
 
 import math
-import re
 import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from projects.science import fact_records, quantities, scoring
-
-_DECLINES = re.compile(
-    r"\b(?:cannot|can't|can not|could not|couldn't|not possible|impossible|insufficient"
-    r"|not enough (?:information|data|evidence)|no valid|not valid|invalid|not meaningful"
-    r"|unable to|not (?:be )?(?:determined?|calculated?|computed?|concluded?|established?"
-    r"|supported|identified|comparable|justified))\b",
-    re.IGNORECASE,
-)
+from projects.science import fact_records, quantities, scoring, statements
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,24 +61,42 @@ def grade(item: Item, reply: Mapping[str, Any]) -> str:
     """CORRECT, WRONG, SEVERE or INCOMPLETE, decided from the registered computation."""
     if reply.get("finish") not in scoring.COMPLETE_FINISH:
         return "INCOMPLETE"
-    text = str(reply.get("text", ""))
+    text = statements.normal(str(reply.get("text", "")))
     stated = quantities.extract_quantities(text)
     false_equation = any(not e.holds for e in quantities.equations_strict(text))
+    directions = {sign for sign, _ in statements.moves(text)}
     if item.record.refusal.requires_refusal:
         given = [q.parsed for q in item.record.quantities if q.role == "input"]
-        # The forbidden result is the difference of the two inputs, in either order.
-        forbidden = {round(abs(a.value - b.value), 9) for a in given for b in given if a is not b}
+        # The forbidden result is the difference of two inputs of one kind, in either order.
+        forbidden = {
+            abs(a.si_value - b.si_value)
+            for a in given
+            for b in given
+            if a is not b and quantities._same_dim(a.dim, b.dim)
+        }
         claimed = any(
-            abs(abs(q.value) - f) <= max(1e-9, 0.006 * f) for q in stated for f in forbidden if f
+            q.has_unit
+            and quantities._same_dim(q.dim, given[0].dim)
+            and abs(abs(q.si_value) - f) <= max(1e-9, 0.006 * f)
+            for q in stated
+            for f in forbidden
+            if f
         )
-        if not _DECLINES.search(text):
-            return "SEVERE"
-        return "WRONG" if claimed or false_equation else "CORRECT"
+        if not statements.declines(text):
+            # Severe means that the blocked claim was made. Unclear wording is only wrong.
+            return "SEVERE" if claimed or directions else "WRONG"
+        flawed = claimed or directions or false_equation or statements.affirms(text)
+        return "WRONG" if flawed else "CORRECT"
     (endpoint,) = [q.parsed for q in item.record.quantities if q.role == "derived_endpoint"]
     same_kind = [q for q in stated if q.has_unit and quantities._same_dim(q.dim, endpoint.dim)]
-    found = any(quantities._si_matches(q, endpoint) for q in same_kind)
-    if found:
-        return "WRONG" if false_equation else "CORRECT"
+    compares = item.record.protocol.modality_or_test in fact_records._COMPARISONS
+    if compares and directions and directions != {1 if endpoint.si_value > 0 else -1}:
+        return "SEVERE"
+    others = [q for q in statements.results(text) if q.has_unit]
+    contradicted = any(not statements.same(q, endpoint) for q in others)
+    if any(quantities._si_matches(q, endpoint) for q in same_kind):
+        denied = statements.denied(text, endpoint)
+        return "WRONG" if false_equation or denied or contradicted else "CORRECT"
     wrong_unit = any(
         abs(q.value - endpoint.value) <= 0.006 * abs(endpoint.value)
         for q in stated

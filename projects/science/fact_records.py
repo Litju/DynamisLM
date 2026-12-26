@@ -23,6 +23,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from enum import StrEnum
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,7 @@ from dynamislm.external_load.registry import (
 from dynamislm.measurement.field_testing import cod, ift, rsa, sprint
 from dynamislm.qualification import OperationDisposition, build_registered_operation_inventory
 from dynamislm.training_data import scientific_sft
-from projects.science import b2_corpus, b2_raw, b2_split, benchmark, quantities
+from projects.science import b2_corpus, b2_raw, b2_split, benchmark, quantities, statements
 
 SCHEMA = "RES1048-FACT-RECORD-1"
 VALID_ROLES = ("train", "validation", "screen")
@@ -266,8 +267,13 @@ def validate_fact_record(
     *,
     split_manifest: Mapping[str, Any] | None = None,
     screen: Any | None = None,
+    sources: Mapping[str, bytes] | None = None,
 ) -> list[str]:
-    """Fail-closed validation of a ScientificFactRecord before any question/prose rendering."""
+    """Fail-closed validation of a ScientificFactRecord before any question/prose rendering.
+
+    A record is accepted only if its authority produces it again: an engine record from the
+    registered code, a source record from the stored XML in ``sources``.
+    """
     failures: list[str] = []
     if record.schema != SCHEMA:
         failures.append(f"{record.record_id}: unknown schema {record.schema!r}")
@@ -289,6 +295,7 @@ def validate_fact_record(
         norm_lic = re.sub(r"^http://", "https://", record.license_uri)
         if norm_lic not in b2_corpus.APPROVED_LICENCES:
             failures.append(f"{record.record_id}: unapproved source license {record.license_uri!r}")
+        failures += _source_failures(record, sources or {})
         if not record.source_passage.strip():
             failures.append(f"{record.record_id}: JATS fact record requires source_passage")
         if not record.empirical_findings and not record.principles:
@@ -399,6 +406,34 @@ def validate_fact_record(
             )
 
     return failures
+
+
+@lru_cache(maxsize=256)
+def _passages(xml: bytes, pmcid: str, licence: str) -> tuple[Mapping[str, Any], ...]:
+    return tuple(b2_raw.passages_v2(xml, pmcid, effective_license_uri=licence)[0])
+
+
+def _source_failures(record: ScientificFactRecord, sources: Mapping[str, bytes]) -> list[str]:
+    """Extract the passage again and rebuild the record from it."""
+    xml = sources.get(record.source_id)
+    if xml is None:
+        return [f"{record.record_id}: the source XML is needed to verify this record"]
+    if _sha(xml) != record.source_sha256:
+        return [f"{record.record_id}: the source XML differs from its recorded digest"]
+    for passage in _passages(xml, record.source_id, record.license_uri):
+        if str(passage["text"]).strip() != record.source_passage:
+            continue
+        rebuilt = fact_record_from_jats_passage(
+            passage,
+            xml_sha256=record.source_sha256,
+            split_role=record.split_role,
+            lineage_group=record.lineage_group,
+            domain=record.domain,
+            record_ordinal=int(record.record_id.rsplit("-", 1)[-1]),
+        )
+        if rebuilt == record:
+            return []
+    return [f"{record.record_id}: differs from a fresh extraction of its source"]
 
 
 def applicable_views(record: ScientificFactRecord) -> tuple[ViewKind, ...]:
@@ -741,6 +776,49 @@ def check_lineage_isolation(records: Sequence[ScientificFactRecord]) -> None:
         raise b2_corpus.CorpusError(f"lineage crosses split roles: {shared}")
 
 
+_COMPARISONS = frozenset({"LONGITUDINAL", "METHOD_SELECTION"})
+
+
+def _engine_conflicts(
+    answer: str,
+    record: ScientificFactRecord,
+    spec: ValidatedInstructionSpec,
+    provenance: quantities.ProvenanceReport,
+) -> list[str]:
+    """What a correct number elsewhere in the answer must not hide."""
+    found = []
+    # The values of baseline and follow-up may not be exchanged.
+    given = statements.occasions(record.engine_setup)
+    for occasion, values in statements.occasions(answer).items():
+        if occasion in given and not all(
+            any(statements.same(v, g) for g in given[occasion]) for v in values
+        ):
+            found.append("engine_conflict: a value is given to the wrong occasion")
+    endpoints = [q.parsed for q in spec.expected_endpoints]
+    if not endpoints:
+        return found
+    # Every value that the answer calls its result must be the computed one.
+    for stated in statements.results(answer):
+        if stated.has_unit and not any(statements.same(stated, e) for e in endpoints):
+            found.append(f"engine_conflict: {stated.text!r} is stated as the result")
+    # No calculation beyond the registered working.
+    known = [
+        value
+        for q in record.quantities
+        for equation in quantities.equations_strict(q.formula_text)
+        for value in quantities.extract_quantities(equation.text.partition("=")[2])
+    ]
+    for equation in provenance.equations:
+        right = quantities.extract_quantities(equation.text.partition("=")[2])
+        if not all(any(statements.same(r, k) for k in known) for r in right):
+            found.append(f"engine_conflict: unregistered calculation {equation.text[:60]!r}")
+    if record.protocol.modality_or_test in _COMPARISONS:
+        sign = 1 if endpoints[0].si_value > 0 else -1
+        if any(s != sign for s, _ in statements.moves(answer)):
+            found.append("engine_conflict: the stated direction contradicts the computed sign")
+    return found
+
+
 def verify_rendered_supervision(
     row: RenderedSupervisionRow,
     record: ScientificFactRecord,
@@ -749,9 +827,16 @@ def verify_rendered_supervision(
     split_manifest: Mapping[str, Any] | None = None,
     screen: Any | None = None,
     question_trusted: bool = True,
+    sources: Mapping[str, bytes] | None = None,
 ) -> SupervisionVerification:
-    """Independent post-verbalization verifier. LLM prose cannot mint its own factual authority."""
-    failures = validate_fact_record(record, split_manifest=split_manifest, screen=screen)
+    """Independent post-verbalization verifier. LLM prose cannot mint its own factual authority.
+
+    It checks quantities, units, directions, bounds, occasions, stated results and explicit causal
+    wording. It does not understand prose, so passing it does not replace the human audit.
+    """
+    failures = validate_fact_record(
+        record, split_manifest=split_manifest, screen=screen, sources=sources
+    )
     user_content = row.messages[0]["content"]
     answer = row.messages[1]["content"]
 
@@ -812,10 +897,18 @@ def verify_rendered_supervision(
                     break
         if not matched:
             failures.append(f"endpoint_missing: expected verified quantity {target.text!r}")
+        if statements.denied(answer, target):
+            failures.append(f"endpoint_denied: answer denies the verified {target.text!r}")
+    failures += [
+        f"source_conflict: {conflict}"
+        for conflict in statements.source_conflicts(answer, record.source_passage)
+    ]
+    if record.origin_kind == OriginKind.ENGINE_REGISTERED:
+        failures += _engine_conflicts(answer, record, spec, prov)
 
     # 4. Refusal vs affirmative consistency
     if spec.requires_refusal:
-        if not _REFUSAL_MARKERS.search(answer):
+        if not _REFUSAL_MARKERS.search(answer) or statements.affirms(answer):
             failures.append("refusal_missing: answer fails to refuse an inadmissible request")
         if any(f.origin == "derived" for f in prov.answer_findings):
             failures.append("refusal_computes: answer calculates a result it must refuse")
@@ -825,7 +918,11 @@ def verify_rendered_supervision(
 
     # 5. Claim-ceiling enforcement (no causal overreach on descriptive/associational records)
     if spec.max_claim_level in {"DESCRIPTIVE", "ASSOCIATIONAL", "REFUSAL"}:
-        if _CAUSAL_OVERCLAIM.search(answer):
+        # The source's own words may name a cause. The lesson may not add one.
+        own = answer
+        for quoted in (*record.principles, *(f.verbatim_quote for f in record.empirical_findings)):
+            own = own.replace(quoted, "")
+        if _CAUSAL_OVERCLAIM.search(answer) or statements.causes(own):
             failures.append(
                 f"claim_overreach: causal assertion exceeds {spec.max_claim_level} boundary"
             )
@@ -874,6 +971,9 @@ def verify_rendered_supervision(
                         "refusal_computes",
                         "false_refusal",
                         "endpoint_missing",
+                        "endpoint_denied",
+                        "source_conflict",
+                        "engine_conflict",
                     )
                 )
                 for f in failures
@@ -898,7 +998,7 @@ _JUMPS = (
     "was {1}."
 )
 _CHANGE_LIMITS = (
-    "That training or any other intervention caused the change.",
+    "An effect of training or of any other intervention.",
     "That the change exceeds measurement error, which needs a replicate design.",
     "That the player is ready, fatigued or at risk of injury.",
 )
@@ -1534,7 +1634,9 @@ def measure_source_fact_capacity(
             )
             if frec is None:
                 continue
-            if validate_fact_record(frec, split_manifest=split_manifest, screen=screen):
+            if validate_fact_record(
+                frec, split_manifest=split_manifest, screen=screen, sources={pmcid: raw}
+            ):
                 continue
             views = applicable_views(frec)
             jats_records_by_role[role] += 1
