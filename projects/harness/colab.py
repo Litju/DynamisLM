@@ -33,8 +33,12 @@ if not (directory / 'dispatch.json').is_file():
     directory.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(raw)) as payload:
         payload.extractall(directory, filter='data')
-if str(directory) not in sys.path:
-    sys.path.insert(0, str(directory))
+# The kernel outlives a stage. Its loaded packages still point at the earlier payload.
+for loaded in [m for m in sys.modules if m.partition('.')[0] in ('projects', 'dynamislm')]:
+    del sys.modules[loaded]
+if str(directory) in sys.path:
+    sys.path.remove(str(directory))
+sys.path.insert(0, str(directory))
 from importlib import import_module
 worker = import_module({module!r})
 print({marker!r} + json.dumps({{'pid': worker.start(directory)}}), flush=True)

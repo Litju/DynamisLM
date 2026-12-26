@@ -124,6 +124,14 @@ def _study_question(record: ScientificFactRecord, kind: str) -> str:
     return choices[digest[0] % len(choices)]
 
 
+# Frequent words that do not say what a sentence is about.
+_COMMON = frozenset(
+    "that this these those with from than then were been being have more most less such into over "
+    "both each other when while which their they there also only after before between during "
+    "study studies result results evidence finding findings authors value values".split()
+)
+
+
 class OriginKind(StrEnum):
     ENGINE_REGISTERED = "ENGINE_REGISTERED"
     SOURCE_JATS_VERBATIM = "SOURCE_JATS_VERBATIM"
@@ -843,6 +851,31 @@ def _engine_conflicts(
     return found
 
 
+def _content(sentence: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]{4,}", sentence.lower()) if w not in _COMMON}
+
+
+def _contradicts(answer: str, opposite: re.Pattern[str], source: str) -> bool:
+    """Whether the answer uses an opposite wording that the source does not use for the same thing.
+
+    A passage can report one rise and one fall. The answer may repeat the fall only in a sentence
+    that shares its subject matter with the source's own sentence about it.
+    """
+    given = [
+        (_content(s), {m[0].lower() for m in opposite.finditer(s)})
+        for s in statements.sentences(source)
+    ]
+    for sentence in statements.sentences(answer):
+        for match in opposite.finditer(sentence):
+            word = match[0].lower()
+            about = _content(sentence) - {word}
+            if not any(
+                word in used and len(about & (words - {word})) >= 2 for words, used in given
+            ):
+                return True
+    return False
+
+
 def verify_rendered_supervision(
     row: RenderedSupervisionRow,
     record: ScientificFactRecord,
@@ -960,11 +993,7 @@ def verify_rendered_supervision(
     for statement in reference_statements:
         for pos_pat, neg_pat in _DIRECTION_ANTONYMS:
             if pos_pat.search(statement) and not neg_pat.search(statement):
-                # A wording that the source itself uses elsewhere does not contradict the source.
-                source = statements.normal(record.source_passage).lower()
-                if any(
-                    m[0].lower() not in source for m in neg_pat.finditer(statements.normal(answer))
-                ):
+                if _contradicts(answer, neg_pat, record.source_passage):
                     failures.append(
                         f"directional_contradiction: answer contradicts {statement[:60]!r}"
                     )
@@ -1547,7 +1576,13 @@ def fact_record_from_jats_passage(
         for sent in verbatim_sentences
     )
 
-    extracted_qs = quantities.extract_quantities(_CITATION.sub(" ", " ".join(verbatim_sentences)))
+    quoted = _CITATION.sub(" ", " ".join(verbatim_sentences))
+    # "80 mL kg-1 min-1" without its superscripts is cut inside the unit. Such a value is not used.
+    extracted_qs = [
+        q
+        for q in quantities.extract_quantities(quoted)
+        if not re.search(re.escape(q.text) + r"\s?[\u2212\u2013\u207b-]\s?\d", quoted)
+    ]
     verified_fqs: list[FactQuantity] = []
     for pq in extracted_qs[:4]:
         # A range without a unit can be a span of years or a list of items.

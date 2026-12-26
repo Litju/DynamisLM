@@ -219,9 +219,17 @@ def _reply(spec: dict[str, Any], row: dict[str, Any], seed: int) -> dict[str, An
 
 
 def generate(
-    role: str, rows: list[dict[str, Any]], slots: int, output: Path, base: int
+    role: str,
+    rows: list[dict[str, Any]],
+    slots: int,
+    output: Path,
+    base: int,
+    until: float = float("inf"),
 ) -> dict[str, dict[str, Any]]:
-    """One reply per registered row. A reply that reaches the budget is kept as ``length``."""
+    """One reply per registered row. A reply that reaches the budget is kept as ``length``.
+
+    No row starts after ``until`` (monotonic), so a slow stage still ends with what it has.
+    """
     spec = MODELS[role]
     if not rows or len({row["id"] for row in rows}) != len(rows):
         raise ValueError("empty job or repeated row")
@@ -231,7 +239,9 @@ def generate(
     began, reported = time.monotonic(), time.monotonic()
     lock = threading.Lock()
 
-    def one(position: int) -> dict[str, Any]:
+    def one(position: int) -> dict[str, Any] | None:
+        if time.monotonic() > until:
+            return None
         row, seed = rows[position], SEED * 100_000 + base + position
         answer = _reply(spec, row, seed)
         record: dict[str, Any] = {
@@ -256,7 +266,10 @@ def generate(
         concurrent.futures.ThreadPoolExecutor(slots) as pool,
     ):
         for done in concurrent.futures.as_completed(pool.submit(one, i) for i in range(len(rows))):
-            record = done.result() | {"job_seconds": round(time.monotonic() - began, 3)}
+            result = done.result()
+            if result is None:
+                continue
+            record = result | {"job_seconds": round(time.monotonic() - began, 3)}
             with lock:
                 replies[record["id"]] = record
                 stream.write(json.dumps(record, ensure_ascii=False) + "\n")

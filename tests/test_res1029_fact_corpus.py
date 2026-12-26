@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
+from projects.harness import colab
+from projects.harness import payload as archive
 from projects.harness.charter import load, preflight
 from projects.harness.ledger import sha256
 from projects.harness.runner import Run
@@ -15,10 +19,12 @@ from projects.harness.runtime import LocalRuntime
 from projects.science import (
     b2_corpus,
     b3_run,
+    b3_worker,
     checkpoint_screen,
     fact_corpus,
     fact_records,
     statements,
+    student_worker,
     teacher_prompts,
 )
 
@@ -93,8 +99,10 @@ def test_a_word_of_the_source_is_no_contradiction_but_a_reversal_still_is() -> N
         found = fact_records.verify_rendered_supervision(row, record, spec).failures
         return [f for f in found if f.startswith("directional_contradiction")]
 
-    assert not contradictions("It was higher in the second half and lower during recovery.")
+    assert not contradictions("Heart rate was lower during recovery.")
     assert contradictions("Heart rate decreased in the second half.")
+    # The fall belongs to recovery. It does not excuse a fall in sprint time or in "slower".
+    assert contradictions("Sprint performance was lower on the indoor surface.")
 
 
 @pytest.mark.parametrize(
@@ -164,6 +172,7 @@ def open_screen(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(fact_corpus, "verify", verify)
     monkeypatch.setattr(fact_corpus, "PILOT_ACCEPTED", 6)
+    monkeypatch.setattr(fact_corpus, "contaminated", lambda texts, *_: ["p1" in t for t in texts])
 
 
 def writer(role: str, record: Any, spec: Any) -> str:
@@ -190,6 +199,21 @@ def make(tmp_path: Path, script: Any = writer) -> tuple[Run, Any]:
     )
     assert preflight(load(raw)) == []
     return Run.create(tmp_path / "run", raw, sha256(raw)), study
+
+
+NATIVE: dict[str, Any] = {
+    "backend": "native",
+    "budget": {
+        "units": 3.9,
+        "seconds": 9300,
+        "allocations": 1,
+        "max_rate": 1.5,
+        "purchase": False,
+    },
+    "authorization": {"gpu": None, "training_grant": None},
+    "minimum_rows": 150,
+    "minimum_per_domain": 5,
+}
 
 
 def execute(run: Run, study: Any, tmp_path: Path) -> dict[str, Any]:
@@ -231,6 +255,91 @@ def test_the_study_runs_from_records_to_exact_bytes_and_replays(
     # The exported bytes satisfy the next study: every row names its lineage.
     assert len(b3_run._lineages(train)) >= 5
     assert isinstance(fact_corpus.screen_items()[0], checkpoint_screen.Item)
+
+
+def test_a_unit_cut_by_lost_superscripts_is_not_demanded() -> None:
+    text = PASSAGE.replace("on an indoor track.", "at 80 mL kg\u22121 min\u22121 of uptake.")
+    texts = [q.parsed.text for q in source_record(text).quantities]
+    assert any("30 m" in t for t in texts) and not any("mL" in t or "min" in t for t in texts)
+
+
+def replies_of(study: Any, stage: str, **changes: Any) -> dict[str, bytes]:
+    rows = [
+        {
+            "id": spec.spec_id,
+            "prompt_sha256": sha256(fact_corpus.write_prompt(record, spec).encode()),
+            "finish": "eos",
+            "text": "x",
+            **changes,
+        }
+        for record, spec in study.rows(stage)
+    ]
+    return {"replies.jsonl": b"".join(json.dumps(r).encode() + b"\n" for r in rows)}
+
+
+def test_a_dead_server_a_short_stage_or_another_prompt_is_not_a_finished_stage(
+    tmp_path: Path,
+) -> None:
+    study = fact_corpus.Study([], [], tmp_path)
+    check = study.validators()["write"]
+    whole = replies_of(study, "write")
+    check(whole)
+    lines = whole["replies.jsonl"].splitlines(keepends=True)
+    check({"replies.jsonl": b"".join(lines[: -len(lines) // 4])})
+    for files, message in (
+        (replies_of(study, "write", finish="error"), "requests failed"),
+        ({"replies.jsonl": b"".join(lines[: len(lines) // 3])}, "rows written"),
+        (replies_of(study, "write", prompt_sha256="0" * 64), "another prompt"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            check(files)
+
+
+def test_the_real_retention_request_runs_without_a_recipe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    study = fact_corpus.Study([], [{"id": "p0", "text": "Say hello."}], tmp_path)
+    raw = fact_corpus.charter(study, **{**NATIVE, "stage_seconds": fact_corpus.STAGE_SECONDS})
+    run = Run.create(tmp_path / "run", raw, sha256(raw))
+    files = archive.members(study.payload(run, "retention"))
+    (tmp_path / "slots.json").write_bytes(files["slots.json"])
+    (tmp_path / "output").mkdir()
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(b3_worker, "_foundation", lambda _request: "here")
+    monkeypatch.setattr(b3_worker, "_load", lambda _source: ("tokenizer", "model"))
+    monkeypatch.setattr(student_worker, "generate", lambda *a, **k: seen.update(k, slots=a[2]))
+    b3_worker._generate(tmp_path, json.loads(files["dispatch.json"]), tmp_path / "output")
+    assert seen["concurrency"] == 16 and [s.key for s in seen["slots"]] == ["retention/p0"]
+    late = json.loads(archive.members(study.payload(run, "write"))["dispatch.json"])
+    assert late["seconds"] == 2900
+
+
+def test_a_second_worker_module_starts_in_the_same_kernel(tmp_path: Path) -> None:
+    """Colab keeps one Python process for all stages. Its loaded packages must not go stale."""
+    study = fact_corpus.Study([], [{"id": "p0", "text": "Say hello."}], tmp_path)
+    raw = fact_corpus.charter(study, **{**NATIVE, "stage_seconds": fact_corpus.STAGE_SECONDS})
+    run = Run.create(tmp_path / "run", raw, sha256(raw))
+    cells = []
+    for stage in ("write", "retention"):
+        payload = study.payload(run, stage)
+        (tmp_path / f"{stage}.part").write_bytes(payload)
+        cell = colab._START.format(
+            content=str(tmp_path),
+            remote=str(tmp_path / "remote"),
+            name=f"{stage}.0",
+            parts=[f"{stage}.part"],
+            sha256=sha256(payload),
+            module=run.charter.stage(stage)["module"],
+            marker="OK",
+        )
+        cells.append(cell.replace("worker.start(directory)", "worker.__file__"))
+    done = subprocess.run(
+        [sys.executable, "-c", "\n".join(cells)], capture_output=True, text=True, cwd=tmp_path
+    )
+    assert done.returncode == 0, done.stderr[-800:]
+    first, second = done.stdout.splitlines()
+    assert "write.0" in first and "fact_worker.py" in first
+    assert "retention.0" in second and "b3_worker.py" in second
 
 
 def test_a_failed_pilot_stops_before_the_full_set(tmp_path: Path, open_screen: None) -> None:

@@ -33,6 +33,7 @@ from projects.science import (
     benchmark,
     checkpoint_screen,
     fact_records,
+    fact_worker,
     student_worker,
     teacher_prompts,
     teacher_rows,
@@ -40,13 +41,14 @@ from projects.science import (
 
 WRITER, NATIVE = "projects.science.fact_worker", "projects.science.b3_worker"
 CONTROLLERS = ("projects.science.fact_corpus", "projects.harness.colab")
-STAGES = ("write-pilot", "review-pilot", "write", "review", "retention")
+STAGES = ("write-pilot", "review-pilot", "retention", "write", "review")
 SEED = 1029
-PER_DOMAIN = {"train": 45, "validation": 4}
+PER_DOMAIN = {"train": 36, "validation": 2}
 PILOT_PER_DOMAIN = 4
 AUDIT_ROWS = 48
 # Registered before any reply: half of the pilot must survive every check and the reviewer.
 PILOT_ACCEPTED = 18
+MINIMUM_WRITTEN = 0.6
 Record = fact_records.ScientificFactRecord
 Spec = fact_records.ValidatedInstructionSpec
 Pair = tuple[Record, Spec]
@@ -162,6 +164,8 @@ def supply(evidence: Path, workers: int = 6) -> list[Record]:
 
 # Problem types kept for the checkpoint screen: an answerable one and one to decline.
 SCREEN_TYPES = ((2, 7), (4, 6))
+# The same jumps and the same subtraction as a screen problem, under another name.
+_TOO_CLOSE_TO_SCREEN = frozenset({3})
 _ANSWERABLE_SEEDS = 8
 
 
@@ -179,7 +183,7 @@ def screen_items() -> list[checkpoint_screen.Item]:
 
 def engine_records() -> list[Record]:
     """Training problems. Only the problem types with a computed answer are repeated."""
-    held = {index for pair in SCREEN_TYPES for index in pair}
+    held = {index for pair in SCREEN_TYPES for index in pair} | _TOO_CLOSE_TO_SCREEN
     categories = [c for c in fact_records._CATEGORY]
     records = []
     for index, category in enumerate(categories):
@@ -353,6 +357,17 @@ def _verify(job: tuple[Pair, str, bytes | None]) -> tuple[str, tuple[str, ...]]:
     return spec.spec_id, tuple(reasons)
 
 
+def _overlaps(text: str) -> bool:
+    held = any(re.search(c, text, re.IGNORECASE) for c in b2_corpus.HELD_OUT_CUES.values())
+    return held or bool(_SCREEN.substantive(text))
+
+
+def contaminated(texts: Sequence[str], evidence: Path, workers: int) -> list[bool]:
+    """Whether a general reply reproduces an excluded text or names a held-out concept."""
+    with get_context("spawn").Pool(workers, _enter, (evidence, load_split())) as pool:
+        return pool.map(_overlaps, texts, chunksize=4)
+
+
 def clean(reply: Mapping[str, Any]) -> str:
     return re.sub(r"^\s*(?:\**ANSWER:?\**:?)\s*", "", str(reply["text"])).strip()
 
@@ -402,6 +417,7 @@ class Study:
         self.pilot = pilot_rows(self.pairs)
         self.retention = retention_slots(retention)
         self.evidence, self.workers, self.script = evidence, workers, script
+        self._overlap: dict[str, list[bool]] = {}
         self._checked: dict[str, dict[str, tuple[str, ...]]] = {}
 
     def digest(self) -> str:
@@ -479,19 +495,30 @@ class Study:
             "role": role,
             "backend": generation["backend"],
             "base": 1000 * (STAGES.index(stage) + 1),
+            "seconds": run.charter.stage(stage)["seconds"],
         }
         return archive.build(WRITER, request, files)
 
     def validators(self) -> dict[str, Callable[[Mapping[str, bytes]], None]]:
         def complete(stage: str) -> Callable[[Mapping[str, bytes]], None]:
-            wanted = {s.spec_id for _, s in self.rows(stage)}
+            rows = self.rows(stage)
+            wanted = {s.spec_id for _, s in rows}
+            sent = {s.spec_id: sha256(write_prompt(r, s).encode()) for r, s in rows}
 
             def check(files: Mapping[str, bytes]) -> None:
                 found = teacher_rows.by_id(files["replies.jsonl"])
-                unknown = set(found) - wanted
-                missing = wanted - set(found) if stage.startswith("write") else set()
-                if unknown or missing or not found:
-                    raise ValueError(f"{stage}: {len(missing)} missing, {len(unknown)} unknown")
+                if not found or set(found) - wanted:
+                    raise ValueError(f"{stage}: no reply, or a reply to an unknown row")
+                failed = sum(r["finish"] == "error" for r in found.values())
+                if failed > fact_worker.MAXIMUM_ERRORS * len(found):
+                    raise ValueError(f"{stage}: {failed} requests failed")
+                if not stage.startswith("write"):
+                    return
+                # A slow stage may end early. A row without a reply is rejected, not repeated.
+                if len(found) < MINIMUM_WRITTEN * len(wanted):
+                    raise ValueError(f"{stage}: only {len(found)} of {len(wanted)} rows written")
+                if any(r["prompt_sha256"] != sent[i] for i, r in found.items()):
+                    raise ValueError(f"{stage}: a reply answers another prompt")
 
             return check
 
@@ -547,17 +574,21 @@ class Study:
         replies = student_worker.read_replies(
             run.artifact("retention", "replies.jsonl"), self.retention, seed=SEED
         )
+        texts = [replies[s.key]["text"].strip() for s in self.retention]
+        key = sha256(canonical(texts))
+        if key not in self._overlap:
+            self._overlap[key] = contaminated(texts, self.evidence, self.workers)
         return [
             {
                 "id": slot.key,
                 "lineage": f"oasst1:{slot.key.partition('/')[2]}",
                 "messages": [
                     {"role": "user", "content": slot.prompt},
-                    {"role": "assistant", "content": replies[slot.key]["text"].strip()},
+                    {"role": "assistant", "content": text},
                 ],
             }
-            for slot in self.retention
-            if replies[slot.key]["finish"] == "eos" and replies[slot.key]["text"].strip()
+            for slot, text, excluded in zip(self.retention, texts, self._overlap[key], strict=True)
+            if replies[slot.key]["finish"] == "eos" and text and not excluded
         ]
 
     def train_bytes(self, run: Run) -> bytes:
@@ -570,7 +601,7 @@ class Study:
         metrics: dict[str, Any] = {
             "pilot_accepted": sum(not r for r in verdicts["write-pilot"].values()),
         }
-        if not run.completed("retention"):
+        if not run.completed("review"):
             return metrics
         verdicts["write"] = self.verdicts(run, "write")
         reasons = collections.Counter(
@@ -733,7 +764,11 @@ def charter(
 
 
 def audit_sample(train: bytes) -> list[dict[str, Any]]:
-    """A simple random sample of the science rows, drawn from the digest of the exact bytes."""
+    """A simple random sample of the science rows, drawn from the digest of the exact bytes.
+
+    Retention rows are the foundation's own replies to general prompts. They are screened by the
+    machine and are outside this sample.
+    """
     rows = [json.loads(line) for line in train.splitlines()]
     science = sorted((r for r in rows if not r["id"].startswith("retention/")), key=_row_id)
     rng = random.Random(f"RES1029-audit|{sha256(train)}")
@@ -787,9 +822,9 @@ def audit_result(train: bytes, review: Mapping[str, Any]) -> dict[str, Any]:
 STAGE_SECONDS = {
     "write-pilot": 1200,
     "review-pilot": 700,
+    "retention": 1300,
     "write": 2900,
     "review": 2500,
-    "retention": 900,
 }
 
 

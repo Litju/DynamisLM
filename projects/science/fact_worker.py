@@ -8,9 +8,11 @@ has no authority. ``fixture`` returns scripted replies, to rehearse the study on
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import json
 import subprocess
 import sys
+import time
 from importlib import import_module
 from pathlib import Path
 from typing import Any
@@ -23,13 +25,21 @@ MODULE = "projects.science.fact_worker"
 WRITER = {
     "sampling": {"temperature": 0.6, "top_p": 0.9, "top_k": 20, "min_p": 0.0},
     "template": {"enable_thinking": False},
-    "budget": 1400,
+    "budget": 1200,
     "prompt_limit": 1900,
     "slots": 14,
 }
 
 
-def _write(directory: Path, role: str, rows: list[dict[str, Any]], output: Path, base: int) -> None:
+# The longest reply of a full server, plus the last transfer.
+LAST_REPLY_SECONDS = 330
+# A server that dies answers every later request with an error. That is not a finished stage.
+MAXIMUM_ERRORS = 0.05
+
+
+def _write(
+    directory: Path, role: str, rows: list[dict[str, Any]], output: Path, base: int, until: float
+) -> None:
     serve = import_module("projects.science.teacher_serve")
     if role == "writer":
         serve.MODELS["writer"] = {**serve.MODELS["teacher"], **WRITER}
@@ -44,10 +54,14 @@ def _write(directory: Path, role: str, rows: list[dict[str, Any]], output: Path,
     path = paths["teacher" if role == "writer" else role]
     with serve.serve(role, binary, path, output / "server.log") as slots:
         serve._require_offload(path)
-        serve.generate(role, rows, slots, output / "replies.jsonl", base)
+        replies = serve.generate(role, rows, slots, output / "replies.jsonl", base, until)
+    failed = sum(r["finish"] == "error" for r in replies.values())
+    if not replies or failed > MAXIMUM_ERRORS * len(replies):
+        raise RuntimeError(f"{failed} of {len(replies)} requests failed")
 
 
 def run(directory: Path) -> None:
+    started = time.monotonic()
     request = json.loads((directory / "dispatch.json").read_bytes())
     output = directory / "output"
     output.mkdir(exist_ok=True)
@@ -55,12 +69,19 @@ def run(directory: Path) -> None:
         raise ValueError("unknown role")
     rows = [json.loads(line) for line in (directory / "rows.jsonl").read_bytes().splitlines()]
     if request["backend"] == "native":
-        _write(directory, request["role"], rows, output, request["base"])
+        until = started + request["seconds"] - LAST_REPLY_SECONDS
+        _write(directory, request["role"], rows, output, request["base"], until)
     elif request["backend"] == "fixture":
         script = json.loads((directory / "script.json").read_bytes())
         with (output / "replies.jsonl").open("x", encoding="utf-8") as stream:
             for row in rows:
-                reply = {"id": row["id"], "finish": "eos", "text": script[row["id"]]}
+                prompt = hashlib.sha256(row["messages"][0]["content"].encode()).hexdigest()
+                reply = {
+                    "id": row["id"],
+                    "prompt_sha256": prompt,
+                    "finish": "eos",
+                    "text": script[row["id"]],
+                }
                 stream.write(json.dumps(reply) + "\n")
     else:
         raise ValueError("unknown backend")
