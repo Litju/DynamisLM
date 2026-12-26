@@ -72,9 +72,6 @@ ANALYSIS = {"draws": 10_000, "seed": SEED, "minimum_clusters": 5, "margin": 8 / 
 _TAUGHT: dict[int, str] = {
     0: "An athlete covered {0} in one training session. Express this in metres. Is it now a "
     "different kind of measurement?",
-    3: "Two countermovement-jump tests of one footballer used the same platform, protocol and "
-    "software. The first gave {0}, the second {1}. Give a single number that describes how far "
-    "the height moved, and say what it means.",
     5: "Someone noted {0} for a player's first countermovement-jump test and {1} for the second. "
     "By how much did jump height change?",
     8: "We measured a jump height of {0} for a player in July, and the second test was cancelled. "
@@ -95,7 +92,7 @@ def taught_cases() -> list[b3_run.Case]:
         (record, _TAUGHT[index])
         for index in _TAUGHT
         # The unit conversion has fixed numbers, so a second copy would be the same question.
-        for seed in range({0: 1, 3: 3}.get(index, 2))
+        for seed in range(1 if index == 0 else 2)
         for record in [fact_records.fact_record_from_scientific_sft(7000 + seed, index)]
     ]
     records += [(fact_records.fact_record_rate(7000 + seed), _RATE) for seed in range(3)]

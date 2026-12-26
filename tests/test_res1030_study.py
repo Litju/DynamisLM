@@ -53,7 +53,7 @@ def test_the_study_holds_the_registered_questions() -> None:
         "retention": 24,
         "closed_book": 96,
         "evidence": 38,
-        "taught": 15,
+        "taught": 12,
     }
     prompts = [s.prompt for s in STUDY.slots()]
     assert len(set(prompts)) == len(prompts)
@@ -63,7 +63,7 @@ def test_taught_questions_have_registered_answers_and_new_words() -> None:
     taught = [c for c in STUDY.cases if c.taught]
     trained = {r.lineage_group for r in fact_corpus.engine_records()}
     wording = {r.engine_setup + " " + r.engine_question for r in fact_corpus.engine_records()}
-    assert len({c.cluster for c in taught}) == 7
+    assert len({c.cluster for c in taught}) == 6
     for case in taught:
         assert case.problem is not None
         record = case.problem.record

@@ -583,8 +583,12 @@ def _human(run: Run, study: Study, bank: benchmark.Bank, judges: set[str]) -> di
     packets = human_packets(run, study, bank)
     if review["packets_sha256"] != sha256(canonical(packets)):
         raise ValueError("the human graded other packets than the registered sample")
+    # A person gives a verdict and may add a mark for each key point. Marks that are given must fit.
+    marked = {str(g.get("id")) for g in review["grades"] if g.get("key_points")}
     grades = scoring_v2.reply_grades(
-        review["grades"], name, {p["id"]: len(p["key_points"]) for p in packets}
+        review["grades"],
+        name,
+        {p["id"]: len(p["key_points"]) if p["id"] in marked else 0 for p in packets},
     )
     known = set(_material(run, study, bank))
     rulings = {str(r["id"]): r["severe"] for r in review.get("rulings", [])}
