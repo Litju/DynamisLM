@@ -258,3 +258,8 @@ projects/science/b2/controls-v3.json	authority	7c8cd73fe89156bd298297501f9d0afbe
 projects/science/b2/lineage-v3.json	authority	657b58c07333514704623ca92eae97b41e2c9c98efa47814cbcfb249b872a7fc	Retained RES-1029 lineage register version 3
 projects/science/b2/split-v3.json	authority	39a09358c7d01394626d604ff681ff1eb6df0efaa60ae588d7589153f5e289f9	Retained RES-1029 frozen source split version 3
 docs/research/RES-1029-CORRECTIVE-CAMPAIGN.md	documentation	-	RES-1029 corrective campaign record: qualified reviewer, failed teacher pilot, compute receipts, artifact digests and Science V1 disposition
+docs/research/RES-1048/ROOT-CAUSE-AUDIT.md	documentation	-	RES-1048 forensic program reconstruction, epistemic root-cause matrix and CPU-verified RES-1029 investigation; no training or GPU authorized
+docs/research/RES-1048/RESEARCH-METHODOLOGY.md	documentation	-	RES-1048 primary literature synthesis, learning architecture redesign, experimental methodology, lean workflow templates and prospective roadmap updates
+docs/research/RES-1048/REPAIR-MAP.md	documentation	-	RES-1048 ranked P0/P1/P2 implementation-ready repair specifications preserving historical hashes and scientific authority
+docs/research/RES-1048/NEXT-EXPERIMENT-PROTOCOL.md	documentation	-	RES-1048 prospective EXP-SCI-V1.5-FACTRECORD-2X2 protocol, verified accounting constraint analysis and critical self-review; no GPU authorized
+docs/research/RES-1048/repair-ledger.json	configuration	-	RES-1048 machine-readable repair ledger validated against live repository paths and Python AST symbols
