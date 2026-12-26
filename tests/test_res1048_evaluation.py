@@ -609,8 +609,14 @@ OPEN = "new_severe_unresolved = 1 > 0"
         # A person cannot clear what every judge confirmed, and can find what every judge missed.
         (MARKS, (("adapted", False),), "HARM", "new_severe_errors = 1 > 0"),
         ((), (("adapted", True),), "HARM", "new_severe_errors = 1 > 0"),
-        # Judges who agree that the foundation erred excuse the student only if no person objects.
-        ((*MARKS, *BASE), (), "FAVOURABLE_DEVELOPMENT_RESULT", ""),
+        # An agreed error of the foundation excuses the student only if the person agrees too.
+        ((*MARKS, *BASE), (), "INCONCLUSIVE", OPEN),
+        (
+            (*MARKS, *BASE),
+            (("base", True), ("adapted", True)),
+            "FAVOURABLE_DEVELOPMENT_RESULT",
+            "",
+        ),
         ((*MARKS, *BASE), (("base", False), ("adapted", True)), "INCONCLUSIVE", OPEN),
     ],
 )
