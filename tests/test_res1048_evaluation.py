@@ -643,7 +643,7 @@ def test_a_person_never_moves_severity_in_favour_of_the_student_against_every_ju
     assert table[False] == [
         [unknown, clear, unknown],
         [severe, clear, unknown],
-        [severe, unknown, severe],
+        [severe, unknown, unknown],
     ]
 
 
@@ -876,17 +876,44 @@ def test_the_main_grading_checks_the_numbers_of_the_real_bank(tmp_path: Path) ->
     assert wrong["all_closed_book"]["estimate"] <= absent["all_closed_book"]["estimate"]
 
 
-def test_taught_questions_with_a_registered_problem_need_no_judge(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("ruling", "decision"),
+    [(None, "INCONCLUSIVE"), (True, "HARM"), (False, "FAVOURABLE_DEVELOPMENT_RESULT")],
+)
+def test_a_person_settles_a_severe_reading_of_a_taught_problem(
+    tmp_path: Path, ruling: bool | None, decision: str
+) -> None:
+    """The mechanical grader misreads this correct reply as a reversed direction."""
+    problem = SCREEN[0]
     study = replace(
         STUDY,
         cases=(
             *(c for c in CASES if not c.taught),
-            b3_run.Case("p0", "taught0", SCREEN[0].question, taught=True, problem=SCREEN[0]),
+            b3_run.Case("p0", "taught0", problem.question, taught=True, problem=problem),
         ),
     )
-    keys = b3_run._judged(study)
-    assert "taught/p0" not in keys and "closed_book/q0a" in keys
-    assert study.digest() != replace(study, cases=CASES).digest()
+    assert study.digest() != STUDY.digest()
+    replies = json.loads(script("improves"))
+    replies["taught/p0"] = {
+        "base": GOOD[problem.id]["text"],
+        "adapted": "The change is 0.035 m. The baseline was 3.5 cm lower than the follow-up.",
+    }
+    raw = b3_run.charter(study, **options())
+    run = Run.create(tmp_path / "run", raw, sha256(raw))
+    run.execute(
+        LocalRuntime(tmp_path / "work"),
+        b3_run.payloads(study, corpus(), script=json.dumps(replies).encode()),
+        validators=b3_run.validators(study, 1048),
+        gate=b3_run.gate(study),
+    )
+    packets = b3_run.judge_packets(run, study, BANK)
+    assert not any(p["question"] == problem.question for p in packets)
+    attach_reviews(run, study, human=None)
+    (pending,) = b3_run.open_severity(run, study, BANK)
+    assert pending["question"] == problem.question
+    ruled = [] if ruling is None else [{"id": pending["id"], "severe": ruling}]
+    attach_human(run, study, "agrees", ruled=ruled)
+    assert run.conclude(b3_run.analyse(study, BANK))["decision"] == decision
 
 
 def _concluded(tmp_path: Path, behaviour: str) -> tuple[Run, Any]:

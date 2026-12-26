@@ -310,7 +310,8 @@ def charter(
                         ["all_closed_book.estimate", ">=", _floor(analysis)],
                         ["all_closed_book.low", ">", 0],
                         ["all_closed_book_adverse.low", ">", 0],
-                        ["human_check.estimate", ">=", _floor(analysis)],
+                        # The corrected estimate sums fractions, so allow for its rounding.
+                        ["human_check.estimate", ">=", _floor(analysis) - 1e-9],
                         ["human_check.low", ">", 0],
                     ],
                 },
@@ -487,6 +488,25 @@ def judge_packets(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str
     return sorted(packets, key=lambda p: str(p["id"]))
 
 
+def _material(run: Run, study: Study, bank: benchmark.Bank) -> dict[str, dict[str, Any]]:
+    """Every main reply a person may rule on, including those that Python graded."""
+    found = {p["id"]: p for p in judge_packets(run, study, bank)}
+    judged = set(_judged(study))
+    for arm in ("base", "adapted"):
+        replies = _replies(run, study, arm)
+        for slot in study.slots():
+            if slot.key.partition("/")[0] in MAIN and slot.key not in judged:
+                name = _label(run, arm, slot.key)
+                found[name] = {
+                    "id": name,
+                    "question": slot.prompt,
+                    "key_points": [],
+                    "severe_errors": [],
+                    "reply": replies[slot.key]["text"],
+                }
+    return found
+
+
 def control_packets(run: Run, bank: benchmark.Bank) -> list[dict[str, Any]]:
     """The calibration controls, laid out exactly like the replies."""
     count = int(run.charter["authorization"]["judge_gates"]["controls_per_kind"])
@@ -526,8 +546,8 @@ def open_severity(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str
 
     The conclusion is recorded once. Attach the judges, list these, then attach the human review.
     """
-    material = {p["id"]: p for p in judge_packets(run, study, bank)}
-    points = {name: len(p["key_points"]) for name, p in material.items()}
+    material = _material(run, study, bank)
+    points = {p["id"]: len(p["key_points"]) for p in judge_packets(run, study, bank)}
     reviews = json.loads(run.attached("judges.json"))
     combined = scoring_v2.outcome_bounds(
         sorted(points),
@@ -540,7 +560,7 @@ def open_severity(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str
     nobody: dict[str, Any] = {"grades": {}, "rulings": {}}
     outcomes = _outcomes(run, study, bank, combined, arms, nobody)
     found = set()
-    for key in _judged(study):
+    for key in [s.key for s in study.slots() if s.key.partition("/")[0] in MAIN]:
         states = {arm: outcomes[arm, key]["severity"] for arm in arms}
         if scoring_v2.new_severe(states["base"], states["adapted"]) == scoring_v2.UNRESOLVED:
             found |= {
@@ -566,7 +586,7 @@ def _human(run: Run, study: Study, bank: benchmark.Bank, judges: set[str]) -> di
     grades = scoring_v2.reply_grades(
         review["grades"], name, {p["id"]: len(p["key_points"]) for p in packets}
     )
-    known = {p["id"] for p in judge_packets(run, study, bank)}
+    known = set(_material(run, study, bank))
     rulings = {str(r["id"]): r["severe"] for r in review.get("rulings", [])}
     if (
         len(rulings) != len(review.get("rulings", []))
@@ -623,8 +643,15 @@ def _outcomes(
                     "low": right,
                     "high": right,
                     "resolved": True,
-                    "severity": scoring_v2.SEVERE if result == "SEVERE" else scoring_v2.CLEAR,
+                    # The mechanical reading knows few wordings. It can raise a severe error, and
+                    # a person confirms or clears it.
+                    "severity": scoring_v2.UNRESOLVED if result == "SEVERE" else scoring_v2.CLEAR,
                 }
+                ruling = human["rulings"].get(_label(run, arm, slot.key))
+                if ruling is not None:
+                    row["severity"] = scoring_v2.with_person(
+                        row["severity"], ruling, adapted=arm == "adapted"
+                    )
             if reply["finish"] != "eos":
                 # An unfinished reply is not correct, whatever its visible part says.
                 row |= {"low": 0.0, "high": 0.0, "resolved": True}

@@ -330,7 +330,8 @@ def with_person(state: str, view: bool | None, *, adapted: bool) -> str:
     an error of the foundation is open, because it would excuse one of the student.
     """
     if view is None:
-        return UNRESOLVED if state == CLEAR else state
+        # Uncertainty opens the reply, except that it cannot weaken an agreed error of the student.
+        return SEVERE if state == SEVERE and adapted else UNRESOLVED
     if state == UNRESOLVED:
         return SEVERE if view else CLEAR
     if view is (state == SEVERE):
