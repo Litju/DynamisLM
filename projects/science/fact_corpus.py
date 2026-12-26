@@ -271,10 +271,9 @@ does not state. If the evidence does not say something that matters, say that it
 group, test and condition. Do not calculate new values.{values}
 4. Keep the strength of each statement. "May", "suggests" and "was associated with" stay as they \
 are. Do not write that one thing caused another.
-5. Say clearly which statements are findings, which are the authors' interpretation and which \
-concern only the method.
+5. Write about the science and the measurements, not about the text. Let the wording show what was \
+found, what the authors infer and what belongs to the method, without a section for each.
 6. Leave out reference numbers in brackets, figure and table numbers, and names of authors.
-7. Do not discuss these topics: {off_topic}.
 
 Write only the answer."""
 
@@ -294,8 +293,7 @@ are allowed where they help.
 number and no other calculation.
 3. Explain what the result supports and what it does not support, using only the points in the \
 verified solution.
-4. Do not mention a verified solution, a rule or a system. Do not discuss these topics: \
-{off_topic}.
+4. Do not mention a verified solution, a rule or a system.
 
 Write only the answer."""
 
@@ -305,14 +303,12 @@ def write_prompt(record: Record, spec: Spec) -> str:
         return _SOLUTION_PROMPT.format(
             question=spec.question,
             solution=fact_records._default_native_answer(record, spec),
-            off_topic=teacher_prompts.OFF_TOPIC,
         )
     values = ", ".join(q.parsed.text for q in spec.expected_endpoints)
     return _EVIDENCE_PROMPT.format(
         evidence=spec.visible_evidence,
         question=spec.question,
         values=f" The answer must state: {values}." if values else "",
-        off_topic=teacher_prompts.OFF_TOPIC,
     )
 
 

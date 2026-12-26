@@ -271,4 +271,4 @@ skills/dynamislm-research-design/SKILL.md	documentation	-	RES-1048 agent guidanc
 skills/dynamislm-supervision/SKILL.md	documentation	-	RES-1048 agent guidance for building and admitting training supervision; operational advice, not a registered scientific operation
 docs/research/RES-1048/IMPLEMENTATION-REPORT.md	documentation	-	RES-1048 disposition of repairs F-01 to F-14, Research Harness V2, skills and remaining empirical qualification
 docs/research/RES-1048/repair-disposition.json	configuration	-	RES-1048 machine-readable disposition of each repair, bound to live tests and symbols
-projects/science/b2/question-wordings.json	authority	eb2d292793aae7b24e837b289a36f9e5b26a09b00808656b4e86d321f24f9bb6	RES-1029 general question wordings written by an Apache-2.0 model, with prompt, seed, reply and the lines used
+projects/science/b2/question-wordings.json	authority	35979b4d7789657cb40d7b88d68fe093730a953051b933887062e5d9c1971c90	RES-1029 general question wordings written by an Apache-2.0 model, with prompt, seed, reply and the lines used
