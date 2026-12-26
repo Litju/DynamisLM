@@ -1,0 +1,59 @@
+{
+ "schema": "RES1029-QUESTION-WORDINGS-1",
+ "author": "Qwen/Qwen3-4B-GGUF",
+ "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+ "file": "Qwen3-4B-Q4_K_M.gguf",
+ "file_sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+ "license": "Apache-2.0",
+ "sampling": {
+  "temperature": 0.7,
+  "top_p": 0.8,
+  "top_k": 20,
+  "enable_thinking": false
+ },
+ "rule": "used holds the line numbers (from 1) of the reply that are used, word for word",
+ "kinds": {
+  "finding": {
+   "prompt": "A sport-science student is shown a short piece of evidence from an article. Write 8 different questions that a teacher could ask about any such evidence. Each question asks about what a short piece of scientific evidence shows, how strong the conclusion is and what it leaves open. Each question must work without knowing the topic, use one or two plain sentences, and refer to the text only as \"this evidence\". Do not use numbers. Write one question per line and nothing else.",
+   "seed": 1029,
+   "reply": "What does this evidence suggest about the relationship between training and performance?  \nHow confident can we be that the conclusion drawn from this evidence is accurate?  \nWhat aspects of the study are not addressed in this evidence?  \nWhat limitations does this evidence highlight regarding the research findings?  \nWhat conclusions can be reasonably drawn based on this evidence?  \nWhat questions remain unanswered by this piece of evidence?  \nWhat does this evidence imply about the broader context of the topic?  \nWhat potential biases or gaps does this evidence reveal?",
+   "used": [
+    2,
+    5,
+    6
+   ]
+  },
+  "values": {
+   "prompt": "A sport-science student is shown a short piece of evidence from an article. Write 8 different questions that a teacher could ask about any such evidence. Each question asks about what the numbers reported in a short piece of scientific evidence mean, including units and conditions, and what they do not establish. Each question must work without knowing the topic, use one or two plain sentences, and refer to the text only as \"this evidence\". Do not use numbers. Write one question per line and nothing else.",
+   "seed": 1030,
+   "reply": "What does this evidence say about the relationship between the variables measured?  \nWhat conditions were considered in the study described in this evidence?  \nWhat units are used to report the measurements in this evidence?  \nWhat does this evidence indicate about the magnitude of the observed effect?  \nWhat limitations does this evidence highlight regarding the conclusions drawn?  \nWhat is the main finding presented in this evidence?  \nWhat does this evidence not establish about the subject under investigation?  \nWhat is the context provided by this evidence for interpreting the results?",
+   "used": [
+    4,
+    6,
+    7
+   ]
+  },
+  "methods": {
+   "prompt": "A sport-science student is shown a short piece of evidence from an article. Write 8 different questions that a teacher could ask about any such evidence. Each question asks about how something was measured or analysed in a short piece of scientific evidence and why those choices matter for interpreting results. Each question must work without knowing the topic, use one or two plain sentences, and refer to the text only as \"this evidence\". Do not use numbers. Write one question per line and nothing else.",
+   "seed": 1031,
+   "reply": "How was the data in this evidence collected?  \nWhat method was used to analyze the information presented?  \nWhy is the way the data was measured important for understanding the results?  \nWhat criteria were used to select the samples or participants in this evidence?  \nHow does the choice of measurement tools or techniques influence the interpretation of the findings?  \nWhat steps were taken to ensure the accuracy of the results in this evidence?  \nWhat limitations might arise from the specific analysis methods used in this evidence?  \nHow does the type of data collected affect the validity of the conclusions in this evidence?",
+   "used": [
+    3,
+    5,
+    7,
+    8
+   ]
+  },
+  "scope": {
+   "prompt": "A sport-science student is shown a short piece of evidence from an article. Write 8 different questions that a teacher could ask about any such evidence. Each question asks about to which people, methods and conditions a short piece of scientific evidence applies and when it should not be transferred. Each question must work without knowing the topic, use one or two plain sentences, and refer to the text only as \"this evidence\". Do not use numbers. Write one question per line and nothing else.",
+   "seed": 1032,
+   "reply": "What is the population or group of people this evidence is based on?  \nWhat methods were used to collect or analyze the data in this evidence?  \nWhat specific conditions or settings were considered in this evidence?  \nUnder what circumstances might this evidence not be applicable or reliable?  \nWhat limitations does this evidence have in terms of generalizability?  \nWhat factors could affect the validity of the findings in this evidence?  \nFor what types of situations is this evidence most appropriate to use?  \nWhen would this evidence be inappropriate or misleading to apply?",
+   "used": [
+    4,
+    5,
+    7,
+    8
+   ]
+  }
+ }
+}

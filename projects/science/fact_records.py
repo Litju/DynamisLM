@@ -103,6 +103,27 @@ _DIRECTION_ANTONYMS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = (
 )
 
 
+# A bracketed list of references, such as "[25, 34-38]". Its numbers measure nothing.
+_CITATION = re.compile(r"\[\s*\d+[a-z]?(?:\s*(?:,|;|-|\u2013|\u2014)\s*\d+[a-z]?)*\s*,?\s*\]")
+
+
+@lru_cache(maxsize=1)
+def _wordings() -> dict[str, tuple[str, ...]]:
+    """General questions worded by an Apache-2.0 model. They carry no claim and no number."""
+    document = json.loads((b2_corpus.DATA / "question-wordings.json").read_bytes())
+    found = {}
+    for kind, entry in document["kinds"].items():
+        lines = [line.strip() for line in entry["reply"].splitlines() if line.strip()]
+        found[kind] = tuple(lines[number - 1] for number in entry["used"])
+    return found
+
+
+def _study_question(record: ScientificFactRecord, kind: str) -> str:
+    choices = _wordings()[kind]
+    digest = hashlib.sha256(f"{record.source_passage}|{kind}".encode()).digest()
+    return choices[digest[0] % len(choices)]
+
+
 class OriginKind(StrEnum):
     ENGINE_REGISTERED = "ENGINE_REGISTERED"
     SOURCE_JATS_VERBATIM = "SOURCE_JATS_VERBATIM"
@@ -515,11 +536,12 @@ def build_instruction_specs(
             exp_ep = ()
             req_ref = False
         elif view == ViewKind.STUDY_EVIDENCE_INTERPRETATION:
-            q_text = (
-                f"Based on the provided {record.protocol.modality_or_test} study evidence, "
-                f"summarize what the reported findings establish, their measurement and population "
-                f"scope, and what claims remain unsupported."
-            )
+            if reported:
+                q_text = _study_question(record, "values")
+            elif record.fact_kind == FactKind.MEASUREMENT_PROTOCOL:
+                q_text = _study_question(record, "methods")
+            else:
+                q_text = _study_question(record, "finding")
             exp_ep = reported[:2]
             req_ref = False
         elif view == ViewKind.STUDY_QUANTITATIVE_EVIDENCE:
@@ -532,11 +554,7 @@ def build_instruction_specs(
             req_ref = False
         elif view == ViewKind.APPLICABILITY_AND_COMPARABILITY:
             if evidence_visible:
-                q_text = (
-                    f"Evaluate how far the provided {record.protocol.modality_or_test} evidence "
-                    f"applies, identify why unbridged or incompatible protocols/populations cannot "
-                    f"be pooled directly, and state the maximum supported claim level."
-                )
+                q_text = _study_question(record, "scope")
             else:
                 q_text = (
                     f"{record.engine_setup} Under what conditions can these values be compared "
@@ -942,7 +960,11 @@ def verify_rendered_supervision(
     for statement in reference_statements:
         for pos_pat, neg_pat in _DIRECTION_ANTONYMS:
             if pos_pat.search(statement) and not neg_pat.search(statement):
-                if neg_pat.search(answer):
+                # A wording that the source itself uses elsewhere does not contradict the source.
+                source = statements.normal(record.source_passage).lower()
+                if any(
+                    m[0].lower() not in source for m in neg_pat.finditer(statements.normal(answer))
+                ):
                     failures.append(
                         f"directional_contradiction: answer contradicts {statement[:60]!r}"
                     )
@@ -1525,10 +1547,11 @@ def fact_record_from_jats_passage(
         for sent in verbatim_sentences
     )
 
-    extracted_qs = quantities.extract_quantities(" ".join(verbatim_sentences))
+    extracted_qs = quantities.extract_quantities(_CITATION.sub(" ", " ".join(verbatim_sentences)))
     verified_fqs: list[FactQuantity] = []
     for pq in extracted_qs[:4]:
-        if pq.has_unit or pq.percent or pq.is_interval:
+        # A range without a unit can be a span of years or a list of items.
+        if pq.has_unit or pq.percent:
             rep = quantities.verify_numerical_provenance(pq.text, evidence=text)
             if rep.status == "VERIFIED_CORRECT":
                 role = "interval" if pq.is_interval else "reported_finding"

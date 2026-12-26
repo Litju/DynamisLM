@@ -98,6 +98,7 @@ _HYPOTHETICAL = re.compile(
 )
 _CLAUSE = re.compile(r"[,;:]|\b(?:but|yet|and|surprising that|clear that|note that)\b", re.I)
 
+_FROM_BASELINE = re.compile(r"\s*(?:the |his |her |their )?baseline\b(?!.*\bfollow-up\b)", re.I)
 _CONNECTOR = re.compile(r"\s*(?:(?:or|and|then|equally|that|it|has|had|have)\s*)*", re.I)
 
 
@@ -114,8 +115,9 @@ def moves(text: str) -> list[tuple[int, str]]:
             while clauses and _CONNECTOR.fullmatch(before):
                 before = clauses.pop()
             if not _HYPOTHETICAL.search(before):
-                down = match["down"] or match[0].lower().startswith("reduced by")
-                signs.add(-1 if down else 1)
+                down = bool(match["down"] or match[0].lower().startswith("reduced by"))
+                # "Baseline was 3 cm lower" says that the value went up afterwards.
+                signs.add(-1 if down != bool(_FROM_BASELINE.match(before)) else 1)
         if len(signs) == 1:
             found.append((signs.pop(), sentence))
     return found
