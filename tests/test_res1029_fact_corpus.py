@@ -23,6 +23,7 @@ from projects.science import (
     checkpoint_screen,
     fact_corpus,
     fact_records,
+    review_page,
     statements,
     student_worker,
     teacher_prompts,
@@ -399,3 +400,15 @@ def test_the_audit_needs_one_person_every_row_and_the_registered_accuracy() -> N
     ):
         with pytest.raises(ValueError, match="one named person"):
             fact_corpus.audit_result(train, bad)
+
+
+def test_the_review_page_is_offline_neutral_and_escapes_its_rows() -> None:
+    rows = [{"id": "a", "question": "</script><b>Q", "answer": "A"}]
+    text = review_page.page(
+        rows, kind="audit", binding={"train_sha256": "0" * 64}, file="audit-review.json"
+    )
+    assert "</script><b>" not in text and "\\u003c/script>" in text
+    assert "http" not in text and "fetch(" not in text
+    data = json.loads(text.split('id="data">')[1].split("</script>")[0])
+    assert data["rows"] == rows and data["binding"] == {"train_sha256": "0" * 64}
+    assert {f[0] for f in data["fields"]} == {"accurate", "severe"}
