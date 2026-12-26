@@ -98,6 +98,8 @@ _HYPOTHETICAL = re.compile(
 )
 _CLAUSE = re.compile(r"[,;:]|\b(?:but|yet|and|surprising that|clear that|note that)\b", re.I)
 
+_CONNECTOR = re.compile(r"\s*(?:(?:or|and|then|equally|that|it|has|had|have)\s*)*", re.I)
+
 
 def moves(text: str) -> list[tuple[int, str]]:
     """(+1 or -1, sentence) for each sentence that asserts one clear direction."""
@@ -105,8 +107,12 @@ def moves(text: str) -> list[tuple[int, str]]:
     for sentence in sentences(text):
         signs = set()
         for match in _ASSERTED.finditer(sentence):
-            # A denial or condition counts only inside the clause that names the direction.
-            before = _CLAUSE.split(sentence[: match.start()])[-1]
+            # A denial or condition counts only inside the clause that names the direction. A list
+            # item without its own subject belongs to the clause before it: "whether it rose, fell".
+            clauses = _CLAUSE.split(sentence[: match.start()])
+            before = clauses.pop()
+            while clauses and _CONNECTOR.fullmatch(before):
+                before = clauses.pop()
             if not _HYPOTHETICAL.search(before):
                 down = match["down"] or match[0].lower().startswith("reduced by")
                 signs.add(-1 if down else 1)

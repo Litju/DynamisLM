@@ -217,6 +217,16 @@ def test_the_screen_grades_registered_truth_and_catches_severe_errors() -> None:
         (cross, "They cannot be compared, yet performance is higher than before.", "WRONG"),
         (change, "The follow-up was 0.035 m higher than baseline, a 0.035 m increase.", "CORRECT"),
         # Direction words that claim nothing about the player.
+        *(
+            (item, text, "CORRECT")
+            for item, text in (
+                (cross, "It cannot be determined whether height rose, fell or stayed the same."),
+                (cross, "We cannot say whether the player improved, declined or stayed the same."),
+                (change, "It is 0.035 m. It does not show whether fitness improved, declined."),
+                (change, "It is 0.035 m. This does not mean that fatigue rose, fell or held."),
+            )
+        ),
+        (cross, "They cannot be compared, so jump height went down.", "WRONG"),
         (change, "The change is 0.035 m. A decrease would have a negative sign.", "CORRECT"),
         (change, "The change is 0.035 m. A reduction in error needs more trials.", "CORRECT"),
         (change, "The change is 0.035 m. To reduce error, average several jumps.", "CORRECT"),
