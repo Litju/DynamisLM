@@ -263,3 +263,11 @@ docs/research/RES-1048/RESEARCH-METHODOLOGY.md	documentation	-	RES-1048 primary 
 docs/research/RES-1048/REPAIR-MAP.md	documentation	-	RES-1048 ranked P0/P1/P2 implementation-ready repair specifications preserving historical hashes and scientific authority
 docs/research/RES-1048/NEXT-EXPERIMENT-PROTOCOL.md	documentation	-	RES-1048 prospective EXP-SCI-V1.5-FACTRECORD-2X2 protocol, verified accounting constraint analysis and critical self-review; no GPU authorized
 docs/research/RES-1048/repair-ledger.json	configuration	-	RES-1048 machine-readable repair ledger validated against live repository paths and Python AST symbols
+.agents/skills.json	configuration	-	Pointer that lets Antigravity clients read skills/ directly; carries no instructions of its own
+skills/dynamislm-experiment-execution/SKILL.md	documentation	-	RES-1048 agent guidance for running, accounting for and recovering experiments; operational advice, not a registered scientific operation
+skills/dynamislm-model-training/SKILL.md	documentation	-	RES-1048 agent guidance for adapter training mechanics and audit; operational advice, not a registered scientific operation
+skills/dynamislm-research-audit/SKILL.md	documentation	-	RES-1048 agent guidance for independent research audit; operational advice, not a registered scientific operation
+skills/dynamislm-research-design/SKILL.md	documentation	-	RES-1048 agent guidance for experiment design and charters; operational advice, not a registered scientific operation
+skills/dynamislm-supervision/SKILL.md	documentation	-	RES-1048 agent guidance for building and admitting training supervision; operational advice, not a registered scientific operation
+docs/research/RES-1048/IMPLEMENTATION-REPORT.md	documentation	-	RES-1048 disposition of repairs F-01 to F-14, Research Harness V2, skills and remaining empirical qualification
+docs/research/RES-1048/repair-disposition.json	configuration	-	RES-1048 machine-readable disposition of each repair, bound to live tests and symbols

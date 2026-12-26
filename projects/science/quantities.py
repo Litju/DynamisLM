@@ -513,8 +513,16 @@ _LIST_MARKER = re.compile(r"(?m)^[ \t]*[-*+\u2022][ \t]+(?=\S)")
 
 
 def _strict_plain(text: str) -> str:
-    """A list marker is not a minus sign: "- 5 km" opens an item, "-5 km" is negative."""
-    return plain(_LIST_MARKER.sub("", text))
+    r"""Read the native layout of a chat model as well as plain prose.
+
+    A list marker is not a minus sign: "- 5 km" opens an item, "-5 km" is negative. LaTeX puts
+    extra space or a box between a number and its unit: ``\boxed{2.5} \, \text{m/s}``.
+    """
+    clean = _LIST_MARKER.sub("", text)
+    # Twice, because a box can hold a wrapped unit.
+    for _ in range(2):
+        clean = re.sub(r"\\(?:boxed|text|mathrm|textbf|mathbf)\{([^{}]*)\}", r"\1", clean)
+    return re.sub(r"(?<=\S)[ \t]{2,}(?=\S)", " ", plain(clean))
 
 
 def equations(text: str, *, strict: bool = False) -> list[Equation]:

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -536,7 +537,7 @@ def _synthetic_remote_report(
     not HAS_LOCAL_EVIDENCE, reason="pinned CPU tokenizer and A02 preflight on E: required"
 )
 def test_synthetic_worker_report_runs_through_full_cpu_scorer(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, before_grants: Callable[[bytes], bytes]
 ) -> None:
     with pytest.raises(ValueError, match="relocated code is not the historical A0.2"):
         a02_experiment.verify_protocol_source_bindings(PROTOCOL)
@@ -547,7 +548,7 @@ def test_synthetic_worker_report_runs_through_full_cpu_scorer(
             data = subprocess.check_output(["git", "show", f"{revision}:{name}"], cwd=ROOT)
             assert _sha(data) == expected, name
         scientific = {
-            path.relative_to(ROOT).as_posix(): _sha(path.read_bytes())
+            path.relative_to(ROOT).as_posix(): _sha(before_grants(path.read_bytes()))
             for path in sorted((ROOT / "src/dynamislm").rglob("*.py"))
         }
         assert scientific == protocol["scientific_source_files"]

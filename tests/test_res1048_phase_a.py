@@ -10,7 +10,7 @@ endpoint verification.
 from __future__ import annotations
 
 import pytest
-from projects.science import b2_corpus, b2_raw, benchmark, quantities, scoring
+from projects.science import b2_corpus, b2_raw, benchmark, endpoints, quantities, scoring
 
 
 def test_f02_strict_equations_enforce_dimensions_and_signs_with_scalar_constants() -> None:
@@ -252,33 +252,33 @@ def test_f03_jats_v2_preserves_equations_tables_lists_context_and_rights() -> No
 
 
 def test_f08_prospective_endpoint_scoring_blocks_unit_sign_and_coincidence_errors() -> None:
-    """Verify strict_units=True enforces units, signs, conversions, and derivation validity."""
+    """The strict check enforces units, signs, conversions and derivation validity."""
     bank = benchmark.load()
     numeric_items = [item for item in bank.items if item.numeric is not None]
     assert len(numeric_items) == 29
 
     # 1. Every gold key_points explanation passes strict verification
     for item in numeric_items:
-        verdict = benchmark.verify_numeric_endpoint(" ".join(item.key_points), item)
+        verdict = endpoints.verify_numeric_endpoint(" ".join(item.key_points), item)
         assert verdict.status == "VERIFIED_CORRECT", (item.id, verdict)
 
     # 2. Equivalent unit conversions pass (m <-> cm, W <-> kW, s <-> ms, L/min <-> mL/min)
     assert (
-        benchmark.verify_numeric_endpoint("Jump height is 30.65 cm.", bank.item("B02a")).status
+        endpoints.verify_numeric_endpoint("Jump height is 30.65 cm.", bank.item("B02a")).status
         == "VERIFIED_CORRECT"
     )
     assert (
-        benchmark.verify_numeric_endpoint(
+        endpoints.verify_numeric_endpoint(
             "Instantaneous power is 3.0 kW.", bank.item("B04a")
         ).status
         == "VERIFIED_CORRECT"
     )
     assert (
-        benchmark.verify_numeric_endpoint("Oxygen uptake is 4000 mL/min.", bank.item("P02a")).status
+        endpoints.verify_numeric_endpoint("Oxygen uptake is 4000 mL/min.", bank.item("P02a")).status
         == "VERIFIED_CORRECT"
     )
     assert (
-        benchmark.verify_numeric_endpoint(
+        endpoints.verify_numeric_endpoint(
             "Standard error of mean is 20 ms.", bank.item("M05b")
         ).status
         == "VERIFIED_CORRECT"
@@ -289,22 +289,22 @@ def test_f08_prospective_endpoint_scoring_blocks_unit_sign_and_coincidence_error
         assert item.numeric is not None
         wrong_u = "kg" if item.numeric["unit"] != "kg" else "Hz"
         bad_text = " ".join(f"Calculated value is {ref} {wrong_u}." for ref in item.references)
-        verdict = benchmark.verify_numeric_endpoint(bad_text, item)
+        verdict = endpoints.verify_numeric_endpoint(bad_text, item)
         assert verdict.status == "INCORRECT" and verdict.reason == "unit_mismatch", (
             item.id,
             verdict,
         )
 
     # 4. Reversed sign fails as INCORRECT (e.g. B01a +2.5 m/s -> -2.5 m/s; M04a -2.42..5.42 cm)
-    v_sign = benchmark.verify_numeric_endpoint("Takeoff velocity is -2.5 m/s.", bank.item("B01a"))
+    v_sign = endpoints.verify_numeric_endpoint("Takeoff velocity is -2.5 m/s.", bank.item("B01a"))
     assert v_sign.status == "INCORRECT" and v_sign.reason == "sign_mismatch"
-    v_int_sign = benchmark.verify_numeric_endpoint(
+    v_int_sign = endpoints.verify_numeric_endpoint(
         "Limits of agreement are 2.42 to 5.42 cm.", bank.item("M04a")
     )
     assert v_int_sign.status == "INCORRECT" and v_int_sign.reason == "sign_mismatch"
 
     # 5. Numerical coincidence from a false arithmetic/dimensional equation fails as INCORRECT
-    v_coinc = benchmark.verify_numeric_endpoint(
+    v_coinc = endpoints.verify_numeric_endpoint(
         "Takeoff velocity is 200 N*s / 100 kg = 2.5 m/s.", bank.item("B01a")
     )
     assert v_coinc.status == "INCORRECT" and "invalid_derivation" in v_coinc.reason
@@ -320,9 +320,16 @@ def test_f08_prospective_endpoint_scoring_blocks_unit_sign_and_coincidence_error
         "severe": False,
         "reviewer": "synthetic-judge",
     }
-    legacy_scored = scoring.score_reply(b01a, bare_reply, grade_ok, strict_units=False)
-    strict_scored = scoring.score_reply(b01a, bare_reply, grade_ok, strict_units=True)
+    legacy_scored = scoring.score_reply(b01a, bare_reply, grade_ok)
+    strict_scored = endpoints.score_reply(b01a, bare_reply, grade_ok)
     assert legacy_scored["fully_correct"] is True
     assert strict_scored["fully_correct"] is False
     assert strict_scored["endpoint_status"] == "UNVERIFIABLE"
     assert strict_scored["endpoint_reason"] == "missing_unit"
+
+
+def test_f08_the_sealed_b1_benchmark_identity_is_unchanged() -> None:
+    """The B1 plan binds the bytes of benchmark.py, references.py and scoring.py."""
+    assert benchmark.manifest(benchmark.load())["manifest_sha256"] == (
+        "39c44f657dc76642ed061defb23c85f3aae3d52d84fb266f10c635fe3817ee1f"
+    )

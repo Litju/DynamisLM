@@ -4,6 +4,9 @@
 **Status:** `PROPOSED_PROTOCOL_NO_GPU_AUTHORIZED` (Requires explicit owner sign-off on the 48-row human corpus audit and compute charter before any GPU allocation or `RES-416` training grant)
 **Companion Documents:** [`ROOT-CAUSE-AUDIT.md`](ROOT-CAUSE-AUDIT.md) · [`RESEARCH-METHODOLOGY.md`](RESEARCH-METHODOLOGY.md) · [`REPAIR-MAP.md`](REPAIR-MAP.md)
 
+> [!IMPORTANT]
+> This is the original proposal. [IMPLEMENTATION-REPORT.md](IMPLEMENTATION-REPORT.md#corrections-to-the-proposed-protocol) corrects its test role, reuse of B1, assumed counts and recipe claims. The corrections take precedence.
+
 ---
 
 ## 1. Executive Purpose & Verdict on Existing B2 / B3 Methodology

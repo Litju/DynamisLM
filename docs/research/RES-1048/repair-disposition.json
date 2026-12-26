@@ -1,0 +1,190 @@
+{
+  "schema": "RES1048-DISPOSITION-1",
+  "mission": "RES-1048",
+  "repairs": [
+    {
+      "id": "F-01",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/quantities.py::verify_numerical_provenance"
+      ],
+      "tests": [
+        "tests/test_res1048_phase_a.py::test_f01_provenance_blocks_question_laundering_unit_sign_interval_and_integers",
+        "tests/test_res1048_phase_b.py::test_strict_checker_reads_list_markers_ratios_and_unit_identities"
+      ],
+      "evidence": "Numbers in a model-written question no longer support an answer. Sign, unit, dimension and interval must match the source.",
+      "remaining": "The check covers quantities. It does not understand a paragraph."
+    },
+    {
+      "id": "F-02",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/quantities.py::equations_strict"
+      ],
+      "tests": [
+        "tests/test_res1048_phase_a.py::test_f02_strict_equations_enforce_dimensions_and_signs_with_scalar_constants",
+        "tests/test_res1048_phase_b.py::test_strict_checker_reads_list_markers_ratios_and_unit_identities"
+      ],
+      "evidence": "A pure number no longer switches off the dimension check. Valid ratios, list items and Qwen's LaTeX are read correctly.",
+      "remaining": ""
+    },
+    {
+      "id": "F-03",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/b2_raw.py::passages_v2"
+      ],
+      "tests": [
+        "tests/test_res1048_phase_a.py::test_f03_jats_v2_preserves_equations_tables_lists_context_and_rights"
+      ],
+      "evidence": "45 publications re-extracted: 139 inline-math paragraphs, 17 displayed formulas, 128 tables, 12 lists. Version 1 output is unchanged.",
+      "remaining": ""
+    },
+    {
+      "id": "F-04",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/fact_records.py::verify_rendered_supervision",
+        "projects/science/teacher_rows.py::admit_verified_supervision"
+      ],
+      "tests": [
+        "tests/test_res1048_phase_b.py::test_f04_f05_jats_fact_record_enforces_visibility_entailment_and_llm_non_authority",
+        "tests/test_res1048_phase_b.py::test_f11_corrupted_engine_records_and_rows_fail"
+      ],
+      "evidence": "Rows come from exact quotations or registered computations and pass an independent check. Word overlap supports nothing.",
+      "remaining": "The human precision audit of a real corpus has not been done."
+    },
+    {
+      "id": "F-05",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/b2_corpus.py::check_row_v2",
+        "projects/science/teacher_prompts.py::fact_record_verbalization_prompt"
+      ],
+      "tests": [
+        "tests/test_res1048_phase_b.py::test_f05_check_row_v2_and_verbalizer_prompt_remove_compression_and_require_visibility"
+      ],
+      "evidence": "Structure and task-length answers are allowed. A question about one study must show its evidence.",
+      "remaining": "Deterministic engine answers have a median of 78 tokens, far below the foundation's native length. They need native wording before training."
+    },
+    {
+      "id": "F-06",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/student_worker.py::fit",
+        "projects/science/student_worker.py::generate"
+      ],
+      "tests": [
+        "tests/test_res1048_student.py::test_an_overflow_is_retried_on_the_same_rows_and_changes_nothing_else",
+        "tests/test_res1048_student.py::test_a_resumed_run_equals_an_uninterrupted_one",
+        "tests/test_res1048_student.py::test_replies_do_not_depend_on_batch_size_or_order"
+      ],
+      "evidence": "Every planned update is applied once, a resumed run equals an uninterrupted one, and replies do not depend on batch size. Checked with a pure-Python model in CI and a tiny random Qwen3 in the worker environment.",
+      "remaining": "No real weight was trained. The 4-bit path and its memory use on a T4 are untested."
+    },
+    {
+      "id": "F-07",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/scoring_v2.py::calibrate",
+        "projects/science/scoring_v2.py::anchored_difference"
+      ],
+      "tests": [
+        "tests/test_res1048_evaluation.py::test_a_judge_that_misses_severe_errors_fails_although_the_old_gate_passes",
+        "tests/test_res1048_evaluation.py::test_disagreement_is_bounded_and_missing_human_grades_stay_missing"
+      ],
+      "evidence": "Controls contain wrong values, units and directions on the right topic. A judge that misses them passes the old gate and fails the new one.",
+      "remaining": "No real judge has been calibrated on the new controls, and no human-graded replies exist."
+    },
+    {
+      "id": "F-08",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/endpoints.py::verify_numeric_endpoint"
+      ],
+      "tests": [
+        "tests/test_res1048_phase_a.py::test_f08_prospective_endpoint_scoring_blocks_unit_sign_and_coincidence_errors",
+        "tests/test_res1048_phase_a.py::test_f08_the_sealed_b1_benchmark_identity_is_unchanged"
+      ],
+      "evidence": "Sealed B1 rescored beside the historical result: 23 to 21 of 29 closed book, 12 of 14 unchanged with evidence. The historical scores stand.",
+      "remaining": ""
+    },
+    {
+      "id": "F-09",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/checkpoint_screen.py::verdict"
+      ],
+      "tests": [
+        "tests/test_res1048_evaluation.py::test_a_lower_loss_never_saves_a_degraded_checkpoint",
+        "tests/test_res1048_evaluation.py::test_the_screen_may_not_share_a_problem_type_with_training"
+      ],
+      "evidence": "The screen uses registered problems that training does not contain. It can only reject, and loss cannot help a checkpoint.",
+      "remaining": "Its limits are proposals for the reviewed charter."
+    },
+    {
+      "id": "F-10",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/b3_run.py::charter",
+        "projects/harness/stats.py::factorial"
+      ],
+      "tests": [
+        "tests/test_res1048_evaluation.py::test_the_rehearsal_runs_from_registered_operations_to_a_replayed_decision",
+        "tests/test_res1048_evaluation.py::test_the_real_bank_builds_matched_prompts_without_references"
+      ],
+      "evidence": "Both arms answer the same prompts from the same random streams, with and without evidence. The rehearsal runs, decides and replays on a CPU.",
+      "remaining": "The rehearsal uses scripted replies."
+    },
+    {
+      "id": "F-11",
+      "disposition": "FIXED",
+      "code": [
+        "projects/science/fact_records.py::engine_catalog",
+        "projects/science/fact_records.py::rebuild_engine_record"
+      ],
+      "tests": [
+        "tests/test_res1048_phase_b.py::test_f11_every_engine_problem_renders_a_self_contained_verified_lesson",
+        "tests/test_res1048_phase_b.py::test_f11_corrupted_engine_records_and_rows_fail"
+      ],
+      "evidence": "22 problem types run registered code and are executed again on validation.",
+      "remaining": "They use 4 of the 81 implemented operations. The others need typed inputs and more builders."
+    },
+    {
+      "id": "F-12",
+      "disposition": "FIXED",
+      "code": [
+        "projects/action/tests/conftest.py::without_grants"
+      ],
+      "tests": [
+        "projects/action/tests/test_res401_supervision.py::test_a_reviewed_grant_keeps_frozen_identities_and_other_edits_break_them"
+      ],
+      "evidence": "A reviewed grant needs no test edit. Exact-byte admission code and frozen hashes are unchanged.",
+      "remaining": ""
+    },
+    {
+      "id": "F-13",
+      "disposition": "FIXED",
+      "code": [
+        "projects/harness/charter.py::imports",
+        "projects/harness/charter.py::preflight"
+      ],
+      "tests": [
+        "tests/test_res1048_harness.py::test_a_charter_binds_executed_code_and_nothing_else",
+        "tests/test_res1048_evaluation.py::test_the_b3_charter_ignores_reports_and_catches_scorer_edits"
+      ],
+      "evidence": "A charter binds the transitive imports of what runs and scores. Reports and unrelated helpers do not invalidate it.",
+      "remaining": ""
+    },
+    {
+      "id": "F-14",
+      "disposition": "SPECIFIC_UNRESOLVED",
+      "code": [
+        "docs/research/PROGRAM.md"
+      ],
+      "tests": [],
+      "evidence": "RES-946, RES-948 and RES-949 already carry owner pause notes from 24 December 2026, so they are not stale. RES-1031 is INCOMPLETE and RES-1029 stays open, as its current scope says.",
+      "remaining": "Branch work/res-948-public-inference at 35c9d1c3f4dc5902bb1cca119cda8d2a88259cbe exists only on the owner's machine. Publishing or archiving it needs the owner's choice."
+    }
+  ]
+}

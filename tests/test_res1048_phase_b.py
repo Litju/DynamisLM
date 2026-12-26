@@ -194,6 +194,15 @@ def test_strict_checker_reads_list_markers_ratios_and_unit_identities() -> None:
     assert all(e.holds for e in strict("- 0.342 m - 0.307 m = 0.035 m"))
     assert quantities.extract_quantities("- 5 km")[0].value == 5
     assert quantities.extract_quantities("-5 km")[0].value == -5
+    # Qwen's native layout: the unit follows a thin space, a box or both.
+    for native in (
+        r"\( 2.5 \, \text{m/s} \)",
+        r"\boxed{2.5} \, \text{m/s}",
+        r"\boxed{2.5 \, \text{m/s}}",
+        r"**2.5 m/s**",
+    ):
+        (found,) = quantities.extract_quantities(native)
+        assert (found.value, found.unit) == (2.5, "m/s"), native
     # Units that cancel leave a pure number. A unit on the result is then an error.
     assert all(e.holds for e in strict("(0.34 m - 0.31 m) / 0.31 m = 0.0968"))
     assert all(e.holds for e in strict("1 - 2 m / 4 m = 0.5"))

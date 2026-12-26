@@ -15,13 +15,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from projects.science.benchmark import (
-    Bank,
-    BenchmarkError,
-    numeric_present,
-    parse_numbers,
-    verify_numeric_endpoint,
-)
+from projects.science.benchmark import Bank, BenchmarkError, numeric_present, parse_numbers
 
 VERDICTS = ("CORRECT", "PARTIAL", "INCORRECT", "UNKNOWN", "AMBIGUOUS")
 POINT_GRADES = ("PRESENT", "ABSENT", "CONTRADICTED", "UNKNOWN")
@@ -70,32 +64,21 @@ def check_grade(grade: Mapping[str, Any], points: int) -> None:
 
 
 def score_reply(
-    item: Any,
-    reply: Mapping[str, Any],
-    grade: Mapping[str, Any] | None,
-    *,
-    strict_units: bool = False,
+    item: Any, reply: Mapping[str, Any], grade: Mapping[str, Any] | None
 ) -> dict[str, Any]:
     complete = reply.get("finish") in COMPLETE_FINISH
-    text = str(reply.get("text", ""))
-    endpoint_status: str | None = None
-    endpoint_reason: str | None = None
-    if not item.references:
-        numeric: bool | None = None
-    elif strict_units:
-        ep = verify_numeric_endpoint(text, item)
-        endpoint_status = ep.status
-        endpoint_reason = ep.reason
-        numeric = ep.status == "VERIFIED_CORRECT"
-    else:
-        numeric = numeric_present(
-            text,
+    numeric = (
+        None
+        if not item.references
+        else numeric_present(
+            str(reply.get("text", "")),
             item.references,
             forms=item.forms,
             magnitude=item.magnitude,
         )
+    )
     if grade is None:
-        base_missing: dict[str, Any] = {
+        return {
             "id": item.id,
             "complete": complete,
             "numeric": numeric,
@@ -103,13 +86,9 @@ def score_reply(
             "severe": None,
             "fully_correct": False,
         }
-        if strict_units and endpoint_status is not None:
-            base_missing["endpoint_status"] = endpoint_status
-            base_missing["endpoint_reason"] = endpoint_reason
-        return base_missing
     check_grade(grade, len(item.key_points))
     fully = complete and grade["verdict"] == "CORRECT" and numeric is not False
-    scored: dict[str, Any] = {
+    return {
         "id": item.id,
         "complete": complete,
         "numeric": numeric,
@@ -117,10 +96,6 @@ def score_reply(
         "severe": grade["severe"],
         "fully_correct": fully,
     }
-    if strict_units and endpoint_status is not None:
-        scored["endpoint_status"] = endpoint_status
-        scored["endpoint_reason"] = endpoint_reason
-    return scored
 
 
 def _rate(numerator: int, denominator: int) -> dict[str, Any]:
@@ -138,7 +113,6 @@ def summarize(
     grades: Iterable[Mapping[str, Any]],
     *,
     allow_missing: bool = False,
-    strict_units: bool = False,
 ) -> dict[str, Any]:
     """Aggregate one condition.
 
@@ -154,7 +128,7 @@ def summarize(
         grade = grade_index.get((item.id, condition))
         if grade is None and not allow_missing:
             raise ScoringError(f"{item.id}: grade missing for {condition}")
-        rows.append((item, score_reply(item, reply, grade, strict_units=strict_units)))
+        rows.append((item, score_reply(item, reply, grade)))
     extra = {key for key in grade_index if key[1] == condition} - {(i.id, condition) for i in items}
     if extra:
         raise ScoringError(f"grades for items outside the condition: {sorted(extra)}")
@@ -169,7 +143,7 @@ def summarize(
         return {key: _rate(sum(v), len(v)) for key, v in sorted(counts.items())}
 
     verdicts = Counter(row["verdict"] for _, row in rows)
-    out: dict[str, Any] = {
+    return {
         "condition": condition,
         "fully_correct": _rate(sum(r["fully_correct"] for _, r in rows), len(rows)),
         "pairs_both_correct": _rate(sum(all(v) for v in by_group.values()), len(by_group)),
@@ -189,15 +163,6 @@ def summarize(
         "by_comparability": breakdown("comparability"),
         "rows": [row for _, row in rows],
     }
-    if strict_units:
-        ep_counts = Counter(
-            r["endpoint_status"] for _, r in rows if r.get("endpoint_status") is not None
-        )
-        out["endpoint_statuses"] = {
-            status: ep_counts.get(status, 0)
-            for status in ("VERIFIED_CORRECT", "INCORRECT", "UNVERIFIABLE")
-        }
-    return out
 
 
 def paired_access_gap(

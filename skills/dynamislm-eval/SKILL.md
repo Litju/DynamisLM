@@ -1,38 +1,43 @@
 ---
 name: dynamislm-eval
-description: Keep DynamisLM capability claims observable, falsifiable, and bounded by the authorized evaluation phase.
+description: Measure model behaviour with matched arms, calibrated judges and honest uncertainty. Use when building test items, scoring replies, calibrating reviewers, comparing models or stating a capability.
 ---
 
-## Purpose
+# Evaluation
 
-Ensure later model behavior is evaluated by scientific capability and error asymmetry rather than unsupported aggregate claims.
+## Authority
 
-## When to use
+- [REASONING_CLAIMS_EVALUATION_V1.md](../../docs/architecture/REASONING_CLAIMS_EVALUATION_V1.md)
+- The current study's charter, which owns its metrics and gates
 
-Use for model-facing tests, benchmark design, evaluation contracts, SFT/RLVR data, or capability claims.
+## Rules
 
-## Canonical authority
+- Compare arms on identical prompts, from identical random streams, in the same campaign.
+- The independent unit is the concept or source group, not the row.
+- Report severe scientific errors separately. They do not average out.
+- A judge is an instrument. Calibrate it on fresh planted errors before it grades anything.
+- Disputed grades are bounds. Without human-graded replies, a corrected rate is unavailable.
+- An exposed benchmark supports development, not qualification.
 
-Read [`docs/architecture/REASONING_CLAIMS_EVALUATION_V1.md`](../../docs/architecture/REASONING_CLAIMS_EVALUATION_V1.md).
+## Procedure
 
-## Hard invariants
+1. Grade mechanically first: `endpoints.verify_numeric_endpoint` for values and units, `quantities.equations_strict` for equations.
+2. Draw controls with `scoring_v2.controls(bank, charter_digest, per_kind=n)`. Read them once: a mechanical reversal can be mild.
+3. Give judges `scoring_v2.blind(...)` and `b3_run.judge_packets(...)` only. Neither shows the arm.
+4. Gate each judge with `scoring_v2.calibrate`. An undecided control counts as an error.
+5. Combine at least two judges with `outcome_bounds`.
+6. Estimate with `projects.harness.stats.factorial` or `cluster_bootstrap`.
 
-Future capability families include semantic/protocol/identity resolution, same-label/different-measurand detection, direct/derived/model/inference classification, comparability, missing metadata, analysis-class selection, within-vs-between reasoning, refusal, causal classification, deterministic-result interpretation, evidence-bounded interpretation, and unsupported-claim rate.
+## Verify
 
-Critical error classes include `FALSE_SCIENTIFIC_ACCEPTANCE`, `INVENTED_NUMERICAL_SCIENCE`, `FALSE_COMPARABILITY_ACCEPTANCE`, `CAUSAL_OVERCLAIM`, and `BETWEEN_TO_WITHIN_MISINFERENCE`. Over-refusal remains measurable.
+```bash
+uv run pytest -q tests/test_res1048_evaluation.py tests/test_res1027_science_benchmark.py
+```
 
-## Required workflow
+## If it fails
 
-Translate each capability claim into an observable test contract with adversarial cases and contamination controls appropriate to its authorized phase.
+A judge that fails calibration makes the comparison inconclusive. Do not lower the gate, reuse the controls or grade first and calibrate later. Draw new controls and use another judge.
 
-## Failure/stop conditions
+## Example
 
-Do not invent benchmark datasets, scoring weights, training claims, or model results in P1A. Do not replace task-level evidence with a single aggregate score.
-
-## Required evidence/output
-
-For current generic contracts, test deterministic API behavior and scientific invariants only. For later model evaluation, preserve split/version/contamination and error-class evidence.
-
-## Non-goals
-
-Do not build Dynamis-Eval datasets, train a model, or define unapproved scoring policy in the bootstrap unit.
+A judge passes the old controls and misses every wrong unit. The new controls contain wrong units, so its severe-error sensitivity is 0 and its grades are not used.

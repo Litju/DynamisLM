@@ -1,0 +1,54 @@
+---
+name: dynamislm-experiment-execution
+description: Run, resume, account for and tear down an authorized experiment on a CPU or Colab. Use when dispatching stages, handling an interrupted or failed run, checking compute, or replaying a result.
+---
+
+# Experiment execution
+
+## Authority
+
+- `projects/harness` for the ledger, runner and runtimes
+- The charter's `authorization` field, which quotes the owner. A budget that is left over from another study is not authorization.
+
+## Rules
+
+- Rehearse the whole study on a CPU before any allocation.
+- An attempt is recorded before it starts. Failed, invalid and interrupted attempts stay in the ledger with their partial output.
+- Exit code 0 proves nothing by itself. A stage is complete when its outputs exist and the worker's receipt names the payload it ran.
+- An allocation with an unknown end is charged for its whole hold.
+- No purchase, no second concurrent GPU, and no GPU held during a long review.
+- Evidence lives outside every worktree.
+
+## Procedure
+
+1. Clear every blocker that `check` reports.
+2. Freeze: `Run.create(directory, charter_bytes, digest)`.
+3. Rehearse with `LocalRuntime`, then dispatch with `ColabRuntime` if the charter authorizes a GPU. Both use `run.execute(...)`.
+4. Let a gate decide each expensive stage. A closed gate ends the study.
+5. Attach reviews with `run.attach`, conclude once with `run.conclude`, then replay.
+6. Confirm that no session is left: `status` must show an empty `possibly_running`.
+
+## Verify
+
+```bash
+uv run python -m projects.harness status RUN_DIRECTORY
+uv run pytest -q tests/test_res1048_harness.py
+```
+
+## Recovery
+
+| Situation | What to do |
+| --- | --- |
+| The controller died | Call `execute` again. It closes the open attempt as `INTERRUPTED` and keeps its files. |
+| Teardown is unverified | Check the provider at once. The watchdog stays armed. Then record the proof with `confirm_released`. |
+| Bootstrap failed but the CLI returned 0 | The stage is `INVALID` or the start raises. Read `worker.log`, repair, and use the next attempt. |
+| Attempts or budget are used up | Stop. A larger envelope needs a new charter and a new authorization. |
+| Bound code changed | Review the change and issue a new charter. |
+
+## If it fails
+
+Never delete or edit a ledger, reuse a directory for another charter, or rerun until a result looks better.
+
+## Example
+
+Colab reports success after two seconds. The receipt is missing, so the stage is `INVALID`, the time is charged, and nothing enters the analysis.

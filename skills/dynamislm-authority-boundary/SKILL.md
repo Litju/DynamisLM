@@ -1,41 +1,45 @@
 ---
 name: dynamislm-authority-boundary
-description: Keep authoritative numerical science in registered deterministic Python operations and out of the language-model layer.
+description: Keep numerical science in registered deterministic operations and out of the language model. Use when a model proposes or explains calculations, when adding a tool or operation, or when supervision or grading needs a trusted number.
 ---
 
-## Purpose
+# Authority boundary
 
-Prevent silent transfer of computational authority to an LM or an unregistered helper.
+## Authority
 
-## When to use
+- [Constitution V2](../../docs/architecture/SCIENTIFIC_CONSTITUTION_V2.md)
+- The registered inventory: `dynamislm.qualification.build_registered_operation_inventory()`
 
-Use for model/tool interaction, analysis planning, numerical science, thresholds, transformations, comparability, or future runtime design.
+## Rules
 
-## Canonical authority
+- A model may interpret a question, choose an analysis, request an operation, explain its result and refuse.
+- Registered Python owns formulas, arithmetic, units, events, statistics, uncertainty, thresholds and comparability verdicts.
+- A model's number, formula or verdict is never an input to authority. This includes numbers in a question that a model wrote.
+- An operation that is deferred, rejected or represent-only is a refusal, not a gap to fill.
 
-Read [`docs/architecture/SCIENTIFIC_CONSTITUTION_V1.md`](../../docs/architecture/SCIENTIFIC_CONSTITUTION_V1.md) and [`docs/architecture/REASONING_CLAIMS_EVALUATION_V1.md`](../../docs/architecture/REASONING_CLAIMS_EVALUATION_V1.md).
+## Procedure
 
-## Hard invariants
+1. Look up the operation and its disposition:
 
-```text
-ALL_ACCEPTED_SYSTEM_GENERATED_NUMERICAL_SCIENCE
-= DETERMINISTIC_PYTHON_AUTHORITY
+   ```bash
+   uv run python -c "from dynamislm.qualification import build_registered_operation_inventory as i; [print(e.disposition, e.operation_id) for e in i()]"
+   ```
+
+2. If it is `IMPLEMENTED`, call it and keep its identifier and version with the result.
+3. If it is not, refuse with the registered reason. A new operation needs a decision record first.
+4. To check numbers in text, use `projects.science.quantities.verify_numerical_provenance` with `question_trusted=False`. It checks sign, unit, dimension and source.
+
+## Verify
+
+```bash
+uv run python scripts/res71_reference_cases.py --digest
+uv run pytest -q tests/test_res71_qualification.py tests/test_res1048_phase_a.py
 ```
 
-The LM may resolve semantics, extract protocols, propose/select analysis classes, request registered operations, interpret structured outputs, reason about evidence/claims, and refuse unsupported claims. Deterministic software owns formulas, arithmetic, units, signal processing, events/phases, derivation, statistics, uncertainty, thresholds, meta-analysis, and registered comparability adjudication.
+## If it fails
 
-## Required workflow
+`UNVERIFIABLE` means that no source supports a number. Do not relabel it as background knowledge. Add the source, compute it with a registered operation, or remove it.
 
-Represent model output as a typed request. Validate prerequisites and dispatch only to a registered deterministic operation. Return a structured result with method/version/provenance. If no operation exists, return `COMPUTATION_NOT_REGISTERED`.
+## Example
 
-## Failure/stop conditions
-
-Stop on any API that accepts an LM-supplied formula, threshold, event, phase, estimator, numerical result, or comparability override as authoritative.
-
-## Required evidence/output
-
-Identify the registered operation and version, inputs, output, provenance, and refusal path. Test that missing registration cannot be bypassed.
-
-## Non-goals
-
-Do not add an LM runtime, training stack, numerical engine, or test-specific operation in P1A.
+A teacher writes "a 0.17 s contact time" in its own question and uses it in the answer. The arithmetic is right and the number is still unsupported, so the row is rejected.

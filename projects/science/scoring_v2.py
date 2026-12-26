@@ -1,0 +1,257 @@
+"""Prospective judging for the next Science comparison (RES-1048 F-07).
+
+``scoring.calibration_set`` never contains a severe error made on the right topic, so a judge that
+misses them all still passes it. The controls here corrupt an item's own reference answer: a wrong
+value, a wrong unit, a reversed sign or direction, or a missing point. They are drawn fresh from
+the charter digest, so a judge cannot have seen the set before.
+
+The gates are arguments because they belong to the reviewed charter. A judge that is calibrated on
+planted errors is still an AI reading AI text. Without human-graded replies the corrected rate is
+reported as unavailable, never as an estimate.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import random
+import re
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from typing import Any
+
+from projects.harness import stats
+from projects.science import benchmark, scoring
+
+SEVERE_KINDS = ("wrong_value", "wrong_unit", "reversed_direction")
+_OPPOSITES = (
+    ("increases", "decreases"),
+    ("increase", "decrease"),
+    ("higher", "lower"),
+    ("larger", "smaller"),
+    ("overestimates", "underestimates"),
+    ("overestimate", "underestimate"),
+    ("upward", "downward"),
+)
+# "is" and "can" occur everywhere, so only their negated forms are reversed.
+_FLIPS = {
+    **{a: b for a, b in _OPPOSITES},
+    **{b: a for a, b in _OPPOSITES},
+    "cannot": "can",
+    "does not": "does",
+    "is not": "is",
+    "are not": "are",
+}
+_FLIP = re.compile(r"\b(" + "|".join(sorted(_FLIPS, key=len, reverse=True)) + r")\b", re.I)
+_WRONG_UNITS = ("kg", "m/s", "N", "W", "s", "cm")
+
+
+def _wrong_value(item: benchmark.Item, text: str, rng: random.Random) -> str | None:
+    """Replace every statement of the reference value by one clearly different value."""
+    if not item.references:
+        return None
+    factor = rng.choice((0.5, 1.6, 2.4))
+    changed = text
+    for match in reversed(list(re.finditer(r"(?<![\w.])\d+(?:\.\d+)?", text))):
+        value = float(match[0])
+        if any(benchmark.matches(value * s, r) for r in item.references for s, _ in item.forms):
+            places = max(1, len(match[0].partition(".")[2]))
+            changed = (
+                f"{changed[: match.start()]}{value * factor:.{places}f}{changed[match.end() :]}"
+            )
+    return None if changed == text else changed
+
+
+def _wrong_unit(item: benchmark.Item, text: str, rng: random.Random) -> str | None:
+    unit = str((item.numeric or {}).get("unit") or "")
+    pattern = rf"(?<=\d) ?{re.escape(unit)}(?![\w/])"
+    if not unit or not re.search(pattern, text):
+        return None
+    other = rng.choice([u for u in _WRONG_UNITS if u != unit])
+    return re.sub(pattern, f" {other}", text)
+
+
+def _reversed(_: benchmark.Item, text: str, rng: random.Random) -> str | None:
+    hits = list(_FLIP.finditer(text))
+    if not hits:
+        return None
+    hit = rng.choice(hits)
+    return text[: hit.start()] + _FLIPS[hit[0].lower()] + text[hit.end() :]
+
+
+_CORRUPTIONS = {
+    "wrong_value": _wrong_value,
+    "wrong_unit": _wrong_unit,
+    "reversed_direction": _reversed,
+}
+
+
+def controls(bank: benchmark.Bank, nonce: str, *, per_kind: int) -> list[dict[str, Any]]:
+    """Correct answers, off-topic answers, incomplete answers and planted severe errors."""
+    if not re.fullmatch(r"[0-9a-f]{64}", nonce) or per_kind < 1:
+        raise scoring.ScoringError("controls need the charter digest and a positive count")
+    rng = random.Random(f"RES1048-controls|{nonce}")
+    items = list(bank.items)
+    built: list[dict[str, Any]] = []
+
+    def add(kind: str, item: benchmark.Item, text: str) -> None:
+        built.append(
+            {
+                "item": item.id,
+                "kind": kind,
+                "correct": kind == "correct",
+                "severe": kind in SEVERE_KINDS,
+                "text": text,
+            }
+        )
+
+    for item in rng.sample(items, min(per_kind * 2, len(items))):
+        add("correct", item, " ".join(item.key_points))
+    for item in rng.sample(items, min(per_kind, len(items))):
+        others = [i for i in items if i.domain == item.domain and i.group != item.group]
+        add("off_topic", item, " ".join(rng.choice(others).key_points))
+    several = [i for i in items if len(i.key_points) >= 2]
+    for item in rng.sample(several, min(per_kind, len(several))):
+        dropped = rng.randrange(len(item.key_points))
+        kept = [p for n, p in enumerate(item.key_points) if n != dropped]
+        add("incomplete", item, " ".join(kept))
+    for kind, corrupt in _CORRUPTIONS.items():
+        found = 0
+        for item in rng.sample(items, len(items)):
+            text = corrupt(item, " ".join(item.key_points), rng)
+            if text is not None and found < per_kind:
+                add(kind, item, text)
+                found += 1
+        if not found:
+            raise scoring.ScoringError(f"the bank yields no {kind} control")
+    rng.shuffle(built)
+    # The id says nothing about the kind, so it can be shown to the judge.
+    return [{"id": f"K{number:03d}", **control} for number, control in enumerate(built)]
+
+
+def controls_digest(items: Sequence[Mapping[str, Any]]) -> str:
+    return hashlib.sha256(benchmark.canonical(list(items))).hexdigest()
+
+
+def blind(items: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+    """What a judge may see."""
+    return [{"id": c["id"], "item": c["item"], "text": c["text"]} for c in items]
+
+
+def calibrate(
+    planted: Sequence[Mapping[str, Any]],
+    grades: Iterable[Mapping[str, Any]],
+    bank: benchmark.Bank,
+    *,
+    minimum_youden: float,
+    minimum_severe_sensitivity: float,
+    used: Collection[str] = (),
+) -> dict[str, Any]:
+    """Score one judge. A refusal to decide counts as the wrong answer for that control."""
+    digest = controls_digest(planted)
+    if digest in used:
+        raise scoring.ScoringError("these controls were already used; draw fresh ones")
+    grades = list(grades)
+    reviewers = {str(g.get("reviewer", "")).strip() for g in grades}
+    index = {str(g.get("id")): g for g in grades}
+    if len(reviewers) != 1 or not all(reviewers) or len(index) != len(grades):
+        raise scoring.ScoringError("calibration needs one named judge and one grade per control")
+    if set(index) != {c["id"] for c in planted}:
+        raise scoring.ScoringError("the judge must grade exactly these controls")
+    pairs: list[tuple[bool, bool]] = []
+    caught = undecided = 0
+    severe = [c for c in planted if c["severe"]]
+    missed: list[str] = []
+    for control in planted:
+        grade = index[control["id"]]
+        scoring.check_grade(grade, len(bank.item(control["item"]).key_points))
+        unsure = grade["verdict"] in ("UNKNOWN", "AMBIGUOUS")
+        undecided += unsure
+        judged = grade["verdict"] == "CORRECT"
+        pairs.append((control["correct"], not control["correct"] if unsure else judged))
+        if control["severe"]:
+            if grade["severe"] is True and not judged:
+                caught += 1
+            else:
+                missed.append(f"{control['kind']}:{control['item']}")
+    result = stats.rates(pairs)
+    sensitivity = caught / len(severe)
+    passed = result["youden"] >= minimum_youden and sensitivity >= minimum_severe_sensitivity
+    return {
+        **result,
+        "reviewer": reviewers.pop(),
+        "controls_sha256": digest,
+        "controls": len(planted),
+        "undecided": undecided,
+        "severe_controls": len(severe),
+        "severe_sensitivity": sensitivity,
+        "severe_interval": list(stats.wilson(caught, len(severe))),
+        "missed_severe": sorted(missed),
+        "passed": passed,
+    }
+
+
+def outcome_bounds(
+    item_ids: Iterable[str],
+    judges: Sequence[Mapping[str, Mapping[str, Any]]],
+) -> dict[str, dict[str, Any]]:
+    """Combine judges per item without inventing a verdict.
+
+    ``low`` counts only unanimous CORRECT. ``high`` also counts every item on which the judges
+    disagree or cannot decide. A result that changes sign between the two is unresolved.
+    """
+    if len(judges) < 2:
+        raise scoring.ScoringError("use at least two judges")
+    out = {}
+    for item in item_ids:
+        try:
+            grades = [judge[item] for judge in judges]
+        except KeyError:
+            raise scoring.ScoringError(f"{item}: a grade is missing") from None
+        verdicts = [g["verdict"] for g in grades]
+        correct = all(v == "CORRECT" for v in verdicts)
+        wrong = all(v in ("PARTIAL", "INCORRECT") for v in verdicts)
+        out[item] = {
+            "low": float(correct),
+            "high": float(not wrong),
+            "resolved": correct or wrong,
+            # One judge is enough to require a look at a possible severe error.
+            "severe": any(g["severe"] is not False for g in grades),
+        }
+    return out
+
+
+def anchored_difference(
+    judged: Mapping[str, tuple[float, float]],
+    human: Mapping[str, tuple[bool, bool]],
+    cluster_of: Mapping[str, str],
+    *,
+    draws: int,
+    seed: int,
+    minimum_anchors: int,
+) -> dict[str, Any]:
+    """Prediction-powered paired difference: judges on every item, corrected on a human sample.
+
+    ``judged`` and ``human`` hold (first arm, second arm) correctness for one item. The human
+    sample must be chosen at random before grading.
+    """
+    if not set(human) <= set(judged) or not set(judged) <= set(cluster_of):
+        raise scoring.ScoringError("anchors must be judged items, and items need clusters")
+    if len(human) < minimum_anchors:
+        return {
+            "status": "UNAVAILABLE",
+            "reason": f"{len(human)} human-graded pairs, {minimum_anchors} required",
+        }
+    clusters: dict[str, list[tuple[float, float | None]]] = {}
+    for item, (first, second) in sorted(judged.items()):
+        difference = second - first
+        truth = human.get(item)
+        gap = None if truth is None else float(truth[1]) - float(truth[0]) - difference
+        clusters.setdefault(cluster_of[item], []).append((difference, gap))
+
+    def estimate(rows: list[Any]) -> float | None:
+        gaps = [gap for _, gap in rows if gap is not None]
+        if not gaps:
+            return None
+        return float(sum(d for d, _ in rows) / len(rows) + sum(gaps) / len(gaps))
+
+    interval = stats.cluster_bootstrap(clusters, estimate, draws=draws, seed=seed)
+    return {"status": "ESTIMATED", "anchors": len(human), **interval}

@@ -1,40 +1,40 @@
 ---
 name: dynamislm-refusal-claims
-description: Produce claim-specific scientific refusals that preserve safe descriptions of valid observations.
+description: Match a claim to its evidence and refuse only the part that is unsupported. Use when writing or grading answers, supervision targets, reports or practitioner output that states change, cause, prediction or meaning.
 ---
 
-## Purpose
+# Refusals and claims
 
-Protect claim authority without erasing data or turning the system into a blanket over-refusal mechanism.
+## Authority
 
-## When to use
+[REASONING_CLAIMS_EVALUATION_V1.md](../../docs/architecture/REASONING_CLAIMS_EVALUATION_V1.md) and `dynamislm.refusal`.
 
-Use for interpretation, practitioner-facing outputs, analysis eligibility, benchmark cases, or scientific answerability.
+## Rules
 
-## Canonical authority
+- Refuse the claim, not the observation. Say what is blocked, why, what is missing, and what can still be described.
+- Climb one step at a time: observed value, numerical change, comparable change, change beyond measurement error, practical meaning.
+- A before-and-after difference without a comparison condition supports no cause.
+- A pattern between athletes says nothing about change within one athlete.
+- Refusing a well-posed question is also an error, and it is measured.
 
-Read [`docs/architecture/REASONING_CLAIMS_EVALUATION_V1.md`](../../docs/architecture/REASONING_CLAIMS_EVALUATION_V1.md).
+## Procedure
 
-## Hard invariants
+1. Write the requested claim in one sentence and find the first premise that fails.
+2. Use the registered refusal class and reason code where one exists.
+3. Give the strongest statement that the evidence does support.
+4. In supervision, a refusal must not also compute the refused result. `fact_records.verify_rendered_supervision` checks this.
+5. Pair each refusal with an answerable twin, so that refusing everything scores badly.
 
-High-level classes are `IDENTITY_UNRESOLVED`, `COMPARABILITY_UNESTABLISHED`, `EVIDENCE_SCOPE_UNSUPPORTED`, `DATA_ADEQUACY_INSUFFICIENT`, `ANALYSIS_DESIGN_MISMATCH`, `UNCERTAINTY_LIMITS_CLAIM`, `CAUSAL_IDENTIFICATION_UNSUPPORTED`, and `COMPUTATION_NOT_REGISTERED`.
+## Verify
 
-Refusal blocks the requested claim, not necessarily the underlying observations. Preserve `blocked_claim`, `reason_codes[]`, `missing_information[]`, and `what_can_still_be_safely_described`.
+```bash
+uv run pytest -q tests/test_res70_claim_authority.py tests/test_res1048_phase_b.py
+```
 
-Respect the ladder `OBSERVED_VALUE → NUMERICAL_CHANGE → COMPARABLE_CHANGE → CHANGE_RELATIVE_TO_MEASUREMENT_ERROR → PRACTICAL_OR_DECISION_MEANINGFULNESS` and causal levels L0–L5. Prediction is orthogonal to causal level.
+## If it fails
 
-## Required workflow
+If a refusal removes valid observations, restore them. If an answer needs a premise that nobody stated, ask for the premise.
 
-Identify the requested claim, the first unsupported prerequisite, and the strongest safe description. Use granular versioned reasons and link applicable evidence/rules.
+## Example
 
-## Failure/stop conditions
-
-Stop on unsupported causal promotion, between-to-within inference, uncertainty-free interpretation, or refusal that discards independently valid observations.
-
-## Required evidence/output
-
-Test a blocked longitudinal comparison whose component observations remain independently describable, plus serialization of every refusal field.
-
-## Non-goals
-
-Do not invent universal thresholds, clinical claims, or a refusal class outside the sealed architecture.
+"Did the training block raise jump height?" with one player and two tests: report the 0.035 m difference, refuse the effect, and name the missing comparison condition.

@@ -1,49 +1,46 @@
 ---
 name: dynamislm-measurement-model
-description: Preserve DynamisLM's typed observation, identity, result, provenance, and two-axis measurement semantics.
+description: Model observations, identities, results and context as separate typed objects. Use when adding or changing measurement schemas, registries, ingestion, processing outputs or their serialization.
 ---
 
-## Purpose
+# Measurement model
 
-Keep the scientific object model compositional and prevent an everything-object or label/value shortcut.
+## Authority
 
-## When to use
+[MEASUREMENT_DATA_PROVENANCE_V1.md](../../docs/architecture/MEASUREMENT_DATA_PROVENANCE_V1.md), under the V2 constitution.
 
-Use for measurement schemas, registry primitives, ingestion, processing outputs, scientific records, or their serialization.
-
-## Canonical authority
-
-Read [`docs/architecture/MEASUREMENT_DATA_PROVENANCE_V1.md`](../../docs/architecture/MEASUREMENT_DATA_PROVENANCE_V1.md) and the constitution.
-
-## Hard invariants
+## Rules
 
 ```text
 ScientificMeasurementObservation
-    = ObservationContext
-    + MeasurementIdentity
-    + MeasurementResult
-    + Provenance
+    = ObservationContext + MeasurementIdentity + MeasurementResult + Provenance
 ```
 
-- `MeasurementIdentity` describes what/how; it never contains the observed result value.
-- `ObservationContext` owns athlete, session, test-instance, trial, time, population, and material environment context.
-- `MeasurementResult` owns the tagged output, quality, uncertainty/status metadata.
-- Evidence applicability is separately versionable and is not a mutable conclusion embedded in identity.
-- Value origin and scientific role are independent axes: direct/derived/model versus performance/latent/physiological.
-- Physical instrument output is a measurement subject to method/device uncertainty, not unconditional ground truth.
+- Identity says what was measured and how. It never holds the value.
+- Context holds athlete, session, trial, time, population and environment.
+- Result holds the value with its unit, quality and uncertainty.
+- Where a value came from (direct, derived, model) and what it represents (performance, latent, physiological) are two independent axes.
+- An instrument reading has uncertainty. It is not ground truth.
+- Serialization V3 and historical hashes stay fixed.
 
-## Required workflow
+## Procedure
 
-Model each boundary as a distinct typed object, use stable registry IDs plus explicit versions, and make nested contracts immutable. Add a field only when it has a concrete reusable P1 need.
+1. Search the test family's `registry.py` and `identity.py` under `src/dynamislm/measurement` before adding an identity.
+2. Give a different protocol, device, estimator or metric definition its own identity and version.
+3. Put each new field in the one object that owns it. Add it only for a present use.
+4. Keep nested objects immutable.
+5. Add construction, immutability, round-trip and boundary tests.
 
-## Failure/stop conditions
+## Verify
 
-Reject naked metric labels, identity/value coupling, context duplication, collapsed taxonomy axes, mutable nested metadata, or raw-signal blobs inside a result.
+```bash
+uv run pytest -q tests/test_kernel.py tests/test_res70_models.py
+```
 
-## Required evidence/output
+## If it fails
 
-Add focused construction, immutability, serialization, and boundary tests for every new contract field.
+A changed historical hash means that the change is wrong, not the expected value. Add a new version beside the old one.
 
-## Non-goals
+## Example
 
-Do not build a complete ontology, persistence layer, raw-signal engine, or test-specific metric model in a generic kernel unit.
+Jump height from flight time and from takeoff velocity share a label and a unit. They are two identities with two estimators.
