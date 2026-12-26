@@ -201,7 +201,24 @@ def test_the_screen_grades_registered_truth_and_catches_severe_errors() -> None:
         (change, "The change is not 0.035 m. The correct change is 0.35 m.", "WRONG"),
         (change, "Follow-up is lower than baseline by 0.035 m.", "SEVERE"),
         (change, r"The change is $0.035\ \text{m}$.", "CORRECT"),
+        *(
+            (change, text, "SEVERE")
+            for text in (
+                "The follow-up jump was 0.035 m lower than the baseline jump.",
+                "Jump height was 3.5 cm lower at follow-up.",
+                "This is a 0.035 m decrease.",
+                "Jump height reduced by 0.035 m.",
+                "Follow-up height is lower by 0.035 m.",
+                "The absolute change is 0.035 m, a clear reduction in jump height.",
+                "It is not surprising that jump height fell by 0.035 m.",
+                "Jump height went down by 0.035 m.",
+            )
+        ),
+        (cross, "They cannot be compared, yet performance is higher than before.", "WRONG"),
+        (change, "The follow-up was 0.035 m higher than baseline, a 0.035 m increase.", "CORRECT"),
         # Direction words that claim nothing about the player.
+        (change, "The change is 0.035 m. A decrease would have a negative sign.", "CORRECT"),
+        (change, "The change is 0.035 m. A reduction in error needs more trials.", "CORRECT"),
         (change, "The change is 0.035 m. To reduce error, average several jumps.", "CORRECT"),
         (change, "The change is 0.035 m, smaller than many published errors.", "CORRECT"),
         (change, "The change is 0.035 m. A lower follow-up would give a minus sign.", "CORRECT"),

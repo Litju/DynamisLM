@@ -42,7 +42,7 @@ This is engineering readiness. No model was loaded with real weights, trained or
 
 ### Defects found by independent review
 
-An agent that did not write the change reviewed commit `aa890a2` and reproduced six blocking defects. Five are fixed. The second is fixed for explicit wordings, and a paraphrase can still pass, which is why the human audit is required. Each has a regression test. A second pass on commit `64b7c74` found no blocker and six smaller defects, two of which rejected sound answers. Those are fixed too.
+An agent that did not write the change reviewed commit `aa890a2` and reproduced six blocking defects. Five are fixed. The second is fixed for explicit wordings, and a paraphrase can still pass, which is why the human audit is required. Each has a regression test. Two further passes, on commits `64b7c74` and `6fc2ba8`, found no blocker. They found eight smaller defects, mostly wordings that these checks accepted or rejected wrongly. The reported cases are fixed and pinned as tests. Other wordings can still be misread.
 
 - **The analysis could change after the results.** Clusters, limits and reference answers are now checked against the charter, and a decision is computed or replayed only by the code the charter binds. Replay an old study from its own commit.
 - **A correct number could hide a wrong answer.** An answer could swap baseline and follow-up, deny the right value, reverse a direction or a p-value bound, or say "caused". These are now rejected. Source records must also match a fresh extraction of their XML.

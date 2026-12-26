@@ -350,7 +350,13 @@ def test_f08_a_right_number_in_the_working_does_not_excuse_a_wrong_final_answer(
         "Takeoff velocity is 2.5 m/s. The other athlete reaches **2.1 m/s**.",
     ):
         assert endpoints.check(sound, velocity).status == "VERIFIED_CORRECT", sound
-    late = "It works out at 2.5 m/s in step 1. Hence v = 5 m/s."
-    assert endpoints.check(late, velocity).reason == "other_final_value"
+    for late in (
+        "It works out at 2.5 m/s in step 1. Hence v = 5 m/s.",
+        "v = 2.5 m/s\n\n### Final Answer\n\n**5 m/s**",
+        r"v = 2.5 m/s" + "\n\n" + r"$\boxed{5 \, \text{m/s}}$",
+        "v = 2.5 m/s and hence the answer is 5 m/s.",
+        "v = 2.5 m/s. The final takeoff velocity comes to 5 m/s.",
+    ):
+        assert endpoints.check(late, velocity).reason == "other_final_value", late
     denied = "The velocity is not 2.5 m/s; it is 5 m/s."
     assert endpoints.check(denied, velocity).reason == "value_denied"

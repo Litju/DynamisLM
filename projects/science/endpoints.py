@@ -292,7 +292,11 @@ def verify_numeric_endpoint(
 _CONCLUDES = re.compile(
     r"\\boxed|\bso,|\b(?:answer|therefore|final|hence|thus|result is)\b", re.IGNORECASE
 )
-_GIVES = re.compile(r"(?:=|\bis|:|\u2248)\s*$", re.IGNORECASE)
+_GIVES = re.compile(r"(?:=|\bis|\bequals|\bcomes to|:|\u2248|^[^\w]*)\s*$", re.IGNORECASE)
+# A conclusion can start inside the sentence that holds the working.
+_PARTS = re.compile(
+    r"(?<=[.!?])\s+|\n+|\s(?=(?:and |so )?(?:hence|therefore|thus)\b)", re.IGNORECASE
+)
 
 
 def check(text: str, item: benchmark.Item) -> EndpointVerdict:
@@ -307,7 +311,7 @@ def check(text: str, item: benchmark.Item) -> EndpointVerdict:
     matched = quantities.extract_quantities(verdict.matched_text)
     if any(statements.denied(text, q) for q in matched):
         return EndpointVerdict("INCORRECT", "value_denied", verdict.matched_text)
-    parts = [p for p in re.split(r"(?<=[.!?])\s+|\n+", text) if p.strip()]
+    parts = [p for p in _PARTS.split(text) if p.strip()]
     right = [
         n
         for n, part in enumerate(parts)
@@ -322,7 +326,7 @@ def check(text: str, item: benchmark.Item) -> EndpointVerdict:
         for q in quantities.extract_quantities(clean):
             if (
                 q.has_unit
-                and _GIVES.search(clean[: q.span[0]])
+                and (_GIVES.search(clean[: q.span[0]]) or "\\boxed" in parts[n])
                 and any(m.has_unit and quantities._same_dim(q.dim, m.dim) for m in matched)
             ):
                 return EndpointVerdict("UNVERIFIABLE", "other_final_value", q.text)

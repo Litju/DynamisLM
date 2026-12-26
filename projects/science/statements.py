@@ -62,29 +62,54 @@ def negated(clean: str, start: int) -> bool:
     )
 
 
-# An assertion that something went up or down. "To reduce error" and "smaller than" assert neither.
+# An assertion that something went up or down: a finite verb, a named change, a comparison with the
+# first occasion, or a direction attached to a quantity ("0.035 m lower", "reduced by 3 cm").
+# "To reduce error" and "smaller than many errors" assert neither.
+_AMOUNT = r"[-+]?\d+(?:\.\d+)?\s?[a-z%/]*"
+_ERROR = r"(?!\s+(?:would|could|might|may)\b|\s+(?:in|of)\s+(?:\w+\s+)?(?:error|noise|scatter))"
+
+
+def _asserted(verbs: str, nouns: str, compared: str, went: str) -> str:
+    return (
+        rf"(?:{verbs}|went {went}|an? (?:\w+ )?(?:{nouns}){_ERROR}"
+        rf"|(?<=\d )[a-z%/]+ (?:{compared}|{nouns})\b{_ERROR}"
+        rf"|(?:{compared}|reduced|raised) by (?={_AMOUNT})"
+        rf"|(?:is|was|were) (?:\w+ )?(?:{compared}) than (?:at |the )*(?:baseline|before|first))"
+    )
+
+
 _ASSERTED = re.compile(
-    r"\b(?:(?P<up>rose|risen|increased|improved|gained|grew|an? (?:increase|improvement|gain)"
-    r"|(?:is|was|were) higher(?= than (?:the )?(?:baseline|before|first)))"
-    r"|(?P<down>fell|fallen|decreased|declined|dropped|worsened"
-    r"|an? (?:decrease|decline|drop|reduction)"
-    r"|(?:is|was|were) lower(?= than (?:the )?(?:baseline|before|first))))\b",
+    r"\b(?:(?P<up>"
+    + _asserted(
+        "rose|risen|increased|improved|gained|grew", "increase|improvement|gain", "higher", "up"
+    )
+    + r")|(?P<down>"
+    + _asserted(
+        "fell|fallen|decreased|declined|dropped|worsened",
+        "decrease|decline|drop|reduction",
+        "lower",
+        "down",
+    )
+    + r"))\b",
     re.IGNORECASE,
 )
 _HYPOTHETICAL = re.compile(
     r"\b(?:would|could|might|may|should|if|whether|not|never|cannot|can't|no|without)\b", re.I
 )
+_CLAUSE = re.compile(r"[,;:]|\b(?:but|yet|and|surprising that|clear that|note that)\b", re.I)
 
 
 def moves(text: str) -> list[tuple[int, str]]:
     """(+1 or -1, sentence) for each sentence that asserts one clear direction."""
     found = []
     for sentence in sentences(text):
-        signs = {
-            1 if m["up"] else -1
-            for m in _ASSERTED.finditer(sentence)
-            if not _HYPOTHETICAL.search(sentence[: m.start()])
-        }
+        signs = set()
+        for match in _ASSERTED.finditer(sentence):
+            # A denial or condition counts only inside the clause that names the direction.
+            before = _CLAUSE.split(sentence[: match.start()])[-1]
+            if not _HYPOTHETICAL.search(before):
+                down = match["down"] or match[0].lower().startswith("reduced by")
+                signs.add(-1 if down else 1)
         if len(signs) == 1:
             found.append((signs.pop(), sentence))
     return found
