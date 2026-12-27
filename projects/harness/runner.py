@@ -37,6 +37,8 @@ from projects.harness.payload import members
 from projects.harness.runtime import Exit, Runtime
 
 RECEIPT = "finished.json"
+# Between two paid stages: checking the outputs, the gate and sending the next payload.
+HANDOVER_SECONDS = 60.0
 
 Validator = Callable[[Mapping[str, bytes]], None]
 Payload = Callable[["Run", str], bytes]
@@ -305,7 +307,7 @@ class Run:
                 if rate:
                     # Paid time that an earlier stage did not use goes to this one. What the later
                     # stages were promised stays reserved for them.
-                    later = sum(s["seconds"] for s in pending[number + 1 :])
+                    later = sum(s["seconds"] + HANDOVER_SECONDS for s in pending[number + 1 :])
                     stage_end = max(stage_end, deadline - later)
                 stage_end = min(deadline, stage_end)
                 self.ledger.append(

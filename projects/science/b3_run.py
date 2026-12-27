@@ -215,7 +215,9 @@ def charter(
             ),
             "if_unfavourable": (
                 f"With a taught gain of at least {TAUGHT_GAIN}, coverage or transfer is the limit. "
-                "Below it, the recipe stored too little to say anything about the domain. No "
+                "Below it, the recipe stored too little to say anything about the domain. If the "
+                f"foundation already answers more than {1 - TAUGHT_GAIN:.0%} of the taught "
+                "questions, that control says nothing either way. No "
                 "effect shown is not evidence of no effect. Neither result starts another recipe."
             ),
             "arms": ["base", "adapted"],
@@ -225,7 +227,8 @@ def charter(
                 "taught questions in new wording",
                 "retention prompts unrelated to the domain",
                 "planted severe errors for each judge",
-                "an evidence question that one arm does not finish in time leaves both arms",
+                "an evidence question that one arm does not finish in time leaves both arms; "
+                "long replies are more likely to be lost, so the loss is not random",
                 *notes,
             ],
             "foundation": dict(foundation),
@@ -272,6 +275,7 @@ def charter(
                     "all_closed_book",
                     "all_closed_book_adverse",
                     "taught_gain",
+                    "taught_share",
                     "new_severe_errors",
                     "new_severe_unresolved",
                     "unresolved",
@@ -406,7 +410,7 @@ def validators(study: Study, seed: int) -> dict[str, Callable[[Mapping[str, byte
             found = student_worker.read_replies(
                 files["replies.jsonl"], stage_slots(study, stage), seed=seed
             )
-            # Evidence questions run last, and only they may miss the deadline.
+            # The long prompts run last. They are evidence questions, and only these may be missed.
             missed = [k for k, r in found.items() if r["finish"] == student_worker.UNFINISHED]
             if any(k.partition("/")[0] != "evidence" for k in missed):
                 raise ValueError(f"{stage}: {len(missed)} replies did not finish in time")
@@ -753,15 +757,16 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
             "adapted_evidence": ("adapted", "evidence"),
         }
 
-        factorial = stats.factorial(
-            {
-                cell: {i: outcome(arm, f"{condition}/{i}")["low"] for i in matched}
-                for cell, (arm, condition) in cells.items()
-            },
-            cluster,
-            **options,
-        )
-        metrics |= {name: factorial[name] for name in stats.CONTRASTS}
+        if matched:
+            factorial = stats.factorial(
+                {
+                    cell: {i: outcome(arm, f"{condition}/{i}")["low"] for i in matched}
+                    for cell, (arm, condition) in cells.items()
+                },
+                cluster,
+                **options,
+            )
+            metrics |= {name: factorial[name] for name in stats.CONTRASTS}
 
         def paired(cases: Sequence[Case], condition: str, base: str = "low") -> dict[str, Any]:
             groups: dict[str, list[float]] = {}
@@ -793,6 +798,10 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
         metrics["new_severe_unresolved"] = states.count(scoring_v2.UNRESOLVED)
         if taught:
             metrics["taught_gain"] = paired(taught, "taught")
+            metrics["taught_share"] = {
+                arm: sum(outcome(arm, f"taught/{c.id}")["low"] for c in taught) / len(taught)
+                for arm in arms
+            }
         metrics["unresolved"] = sum(not o["resolved"] for o in outcomes.values()) / len(outcomes)
         metrics["endpoints"] = {
             arm: dict(

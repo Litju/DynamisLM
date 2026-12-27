@@ -230,7 +230,9 @@ def test_paid_time_that_a_stage_leaves_over_goes_to_the_next_one(
     first, second = [w["seconds"] for w in run.ledger.of("window")]
     # Start-up was reserved and not needed. The second stage also gets what the first left.
     assert first > 20 and second > 20 + (first - 20) - 5
-    assert first + 20 <= run.ledger.of("allocation")[0]["hold_seconds"]
+    # The next stage keeps its own time and a minute for the hand-over.
+    hold = run.ledger.of("allocation")[0]["hold_seconds"] - 180
+    assert first <= hold - 20 - 60 + 1
 
 
 # ------------------------------------------------------------------ interruption

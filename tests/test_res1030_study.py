@@ -145,6 +145,7 @@ def test_long_prompts_run_last_and_the_deadline_leaves_only_them_unfinished(
     def run(model: Any, requests: list[Any], **k: Any) -> int:
         jobs.append((k["slots"], k["capacity"], [r.key for r in requests]))
         for request in requests:
+            hooks[0]()  # The deadline is checked before every step, not only between replies.
             clock[0] += 1
             request.reply = [72, student_worker.STOP_IDS[0]]
             k["finished"](request)
@@ -158,7 +159,17 @@ def test_long_prompts_run_last_and_the_deadline_leaves_only_them_unfinished(
         student_worker.Slot("evidence/b", 2, "y" * 600),
         student_worker.Slot("closed_book/b", 3, "short too"),
     ]
-    model = type("M", (), {"eval": lambda self: self})()
+    hooks: list[Any] = []
+
+    class Model:
+        def eval(self) -> Any:
+            return self
+
+        def register_forward_pre_hook(self, hook: Any) -> Any:
+            hooks.append(hook)
+            return type("Handle", (), {"remove": lambda self: hooks.remove(hook)})()
+
+    model = Model()
     options: dict[str, Any] = {
         "seed": 5,
         "budget": 50,
@@ -172,7 +183,7 @@ def test_long_prompts_run_last_and_the_deadline_leaves_only_them_unfinished(
     )
     found = student_worker.read_replies((tmp_path / "a").read_bytes(), slots, seed=5)
     assert [(j[0], j[2]) for j in jobs] == [(4, [1, 3]), (2, [0, 2])]
-    assert jobs[0][1] < jobs[1][1]
+    assert jobs[0][1] < jobs[1][1] and not hooks
     assert {k: r["finish"] for k, r in found.items()} == {
         "closed_book/a": "eos",
         "closed_book/b": "eos",

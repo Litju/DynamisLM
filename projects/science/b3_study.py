@@ -250,9 +250,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.action in ("prepare", "check"):
         raw = charter(bank, train, **json.loads(args.plan.read_bytes()))
         blockers = preflight(load(raw))
+        shown = {"charter": sha256(raw), "slots": len(asked.slots()), **measure(train)}
         if args.action == "prepare":
             Run.create(args.run, raw, sha256(raw))
-        shown = {"charter": sha256(raw), "slots": len(asked.slots()), **measure(train)}
         print(json.dumps(shown))
         for blocker in blockers:
             print(f"{blocker.code}: {blocker.problem} -> {blocker.action}")
@@ -261,9 +261,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.action == "dispatch":
         from projects.harness.colab import ColabRuntime
 
-        grant = args.grant.read_bytes()
-        check_permission(run, train, grant, args.audit.read_bytes(), datetime.now(UTC))
+        grant, audit = args.grant.read_bytes(), args.audit.read_bytes()
+        check_permission(run, train, grant, audit, datetime.now(UTC))
         measure(train)
+        for name, kept in {"audit.json": audit, "grant.json": grant, "train.jsonl": train}.items():
+            run.attach(name, kept)
         status = run.execute(
             ColabRuntime(args.run),
             b3_run.payloads(asked, train, grant=grant),

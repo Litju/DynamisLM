@@ -495,9 +495,13 @@ def generate(
             }
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
             stream.flush()
+
+        def overdue(*_: Any) -> None:
             if time.monotonic() > until:
                 raise _DeadlineError
 
+        # Checked before every step: one very long reply may otherwise outlast the stage.
+        hook = model.register_forward_pre_hook(overdue) if until < math.inf else None
         try:
             for job, slots_used in jobs:
                 if job:
@@ -515,6 +519,9 @@ def generate(
             print(
                 f"stopped at the deadline with {len(written)} of {len(slots)} replies", flush=True
             )
+        finally:
+            if hook is not None:
+                hook.remove()
         for request in requests:
             if request.key not in written:
                 slot = by_position[request.key]
