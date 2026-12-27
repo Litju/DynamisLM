@@ -59,13 +59,14 @@ GENERATION = {
 }
 # The screen looks for a collapse. Its 12 items are 4 problems with 3 sets of numbers, and each arm
 # answers once, so two arms of equal ability differ by chance. Severe errors are judged in the main
-# comparison. Earlier collapsed adapters kept 0.13 of the reply length.
+# comparison. The length rule only stops a model that says almost nothing: the targets have a median
+# of 76 tokens, so a student that learns them well falls far below the foundation's usual length.
 LIMITS = checkpoint_screen.Limits(
     new_severe_errors=None,
     lost_correct=None,
     lost_pairs=None,
     lost_retention=2,
-    minimum_length_ratio=0.3,
+    minimum_length_ratio=0.05,
     net_severe_errors=5,
     net_lost_correct=5,
     new_incomplete_replies=2,
@@ -195,6 +196,11 @@ def notes(asked: b3_run.Study, rows: Sequence[Mapping[str, Any]]) -> list[str]:
         f"{taught} taught questions remain after removing problem types without a training row",
         "power is low: a simulation with 32 human anchors and assumed rates met both favourable "
         "rules in about 20% of runs for a true net gain of 10 points and 60% for 17 points",
+        "before any reply existed, the owner lowered the screen's length rule from 0.3 to 0.05. "
+        "The science targets have a median of 76 tokens, so correct learning alone would probably "
+        "have met the old rule. Earlier collapsed adapters kept 0.13 of the length, so it alone "
+        "no longer stops such a model; the counts of wrong, severe, unfinished and lost general "
+        "replies still can. Shorter replies may also miss key points of the closed-book questions",
         "false vetoes of the screen between equal arms, simulated for 90% and 70% correct answers: "
         + rates,
     ]

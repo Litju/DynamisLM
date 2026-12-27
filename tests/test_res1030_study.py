@@ -128,7 +128,11 @@ def test_the_screen_seldom_vetoes_an_equal_arm_and_still_catches_a_collapse() ->
     # Two unlucky replies and shorter answers in the trained style are no collapse.
     assert vetoes({**good, **{n: reply("I am not sure.", 330) for n in names[:2]}}) == ""
     assert "net_lost_correct" in vetoes({n: reply("I am not sure.", 330) for n in names})
-    assert "length_ratio" in vetoes({n: {**r, "tokens": 90} for n, r in good.items()})
+    # Right answers of the trained length pass. A model that says almost nothing does not.
+    assert vetoes({n: {**r, "tokens": 90} for n, r in good.items()}) == ""
+    assert "length_ratio" in vetoes({n: {**r, "tokens": 30} for n, r in good.items()})
+    # The collapse of earlier runs, short and wrong, is still stopped by its answers.
+    assert "net_lost_correct" in vetoes({n: reply("It rose.", 90) for n in names})
     assert "new_incomplete" in vetoes(
         {n: {**r, "finish": "length"} if n in names[:3] else r for n, r in good.items()}
     )
