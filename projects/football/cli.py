@@ -12,6 +12,7 @@ from projects.football.comparison import (
     colab_proposal_charter,
     colab_proposal_summary,
     rehearsal_charter,
+    run_colab_baseline,
     run_cpu_rehearsal,
 )
 from projects.football.inventory import build_inventory, render_inventory_markdown
@@ -43,6 +44,10 @@ def main(argv: list[str] | None = None) -> int:
     p_rehearse = sub.add_parser("rehearse")
     p_rehearse.add_argument("--out-dir", type=Path, required=True)
     p_rehearse.add_argument("--test-interruption", action="store_true")
+
+    p_native = sub.add_parser("run-native")
+    p_native.add_argument("--out-dir", type=Path, required=True)
+    p_native.add_argument("--charter", type=Path, required=True)
 
     p_replay = sub.add_parser("replay")
     p_replay.add_argument("--run-dir", type=Path, required=True)
@@ -78,6 +83,13 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "rehearse":
         result = run_cpu_rehearsal(args.out_dir, simulate_interruption=args.test_interruption)
         print(json.dumps(result, indent=2))
+    elif args.command == "run-native":
+        try:
+            result = run_colab_baseline(args.out_dir, charter_path=args.charter)
+        except RuntimeError as error:
+            print(json.dumps({"error": str(error)}, indent=2))
+            return 2
+        print(json.dumps(result, indent=2))
     elif args.command == "replay":
         charter = load((args.run_dir / "charter.json").read_bytes())
         run = Run.open(args.run_dir, charter.digest)
@@ -96,11 +108,14 @@ def main(argv: list[str] | None = None) -> int:
                         f"- Charter: `{summary['charter_id']}` (`{summary['charter_sha256']}`)",
                         f"- Model: `{summary['foundation']['model']}` @ "
                         f"`{summary['foundation']['revision']}`",
-                        f"- Total generations: **{summary['generations']['total']}**",
+                        f"- Workload: **{summary['generations']['total']} generations** in "
+                        f"**{summary['batches']} batches** "
+                        f"(**{summary['model_loads']} model load**)",
                         f"- Allocations: **{summary['envelope']['allocations']}** "
                         f"({summary['envelope']['hardware']})",
                         f"- Estimated wall time: {summary['envelope']['estimated_wall_minutes']} "
-                        f"(cap {summary['envelope']['cap_seconds']} s)",
+                        f"(stage window {summary['envelope']['stage_window_seconds']} s, "
+                        f"cap {summary['envelope']['cap_seconds']} s)",
                         f"- Estimated compute: {summary['envelope']['estimated_cu']} "
                         f"(cap {summary['envelope']['cap_cu']} CU)",
                         f"- Preflight blockers: `{summary['preflight_blockers']}`",

@@ -1113,11 +1113,17 @@ def _jaccard(a: str, b: str) -> float:
 
 
 def audit_no_historical_overlap(cases: Sequence[Case]) -> dict[str, Any]:
-    """Deterministically check zero ID/text overlap with exposed historical benchmarks."""
+    """Deterministically check zero ID/text overlap with exposed historical benchmarks.
+
+    Fails closed if any required historical benchmark file is missing.
+    """
     historical_texts: list[tuple[str, str]] = []
     historical_ids: set[str] = set()
+    missing_sources: list[str] = []
 
-    if _GROUPS_JSON.is_file():
+    if not _GROUPS_JSON.is_file():
+        missing_sources.append(_GROUPS_JSON.relative_to(ROOT).as_posix())
+    else:
         groups = json.loads(_GROUPS_JSON.read_text(encoding="utf-8"))
         for g in groups:
             gid = str(g["group"])
@@ -1127,6 +1133,7 @@ def audit_no_historical_overlap(cases: Sequence[Case]) -> dict[str, Any]:
 
     for path in _HISTORICAL_CASE_FILES:
         if not path.is_file():
+            missing_sources.append(path.relative_to(ROOT).as_posix())
             continue
         raw = json.loads(path.read_text(encoding="utf-8"))
         items = raw.get("cases", raw) if isinstance(raw, dict) else raw
@@ -1158,8 +1165,9 @@ def audit_no_historical_overlap(cases: Sequence[Case]) -> dict[str, Any]:
     return {
         "cases_checked": len(cases),
         "historical_items_checked": len(historical_texts),
+        "missing_sources": missing_sources,
         "id_collisions": id_collisions,
         "high_overlap_matches": high_overlap,
         "max_jaccard": round(max_jaccard, 4),
-        "passed": not id_collisions and not high_overlap,
+        "passed": not missing_sources and not id_collisions and not high_overlap,
     }

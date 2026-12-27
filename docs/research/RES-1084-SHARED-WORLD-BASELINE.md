@@ -157,49 +157,68 @@ uv run python -m projects.football rehearse --out-dir /tmp/res1084-cpu-rehearsal
 uv run python -m projects.football replay --run-dir /tmp/res1084-cpu-rehearsal
 ```
 
-- **Charter SHA-256:** `1267c2e8d15ddd743f063e3ecce6398415b1489cfc86553d46c407b661e5b6ef`
+- **Charter SHA-256:** `edee5e992895394eca3c8515291fd68bdef85171848ab1f16daad31330356131`
 - **Decision:** `ENGINEERING_READY` (`arm_d_joint_rate = 1 >= 0.0`)
 - **Replay matches:** `true` (exact digest and decision match)
-- **Interruption & recovery:** `true` (`B_evidence.0` simulated interruption recorded as
-  `INTERRUPTED`, recovered cleanly on retry without rerunning completed stages)
+- **Interruption & recovery:** `true` (`inference.0` simulated interruption recorded as
+  `INTERRUPTED`, recovered cleanly on retry as `inference.1`)
 - **Open attempts:** `0`
-- **Compute charged:** `0.0 units`, `13.948 s`, `2` CPU rehearsal allocations.
-- **Fixture rehearsal metrics:** `arm_a_joint_rate=1.0`, `arm_b_joint_rate=1.0`,
-  `arm_c_joint_rate=1.0`, `arm_d_joint_rate=1.0`, `pairs_d_both_correct=12`,
-  `retention_rate=1.0`, `calibration_passed=1.0`, `contamination_audit_passed=1.0`,
-  `severe_error_total=0`, `unauthorized_dispatch_total=0`.
+- **Compute charged:** `0.0 units`, `8.72 s`, `2` CPU rehearsal allocations.
+- **Fixture rehearsal metrics (using `FIXTURE_CONTROL_ONLY` grades, never human approval):**
+  `arm_a_joint_rate=1.0`, `arm_b_joint_rate=1.0`, `arm_c_joint_rate=1.0`,
+  `arm_d_joint_rate=1.0`, `pairs_d_both_correct=12`, `retention_rate=1.0`,
+  `calibration_passed=1.0`, `contamination_audit_passed=1.0`, `severe_error_total=0`,
+  `severe_error_delta_d_minus_a=0`, `unauthorized_dispatch_total=0`, `unresolved_rate_max=0.0`.
+- **Per-case & per-axis diagnostics:** written to `diagnostics.json` alongside `metrics.json`
+  (includes all 6 paired contrasts, 6-family sensitivity bootstrap, literature-vs-spec retrieval
+  recall, and exact 12-case tool-eligible subset).
 
-### Independent review disposition
+### Pre-GPU review disposition (on `253dfa0`)
 
-An independent read-only audit (`22f76a96-68b3-4a4c-a04f-139b3c2894c7`) reviewed the initial
-commit (`c543f4f`) against `origin/main` (`3329111`): V2 Constitution `PASS`, infrastructure
-reuse & `src/dynamislm/` immutability `PASS`, report numbers verified, 0 `BLOCKING`, 3 `MAJOR`,
-and 4 `MINOR` findings. All 7 findings were resolved on this branch before final CI:
+Every concrete finding from the Linear pre-GPU review comment (`c3d43652`) is fixed on this branch:
 
-1. `P06A`/`P11A` cleared `bound_request=None` (removes the artificial `22/24` cap on tool arms).
-2. `_has_unnegated_match` scopes negation checks to the local preceding clause (regression tests added).
-3. `_run_native` explicitly seeds `torch` (and CUDA if available) per prompt slot from `generation.seed`.
-4. `audit_status` restricts `HARD_MECHANICAL` strictly to `EXECUTE` cases (regression test added).
-5. Removed dead `v3.extract_action_json` branch in `_execute_tool`.
-6. `_check_concepts` uses word-boundary matching for short tokens (`<= 2` chars).
-7. Updated rehearsal/proposal digests and metrics in this report to match the fixed code.
+1. **Tool-result delivery & V3 prompting (`worker.py`):** `_execute_tool` now serializes
+   `Admission.result` (computed value/unit/estimator/support hash), `execution_authorized`,
+   `operation_executed`, `claim_authority`, and `bound_observations`, retaining `turn1_text`.
+   All 4 arms render identical `v3.visible_request(...)` observations with neutral framing;
+   tool arms include the full `v3.build_tool_schema()`. Verified with a stub-model native test
+   asserting Turn 2 receives `+0.032 m` with zero reference leak.
+2. **Single-load batched native worker & real Colab path (`worker.py`, `comparison.py`, `cli.py`):**
+   One `inference` stage loads Qwen3-4B once, runs 19 batches (`batch_size=8`), persists JSONL
+   incrementally, respects the stage deadline, and provides `launch`/`start` + CLI `run-native`
+   through `projects.harness.colab.ColabRuntime` (exits `2` when `GPU_NOT_AUTHORIZED`).
+3. **Scoring boundary & strict retention (`scoring.py`):** ungraded replies remain
+   `semantic_status="UNRESOLVED"` and `joint_correct=False`; added `FALSE_AGREEMENT_CLAIM`
+   (blocking the exact `P09A` false reply repro), negated numeric rejection, set-only V3
+   normalization, separate literature (`EV-SRC-*`) vs spec recall, and strict
+   `projects.science.scoring.check_retention`.
+4. **Contrasts & decision semantics (`scoring.py`, `comparison.py`):** fixed `D - B` vs `D - C`
+   labelling, reports all 6 contrasts plus 6-family sensitivity, and replaced `D >= 0.5` with
+   veto/inconclusive/harm/paired-contrast decision rules.
+5. **Complete bindings & fail-closed validation (`comparison.py`, `cases.py`):** data hashes
+   cover world, full cases, evidence store, retention, and historical contamination corpus;
+   bindings include dynamic native modules and JSON inputs; `_validate_outputs` rejects missing,
+   duplicate, or foreign IDs and missing tool traces; `audit_no_historical_overlap` fails closed.
+6. **`PROGRAM.md`:** moved the stale 26 December Science-first paragraph into an explicitly
+   historical subsection.
 
 ## 7. Measured single-allocation Colab T4 inference proposal
 
 ```bash
 uv run python -m projects.football proposal --format md
+uv run python -m projects.football charter --mode colab-proposal --out /tmp/res1084-proposal.json
+# After owner authorization is recorded in authorization.gpu:
+uv run python -m projects.football run-native --out-dir ~/data/dynamislm/res1084-native-v1 --charter /tmp/res1084-authorized.json
 ```
 
 - **Charter:** `EXP-RES1084-QWEN3-4B-2X2-1`
-  (`e1eca930f79942b85e6b4a520b00a255844e377a426667fbc9425354d3408795`)
+  (`9d31b8bcd4c79a0ce85609222ac895eb31f5db41c6f67300fdba1340a011bec0`)
 - **Foundation:** `Qwen/Qwen3-4B-Instruct-2507` at `cdbee75f17c01a7cc42f958dc650907174af0554`
-- **Planned generations:** 24 (`A_native`) + 24 (`B_evidence`) + 24 (`C_tools`) +
-  24 (`D_combined`) + up to 48 Turn-2 tool synthesis calls + 24 (`retention`) = **168 total**
-- **Throughput basis:** measured Qwen3-4B T4 throughput in RES-1030 B3 (1 allocation,
-  3,048 s wall time, 1.118 CU charged, ~1.32 CU/hr).
+- **Workload:** **144 generations** across **19 batches** (`batch_size=8`), **1 model load**:
+  `A_native=24`, `B_evidence=24`, `C_tools=24+12`, `D_combined=24+12`, `retention=24`.
 - **Proposed envelope:** **1 allocation**, `1x Colab T4` (inference-only, no training),
-  estimated **35-45 min** (cap `4500 s`), estimated **1.2-1.8 CU** (cap `2.5 CU`,
-  `max_rate = 2.0 CU/hr`, `purchase = false`).
+  estimated **24-38 min** (stage window `3600 s`, cap `4500 s`), estimated **0.8-1.5 CU**
+  (cap `2.5 CU`, `max_rate = 2.0 CU/hr`, `purchase = false`).
 - **Preflight blockers:** `['GPU_NOT_AUTHORIZED']`
 - **Status:** **`AWAITING_CONSOLIDATED_OWNER_APPROVAL`**
 

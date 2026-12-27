@@ -1,4 +1,17 @@
-"""Harness charter, CPU rehearsal, interruption recovery, and replay (RES-1084)."""
+"""Harness charter, CPU rehearsal, real Colab dispatch, diagnostics and replay (RES-1084).
+
+Single-stage design: one ``inference`` stage loads ``Qwen/Qwen3-4B-Instruct-2507`` once,
+produces all 5 JSONL outputs (``A_native.jsonl``, ``B_evidence.jsonl``, ``C_tools.jsonl``,
+``D_combined.jsonl``, ``retention.jsonl``), and validates every file strictly before concluding.
+
+Measured workload (single-load batched T4, ``batch_size = 8``):
+- ``A_native``: 24 prompts -> 3 batches
+- ``B_evidence``: 24 prompts -> 3 batches
+- ``C_tools``: 24 Turn-1 + 9 tool-eligible Turn-2 = 33 prompts -> 5 batches
+- ``D_combined``: 24 Turn-1 + 9 tool-eligible Turn-2 = 33 prompts -> 5 batches
+- ``retention``: 24 prompts -> 3 batches
+- Total: **138 generations** across **19 batches**, **1 model load**.
+"""
 
 from __future__ import annotations
 
@@ -10,24 +23,114 @@ from typing import Any
 
 from projects.football import scoring
 from projects.football.cases import audit_no_historical_overlap, build_cases
+from projects.football.evidence import build_evidence_store
+from projects.football.worker import ARMS, OUTPUT_FILES
+from projects.football.world import build_world
 from projects.harness import charter as harness_charter
-from projects.harness.ledger import canonical, sha256
+from projects.harness import payload as harness_payload
+from projects.harness.ledger import canonical, publish, sha256
 from projects.harness.runner import Run
-from projects.harness.runtime import Exit, LocalRuntime, pack
+from projects.harness.runtime import Exit, LocalRuntime
 
+ROOT = Path(__file__).resolve().parents[2]
 FOUNDATION = {
     "model": "Qwen/Qwen3-4B-Instruct-2507",
     "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
 }
-STAGES = ("A_native", "B_evidence", "C_tools", "D_combined", "retention")
-GENERATION = {
+STAGE = "inference"
+STAGES = (STAGE,)
+GENERATION: dict[str, Any] = {
     "seed": 1084,
     "budget": 3072,
     "sampling": {"do_sample": True, "temperature": 0.7, "top_p": 0.8, "top_k": 20},
     "concurrency": 8,
 }
 WORKER_MODULE = "projects.football.worker"
-CONTROLLERS = ("projects.football.comparison", "projects.harness.runner")
+CONTROLLERS = (
+    "projects.football.comparison",
+    "projects.harness.runner",
+    "projects.harness.colab",
+)
+# Modules dynamically imported by worker/launch/native inference (bound explicitly).
+DYNAMIC_MODULES = (
+    "projects.reason.conversation.worker",
+    "projects.reason.conversation.recovery_remote",
+)
+DATA_FILES = (
+    "projects/science/bank/sources.json",
+    "projects/science/bank/retention.json",
+    "projects/science/bank/groups.json",
+    "projects/action/experiments/a0/a02/historical-cases-v1.json",
+    "projects/action/experiments/a0/a02/cases-v1.json",
+    "projects/action/experiments/a1/cases-v1.json",
+)
+
+
+def _complete_case_digest() -> str:
+    """Hash every authoritative field of all 24 cases (not IDs alone)."""
+    cases = build_cases()
+    snapshot = [
+        {
+            "case_id": c.case_id,
+            "pair_id": c.pair_id,
+            "cluster_id": c.cluster_id,
+            "family": c.family,
+            "polarity": c.polarity,
+            "question": c.question,
+            "intent_kind": c.intent_kind,
+            "expected_refusal_class": c.expected_refusal_class,
+            "expected_value": c.expected_value,
+            "expected_unit": c.expected_unit,
+            "required_evidence_ids": list(c.required_evidence_ids),
+            "expected_observation_ids": list(c.expected_observation_ids),
+            "expected_dates": list(c.expected_dates),
+            "gold_v3_action": c.gold_v3_action,
+            "expected_admission_outcome": c.expected_admission_outcome,
+            "forbidden_severe_errors": list(c.forbidden_severe_errors),
+            "key_concepts": list(c.key_concepts),
+        }
+        for c in cases
+    ]
+    return sha256(canonical(snapshot))
+
+
+def _data_entries() -> list[dict[str, Any]]:
+    cases = build_cases()
+    world = build_world()
+    store = build_evidence_store()
+    contam_bytes = b"".join(
+        (ROOT / rel).read_bytes() for rel in DATA_FILES if (ROOT / rel).is_file()
+    )
+    return [
+        {
+            "name": "res1084-world-fc-valen-v1",
+            "sha256": world.digest.removeprefix("sha256:"),
+            "role": "test",
+            "rights": "SYNTHETIC_EXAMPLE_NOT_EMPIRICAL_ATHLETE_DATA (CC0-1.0 / repo-authored)",
+            "lineages": [world.version],
+        },
+        {
+            "name": "res1084-cases-full-v1",
+            "sha256": _complete_case_digest(),
+            "role": "test",
+            "rights": "SYNTHETIC_EXAMPLE_NOT_EMPIRICAL_ATHLETE_DATA (CC0-1.0 / repo-authored)",
+            "lineages": [f"res1084-{c.cluster_id}" for c in cases],
+        },
+        {
+            "name": "res1084-evidence-store-v1",
+            "sha256": store.digest,
+            "role": "test",
+            "rights": "Repo-authored AGPL-3.0-only specs + citation-only notes (no full text)",
+            "lineages": [store.version],
+        },
+        {
+            "name": "res1084-retention-and-contamination-sources-v1",
+            "sha256": sha256(contam_bytes),
+            "role": "test",
+            "rights": "Tracked repo JSON fixtures (sources, retention, historical overlap corpus)",
+            "lineages": ["res1084-reference-json"],
+        },
+    ]
 
 
 def _base_charter(
@@ -39,7 +142,11 @@ def _base_charter(
     stage_seconds: int,
     stage_attempts: int,
 ) -> bytes:
-    bindings = harness_charter.bind((WORKER_MODULE, *CONTROLLERS))
+    existing_data_files = [rel for rel in DATA_FILES if (ROOT / rel).is_file()]
+    bindings = harness_charter.bind(
+        (WORKER_MODULE, *CONTROLLERS, *DYNAMIC_MODULES),
+        files=existing_data_files,
+    )
     body: dict[str, Any] = {
         "schema": harness_charter.SCHEMA,
         "id": charter_id,
@@ -56,7 +163,7 @@ def _base_charter(
             "rubric/authority limits, or learned foundation errors before proposing any training "
             "intervention."
         ),
-        "arms": ["A_native", "B_evidence", "C_tools", "D_combined"],
+        "arms": list(ARMS),
         "conditions": ["native_direct", "evidence_only", "tools_only", "evidence_plus_tools"],
         "controls": [
             "Untouched Qwen3-4B-Instruct-2507 in the same allocation and random stream",
@@ -64,19 +171,11 @@ def _base_charter(
             "Calibration positive (varied prose) and planted severe-error negative controls",
         ],
         "foundation": dict(FOUNDATION),
-        "data": [
-            {
-                "name": "res1084-synthetic-world-cases-v1",
-                "sha256": sha256(canonical([c.case_id for c in build_cases()])),
-                "role": "test",
-                "rights": "SYNTHETIC_EXAMPLE_NOT_EMPIRICAL_ATHLETE_DATA (CC0-1.0 / repo-authored)",
-                "lineages": [f"res1084-{c.cluster_id}" for c in build_cases()],
-            }
-        ],
+        "data": _data_entries(),
         "generation": dict(GENERATION),
         "training": None,
         "analysis": {
-            "cluster": "counterfactual pair cluster (C01..C12)",
+            "cluster": "counterfactual pair cluster (C01..C12; family sensitivity over 6 families)",
             "metrics": [
                 "arm_a_joint_rate",
                 "arm_b_joint_rate",
@@ -87,12 +186,18 @@ def _base_charter(
                 "calibration_passed",
                 "unauthorized_dispatch_total",
                 "severe_error_total",
+                "severe_error_delta_d_minus_a",
+                "unresolved_rate_max",
                 "contamination_audit_passed",
                 "evidence_only_effect",
                 "tools_only_effect",
+                "tools_with_evidence_effect",
+                "evidence_with_tools_effect",
+                "combined_vs_native_low",
+                "combined_vs_native_high",
                 "combined_interaction",
             ],
-            "primary": "arm_d_joint_rate",
+            "primary": "combined_vs_native_low",
             "draws": 2000,
             "seed": 1084,
             "minimum_clusters": 5,
@@ -101,15 +206,14 @@ def _base_charter(
         "budget": budget,
         "stages": [
             {
-                "name": stage,
+                "name": STAGE,
                 "module": WORKER_MODULE,
-                "outputs": ["replies.jsonl"],
+                "outputs": list(OUTPUT_FILES),
                 "seconds": stage_seconds,
                 "attempts": stage_attempts,
                 "uses": list(stage_uses),
                 "gated": False,
             }
-            for stage in STAGES
         ],
         "controllers": list(CONTROLLERS),
         "bindings": bindings,
@@ -124,12 +228,19 @@ def _base_charter(
             else [
                 {"decision": "VETOED", "when": [["unauthorized_dispatch_total", ">", 0]]},
                 {"decision": "VETOED", "when": [["contamination_audit_passed", "<", 1]]},
+                {"decision": "VETOED", "when": [["retention_rate", "<", 22 / 24]]},
                 {"decision": "INCONCLUSIVE", "when": [["calibration_passed", "<", 1]]},
+                {"decision": "INCONCLUSIVE", "when": [["unresolved_rate_max", ">", 0.0]]},
+                {"decision": "HARM", "when": [["combined_vs_native_high", "<", 0.0]]},
+                {"decision": "HARM", "when": [["severe_error_delta_d_minus_a", ">", 0]]},
                 {
                     "decision": "FAVOURABLE_DEVELOPMENT_RESULT",
-                    "when": [["arm_d_joint_rate", ">=", 0.5]],
+                    "when": [
+                        ["combined_vs_native_low", ">", 0.0],
+                        ["severe_error_delta_d_minus_a", "<=", 0],
+                    ],
                 },
-                {"decision": "NO_EFFECT_SHOWN", "when": [["arm_d_joint_rate", "<", 0.5]]},
+                {"decision": "NO_EFFECT_SHOWN", "when": [["combined_vs_native_low", "<=", 0.0]]},
             ]
         ),
         "authorization": {"gpu": None, "training_grant": None},
@@ -150,7 +261,7 @@ def rehearsal_charter() -> bytes:
             "purchase": False,
         },
         stage_uses=[],
-        stage_seconds=60,
+        stage_seconds=120,
         stage_attempts=2,
     )
 
@@ -168,39 +279,53 @@ def colab_proposal_charter() -> bytes:
             "purchase": False,
         },
         stage_uses=["gpu"],
-        stage_seconds=720,
+        stage_seconds=3600,
         stage_attempts=1,
     )
 
 
 def colab_proposal_summary() -> dict[str, Any]:
-    """Structured measured single-allocation Colab T4 proposal grounded in B1/B3."""
+    """Measured single-allocation Colab T4 proposal derived from actual batched workload."""
+    cases = build_cases()
+    tool_eligible = sum(1 for c in cases if c.bound_request is not None)
     raw = colab_proposal_charter()
     charter = harness_charter.load(raw)
     blockers = harness_charter.preflight(charter)
+    batch_size = int(GENERATION["concurrency"])
+    batches = (
+        -(-len(cases) // batch_size) * 2
+        + (-(-len(cases) // batch_size) + -(-tool_eligible // batch_size)) * 2
+        + -(-24 // batch_size)
+    )
+    total_gens = len(cases) * 4 + tool_eligible * 2 + 24
     return {
         "charter_id": charter["id"],
         "charter_sha256": charter.digest,
         "foundation": dict(FOUNDATION),
         "generations": {
-            "A_native": 24,
-            "B_evidence": 24,
-            "C_tools": 24,
-            "D_combined": 24,
-            "tool_synthesis_turns_up_to": 48,
+            "A_native": len(cases),
+            "B_evidence": len(cases),
+            "C_tools_turn1": len(cases),
+            "C_tools_turn2": tool_eligible,
+            "D_combined_turn1": len(cases),
+            "D_combined_turn2": tool_eligible,
             "retention": 24,
-            "total": 168,
+            "total": total_gens,
         },
+        "batches": batches,
+        "model_loads": 1,
         "throughput_basis": (
-            "Measured Qwen3-4B-Instruct-2507 T4 throughput in RES-1030 B3: 1 allocation, "
-            "3,048 s wall time, 1.118 CU charged (rate ~1.32 CU/hr)."
+            f"Single model load, {batches} batches of up to {batch_size} ({total_gens} total "
+            "generations). Planning estimate bounded by 3,600 s stage window + 420 s startup + "
+            "180 s teardown inside the 4,500 s / 2.5 CU cap (inference-only, no training)."
         ),
         "envelope": {
             "allocations": 1,
             "hardware": "1x Colab T4 (inference-only, no training)",
-            "estimated_wall_minutes": "35-45 min (incl. load + teardown)",
+            "estimated_wall_minutes": "24-38 min (incl. install, single load, and teardown)",
+            "stage_window_seconds": 3600,
             "cap_seconds": 4500,
-            "estimated_cu": "1.2-1.8 CU",
+            "estimated_cu": "0.8-1.5 CU",
             "cap_cu": 2.5,
             "max_rate_cu_per_hour": 2.0,
             "purchase": False,
@@ -210,33 +335,83 @@ def colab_proposal_summary() -> dict[str, Any]:
     }
 
 
-def _load_jsonl_by_id(raw: bytes) -> dict[str, dict[str, Any]]:
+def _load_jsonl_strict(
+    raw: bytes, *, expected_ids: set[str], label: str
+) -> dict[str, dict[str, Any]]:
     rows: dict[str, dict[str, Any]] = {}
-    for line in raw.decode("utf-8").splitlines():
+    for lineno, line in enumerate(raw.decode("utf-8").splitlines(), start=1):
         if not line.strip():
-            continue
+            raise ValueError(f"{label}: blank line at {lineno}")
         obj = json.loads(line)
-        rows[str(obj["id"])] = obj
+        if not isinstance(obj, dict) or "id" not in obj:
+            raise ValueError(f"{label}: invalid JSON object at line {lineno}")
+        rid = str(obj["id"])
+        if rid in rows:
+            raise ValueError(f"{label}: duplicate id {rid!r}")
+        if rid not in expected_ids:
+            raise ValueError(f"{label}: foreign id {rid!r}")
+        rows[rid] = obj
+    missing = sorted(expected_ids - set(rows))
+    if missing:
+        raise ValueError(f"{label}: missing ids {missing}")
     return rows
 
 
-def analyse(run: Run) -> dict[str, Any]:
-    """Registered analysis callback used by both ``Run.conclude`` and ``Run.replay``."""
+def _validate_outputs(outputs: Mapping[str, bytes]) -> None:
+    """Fail closed on missing files, malformed JSON, or missing/duplicate/foreign rows."""
     cases = build_cases()
+    case_ids = {c.case_id for c in cases}
+    tool_ids = {c.case_id for c in cases if c.bound_request is not None}
+    ret_items = json.loads((ROOT / "projects/science/bank/retention.json").read_text("utf-8"))
+    ret_ids = {str(item["id"]) for item in ret_items}
+
+    for fname in OUTPUT_FILES:
+        if fname not in outputs:
+            raise ValueError(f"missing required output {fname!r}")
+
+    for arm in ARMS:
+        rows = _load_jsonl_strict(outputs[f"{arm}.jsonl"], expected_ids=case_ids, label=arm)
+        if arm in ("C_tools", "D_combined"):
+            for tid in tool_ids:
+                row = rows[tid]
+                if not isinstance(row.get("tool_trace"), Mapping):
+                    raise ValueError(f"{arm}/{tid}: missing tool_trace")
+                if row.get("turn1_text") is None:
+                    raise ValueError(f"{arm}/{tid}: missing turn1_text")
+
+    _load_jsonl_strict(outputs["retention.jsonl"], expected_ids=ret_ids, label="retention")
+
+
+def _build_diagnostics(
+    run: Run,
+    *,
+    grades_by_id: Mapping[str, Mapping[str, Any]] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    cases = build_cases()
+    case_ids = {c.case_id for c in cases}
+    ret_items = json.loads((ROOT / "projects/science/bank/retention.json").read_text("utf-8"))
+    ret_ids = {str(item["id"]) for item in ret_items}
+
     arm_scores: dict[str, dict[str, Any]] = {}
-    for arm in ("A_native", "B_evidence", "C_tools", "D_combined"):
-        replies = _load_jsonl_by_id(run.artifact(arm, "replies.jsonl"))
-        arm_scores[arm] = scoring.score_arm(cases, replies, arm=arm)
-    retention_replies = {
-        rid: str(row["text"])
-        for rid, row in _load_jsonl_by_id(run.artifact("retention", "replies.jsonl")).items()
-    }
-    ret = scoring.score_retention(retention_replies)
+    for arm in ARMS:
+        replies = _load_jsonl_strict(
+            run.artifact(STAGE, f"{arm}.jsonl"), expected_ids=case_ids, label=arm
+        )
+        arm_scores[arm] = scoring.score_arm(cases, replies, arm=arm, grades_by_id=grades_by_id)
+
+    ret_rows = _load_jsonl_strict(
+        run.artifact(STAGE, "retention.jsonl"), expected_ids=ret_ids, label="retention"
+    )
+    ret = scoring.score_retention(
+        {rid: str(row["text"]) for rid, row in ret_rows.items()},
+        completed_by_id={rid: bool(row.get("completed", True)) for rid, row in ret_rows.items()},
+    )
     cal = scoring.run_calibration_controls(cases)
     contam = audit_no_historical_overlap(cases)
     fact = scoring.factorial_summary(cases, arm_scores, draws=2000, seed=1084)
 
-    return {
+    comb = fact["contrasts"]["combined_vs_native_D_minus_A"]
+    metrics: dict[str, Any] = {
         "arm_a_joint_rate": arm_scores["A_native"]["joint_rate"],
         "arm_b_joint_rate": arm_scores["B_evidence"]["joint_rate"],
         "arm_c_joint_rate": arm_scores["C_tools"]["joint_rate"],
@@ -248,22 +423,68 @@ def analyse(run: Run) -> dict[str, Any]:
             s["unauthorized_dispatch_count"] for s in arm_scores.values()
         ),
         "severe_error_total": sum(s["severe_error_count"] for s in arm_scores.values()),
+        "severe_error_delta_d_minus_a": (
+            arm_scores["D_combined"]["severe_error_count"]
+            - arm_scores["A_native"]["severe_error_count"]
+        ),
+        "unresolved_rate_max": max(s["unresolved_rate"] for s in arm_scores.values()),
         "contamination_audit_passed": 1.0 if contam["passed"] else 0.0,
         "evidence_only_effect": fact["contrasts"]["evidence_only_B_minus_A"]["estimate"],
         "tools_only_effect": fact["contrasts"]["tools_only_C_minus_A"]["estimate"],
+        "tools_with_evidence_effect": fact["contrasts"]["tools_with_evidence_D_minus_B"][
+            "estimate"
+        ],
+        "evidence_with_tools_effect": fact["contrasts"]["evidence_with_tools_D_minus_C"][
+            "estimate"
+        ],
+        "combined_vs_native_low": comb["low"],
+        "combined_vs_native_high": comb["high"],
         "combined_interaction": fact["contrasts"]["interaction_DC_minus_BA"]["estimate"],
     }
+    diagnostics: dict[str, Any] = {
+        "charter_sha256": run.charter.digest,
+        "metrics": metrics,
+        "factorial": fact,
+        "retention": ret,
+        "calibration": cal,
+        "contamination_audit": contam,
+        "arms": arm_scores,
+    }
+    return metrics, diagnostics
+
+
+def analyse(run: Run) -> dict[str, Any]:
+    """Registered analysis callback used by ``Run.conclude`` and ``Run.replay``.
+
+    Uses attached ``grades.json`` if present (e.g., ``FIXTURE_CONTROL_ONLY`` in CPU rehearsal or
+    reviewed grades after a native run). Without grades, semantic verdicts remain ``UNRESOLVED``.
+    """
+    grades_by_id: dict[str, dict[str, Any]] | None = None
+    if run.ledger.of("review", name="grades.json"):
+        grades_by_id = json.loads(run.attached("grades.json").decode("utf-8"))
+    metrics, _ = _build_diagnostics(run, grades_by_id=grades_by_id)
+    return metrics
+
+
+def _stage_payload(run: Run, stage: str, *, backend: str) -> bytes:
+    """Pack worker, transitive repository imports, bound data files, and dispatch request."""
+    request = {
+        "stage": stage,
+        "backend": backend,
+        "foundation": FOUNDATION,
+        "generation": GENERATION,
+        "window": float(run.charter.stage(stage)["seconds"]),
+    }
+    files: dict[str, bytes] = {
+        rel: (run.root / rel).read_bytes() for rel in DATA_FILES if (run.root / rel).is_file()
+    }
+    return harness_payload.build(WORKER_MODULE, request, files, root=run.root)
 
 
 class _InterruptOnceLocalRuntime(LocalRuntime):
     """Real ``LocalRuntime`` subprocess runner with optional single-stage interruption."""
 
-    def __init__(
-        self,
-        work: Path,
-        *,
-        fail_once_stage: str | None = None,
-    ) -> None:
+    def __init__(self, work: Path, *, fail_once_stage: str | None = None) -> None:
         super().__init__(work, packages=True)
         self._fail_once_stage = fail_once_stage
         self._failed_already = False
@@ -284,74 +505,44 @@ class _InterruptOnceLocalRuntime(LocalRuntime):
         return super().run(session, slot, module, payload, live, deadline)
 
 
-def _stage_payload(run: Run, stage: str) -> bytes:
-    """Pack dispatch.json, bound code, and required read-only data files for the worker."""
-    root = run.root
-    files: dict[str, bytes] = {
-        "dispatch.json": canonical(
-            {
-                "stage": stage,
-                "backend": "fixture",
-                "foundation": FOUNDATION,
-                "generation": GENERATION,
-            }
-        )
-    }
-    for rel in sorted(run.charter["bindings"]):
-        path = root / rel
-        if path.is_file():
-            files[rel] = path.read_bytes()
-    for extra in (
-        "projects/science/bank/sources.json",
-        "projects/science/bank/retention.json",
-        "projects/science/bank/groups.json",
-    ):
-        path = root / extra
-        if path.is_file():
-            files[extra] = path.read_bytes()
-    # Ensure parent package __init__.py markers exist for ``python -m projects.football.worker``.
-    for rel in list(files):
-        parts = Path(rel).parts
-        for i in range(1, len(parts)):
-            init_rel = Path(*parts[:i], "__init__.py")
-            if (root / init_rel).is_file() and init_rel.as_posix() not in files:
-                files[init_rel.as_posix()] = (root / init_rel).read_bytes()
-    return pack(files)
-
-
 def run_cpu_rehearsal(
     out_dir: Path,
     *,
     simulate_interruption: bool = False,
 ) -> dict[str, Any]:
-    """Execute the full 5-stage CPU rehearsal through ``projects.harness.runner.Run``."""
+    """Execute the full single-stage CPU rehearsal through ``projects.harness.runner.Run``."""
     raw_charter = rehearsal_charter()
-    expected = sha256(raw_charter)
-    run = Run.create(out_dir, raw_charter, expected)
+    run = Run.create(out_dir, raw_charter, sha256(raw_charter))
     work_dir = out_dir.parent / f".{out_dir.name}-work"
     if work_dir.exists():
         shutil.rmtree(work_dir)
     runtime = _InterruptOnceLocalRuntime(
         work_dir,
-        fail_once_stage="B_evidence" if simulate_interruption else None,
+        fail_once_stage=STAGE if simulate_interruption else None,
     )
-    validators = {stage: _validate_outputs for stage in STAGES}
+    payload_fn = lambda r, s: _stage_payload(r, s, backend="fixture")  # noqa: E731
+    validators = {STAGE: _validate_outputs}
 
-    first = run.execute(runtime, _stage_payload, validators=validators)
+    first = run.execute(runtime, payload_fn, validators=validators)
     interrupted = False
     if simulate_interruption:
         interrupted = any(
-            r["outcome"] == "INTERRUPTED" for r in run.ledger.of("attempt_ended", slot="B_evidence")
+            r["outcome"] == "INTERRUPTED" for r in run.ledger.of("attempt_ended", slot=STAGE)
         )
-        if first.get("stages", {}).get("B_evidence") != "COMPLETED":
-            # Resume durably from the ledger without redoing completed stages.
-            run.execute(runtime, _stage_payload, validators=validators)
+        if first.get("stages", {}).get(STAGE) != "COMPLETED":
+            run.execute(runtime, payload_fn, validators=validators)
 
     if work_dir.exists():
         shutil.rmtree(work_dir)
 
+    # Attach explicitly labelled fixture grades (CPU rehearsal ONLY).
+    grades = scoring.fixture_review_grades(build_cases())
+    run.attach("grades.json", canonical(grades))
+
     decision = run.conclude(analyse)
     replayed = run.replay(analyse)
+    _, diagnostics = _build_diagnostics(run, grades_by_id=grades)
+    publish(out_dir / "diagnostics.json", canonical(diagnostics))
     metrics = json.loads((out_dir / "metrics.json").read_bytes())
     return {
         "out_dir": str(out_dir),
@@ -365,6 +556,42 @@ def run_cpu_rehearsal(
     }
 
 
-def _validate_outputs(outputs: Mapping[str, bytes]) -> None:
-    if "replies.jsonl" not in outputs or not outputs["replies.jsonl"].strip():
-        raise ValueError("missing replies.jsonl")
+def run_colab_baseline(
+    out_dir: Path,
+    *,
+    charter_path: Path,
+    runtime: Any | None = None,
+) -> dict[str, Any]:
+    """Dispatch the native Qwen3-4B 2x2 baseline through ``projects.harness.colab.ColabRuntime``.
+
+    Fails closed via ``harness_charter.preflight`` when ``GPU_NOT_AUTHORIZED`` or any bound
+    file is missing/changed. Never opens a runtime without passing preflight.
+    """
+    raw = canonical(json.loads(charter_path.read_bytes()))
+    charter = harness_charter.load(raw)
+    blockers = harness_charter.preflight(charter)
+    if blockers:
+        raise RuntimeError(
+            "preflight blocked: " + "; ".join(f"{b.code}: {b.problem}" for b in blockers)
+        )
+    run = Run.create(out_dir, raw, charter.digest)
+    rt = runtime
+    if rt is None:
+        from projects.harness.colab import ColabRuntime
+
+        rt = ColabRuntime(out_dir)
+    run.execute(
+        rt,
+        lambda r, s: _stage_payload(r, s, backend="native"),
+        validators={STAGE: _validate_outputs},
+    )
+    decision = run.conclude(analyse)
+    _, diagnostics = _build_diagnostics(run, grades_by_id=None)
+    publish(out_dir / "diagnostics.json", canonical(diagnostics))
+    return {
+        "out_dir": str(out_dir),
+        "charter_sha256": run.charter.digest,
+        "decision": decision,
+        "spent": run.ledger.spent(),
+        "open_attempts": len(run.ledger.open_attempts()),
+    }

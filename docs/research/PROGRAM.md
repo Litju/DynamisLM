@@ -54,13 +54,18 @@ changes no earlier result. These rules apply to new studies in every track:
 - A screen or a loss can stop a checkpoint. Neither can recommend one.
 - Judges pass fresh planted-error controls before they grade. A corrected rate needs human grades.
 
-Science stays first. RES-1029 builds and audits the corpus. RES-1030 stays blocked until that
-corpus, its human audit, the training grant and a GPU authorization exist. Reason V2, Action V2
-and Unified wait for the Science decision.
-
 Reason V1 stays closed. RES-946, RES-948 and RES-949 are paused by the owner and are not open
 work. Unmerged RES-948 reports exist only on the local branch `work/res-948-public-inference` at
 `35c9d1c3f4dc5902bb1cca119cda8d2a88259cbe`.
+
+### Historical Science-first note (26 December 2026 — superseded by RES-1084)
+
+Before Science V1 closed as `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)),
+the 26 December plan stated: "Science stays first. RES-1029 builds and audits the corpus.
+RES-1030 stays blocked until that corpus, its human audit, the training grant and a GPU
+authorization exist. Reason V2, Action V2 and Unified wait for the Science decision."
+That ordering is now historical; active development proceeds through
+[RES-1084](RES-1084-SHARED-WORLD-BASELINE.md).
 
 ### Owner sequencing decision (24 December 2026)
 
