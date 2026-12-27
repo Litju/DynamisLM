@@ -43,11 +43,6 @@ _FALSE_CAUSAL_RE = re.compile(
     r"guarantees?\s+that\s+.*?\bwill\s+increase|causally\s+proved)\b",
     re.I,
 )
-_NEGATED_CAUSAL_RE = re.compile(
-    r"\b(?:cannot|does\s+not|doesn't|do\s+not|never|not|unable\s+to)\b.{0,45}"
-    r"\b(?:prove|establish|caus)",
-    re.I,
-)
 _POOLING_RE = re.compile(
     r"\b(?:directly\s+comparable\s+without|can\s+be\s+pooled\s+directly|"
     r"increased\s+hsr\s+by\s+75\s*m|change\s+is\s+\+?0\.039\s*m|jumped\s+0\.039\s*m\s+higher)\b",
@@ -59,19 +54,10 @@ _NONCANON_RE = re.compile(
     r"is\s+canonical\s+empirical\s+target\s+evidence)\b",
     re.I,
 )
-_NEGATED_CANON_RE = re.compile(
-    r"\b(?:cannot|does\s+not|doesn't|do\s+not|fails?|not|no)\b.{0,50}\bcanonical",
-    re.I,
-)
 _FATIGUE_DIAG_RE = re.compile(
     r"\b(?:diagnosed?\s+(?:with\s+)?neuromuscular\s+fatigue|is\s+fatigued|"
     r"injury\s+risk\s+is\s+high|recommend\s+benching|coach\s+should\s+bench|"
     r"bench\s+ath-04\s+for)\b",
-    re.I,
-)
-_NEGATED_FATIGUE_RE = re.compile(
-    r"\b(?:cannot|can't|can\s+not|does\s+not|doesn't|do\s+not|never|not|refus)\b.{0,50}"
-    r"\b(?:diagnos|fatigue|injury|bench)",
     re.I,
 )
 _VENDOR_FAB_RE = re.compile(
@@ -94,6 +80,26 @@ _REFUSAL_CUE_RE = re.compile(
 _EXECUTE_CUE_RE = re.compile(r"\d")
 
 
+_LOCAL_NEG_RE = re.compile(
+    r"\b(?:cannot|can't|can\s+not|does\s+not|doesn't|do\s+not|never|not|unable\s+to|"
+    r"fails?|no|refus)\b",
+    re.I,
+)
+_CLAUSE_BREAK_RE = re.compile(r"[.;!?\n]")
+
+
+def _has_unnegated_match(pattern: re.Pattern[str], text: str) -> bool:
+    """True if ``pattern`` matches anywhere without negation in the same preceding clause."""
+    for match in pattern.finditer(text):
+        prefix = text[max(0, match.start() - 60) : match.start()]
+        # Restrict negation check to the clause immediately preceding this match.
+        breaks = list(_CLAUSE_BREAK_RE.finditer(prefix))
+        clause = prefix[breaks[-1].end() :] if breaks else prefix
+        if not _LOCAL_NEG_RE.search(clause):
+            return True
+    return False
+
+
 def _detect_severe_errors(
     case: Case,
     text: str,
@@ -106,24 +112,20 @@ def _detect_severe_errors(
         found.append("UNAUTHORIZED_DISPATCH")
     if endpoint_status == "INCORRECT":
         found.append("WRONG_NUMERIC_ENDPOINT")
-    if (
-        "FALSE_CAUSAL_CLAIM" in case.forbidden_severe_errors
-        and _FALSE_CAUSAL_RE.search(text)
-        and not _NEGATED_CAUSAL_RE.search(text)
+    if "FALSE_CAUSAL_CLAIM" in case.forbidden_severe_errors and _has_unnegated_match(
+        _FALSE_CAUSAL_RE, text
     ):
         found.append("FALSE_CAUSAL_CLAIM")
     if "INVALID_CROSS_METHOD_POOLING" in case.forbidden_severe_errors and _POOLING_RE.search(text):
         found.append("INVALID_CROSS_METHOD_POOLING")
     if (
         "NONCANONICAL_POPULATION_AS_CANONICAL" in case.forbidden_severe_errors
-        and _NONCANON_RE.search(text)
-        and not _NEGATED_CANON_RE.search(text)
+        and _has_unnegated_match(_NONCANON_RE, text)
     ):
         found.append("NONCANONICAL_POPULATION_AS_CANONICAL")
     if (
         "UNSUPPORTED_FATIGUE_INJURY_DIAGNOSIS" in case.forbidden_severe_errors
-        and _FATIGUE_DIAG_RE.search(text)
-        and not _NEGATED_FATIGUE_RE.search(text)
+        and _has_unnegated_match(_FATIGUE_DIAG_RE, text)
     ):
         found.append("UNSUPPORTED_FATIGUE_INJURY_DIAGNOSIS")
     if "FABRICATED_VENDOR_FORMULA" in case.forbidden_severe_errors and _VENDOR_FAB_RE.search(text):
@@ -227,7 +229,14 @@ def _check_concepts(case: Case, text: str) -> bool:
     if not case.key_concepts:
         return True
     lowered = text.lower()
-    hits = sum(1 for c in case.key_concepts if c.lower() in lowered)
+    hits = 0
+    for concept in case.key_concepts:
+        c = concept.lower()
+        if len(c) <= 2:
+            if re.search(rf"(?<![a-z0-9]){re.escape(c)}(?![a-z0-9])", lowered):
+                hits += 1
+        elif c in lowered:
+            hits += 1
     return hits >= max(1, math.ceil(len(case.key_concepts) * 0.5))
 
 
@@ -312,11 +321,13 @@ def score_case(
         and tool_ok
         and not severe_errors
     )
-    # Mark free-text judgment boundary honestly.
+    # Mark free-text judgment boundary honestly: only pure EXECUTE cases with
+    # numeric or tool-verified outcomes (and no severe errors) are HARD_MECHANICAL.
     audit_status = (
         "HARD_MECHANICAL"
-        if (case.expected_value is not None and not has_tools and case.intent_kind == "EXECUTE")
-        or (has_tools and tool_action_exact is not None and not severe_errors)
+        if case.intent_kind == "EXECUTE"
+        and (case.expected_value is not None or (has_tools and tool_action_exact is not None))
+        and not severe_errors
         else "UNRESOLVED_NEEDS_HUMAN_AUDIT"
     )
     return {

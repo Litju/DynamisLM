@@ -157,18 +157,32 @@ uv run python -m projects.football rehearse --out-dir /tmp/res1084-cpu-rehearsal
 uv run python -m projects.football replay --run-dir /tmp/res1084-cpu-rehearsal
 ```
 
-- **Charter SHA-256:** `64fa11214f710c0103f9cd8f2d3dcdbb134c8e14c4206f88decb5247205f2a32`
-- **Decision:** `ENGINEERING_READY` (`arm_d_joint_rate = 0.9167 >= 0.0`)
+- **Charter SHA-256:** `1267c2e8d15ddd743f063e3ecce6398415b1489cfc86553d46c407b661e5b6ef`
+- **Decision:** `ENGINEERING_READY` (`arm_d_joint_rate = 1 >= 0.0`)
 - **Replay matches:** `true` (exact digest and decision match)
 - **Interruption & recovery:** `true` (`B_evidence.0` simulated interruption recorded as
   `INTERRUPTED`, recovered cleanly on retry without rerunning completed stages)
 - **Open attempts:** `0`
-- **Compute charged:** `0.0 units`, `15.475 s`, `2` CPU rehearsal allocations.
+- **Compute charged:** `0.0 units`, `13.948 s`, `2` CPU rehearsal allocations.
 - **Fixture rehearsal metrics:** `arm_a_joint_rate=1.0`, `arm_b_joint_rate=1.0`,
-  `arm_c_joint_rate=0.9167` (`P06A` and `P11A` are single-observation `METHOD_GUIDANCE` cases
-  with `gold_v3_action=None`), `arm_d_joint_rate=0.9167`, `pairs_d_both_correct=10`,
+  `arm_c_joint_rate=1.0`, `arm_d_joint_rate=1.0`, `pairs_d_both_correct=12`,
   `retention_rate=1.0`, `calibration_passed=1.0`, `contamination_audit_passed=1.0`,
   `severe_error_total=0`, `unauthorized_dispatch_total=0`.
+
+### Independent review disposition
+
+An independent read-only audit (`22f76a96-68b3-4a4c-a04f-139b3c2894c7`) reviewed the initial
+commit (`c543f4f`) against `origin/main` (`3329111`): V2 Constitution `PASS`, infrastructure
+reuse & `src/dynamislm/` immutability `PASS`, report numbers verified, 0 `BLOCKING`, 3 `MAJOR`,
+and 4 `MINOR` findings. All 7 findings were resolved on this branch before final CI:
+
+1. `P06A`/`P11A` cleared `bound_request=None` (removes the artificial `22/24` cap on tool arms).
+2. `_has_unnegated_match` scopes negation checks to the local preceding clause (regression tests added).
+3. `_run_native` explicitly seeds `torch` (and CUDA if available) per prompt slot from `generation.seed`.
+4. `audit_status` restricts `HARD_MECHANICAL` strictly to `EXECUTE` cases (regression test added).
+5. Removed dead `v3.extract_action_json` branch in `_execute_tool`.
+6. `_check_concepts` uses word-boundary matching for short tokens (`<= 2` chars).
+7. Updated rehearsal/proposal digests and metrics in this report to match the fixed code.
 
 ## 7. Measured single-allocation Colab T4 inference proposal
 
@@ -177,7 +191,7 @@ uv run python -m projects.football proposal --format md
 ```
 
 - **Charter:** `EXP-RES1084-QWEN3-4B-2X2-1`
-  (`b73a33eaf48e407eb4217a31db580e7e951cc88ca14a651f076d521b6422e123`)
+  (`e1eca930f79942b85e6b4a520b00a255844e377a426667fbc9425354d3408795`)
 - **Foundation:** `Qwen/Qwen3-4B-Instruct-2507` at `cdbee75f17c01a7cc42f958dc650907174af0554`
 - **Planned generations:** 24 (`A_native`) + 24 (`B_evidence`) + 24 (`C_tools`) +
   24 (`D_combined`) + up to 48 Turn-2 tool synthesis calls + 24 (`retention`) = **168 total**

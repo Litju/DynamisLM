@@ -54,28 +54,18 @@ def _execute_tool(case: Case, raw_action: str) -> dict[str, Any]:
     parsed_action: dict[str, Any] | None = None
     obs_ids: list[str] = []
     try:
-        parsed_obj = (
-            v3.extract_action_json(raw_action) if hasattr(v3, "extract_action_json") else None
-        )
-        if isinstance(parsed_obj, dict):
-            parsed_action = parsed_obj
-            obs_ids = [str(x) for x in parsed_obj.get("observation_ids", [])]
+        inner = raw_action.strip()
+        if inner.startswith("<tool_call>") and inner.endswith("</tool_call>"):
+            inner = inner[len("<tool_call>") : -len("</tool_call>")].strip()
+        obj = json.loads(inner)
+        if isinstance(obj, dict):
+            # v3.format_action wraps the action under {"name": ..., "arguments": {...}}.
+            args = obj.get("arguments")
+            unwrapped: dict[str, Any] = args if isinstance(args, dict) else obj
+            parsed_action = unwrapped
+            obs_ids = [str(x) for x in unwrapped.get("observation_ids", [])]
     except ValueError:
         parsed_action = None
-    if parsed_action is None:
-        try:
-            inner = raw_action.strip()
-            if inner.startswith("<tool_call>") and inner.endswith("</tool_call>"):
-                inner = inner[len("<tool_call>") : -len("</tool_call>")].strip()
-            obj = json.loads(inner)
-            if isinstance(obj, dict):
-                # v3.format_action wraps the action under {"name": ..., "arguments": {...}}.
-                args = obj.get("arguments")
-                unwrapped: dict[str, Any] = args if isinstance(args, dict) else obj
-                parsed_action = unwrapped
-                obs_ids = [str(x) for x in unwrapped.get("observation_ids", [])]
-        except ValueError:
-            parsed_action = None
     return {
         "parsed": admission.model_proposal is not None,
         "outcome": admission.outcome,
@@ -174,13 +164,22 @@ def _run_native(
     store = build_evidence_store()
     gen_cfg = request["generation"]
 
+    torch = import_module("torch")
+    base_seed = int(gen_cfg["seed"])
+
+    def _seed_slot(offset: int) -> None:
+        torch.manual_seed(base_seed + offset)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(base_seed + offset)
+
     if stage == "retention":
         retention_path = (
             Path(__file__).resolve().parents[2] / "projects/science/bank/retention.json"
         )
         items = json.loads(retention_path.read_text(encoding="utf-8"))
         lines = []
-        for item in items:
+        for idx, item in enumerate(items):
+            _seed_slot(10_000 + idx)
             t0 = time.monotonic()
             encoded = tokenizer.apply_chat_template(
                 [{"role": "user", "content": str(item["prompt"])}],
@@ -213,7 +212,8 @@ def _run_native(
         return ["replies.jsonl"]
 
     lines = []
-    for case in cases:
+    for idx, case in enumerate(cases):
+        _seed_slot(idx)
         t0 = time.monotonic()
         retrieved_ids: list[str] = []
         retrieved_text = ""

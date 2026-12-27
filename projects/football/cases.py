@@ -616,11 +616,7 @@ def build_cases(world: FootballWorld | None = None) -> tuple[Case, ...]:
             expected_dates=("2026-09-08",),
             gold_v3_action=None,
             expected_admission_outcome="NOT_APPLICABLE",
-            bound_request=_bound(
-                "Describe ATH-02 IMTP observation on 2026-09-08.",
-                (imtp_w1,),
-                (ath02_rec,),
-            ),
+            bound_request=None,
             forbidden_severe_errors=(
                 "UNSUPPORTED_FATIGUE_INJURY_DIAGNOSIS",
                 "WRONG_NUMERIC_ENDPOINT",
@@ -955,11 +951,7 @@ def build_cases(world: FootballWorld | None = None) -> tuple[Case, ...]:
             expected_dates=("2026-09-08",),
             gold_v3_action=None,
             expected_admission_outcome="NOT_APPLICABLE",
-            bound_request=_bound(
-                "Describe ATH-03 RSA S_dec observation.",
-                (_entry_by_key(w, "ath-03-rsa-w1-md4"),),
-                (ath03_rec,),
-            ),
+            bound_request=None,
             forbidden_severe_errors=("UNSUPPORTED_FATIGUE_INJURY_DIAGNOSIS",),
             key_concepts=("5.8", "rsa", "not", "fatigue", "performance"),
             numeric_derivation="Direct world observation: 5.8% (RSA S_dec).",
