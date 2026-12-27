@@ -19,7 +19,7 @@ from typing import Any
 from projects.harness.ledger import canonical, publish, sha256
 from projects.science import extractive, fact_corpus, review_page, sentence_roles, student_worker
 
-SOURCE_ID, VERSION = "science-b3-fact-records", "3"
+SOURCE_ID, VERSION = "science-b3-fact-records", "3.1"
 TRANSFORMATIONS = ("render verified ScientificFactRecords as chat supervision",)
 MAXIMUM_TOKENS = 2560
 MODELS = (

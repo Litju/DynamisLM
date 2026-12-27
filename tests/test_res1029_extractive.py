@@ -484,6 +484,19 @@ def test_classification_is_capped_and_articles_take_turns() -> None:
     assert [r for r in given if r in kept] == kept
 
 
-def test_the_decrement_is_not_called_the_slowing_of_the_player() -> None:
-    made = [r for r in extractive.computed_rows() if "rsa-decrement" in r.id]
-    assert made and all("how much slower" not in r.answer for r in made)
+def test_field_results_are_read_as_what_was_measured() -> None:
+    """The audit of release 3 found three interpretations that went beyond their numbers."""
+    made: dict[str, list[str]] = {}
+    for row in extractive.computed_rows():
+        made.setdefault(row.id.removeprefix("problem-computed-").rpartition("-")[0], []).append(
+            row.answer
+        )
+    for answer in made["rsa-decrement"]:
+        assert "longer than the ideal total time" in answer
+        assert not re.search(r"slower|declin|loss of", answer)
+    for answer in made["flight-height"]:
+        assert "If the centre of mass is lower at" in answer and "bent" not in answer
+    for answer in made["cod-deficit"]:
+        assert "difference between two measured times" in answer
+        assert "comparable" in answer and "does not isolate" in answer
+        assert not re.search(r"\blost\b|due to", answer)
