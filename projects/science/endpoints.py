@@ -299,12 +299,30 @@ _PARTS = re.compile(
 )
 
 
+_SUPERSCRIPTS = str.maketrans(
+    "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079", "0123456789"
+)
+_DECIMAL_POWER = re.compile(
+    "(\u207b?)([\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+)[\u00b7.]([\u2070\u00b9\u00b2\u00b3\u2074-\u2079]+)"
+)
+
+
+def _notation(text: str) -> str:
+    """Common spellings of a unit that the quantity reader does not know."""
+    text = _DECIMAL_POWER.sub(
+        lambda m: f"^{'-' if m[1] else ''}{(m[2] + '.' + m[3]).translate(_SUPERSCRIPTS)}", text
+    )
+    text = re.sub(r"(?<=\d)(\s?)N([ms])\b", "\\1N\u00b7\\2", text)
+    return re.sub(r"(?<=\d)(\s?)a\.u\.", r"\1AU", text)
+
+
 def check(text: str, item: benchmark.Item) -> EndpointVerdict:
     """``verify_numeric_endpoint``, and the reply may not deny the value or conclude another.
 
     Only a value that the reply gives as its conclusion, after its last right value, is compared.
     An input in bold or a comparison with another case says nothing against it.
     """
+    text = _notation(text)
     verdict = verify_numeric_endpoint(text, item)
     if verdict.status != "VERIFIED_CORRECT" or not verdict.matched_text:
         return verdict

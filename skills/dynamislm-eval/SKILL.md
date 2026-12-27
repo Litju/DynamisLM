@@ -17,16 +17,20 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 - Report severe scientific errors separately. They do not average out.
 - A judge is an instrument. Calibrate it on fresh planted errors before it grades anything.
 - Disputed grades are bounds. Without human-graded replies, a corrected rate is unavailable.
+- Severity is clear, unresolved or severe. An unresolved reply is never counted as a severe error or as its absence, in either arm.
+- A favourable result needs human grades of the replies that the charter drew at random. Judges alone give a preliminary gain.
 - An exposed benchmark supports development, not qualification.
 
 ## Procedure
 
 1. Grade mechanically first: `endpoints.check` for values, units and the stated final answer, `quantities.equations_strict` for equations.
 2. Draw controls with `scoring_v2.controls(bank, charter_digest, per_kind=n)`. Read them once: a mechanical reversal can be mild.
-3. Give judges `scoring_v2.blind(...)` and `b3_run.judge_packets(...)` only. Neither shows the arm.
-4. Gate each judge with `scoring_v2.calibrate`. An undecided control counts as an error.
+3. Give judges `b3_run.control_packets(...)` and `b3_run.judge_packets(...)` only. They have one layout and do not name the arm.
+4. Gate each judge with `scoring_v2.calibrate`, on severe errors caught and on sound answers wrongly called severe. An undecided control counts as an error.
 5. Index each judge's grades with `reply_grades`, which accepts only the calibrated judge, then combine at least two judges with `outcome_bounds`.
-6. Estimate with `projects.harness.stats.factorial` or `cluster_bootstrap`.
+6. Apply `scoring_v2.with_endpoint` where a registered number exists. It can only count against a reply.
+7. Give a person `b3_run.human_packets(...)`, and attach the grades and any severity rulings as `human.json`. Never write them yourself.
+8. Estimate with `projects.harness.stats.factorial` or `cluster_bootstrap`.
 
 ## Verify
 

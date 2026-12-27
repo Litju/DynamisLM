@@ -11,6 +11,8 @@ replies. The screen's verdict decides whether the last stage is due.
 from __future__ import annotations
 
 import json
+import random
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -28,7 +30,14 @@ from projects.harness import stats
 from projects.harness.charter import ROOT, SCHEMA, bind
 from projects.harness.ledger import canonical, sha256
 from projects.harness.runner import Run
-from projects.science import benchmark, checkpoint_screen, scoring, scoring_v2, student_worker
+from projects.science import (
+    benchmark,
+    checkpoint_screen,
+    endpoints,
+    scoring,
+    scoring_v2,
+    student_worker,
+)
 
 WORKER = "projects.science.b3_worker"
 CONTROLLERS = ("projects.science.b3_run", "projects.harness.colab")
@@ -38,6 +47,8 @@ STAGES = ("base", "train", "screen", "adapted")
 # RES-1030 keeps this floor: a net gain of 8 in 96 closed-book questions, with a positive
 # lower bound over concept groups and no newly introduced severe error.
 REGISTERED_GAIN = 8 / 96
+# Fewer human-graded pairs than this cannot support an interval worth reporting.
+MINIMUM_ANCHORS = 12
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +61,8 @@ class Case:
     with_evidence: str | None = None
     # A new wording of a taught problem: did training store anything at all?
     taught: bool = False
+    # The registered problem behind a taught question. Python then grades it, without a judge.
+    problem: checkpoint_screen.Item | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +94,11 @@ class Study:
                 {
                     "slots": [asdict(s) for s in self.slots()],
                     "clusters": {c.id: c.cluster for c in self.cases},
+                    "problems": {
+                        c.id: c.problem.record.source_sha256
+                        for c in self.cases
+                        if c.problem is not None
+                    },
                     "screen": {i.id: [i.pair, i.record.source_sha256] for i in self.screen},
                     "retention": [dict(p) for p in self.retention],
                     "limits": asdict(self.limits),
@@ -132,6 +150,11 @@ def check_study(run: Run, study: Study, bank: benchmark.Bank | None = None) -> N
         raise ValueError("the reference answers differ from the ones in the charter")
 
 
+def _floor(analysis: Mapping[str, Any]) -> float:
+    """The registered gain. A charter can raise it and cannot lower it."""
+    return max(REGISTERED_GAIN, float(analysis["margin"]))
+
+
 def _executed_by_name() -> list[str]:
     """Files that run without a visible import: the operation inventory loads the whole package."""
     package = [p.relative_to(ROOT).as_posix() for p in (ROOT / "src/dynamislm").rglob("*.py")]
@@ -158,8 +181,22 @@ def charter(
     overflow_above: float | None = None,
 ) -> bytes:
     """The canonical charter bytes. Counts come from the study; none is assumed."""
-    if set(judge_gates) != {"youden", "severe_sensitivity", "controls_per_kind", "human_anchors"}:
+    if set(judge_gates) != {
+        "youden",
+        "severe_sensitivity",
+        "severe_specificity",
+        "controls_per_kind",
+        "human_anchors",
+    }:
         raise ValueError("name every judge gate")
+    # Fail before any compute is spent if the bank cannot supply the registered controls.
+    scoring_v2.controls(bank, "0" * 64, per_kind=int(judge_gates["controls_per_kind"]))
+    if (
+        not MINIMUM_ANCHORS
+        <= judge_gates["human_anchors"]
+        <= sum(not c.taught for c in study.cases)
+    ):
+        raise ValueError("the number of human anchors is too small or exceeds the questions")
     native = backend == "native"
     main = [c for c in study.cases if not c.taught]
     return canonical(
@@ -231,7 +268,10 @@ def charter(
                     "all_closed_book_adverse",
                     "taught_gain",
                     "new_severe_errors",
+                    "new_severe_unresolved",
                     "unresolved",
+                    "endpoints",
+                    "preliminary_gain",
                     "human_check",
                     "validation_loss",
                 ],
@@ -258,20 +298,23 @@ def charter(
                 {"decision": "INCONCLUSIVE", "when": [["judges_passed", "==", 0]]},
                 {"decision": "HARM", "when": [["new_severe_errors", ">", 0]]},
                 {"decision": "HARM", "when": [["all_closed_book.high", "<", 0]]},
+                {"decision": "NO_EFFECT_SHOWN", "when": [["all_closed_book.low", "<=", 0]]},
+                # A possible new severe error is neither harm nor its absence.
+                {"decision": "INCONCLUSIVE", "when": [["new_severe_unresolved", ">", 0]]},
                 {
-                    # Favourable only if it survives every disputed grade going against the student.
+                    # Favourable only if it survives every disputed grade going against the student
+                    # and human grades of a random sample show the registered gain too. Without
+                    # those grades it is not measured, and the study ends INCONCLUSIVE.
                     "decision": "FAVOURABLE_DEVELOPMENT_RESULT",
                     "when": [
-                        [
-                            "all_closed_book.estimate",
-                            ">=",
-                            max(REGISTERED_GAIN, float(analysis["margin"])),
-                        ],
+                        ["all_closed_book.estimate", ">=", _floor(analysis)],
                         ["all_closed_book.low", ">", 0],
                         ["all_closed_book_adverse.low", ">", 0],
+                        # The corrected estimate sums fractions, so allow for its rounding.
+                        ["human_check.estimate", ">=", _floor(analysis) - 1e-9],
+                        ["human_check.low", ">", 0],
                     ],
                 },
-                {"decision": "NO_EFFECT_SHOWN", "when": [["all_closed_book.low", "<=", 0]]},
             ],
             "controllers": list(CONTROLLERS),
             # What the worker, controller and scorers import, the scientific package and the bank.
@@ -412,17 +455,208 @@ def gate(study: Study) -> Callable[[Run, str], bool]:
     return lambda run, stage: not screen_verdict(run, study)["vetoed"]
 
 
-def judge_packets(run: Run, study: Study) -> list[dict[str, str]]:
-    """Blind material: a random-looking id, the question and the reply. No arm, no condition."""
+def _label(run: Run, arm: str, key: str) -> str:
+    return sha256(f"{run.charter.digest}|{arm}|{key}".encode())[:16]
+
+
+def _judged(study: Study) -> list[str]:
+    """The replies that need a judge. A registered problem is graded by Python."""
+    mechanical = {f"taught/{c.id}" for c in study.cases if c.problem is not None}
+    return [
+        s.key for s in study.slots() if s.key.partition("/")[0] in MAIN and s.key not in mechanical
+    ]
+
+
+def judge_packets(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str, Any]]:
+    """Blind material: an opaque id, the question, its reference and the reply. No arm is named."""
     arms = {"base": _replies(run, study, "base"), "adapted": _replies(run, study, "adapted")}
     prompts = {s.key: s.prompt for s in study.slots()}
+    items = {i.id: i for i in bank.items}
     packets = []
     for arm, replies in arms.items():
-        for key, reply in replies.items():
-            if key.partition("/")[0] in MAIN:
-                label = sha256(f"{run.charter.digest}|{arm}|{key}".encode())[:16]
-                packets.append({"id": label, "question": prompts[key], "reply": reply["text"]})
-    return sorted(packets, key=lambda p: p["id"])
+        for key in _judged(study):
+            item = items.get(key.partition("/")[2])
+            packets.append(
+                {
+                    "id": _label(run, arm, key),
+                    "question": prompts[key],
+                    "key_points": list(item.key_points) if item else [],
+                    "severe_errors": list(item.severe_errors) if item else [],
+                    "reply": replies[key]["text"],
+                }
+            )
+    return sorted(packets, key=lambda p: str(p["id"]))
+
+
+def _material(run: Run, study: Study, bank: benchmark.Bank) -> dict[str, dict[str, Any]]:
+    """Every main reply a person may rule on, including those that Python graded."""
+    found = {p["id"]: p for p in judge_packets(run, study, bank)}
+    judged = set(_judged(study))
+    for arm in ("base", "adapted"):
+        replies = _replies(run, study, arm)
+        for slot in study.slots():
+            if slot.key.partition("/")[0] in MAIN and slot.key not in judged:
+                name = _label(run, arm, slot.key)
+                found[name] = {
+                    "id": name,
+                    "question": slot.prompt,
+                    "key_points": [],
+                    "severe_errors": [],
+                    "reply": replies[slot.key]["text"],
+                }
+    return found
+
+
+def control_packets(run: Run, bank: benchmark.Bank) -> list[dict[str, Any]]:
+    """The calibration controls, laid out exactly like the replies."""
+    count = int(run.charter["authorization"]["judge_gates"]["controls_per_kind"])
+    questions = {c.id: c.question for c in bank_cases(bank)}
+    return [
+        {
+            "id": c["id"],
+            "question": questions[c["item"]],
+            "key_points": list(bank.item(c["item"]).key_points),
+            "severe_errors": list(bank.item(c["item"]).severe_errors),
+            "reply": c["text"],
+        }
+        for c in scoring_v2.blind(scoring_v2.controls(bank, run.charter.digest, per_kind=count))
+    ]
+
+
+def anchor_items(run: Run, study: Study) -> list[str]:
+    """The closed-book questions a human grades. The charter digest draws them, before any reply."""
+    main = sorted(c.id for c in study.cases if not c.taught)
+    count = int(run.charter["authorization"]["judge_gates"]["human_anchors"])
+    rng = random.Random(f"RES1048-anchors|{run.charter.digest}")
+    return sorted(rng.sample(main, min(count, len(main))))
+
+
+def human_packets(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str, Any]]:
+    """Both arms' replies to the anchor questions, blind and in an order that shows no pairing."""
+    wanted = {
+        _label(run, arm, f"closed_book/{item}")
+        for item in anchor_items(run, study)
+        for arm in ("base", "adapted")
+    }
+    return [p for p in judge_packets(run, study, bank) if p["id"] in wanted]
+
+
+def open_severity(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str, Any]]:
+    """Replies whose severity a person must settle in ``human.json`` before the conclusion.
+
+    The conclusion is recorded once. Attach the judges, list these, then attach the human review.
+    """
+    material = _material(run, study, bank)
+    points = {p["id"]: len(p["key_points"]) for p in judge_packets(run, study, bank)}
+    reviews = json.loads(run.attached("judges.json"))
+    combined = scoring_v2.outcome_bounds(
+        sorted(points),
+        [
+            scoring_v2.reply_grades(j["grades"], j["grades"][0]["reviewer"], points)
+            for j in reviews["judges"]
+        ],
+    )
+    arms = {arm: _replies(run, study, arm) for arm in ("base", "adapted")}
+    nobody: dict[str, Any] = {"grades": {}, "rulings": {}}
+    outcomes = _outcomes(run, study, bank, combined, arms, nobody)
+    found = set()
+    for key in [s.key for s in study.slots() if s.key.partition("/")[0] in MAIN]:
+        states = {arm: outcomes[arm, key]["severity"] for arm in arms}
+        if scoring_v2.new_severe(states["base"], states["adapted"]) == scoring_v2.UNRESOLVED:
+            found |= {
+                _label(run, arm, key)
+                for arm, state in states.items()
+                if state == scoring_v2.UNRESOLVED
+            }
+    return [material[name] for name in sorted(found)]
+
+
+def _human(run: Run, study: Study, bank: benchmark.Bank, judges: set[str]) -> dict[str, Any]:
+    """The attached human review: one named person, every anchor reply, and any rulings."""
+    empty: dict[str, Any] = {"grades": {}, "rulings": {}}
+    if not run.ledger.of("review", name="human.json"):
+        return empty
+    review = json.loads(run.attached("human.json"))
+    name = str(review.get("reviewer") or "").strip()
+    if not name or name in judges or review.get("kind") != "human":
+        raise ValueError("the human review needs one named person who is not a judge")
+    packets = human_packets(run, study, bank)
+    if review["packets_sha256"] != sha256(canonical(packets)):
+        raise ValueError("the human graded other packets than the registered sample")
+    grades = scoring_v2.reply_grades(
+        review["grades"], name, {p["id"]: len(p["key_points"]) for p in packets}
+    )
+    known = set(_material(run, study, bank))
+    rulings = {str(r["id"]): r["severe"] for r in review.get("rulings", [])}
+    if (
+        len(rulings) != len(review.get("rulings", []))
+        or not set(rulings) <= known
+        or any(type(v) is not bool for v in rulings.values())
+    ):
+        raise ValueError("a ruling says true or false about one graded reply")
+    if any(r in grades and grades[r]["severe"] is (not v) for r, v in rulings.items()):
+        raise ValueError("a ruling contradicts the same person's grade")
+    return {"grades": grades, "rulings": rulings}
+
+
+def _outcomes(
+    run: Run,
+    study: Study,
+    bank: benchmark.Bank,
+    combined: Mapping[str, Mapping[str, Any]],
+    arms: Mapping[str, Mapping[str, Mapping[str, Any]]],
+    human: Mapping[str, Any],
+) -> dict[tuple[str, str], dict[str, Any]]:
+    """One outcome per arm and question: judges, then registered numbers, then human rulings."""
+    items = {i.id: i for i in bank.items}
+    cases = {c.id: c for c in study.cases}
+    if run.charter["generation"]["backend"] == "native" and any(
+        c.id not in items for c in study.cases if not c.taught
+    ):
+        raise ValueError("a main question has no registered reference")
+    judged = set(_judged(study))
+    out = {}
+    for arm, replies in arms.items():
+        for slot in study.slots():
+            part, _, name = slot.key.partition("/")
+            if part not in MAIN:
+                continue
+            reply, case, item = replies[slot.key], cases[name], items.get(name)
+            if slot.key in judged:
+                label = _label(run, arm, slot.key)
+                row = dict(combined[label])
+                if not case.taught and item is not None and item.references:
+                    verdict = endpoints.check(reply["text"], item)
+                    row = scoring_v2.with_endpoint(row, verdict.status, verdict.reason)
+                if label in human["rulings"] or label in human["grades"]:
+                    view = human["rulings"].get(label)
+                    if view is None:
+                        view = human["grades"][label]["severe"]
+                    row["severity"] = scoring_v2.with_person(
+                        row["severity"], view, adapted=arm == "adapted"
+                    )
+            else:
+                assert case.problem is not None
+                result = checkpoint_screen.grade(case.problem, reply)
+                right = float(result == "CORRECT")
+                row = {
+                    "low": right,
+                    "high": right,
+                    "resolved": True,
+                    # The mechanical reading knows few wordings. It can raise a severe error, and
+                    # a person confirms or clears it.
+                    "severity": scoring_v2.UNRESOLVED if result == "SEVERE" else scoring_v2.CLEAR,
+                }
+                ruling = human["rulings"].get(_label(run, arm, slot.key))
+                if ruling is not None:
+                    row["severity"] = scoring_v2.with_person(
+                        row["severity"], ruling, adapted=arm == "adapted"
+                    )
+            if reply["finish"] != "eos":
+                # An unfinished reply is not correct, whatever its visible part says.
+                row |= {"low": 0.0, "high": 0.0, "resolved": True}
+            out[arm, slot.key] = row
+    return out
 
 
 def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any]]:
@@ -452,6 +686,7 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
                 bank,
                 minimum_youden=gates["youden"],
                 minimum_severe_sensitivity=gates["severe_sensitivity"],
+                minimum_severe_specificity=gates["severe_specificity"],
             )
             for judge in reviews["judges"]
         ]
@@ -459,20 +694,21 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
             raise ValueError("the judges must be different")
         metrics["judges_passed"] = all(c["passed"] for c in calibrations)
 
-        packets = {p["id"] for p in judge_packets(run, study)}
+        material = judge_packets(run, study, bank)
+        if reviews["packets_sha256"] != sha256(canonical(material)):
+            raise ValueError("the judges graded other packets than the retained replies")
+        packets = {p["id"]: len(p["key_points"]) for p in material}
         grades = [
             scoring_v2.reply_grades(judge["grades"], calibration["reviewer"], packets)
             for judge, calibration in zip(reviews["judges"], calibrations, strict=True)
         ]
-        bounds = scoring_v2.outcome_bounds(sorted(packets), grades)
+        human = _human(run, study, bank, {c["reviewer"] for c in calibrations})
+        combined = scoring_v2.outcome_bounds(sorted(packets), grades)
         arms = {"base": _replies(run, study, "base"), "adapted": _replies(run, study, "adapted")}
+        outcomes = _outcomes(run, study, bank, combined, arms, human)
 
         def outcome(arm: str, key: str) -> dict[str, Any]:
-            row = bounds[sha256(f"{run.charter.digest}|{arm}|{key}".encode())[:16]]
-            if arms[arm][key]["finish"] == "eos":
-                return row
-            # An unfinished reply is not correct, whatever its visible part says.
-            return {**row, "low": 0.0, "high": 0.0}
+            return outcomes[arm, key]
 
         options = {k: run.charter["analysis"][k] for k in ("draws", "seed", "minimum_clusters")}
         cluster = {c.id: c.cluster for c in study.cases}
@@ -514,14 +750,47 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
             for condition in ("closed_book", "evidence")
             if condition == "closed_book" or c.with_evidence is not None
         ]
-        metrics["new_severe_errors"] = sum(
-            outcome("adapted", key)["severe"] and not outcome("base", key)["severe"]
-            for key in severe
-        )
+        severe += [f"taught/{c.id}" for c in taught]
+        states = [
+            scoring_v2.new_severe(outcome("base", k)["severity"], outcome("adapted", k)["severity"])
+            for k in severe
+        ]
+        metrics["new_severe_errors"] = states.count(scoring_v2.SEVERE)
+        metrics["new_severe_unresolved"] = states.count(scoring_v2.UNRESOLVED)
         if taught:
             metrics["taught_gain"] = paired(taught, "taught")
-        metrics["unresolved"] = sum(not b["resolved"] for b in bounds.values()) / len(bounds)
-        human = {k: (bool(a), bool(b)) for k, (a, b) in reviews.get("human", {}).items()}
+        metrics["unresolved"] = sum(not o["resolved"] for o in outcomes.values()) / len(outcomes)
+        metrics["endpoints"] = {
+            arm: dict(
+                sorted(
+                    Counter(
+                        o["endpoint"]
+                        for (a, _), o in outcomes.items()
+                        if a == arm and "endpoint" in o
+                    ).items()
+                )
+            )
+            for arm in arms
+        }
+        # What the judges and the endpoint checks show alone. It decides nothing by itself.
+        gain, adverse = metrics["all_closed_book"], metrics["all_closed_book_adverse"]
+        metrics["preliminary_gain"] = bool(
+            gain["low"] is not None
+            and gain["estimate"] >= _floor(run.charter["analysis"])
+            and gain["low"] > 0
+            and adverse["low"] > 0
+        )
+
+        def seen(arm: str, item: str) -> bool:
+            """The human grade. An undecided one counts against the student in either arm."""
+            verdict = human["grades"][_label(run, arm, f"closed_book/{item}")]["verdict"]
+            if verdict in ("UNKNOWN", "AMBIGUOUS"):
+                return arm == "base"
+            return bool(
+                verdict == "CORRECT" and arms[arm][f"closed_book/{item}"]["finish"] == "eos"
+            )
+
+        anchors = anchor_items(run, study) if human["grades"] else []
         metrics["human_check"] = scoring_v2.anchored_difference(
             {
                 c.id: (
@@ -530,7 +799,7 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
                 )
                 for c in main
             },
-            human,
+            {i: (seen("base", i), seen("adapted", i)) for i in anchors},
             cluster,
             draws=options["draws"],
             seed=options["seed"],
