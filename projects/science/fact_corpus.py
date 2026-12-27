@@ -512,6 +512,9 @@ class Study:
                     raise ValueError(f"{stage}: {failed} requests failed")
                 if not stage.startswith("write"):
                     return
+                # The pilot decides for the whole study, so it must be whole itself.
+                if stage == "write-pilot" and set(found) != wanted:
+                    raise ValueError(f"{stage}: {len(wanted) - len(found)} rows were not written")
                 # A slow stage may end early. A row without a reply is rejected, not repeated.
                 if len(found) < MINIMUM_WRITTEN * len(wanted):
                     raise ValueError(f"{stage}: only {len(found)} of {len(wanted)} rows written")
@@ -538,13 +541,19 @@ class Study:
                 if reply and reply["finish"] == "eos"
                 else None
             )
-            if verdict is None:
+            if reply is None:
+                reasons[name] = ("reviewer: not reviewed in time",)
+            elif verdict is None:
                 reasons[name] = ("reviewer: no usable verdict",)
             elif not verdict["admits"]:
                 reasons[name] = (f"reviewer: {'SEVERE' if verdict['severe'] else 'rejected'}",)
         return reasons
 
     def gate(self, run: Run, stage: str) -> bool:
+        due = self.review_jobs(run, stage)
+        if missing := set(due) - set(self.written(run, stage)):
+            # A verdict on part of the pilot would confuse a slow stage with poor rows.
+            raise ValueError(f"{stage}: {len(missing)} of {len(due)} rows were not reviewed")
         accepted = sum(not r for r in self.verdicts(run, "write-pilot").values())
         return accepted >= PILOT_ACCEPTED
 
@@ -819,10 +828,10 @@ def audit_result(train: bytes, review: Mapping[str, Any]) -> dict[str, Any]:
 
 STAGE_SECONDS = {
     "write-pilot": 1200,
-    "review-pilot": 700,
-    "retention": 1300,
-    "write": 2900,
-    "review": 2500,
+    "review-pilot": 1000,
+    "retention": 1200,
+    "write": 2500,
+    "review": 2600,
 }
 
 

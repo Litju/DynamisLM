@@ -283,7 +283,10 @@ def generate(
                     flush=True,
                 )
     tokens, seconds = sum(r["tokens"] for r in replies.values()), time.monotonic() - began
-    print(f"{output.stem}: {len(rows)} rows {tokens} tokens {seconds:.0f}s", flush=True)
+    print(
+        f"{output.stem}: {len(replies)} of {len(rows)} rows {tokens} tokens {seconds:.0f}s",
+        flush=True,
+    )
     return replies
 
 

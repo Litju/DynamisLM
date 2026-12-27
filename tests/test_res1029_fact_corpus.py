@@ -23,6 +23,7 @@ from projects.science import (
     checkpoint_screen,
     fact_corpus,
     fact_records,
+    fact_worker,
     review_page,
     statements,
     student_worker,
@@ -308,6 +309,39 @@ def test_a_dead_server_a_short_stage_or_another_prompt_is_not_a_finished_stage(
             check(files)
 
 
+def test_every_stage_leaves_time_to_start_all_its_rows() -> None:
+    """The first run lost 11 of 27 reviews to a margin that was longer than the stage allowed."""
+    pilot = fact_corpus.PILOT_PER_DOMAIN * 9
+    # Rows, seconds before the first row, and seconds per row, as measured on the T4.
+    measured = {
+        "write-pilot": (pilot, 550, 7.0),
+        "review-pilot": (pilot, 110, 10.5),
+        "write": (265, 110, 7.0),
+        "review": (200, 110, 10.5),
+    }
+    for stage, (rows, start, each) in measured.items():
+        role = "writer" if stage.startswith("write") else "reviewer"
+        window = fact_corpus.STAGE_SECONDS[stage] - fact_worker.LAST_REPLY_SECONDS[role] - start
+        slots = 14 if role == "writer" else 8
+        assert window >= (rows - slots) * each, stage
+
+
+def test_a_partly_reviewed_pilot_gives_no_verdict(
+    tmp_path: Path, open_screen: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run, study = make(tmp_path)
+    whole = fact_corpus.Study.written
+
+    def partial(self: Any, run: Run, stage: str) -> Any:
+        found = whole(self, run, stage)
+        return dict(list(found.items())[:-1]) if stage == "review-pilot" else found
+
+    monkeypatch.setattr(fact_corpus.Study, "written", partial)
+    with pytest.raises(ValueError, match="1 of .* were not reviewed"):
+        execute(run, study, tmp_path)
+    assert not run.ledger.of("gate")
+
+
 def test_the_real_retention_request_runs_without_a_recipe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -324,7 +358,7 @@ def test_the_real_retention_request_runs_without_a_recipe(
     b3_worker._generate(tmp_path, json.loads(files["dispatch.json"]), tmp_path / "output")
     assert seen["concurrency"] == 16 and [s.key for s in seen["slots"]] == ["retention/p0"]
     late = json.loads(archive.members(study.payload(run, "write"))["dispatch.json"])
-    assert late["seconds"] == 2900
+    assert late["seconds"] == fact_corpus.STAGE_SECONDS["write"]
 
 
 def test_a_second_worker_module_starts_in_the_same_kernel(tmp_path: Path) -> None:
