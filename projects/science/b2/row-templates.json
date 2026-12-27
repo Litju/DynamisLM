@@ -1,0 +1,370 @@
+{
+ "schema": "RES1029-ROW-TEMPLATES-1",
+ "author": "Qwen/Qwen3-4B-GGUF",
+ "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+ "file": "Qwen3-4B-Q4_K_M.gguf",
+ "file_sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+ "license": "Apache-2.0",
+ "sampling": {
+  "temperature": 0.7,
+  "top_p": 0.8,
+  "top_k": 20,
+  "enable_thinking": false
+ },
+ "rule": "used holds the numbers (from 1) of the lines in use, or of the replies for a problem, word for word",
+ "dropped": "six problem types and two connecting phrases had no usable wording and are not used",
+ "entries": {
+  "status/aim": {
+   "prompt": "A sport-science student has just read one quoted statement from an article. The statement says what a study set out to do. It is not a result. Write 4 different versions of an explanation of what this status means for a reader. Each version has two short plain sentences, begins with \"This statement\", and says exactly these points and nothing more. Do not give examples, numbers or advice. Write one version per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2000,
+     "text": "This statement explains the purpose of the study, not the outcome.  \nThis statement clarifies the goal of the research, not the findings.  \nThis statement outlines what the study aimed to investigate, not what was discovered.  \nThis statement states the intent of the study, not the results it produced."
+    }
+   ],
+   "used": [
+    1,
+    3,
+    4
+   ]
+  },
+  "status/hypothesis": {
+   "prompt": "A sport-science student has just read one quoted statement from an article. The statement says what the authors expected before they had results. It has to be tested, so it is not a finding. Write 4 different versions of an explanation of what this status means for a reader. Each version has two short plain sentences, begins with \"This statement\", and says exactly these points and nothing more. Do not give examples, numbers or advice. Write one version per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2010,
+     "text": "This statement reflects the hypothesis the authors started with before conducting their study.  \nThis statement is not yet proven but represents their initial expectation.  \nThis statement is a prediction that guided the research process.  \nThis statement is a background assumption that may change with new evidence."
+    }
+   ],
+   "used": [
+    1,
+    2,
+    3
+   ]
+  },
+  "status/tentative": {
+   "prompt": "A sport-science student has just read one quoted statement from an article. The statement is worded as a possibility. The authors do not present it as established. Write 4 different versions of an explanation of what this status means for a reader. Each version has two short plain sentences, begins with \"This statement\", and says exactly these points and nothing more. Do not give examples, numbers or advice. Write one version per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2040,
+     "text": "This statement is a possibility, not a certainty.  \nThis statement reflects uncertainty in the authors' claim.  \nThis statement is presented as a potential scenario, not a fact.  \nThis statement leaves room for different interpretations."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "status/earlier": {
+   "prompt": "A sport-science student has just read one quoted statement from an article. The statement refers to a result of earlier work that is cited here. It is not a result of this study. Write 4 different versions of an explanation of what this status means for a reader. Each version has two short plain sentences, begins with \"This statement\", and says exactly these points and nothing more. Do not give examples, numbers or advice. Write one version per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2060,
+     "text": "This statement refers to a previous study's findings.  \nThis statement is not part of the current research.  \nThis statement is based on earlier research.  \nThis statement is not the result of this study."
+    }
+   ],
+   "used": [
+    4
+   ]
+  },
+  "status/method": {
+   "prompt": "Rewrite the following sentence in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one sentence of similar length. Begin each version with \"This statement\". Write one version per line, without numbers.\n\nSentence: This statement tells how the work was done and not what was found.",
+   "replies": [
+    {
+     "seed": 5000,
+     "text": "This statement explains the process of the work and does not mention the results.  \nThis statement describes the method used in the work and does not state the findings.  \nThis statement outlines the manner in which the work was conducted and does not indicate the outcomes.  \nThis statement clarifies the approach taken in the work and does not specify the discoveries.  \nThis statement details the way the work was carried out and does not state the conclusions.  \nThis statement clarifies the procedure of the work and does not report the results."
+    }
+   ],
+   "used": [
+    2,
+    3,
+    5,
+    6
+   ]
+  },
+  "status/finding": {
+   "prompt": "Rewrite the following sentence in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one sentence of similar length. Begin each version with \"This statement\". Write one version per line, without numbers.\n\nSentence: This statement reports a result of this study, and it holds for the people, methods and conditions of the study.",
+   "replies": [
+    {
+     "seed": 5001,
+     "text": "This statement reports a result of this study, and it applies to the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is valid for the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is relevant to the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is applicable to the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is consistent with the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is true for the people, methods, and conditions of the study."
+    }
+   ],
+   "used": [
+    1,
+    4
+   ]
+  },
+  "status/limitation": {
+   "prompt": "Rewrite the following sentence in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one sentence of similar length. Begin each version with \"This statement\". Write one version per line, without numbers.\n\nSentence: This statement names a limit of the work or a question that is still open.",
+   "replies": [
+    {
+     "seed": 5002,
+     "text": "This statement identifies a limit of the work or an unresolved question.  \nThis statement refers to a boundary of the work or an open question.  \nThis statement points to a constraint of the work or a pending issue.  \nThis statement refers to a boundary of the work or a remaining question.  \nThis statement highlights a limit of the work or an unresolved matter.  \nThis statement denotes a constraint of the work or an open problem."
+    }
+   ],
+   "used": [
+    1,
+    2,
+    5
+   ]
+  },
+  "question/check": {
+   "prompt": "A sport-science student is shown a short piece of evidence and one statement quoted from it. Write 6 different questions that ask whether the evidence presents that statement as an established result of the study. Each question is one plain sentence, contains the exact placeholder {quote} in place of the statement, and calls the text \"this evidence\". Write one question per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2080,
+     "text": "Does this evidence present {quote} as an established result of the study?  \nDoes this evidence support {quote} as an established finding from the research?  \nIs {quote} presented as an established conclusion in this evidence?  \nDoes this evidence claim {quote} as an established outcome of the study?  \nIs {quote} regarded as an established result in this evidence?  \nDoes this evidence assert {quote} as an established finding of the study?"
+    }
+   ],
+   "used": [
+    1,
+    4,
+    6
+   ]
+  },
+  "question/sort": {
+   "prompt": "Rewrite the following sentence in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one sentence of similar length. Keep all seven kinds and the words \"this evidence\". Write one version per line, without numbers.\n\nSentence: Which statements in this evidence can be recognised by their wording as an aim, a hypothesis, a method, a finding of the study, a possibility, a limit or earlier work, and what does each kind mean for a reader?",
+   "replies": [
+    {
+     "seed": 5003,
+     "text": "Which statements in this evidence can be identified as an aim, a hypothesis, a method, a finding of the study, a possibility, a limit, or earlier work, and what does each category mean for a reader?  \n\nWhat statements in this evidence can be recognized as an aim, a hypothesis, a method, a finding, a possibility, a limit, or earlier work, and what does each type mean for a reader?  \n\nWhich statements in this evidence can be classified as an aim, a hypothesis, a method, a finding of the study, a possibility, a limit, or earlier work, and what does each category mean for a reader?  \n\nWhat statements in this evidence can be identified as an aim, a hypothesis, a method, a finding, a possibility, a limit, or earlier work, and what does each kind mean for a reader?  \n\nWhich statements in this evidence can be recognized as an aim, a hypothesis, a method, a finding of the study, a possibility, a limit, or earlier work, and what does each kind mean for a reader?  \n\nWhat statements in this evidence can be recognized as an aim, a hypothesis, a method, a finding, a possibility, a limit, or earlier work, and what does each kind mean for a reader?"
+    }
+   ],
+   "used": [
+    1,
+    3,
+    5
+   ]
+  },
+  "problem/rate": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player covered the distance {0} in the playing time {1}. The average distance per minute is the distance divided by the time. The full calculation is the text {working} and the result is the text {result}. The average does not show how fast the player ran at any moment.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} and {1} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what would be needed or what the result leaves open. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A player covered the distance {0} in the playing time {1}. What is the average distance the player covered per minute, and how is this calculated?  \nANSWER: The average distance is {result}. The calculation is {working}. This value represents the total distance divided by the total time, providing an overall measure of the player's movement rate during the game. However, it does not indicate the player's speed at any specific moment. The result leaves open the question of whether the player maintained a consistent pace or experienced fluctuations in speed throughout the match."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A player covered the distance {0} in the playing time {1}. What is the average distance the player covered per minute, and how is this calculated?  \nANSWER: The average distance is {result}. The calculation is {working}. This value represents the total distance divided by the time, showing the player's average movement rate over the entire period. However, it does not indicate the player's speed at any specific moment. The result leaves open the question of whether the player maintained a consistent pace or varied their speed throughout the game."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A player covered the distance {0} in the playing time {1}. What is the average distance the player covered per minute, and how is this calculated?  \nANSWER: The average distance is {result}. The calculation is {working}. This value represents the average distance covered per minute, but it does not indicate the player's speed at any specific moment. It provides a general measure of how much distance was covered over the entire time period. The result does not reveal instantaneous speed or acceleration, leaving open the question of how the player's pace varied during the game."
+    },
+    {
+     "seed": 4043,
+     "text": "QUESTION: A player covered the distance {0} in the playing time {1}. What is the average distance the player covered per minute, and how is this calculated?  \nANSWER: The average distance is {result}. The calculation is {working}. This value represents the total distance divided by the total time, providing an overall measure of how much ground the player covered each minute. However, it does not indicate the player's speed at any specific moment during the game. This average could be influenced by varying intensities of movement and does not reflect instantaneous speed."
+    }
+   ],
+   "used": [
+    1,
+    2
+   ]
+  },
+  "problem/8": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a baseline jump height {0}. No second test was recorded. Asked: the change in jump height. It cannot be calculated, because a change needs two values. Needed: a second jump height measured in the same way.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. Use each placeholder such as {0} exactly once in the question and do not explain it. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2120,
+     "text": "QUESTION: A baseline jump height of {0} was recorded, and no second test was conducted. What is the change in jump height?  \nANSWER: The change in jump height cannot be calculated because it requires two values. The baseline jump height is known, but without a second jump height measured in the same way, the difference remains undetermined. To find the change, a second jump height must be recorded. Without this, it is impossible to determine the exact change in jump height."
+    },
+    {
+     "seed": 2121,
+     "text": "QUESTION: A baseline jump height of {0} was recorded, and no second test was conducted. What is the change in jump height?  \nANSWER: The change in jump height cannot be calculated because it requires two values. The baseline jump height is known, but without a second jump height measured in the same way, the difference remains undetermined. To find the change, a second jump height must be recorded. It is still possible to determine the change once the second value is available."
+    },
+    {
+     "seed": 2122,
+     "text": "QUESTION: A baseline jump height of {0} was recorded, and no second test was conducted. What is the change in jump height?  \nANSWER: The change in jump height cannot be calculated because it requires two values. The baseline jump height of {0} is known, but without a second jump height measured in the same way, the difference remains unknown. To determine the change, a second jump height must be recorded. It is still possible to say that the change depends on the second measurement, which is currently missing."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "problem/9": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: two jump heights of one player, {0} and {1}, from a file that does not name the device or the method. Asked: the change in the player's jump height. It cannot be determined, because the difference may come from the methods. Needed: the device and the method behind each value.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. Use each placeholder such as {0} exactly once in the question and do not explain it. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2130,
+     "text": "QUESTION: A coach wants to know the change in a player's jump height, given two jump heights of {0} and {1} from an unknown device and method.  \nANSWER: The change in the player's jump height cannot be determined because the difference may come from the methods used. Without knowing the specific device and method behind each value, it is impossible to assess the true change in performance. To determine the actual change, the coach would need to identify the devices and methods used for both measurements. Even with that information, the change could still be influenced by external factors not accounted for by the measurements."
+    },
+    {
+     "seed": 2131,
+     "text": "QUESTION: A coach wants to know the change in a player's jump height, given two jump heights of {0} and {1} from an unspecified device and method.  \nANSWER: The change in the player's jump height cannot be determined because the difference may arise from variations in the device or method used to measure each value. To accurately determine the change, the specific devices and methods used to record {0} and {1} would need to be identified. Without this information, any conclusion about the change is speculative. It is possible that the difference is due to measurement inconsistencies rather than an actual change in the player's ability."
+    },
+    {
+     "seed": 2132,
+     "text": "QUESTION: A coach wants to know the change in a player's jump height, given two jump heights from a file: {0} and {1}. What is the change in the player's jump height?  \nANSWER: The change in the player's jump height cannot be determined. This is because the difference may come from the methods used to measure the jumps, not the actual change in the player's ability. To determine the true change, we would need to know the specific devices and methods used to record both {0} and {1}. Without this information, we cannot distinguish between a real change in performance and a difference due to measurement variability."
+    }
+   ],
+   "used": [
+    3
+   ]
+  },
+  "problem/10": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a player jumped {0} before a training block and {1} after it, measured in the same way. Asked: the effect of the training. It cannot be determined, because there is no comparison condition and other explanations remain. Needed: a control condition.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. Use each placeholder such as {0} exactly once in the question and do not explain it. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2140,
+     "text": "QUESTION: A player jumped {0} before a training block and {1} after it, measured in the same way. What effect did the training have?  \nANSWER: The training's effect cannot be determined because there is no comparison condition. Without a control group, we cannot rule out other factors like fatigue or variation in performance. To determine the training's impact, a control condition is needed, such as comparing the player's performance to a baseline or another group that did not undergo the training. Without this, any change could be attributed to external factors rather than the training itself."
+    },
+    {
+     "seed": 2141,
+     "text": "QUESTION: A player jumped {0} before a training block and {1} after it, measured in the same way. What effect did the training have?  \nANSWER: The effect of the training cannot be determined because there is no comparison condition. Without a control group, we cannot rule out other factors. A control condition is needed to compare the player’s performance before and after the training accurately. It is possible that the change was due to external factors or practice effects, not the training itself. Therefore, further testing with a control group would clarify the true impact of the training."
+    },
+    {
+     "seed": 2142,
+     "text": "QUESTION: A player jumped {0} before a training block and {1} after it, measured in the same way. What effect did the training have?  \nANSWER: The training's effect cannot be determined because there is no comparison condition. Without a control group, we cannot rule out other factors. A control condition, such as measuring the player's jump before and after another session without training, would be needed. Without this, we can only say that the training may have had an effect, but we cannot confirm it definitively."
+    }
+   ],
+   "used": [
+    2
+   ]
+  },
+  "problem/12": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a player jumped {0} in one test and {1} in a later test. No training load was recorded. Asked: how strongly jump height is associated with training load. It cannot be determined, because an association needs repeated pairs of both variables. Needed: training load and jump height recorded together many times.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. Use each placeholder such as {0} exactly once in the question and do not explain it. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2150,
+     "text": "QUESTION: A player jumped {0} in one test and {1} in a later test. How strongly is jump height associated with training load when no training load was recorded?  \nANSWER: It cannot be determined because an association requires repeated pairs of both variables. Without training load data, we cannot establish a link between jump height and training load. To determine this association, training load and jump height need to be recorded together multiple times. Without this data, any conclusion about their relationship remains speculative."
+    },
+    {
+     "seed": 2151,
+     "text": "QUESTION: A player jumped {0} in one test and {1} in a later test. How strongly is jump height associated with training load when no training load was recorded?  \nANSWER: The association cannot be determined because an association requires repeated pairs of both variables. Without training load data, we cannot establish a link between jump height and training load. To determine this, training load and jump height must be recorded together multiple times. It is possible to say that without training load, the relationship remains undetermined."
+    },
+    {
+     "seed": 2152,
+     "text": "QUESTION: A player jumped {0} in one test and {1} in a later test. How strongly is jump height associated with training load when no training load was recorded?  \nANSWER: The association cannot be determined. Training load and jump height need to be recorded together repeatedly. Without paired data, causality or correlation cannot be established. Repeated measurements of both variables would allow for a stronger analysis. Currently, it is impossible to assess the relationship between training load and jump height definitively."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "problem/ift-vo2max": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: the final speed a player reached in an intermittent shuttle fitness test. Asked: whether it is the player's measured maximal oxygen uptake. It is not, because oxygen uptake is measured from expired gas and the final speed also depends on recovery and turning. Needed: a gas-exchange measurement.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2160,
+     "text": "QUESTION: A player reached a final speed of 8.5 m/s in an intermittent shuttle fitness test. Can this final speed be used to determine the player's maximal oxygen uptake?  \n\nANSWER: No, the final speed alone cannot determine maximal oxygen uptake. Oxygen uptake is measured from expired gas, not from speed. The final speed also depends on factors like recovery and turning, which may not reflect true maximal oxygen uptake. A gas-exchange measurement would be needed for an accurate assessment. However, the final speed can still provide useful information about anaerobic capacity and performance."
+    },
+    {
+     "seed": 2161,
+     "text": "QUESTION: A coach knows a player's final speed in an intermittent shuttle fitness test, but is that speed equivalent to the player's maximal oxygen uptake?  \n\nANSWER: No, the final speed is not equivalent to maximal oxygen uptake. Oxygen uptake is determined by gas-exchange measurements, which track oxygen consumption during exercise. The final speed may be influenced by factors like recovery and turning, which can affect performance but not directly reflect oxygen uptake. To accurately determine maximal oxygen uptake, a gas-exchange measurement is necessary. While the final speed provides insight into performance, it does not directly measure oxygen uptake."
+    },
+    {
+     "seed": 2162,
+     "text": "QUESTION: A coach knows a player's final speed in an intermittent shuttle fitness test, but is this speed equivalent to the player's measured maximal oxygen uptake?  \nANSWER: No, the final speed is not equivalent to maximal oxygen uptake. Oxygen uptake is determined from expired gas, which reflects aerobic capacity, while final speed depends on factors like recovery and turning. To accurately measure maximal oxygen uptake, a gas-exchange measurement is required. This method provides a direct assessment of oxygen consumption during exercise, which is not captured by final speed alone. Therefore, while final speed is a useful indicator of performance, it does not directly measure maximal oxygen uptake."
+    }
+   ],
+   "used": [
+    2
+   ]
+  },
+  "problem/cod-technique": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a coach subtracts a player's straight sprint time from the player's time in a turn test over the same distance and gets a small difference. A small difference does not show good turning technique, because it only compares two times and records nothing about the movement. An assessment of the movement during the turn is needed.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Ask whether the small difference shows good turning technique. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what would be needed or what the result leaves open. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4080,
+     "text": "QUESTION: A coach subtracts a player's straight sprint time from the player's time in a turn test over the same distance and gets a small difference. Does a small difference show good turning technique?\n\nANSWER: No, a small difference does not show good turning technique. This method only compares two times and provides no information about the movement. Assessing the actual movement during the turn is necessary to evaluate technique. The result leaves open the need for detailed analysis of the player's form and mechanics during the turn."
+    },
+    {
+     "seed": 4081,
+     "text": "QUESTION: A coach subtracts a player's straight sprint time from their turn test time over the same distance and finds a small difference. Does this small difference indicate good turning technique?\n\nANSWER: No, a small difference does not indicate good turning technique. The difference only compares two times and provides no information about the movement. Assessing the actual movement during the turn is necessary to evaluate technique. The result leaves open the need for detailed movement analysis to determine if the turn was executed effectively."
+    },
+    {
+     "seed": 4082,
+     "text": "QUESTION: A coach subtracts a player's straight sprint time from their turn test time over the same distance and finds a small difference. Does this small difference indicate good turning technique?\n\nANSWER: No, a small difference does not show good turning technique. This method only compares two times and provides no information about the movement. Assessing the actual movement during the turn is necessary to evaluate technique. The result leaves open the possibility of poor form that may not be detected by time differences alone."
+    },
+    {
+     "seed": 4083,
+     "text": "QUESTION: A coach subtracts a player's straight sprint time from their turn test time over the same distance and finds a small difference. Does this small difference indicate good turning technique?\n\nANSWER: No, a small difference does not show good turning technique. This method only compares two times and provides no information about the player's movement during the turn. To assess turning technique, a detailed analysis of the movement itself is necessary. The result leaves open the possibility that the player may have poor technique despite a small time difference."
+    }
+   ],
+   "used": [
+    1,
+    2
+   ]
+  },
+  "problem/cod-asymmetry": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a player turns faster off one leg than off the other in a timed turn test. Asked: whether this shows a deficit in the slower leg. It does not, because the difference can come from variation between trials or from entry speed. Needed: the reliability of the difference between sides.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2200,
+     "text": "QUESTION: A player turns faster off one leg than the other in a timed turn test—does this show a deficit in the slower leg?  \nANSWER: No, it does not show a deficit in the slower leg. The difference could arise from trial-to-trial variation or entry speed. The reliability of the difference between sides is needed to determine if the variation is consistent or random. Without knowing the reliability, we cannot conclude a true deficit. Therefore, further testing or analysis is required to assess whether the difference is due to a genuine performance difference or random variation."
+    },
+    {
+     "seed": 2201,
+     "text": "QUESTION: A player turns faster off one leg than the other in a timed turn test—does this indicate a deficit in the slower leg?  \nANSWER: No, it does not show a deficit in the slower leg. The difference could arise from trial-to-trial variation or entry speed. To determine reliability, we need to assess the consistency of the difference between sides. Without further analysis, the observed difference may not reflect a true deficit but rather variability or external factors. Thus, more data is required to confirm if the difference is due to a genuine imbalance or random variation."
+    },
+    {
+     "seed": 2202,
+     "text": "QUESTION: A player turns faster off one leg than the other in a timed turn test—does this show a deficit in the slower leg?  \nANSWER: No, it does not show a deficit in the slower leg. The difference could arise from trial-to-trial variation or entry speed. The reliability of the difference between sides is needed to determine if the variation is consistent or random. Without knowing the reliability, we cannot conclude a true deficit. Therefore, further testing or analysis is required to assess whether the difference is due to a genuine performance difference or measurement variability."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "problem/segment-velocity": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a player's average velocity between two timing gates in a sprint. Asked: whether it is the player's maximum sprint velocity. It is not, because an average is at most as high as the highest velocity in the segment. Needed: a continuous velocity record.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2210,
+     "text": "QUESTION: A coach knows a player's average velocity between two timing gates in a sprint. Can this average velocity be used to determine if the player reached their maximum sprint velocity during that segment?\n\nANSWER: No, the average velocity cannot confirm if the player reached their maximum sprint velocity. This is because an average is at most as high as the highest velocity in the segment. To determine maximum velocity, a continuous velocity record is needed. Without this data, it is impossible to confirm if the maximum velocity was achieved during the sprint segment."
+    },
+    {
+     "seed": 2211,
+     "text": "QUESTION: A coach knows a player's average velocity between two timing gates in a sprint. Can this average velocity be used to determine if the player reached their maximum sprint velocity during that segment?\n\nANSWER: No, the average velocity cannot confirm if the player reached their maximum sprint velocity. This is because an average is at most as high as the highest velocity in the segment. To determine if the maximum velocity was achieved, a continuous velocity record is needed. Without this data, it is impossible to confirm whether the player's speed peaked during that segment. Therefore, the average alone does not provide enough information to assess maximum velocity."
+    },
+    {
+     "seed": 2212,
+     "text": "QUESTION: A coach knows a player's average velocity between two timing gates in a sprint. Can this average velocity be used to determine if the player reached their maximum sprint velocity during that segment?\n\nANSWER: No, the average velocity cannot confirm the player's maximum sprint velocity. An average is at most as high as the highest velocity in the segment. To determine maximum velocity, a continuous velocity record is needed. Without this data, it's impossible to know if the player exceeded the average during the sprint. Thus, the average alone does not indicate maximum velocity."
+    }
+   ],
+   "used": [
+    2
+   ]
+  },
+  "problem/sustained-maximum": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: the highest single velocity sample of a sprint from a tracking device. Asked: whether the player sustained that velocity. This cannot be concluded, because one sample has no duration. Needed: a stated time for which the velocity was held.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2220,
+     "text": "QUESTION: A coach has the highest single velocity sample from a tracking device during a sprint. Can they conclude that the player sustained that velocity throughout the sprint?\n\nANSWER: No, they cannot conclude the player sustained that velocity. One sample has no duration, so it's impossible to know if the velocity was maintained. To determine sustainability, a stated time for which the velocity was held is needed. Without this, it's only possible to say that the player reached the highest velocity at some point, but not that they sustained it."
+    },
+    {
+     "seed": 2221,
+     "text": "QUESTION: A coach has the highest single velocity sample from a tracking device during a sprint. Can they conclude that the player sustained that velocity throughout the sprint?\n\nANSWER: No, they cannot conclude the player sustained that velocity. One sample has no duration, so it's impossible to know if the velocity was maintained. To determine sustainability, a stated time for which the velocity was held is needed. Without this, it's only possible to say that the player reached the highest velocity at some point, but not that it was sustained."
+    },
+    {
+     "seed": 2222,
+     "text": "QUESTION: A coach has the highest single velocity sample from a tracking device during a sprint. Can they conclude that the player sustained that velocity throughout the sprint?\n\nANSWER: No, they cannot conclude the player sustained that velocity. One sample has no duration, so it doesn't show how long the velocity was held. To determine sustainability, a stated time for which the velocity was maintained is needed. Without this, it's impossible to confirm if the velocity was consistent. Therefore, the conclusion cannot be made based on a single velocity measurement alone."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "problem/split-acceleration": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a few split times of a sprint. Asked: the acceleration at each instant. It cannot be determined, because split times give only average velocities over segments. Needed: position or velocity recorded continuously.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2230,
+     "text": "QUESTION: A coach has split times for a sprint but wants to know the acceleration at each instant. Can they determine the acceleration from the split times alone?\n\nANSWER: No, the acceleration cannot be determined from the split times alone. Split times provide average velocities over specific segments, not instantaneous values. To calculate acceleration at each instant, continuous position or velocity data is required. Without this, it's impossible to determine the exact acceleration profile. However, it's clear that acceleration varies during the sprint, and more detailed data would help refine the analysis."
+    },
+    {
+     "seed": 2231,
+     "text": "QUESTION: A coach has split times for a sprint but wants to know the acceleration at each instant. Can this be determined with just the split times?  \nANSWER: No, the acceleration at each instant cannot be determined from split times alone. Split times provide average velocities over segments, not instantaneous data. To calculate acceleration, continuous position or velocity data is needed. Without this, only average acceleration over specific intervals can be estimated. Therefore, the exact acceleration at each moment remains undetermined."
+    },
+    {
+     "seed": 2232,
+     "text": "QUESTION: A coach has split times for a sprint but wants to know the acceleration at each instant. Can this be determined from the split times alone?\n\nANSWER: No, the acceleration at each instant cannot be determined from split times alone. Split times provide average velocities over segments, not instantaneous data. To calculate acceleration, continuous position or velocity data is required. Without this, it's impossible to determine the exact acceleration at any moment. However, it can be inferred if additional data like acceleration profiles or video analysis are available."
+    }
+   ],
+   "used": [
+    2
+   ]
+  }
+ }
+}
