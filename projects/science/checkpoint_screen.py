@@ -29,11 +29,20 @@ class Item:
 
 @dataclass(frozen=True, slots=True)
 class Limits:
-    new_severe_errors: int
-    lost_correct: int
-    lost_pairs: int
+    """The most of each count that still passes. ``None`` reports a count without a limit.
+
+    Two arms of equal ability differ by chance, because each gives one sampled reply per item. The
+    net counts allow for that: an item lost and another one won cancel.
+    """
+
+    new_severe_errors: int | None
+    lost_correct: int | None
+    lost_pairs: int | None
     lost_retention: int
     minimum_length_ratio: float
+    net_severe_errors: int | None = None
+    net_lost_correct: int | None = None
+    new_incomplete_replies: int = 0
 
 
 def items(
@@ -141,14 +150,15 @@ def verdict(
         "lost_correct": sum(before[i] == "CORRECT" != after[i] for i in ids),
         "lost_pairs": max(0, pairs(before) - pairs(after)),
         "lost_retention": sum(b and not a for b, a in retention),
+        "net_severe_errors": sum((after[i] == "SEVERE") - (before[i] == "SEVERE") for i in ids),
+        "net_lost_correct": sum((before[i] == "CORRECT") - (after[i] == "CORRECT") for i in ids),
+        "new_incomplete_replies": sum(after[i] == "INCOMPLETE" != before[i] for i in ids),
     }
     vetoes = [
         f"{name}: {count} exceeds {getattr(limits, name)}"
         for name, count in counts.items()
-        if count > getattr(limits, name)
+        if (limit := getattr(limits, name)) is not None and count > limit
     ]
-    if unfinished := sum(after[i] == "INCOMPLETE" != before[i] for i in ids):
-        vetoes.append(f"new_incomplete_replies: {unfinished}")
     if ratio < limits.minimum_length_ratio:
         vetoes.append(f"length_ratio: {ratio:.2f} is under {limits.minimum_length_ratio}")
     if validation_loss is not None and not all(math.isfinite(v) for v in validation_loss):

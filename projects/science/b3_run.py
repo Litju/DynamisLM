@@ -47,6 +47,8 @@ STAGES = ("base", "train", "screen", "adapted")
 # RES-1030 keeps this floor: a net gain of 8 in 96 closed-book questions, with a positive
 # lower bound over concept groups and no newly introduced severe error.
 REGISTERED_GAIN = 8 / 96
+# The share of taught questions that must be won before a null result speaks about transfer.
+TAUGHT_GAIN = 0.25
 # Fewer human-graded pairs than this cannot support an interval worth reporting.
 MINIMUM_ANCHORS = 12
 
@@ -179,6 +181,7 @@ def charter(
     analysis: Mapping[str, Any],
     authorization: Mapping[str, Any],
     overflow_above: float | None = None,
+    notes: Sequence[str] = (),
 ) -> bytes:
     """The canonical charter bytes. Counts come from the study; none is assumed."""
     if set(judge_gates) != {
@@ -208,12 +211,14 @@ def charter(
             "purpose": purpose,
             "hypothesis": (
                 "Supervision built from verified fact records raises fully correct answers on "
-                "matched questions whose concepts were not used in training."
+                "matched benchmark questions."
             ),
             "if_unfavourable": (
-                "With taught questions passed, coverage or transfer is the limit. With them "
-                "failed, the recipe stored nothing and says nothing about the domain. Neither "
-                "result starts another recipe."
+                f"With a taught gain of at least {TAUGHT_GAIN}, coverage or transfer is the limit. "
+                "Below it, the recipe stored too little to say anything about the domain. If the "
+                f"foundation already answers more than {1 - TAUGHT_GAIN:.0%} of the taught "
+                "questions, that control says nothing either way. No "
+                "effect shown is not evidence of no effect. Neither result starts another recipe."
             ),
             "arms": ["base", "adapted"],
             "conditions": list(CONDITIONS),
@@ -222,6 +227,9 @@ def charter(
                 "taught questions in new wording",
                 "retention prompts unrelated to the domain",
                 "planted severe errors for each judge",
+                "an evidence question that one arm does not finish in time leaves both arms; "
+                "long replies are more likely to be lost, so the loss is not random",
+                *notes,
             ],
             "foundation": dict(foundation),
             "data": [
@@ -267,10 +275,12 @@ def charter(
                     "all_closed_book",
                     "all_closed_book_adverse",
                     "taught_gain",
+                    "taught_share",
                     "new_severe_errors",
                     "new_severe_unresolved",
                     "unresolved",
                     "endpoints",
+                    "evidence_dropped",
                     "preliminary_gain",
                     "human_check",
                     "validation_loss",
@@ -372,6 +382,8 @@ def payloads(
         else:
             request["arm"] = "base" if stage == "base" else "adapted"
             files["slots.json"] = canonical([asdict(s) for s in stage_slots(study, stage)])
+            if window := run.ledger.of("window", slot=stage):
+                request["window"] = window[-1]["seconds"]
             if stage != "base":
                 files["adapter.bin"] = _adapter(run)
             if backend == "fixture":
@@ -395,9 +407,13 @@ def stage_slots(study: Study, stage: str) -> list[student_worker.Slot]:
 def validators(study: Study, seed: int) -> dict[str, Callable[[Mapping[str, bytes]], None]]:
     def replies(stage: str) -> Callable[[Mapping[str, bytes]], None]:
         def check(files: Mapping[str, bytes]) -> None:
-            student_worker.read_replies(
+            found = student_worker.read_replies(
                 files["replies.jsonl"], stage_slots(study, stage), seed=seed
             )
+            # The long prompts run last. They are evidence questions, and only these may be missed.
+            missed = [k for k, r in found.items() if r["finish"] == student_worker.UNFINISHED]
+            if any(k.partition("/")[0] != "evidence" for k in missed):
+                raise ValueError(f"{stage}: {len(missed)} replies did not finish in time")
 
         return check
 
@@ -459,6 +475,16 @@ def _label(run: Run, arm: str, key: str) -> str:
     return sha256(f"{run.charter.digest}|{arm}|{key}".encode())[:16]
 
 
+def dropped(run: Run, study: Study) -> set[str]:
+    """Evidence questions that one arm did not reach in time. They leave both arms as a pair."""
+    return {
+        key
+        for stage in ("base", "adapted")
+        for key, reply in _replies(run, study, stage).items()
+        if reply["finish"] == student_worker.UNFINISHED
+    }
+
+
 def _judged(study: Study) -> list[str]:
     """The replies that need a judge. A registered problem is graded by Python."""
     mechanical = {f"taught/{c.id}" for c in study.cases if c.problem is not None}
@@ -473,8 +499,9 @@ def judge_packets(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str
     prompts = {s.key: s.prompt for s in study.slots()}
     items = {i.id: i for i in bank.items}
     packets = []
+    gone = dropped(run, study)
     for arm, replies in arms.items():
-        for key in _judged(study):
+        for key in [k for k in _judged(study) if k not in gone]:
             item = items.get(key.partition("/")[2])
             packets.append(
                 {
@@ -560,7 +587,7 @@ def open_severity(run: Run, study: Study, bank: benchmark.Bank) -> list[dict[str
     nobody: dict[str, Any] = {"grades": {}, "rulings": {}}
     outcomes = _outcomes(run, study, bank, combined, arms, nobody)
     found = set()
-    for key in [s.key for s in study.slots() if s.key.partition("/")[0] in MAIN]:
+    for key in sorted({key for _, key in outcomes}):
         states = {arm: outcomes[arm, key]["severity"] for arm in arms}
         if scoring_v2.new_severe(states["base"], states["adapted"]) == scoring_v2.UNRESOLVED:
             found |= {
@@ -583,8 +610,12 @@ def _human(run: Run, study: Study, bank: benchmark.Bank, judges: set[str]) -> di
     packets = human_packets(run, study, bank)
     if review["packets_sha256"] != sha256(canonical(packets)):
         raise ValueError("the human graded other packets than the registered sample")
+    # A person gives a verdict and may add a mark for each key point. Marks that are given must fit.
+    marked = {str(g.get("id")) for g in review["grades"] if g.get("key_points")}
     grades = scoring_v2.reply_grades(
-        review["grades"], name, {p["id"]: len(p["key_points"]) for p in packets}
+        review["grades"],
+        name,
+        {p["id"]: len(p["key_points"]) if p["id"] in marked else 0 for p in packets},
     )
     known = set(_material(run, study, bank))
     rulings = {str(r["id"]): r["severe"] for r in review.get("rulings", [])}
@@ -614,12 +645,12 @@ def _outcomes(
         c.id not in items for c in study.cases if not c.taught
     ):
         raise ValueError("a main question has no registered reference")
-    judged = set(_judged(study))
+    judged, gone = set(_judged(study)), dropped(run, study)
     out = {}
     for arm, replies in arms.items():
         for slot in study.slots():
             part, _, name = slot.key.partition("/")
-            if part not in MAIN:
+            if part not in MAIN or slot.key in gone:
                 continue
             reply, case, item = replies[slot.key], cases[name], items.get(name)
             if slot.key in judged:
@@ -712,7 +743,13 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
 
         options = {k: run.charter["analysis"][k] for k in ("draws", "seed", "minimum_clusters")}
         cluster = {c.id: c.cluster for c in study.cases}
-        matched = [c.id for c in study.cases if c.with_evidence is not None and not c.taught]
+        gone = dropped(run, study)
+        metrics["evidence_dropped"] = len(gone)
+        matched = [
+            c.id
+            for c in study.cases
+            if c.with_evidence is not None and not c.taught and f"evidence/{c.id}" not in gone
+        ]
         cells = {
             "base": ("base", "closed_book"),
             "adapted": ("adapted", "closed_book"),
@@ -720,15 +757,16 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
             "adapted_evidence": ("adapted", "evidence"),
         }
 
-        factorial = stats.factorial(
-            {
-                cell: {i: outcome(arm, f"{condition}/{i}")["low"] for i in matched}
-                for cell, (arm, condition) in cells.items()
-            },
-            cluster,
-            **options,
-        )
-        metrics |= {name: factorial[name] for name in stats.CONTRASTS}
+        if matched:
+            factorial = stats.factorial(
+                {
+                    cell: {i: outcome(arm, f"{condition}/{i}")["low"] for i in matched}
+                    for cell, (arm, condition) in cells.items()
+                },
+                cluster,
+                **options,
+            )
+            metrics |= {name: factorial[name] for name in stats.CONTRASTS}
 
         def paired(cases: Sequence[Case], condition: str, base: str = "low") -> dict[str, Any]:
             groups: dict[str, list[float]] = {}
@@ -748,7 +786,8 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
             f"{condition}/{c.id}"
             for c in main
             for condition in ("closed_book", "evidence")
-            if condition == "closed_book" or c.with_evidence is not None
+            if condition == "closed_book"
+            or (c.with_evidence is not None and f"evidence/{c.id}" not in gone)
         ]
         severe += [f"taught/{c.id}" for c in taught]
         states = [
@@ -759,6 +798,10 @@ def analyse(study: Study, bank: benchmark.Bank) -> Callable[[Run], dict[str, Any
         metrics["new_severe_unresolved"] = states.count(scoring_v2.UNRESOLVED)
         if taught:
             metrics["taught_gain"] = paired(taught, "taught")
+            metrics["taught_share"] = {
+                arm: sum(outcome(arm, f"taught/{c.id}")["low"] for c in taught) / len(taught)
+                for arm in arms
+            }
         metrics["unresolved"] = sum(not o["resolved"] for o in outcomes.values()) / len(outcomes)
         metrics["endpoints"] = {
             arm: dict(

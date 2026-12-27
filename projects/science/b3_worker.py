@@ -8,8 +8,11 @@ been trained with it.
 from __future__ import annotations
 
 import json
+import math
+import os
 import subprocess
 import sys
+import time
 from importlib import import_module
 from pathlib import Path
 from typing import Any
@@ -18,6 +21,18 @@ from projects.harness.runner import write_receipt
 from projects.science import student_worker as student
 
 MODULE = "projects.science.b3_worker"
+_STARTED = "DYNAMISLM_STAGE_STARTED"
+# The window opens before the payload is sent and closes after the last file has arrived.
+CLOSING_SECONDS = 240
+
+
+def _deadline(request: dict[str, Any]) -> float:
+    """When to stop starting work, on this process's monotonic clock."""
+    if "window" not in request:
+        return math.inf
+    # Installing the environment happens before this process and counts too.
+    elapsed = time.time() - float(os.environ.get(_STARTED, time.time()))
+    return time.monotonic() - elapsed + float(request["window"]) - CLOSING_SECONDS
 
 
 def _slots(directory: Path) -> list[student.Slot]:
@@ -85,8 +100,18 @@ def _train(directory: Path, request: dict[str, Any], output: Path) -> list[str]:
         model = import_module("peft").prepare_model_for_kbit_training(model)
         engine = student.TorchEngine(add_adapter(model, recipe), recipe)
     examples = [student.encode(tokenizer, row, recipe.max_tokens) for row in rows]
-    metrics = student.fit(engine, examples, recipe, on_update=receipts.append)
+    began = time.monotonic()
+
+    def updated(receipt: dict[str, Any]) -> None:
+        receipts.append(receipt)
+        shown = f"{receipt['loss']:.3f}, {time.monotonic() - began:.0f} s"
+        print(f"update {receipt['update'] + 1}: loss {shown}", flush=True)
+
+    metrics = student.fit(engine, examples, recipe, on_update=updated)
     fixture_run = request["backend"] == "fixture"
+    metrics["seconds"] = round(time.monotonic() - began, 1)
+    if not fixture_run:
+        metrics["peak_reserved_bytes"] = import_module("torch").cuda.max_memory_reserved()
     raw = json.dumps(engine.weights).encode() if fixture_run else engine.adapter_bytes()
     parts = student.write_parts(output, raw)
     (output / "receipts.json").write_text(json.dumps(receipts))
@@ -124,6 +149,9 @@ def _generate(directory: Path, request: dict[str, Any], output: Path) -> None:
         budget=request["budget"],
         sampling=request["sampling"],
         concurrency=request["concurrency"],
+        long_prompts=request.get("long_prompts", 0),
+        long_concurrency=request.get("long_concurrency", 0),
+        until=_deadline(request),
     )
 
 
@@ -147,13 +175,13 @@ def run(directory: Path) -> None:
 def launch(directory: Path) -> int:  # pragma: no cover - remote machine only
     """Install the pinned environment, run, and always leave an exit record."""
     remote = import_module("projects.reason.conversation.recovery_remote")
-    code = 1
+    code, began = 1, time.time()
     with (directory / "worker.log").open("a", encoding="utf-8", buffering=1) as log:
         try:
             code = subprocess.run(
                 [remote._environment(directory, log), "-m", MODULE, "run", str(directory)],
                 cwd=directory,
-                env=remote._clean(),
+                env={**remote._clean(), _STARTED: str(began)},
                 check=False,
                 stdout=log,
                 stderr=subprocess.STDOUT,

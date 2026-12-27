@@ -215,6 +215,26 @@ def test_a_failed_bootstrap_that_reports_success_is_invalid_and_charged(repo: Pa
     assert status["spent"]["units"] == pytest.approx(0.5)
 
 
+def test_paid_time_that_a_stage_leaves_over_goes_to_the_next_one(
+    repo: Path, tmp_path: Path
+) -> None:
+    class Paid(LocalRuntime):
+        bills = True
+
+        def open(self, session: str, hold_seconds: float) -> Allocation:
+            super().open(session, hold_seconds)
+            return Allocation("T4", 1.2, 100.0)
+
+    run = new_run(repo, **paid(repo))
+    assert run.execute(Paid(tmp_path / "work"), payload(repo))["stages"]["two"] == "COMPLETED"
+    first, second = [w["seconds"] for w in run.ledger.of("window")]
+    # Start-up was reserved and not needed. The second stage also gets what the first left.
+    assert first > 20 and second > 20 + (first - 20) - 5
+    # The next stage keeps its own time and a minute for the hand-over.
+    hold = run.ledger.of("allocation")[0]["hold_seconds"] - 180
+    assert first <= hold - 20 - 60 + 1
+
+
 # ------------------------------------------------------------------ interruption
 
 

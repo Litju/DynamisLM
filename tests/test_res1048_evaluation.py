@@ -677,6 +677,77 @@ def test_a_person_who_cannot_tell_leaves_severity_open(tmp_path: Path) -> None:
     assert outcome["decision"] == "INCONCLUSIVE" and OPEN in outcome["reason"]
 
 
+@pytest.mark.parametrize("points", [[], ["ABSENT"]])
+def test_a_person_may_leave_out_key_points_but_not_contradict_them(
+    tmp_path: Path, points: list[str]
+) -> None:
+    study = replace(STUDY, cases=b3_run.bank_cases(BANK))
+    raw = b3_run.charter(study, **options())
+    run = Run.create(tmp_path / "run", raw, sha256(raw))
+    replies = {}
+    for slot in study.slots():
+        part, _, name = slot.key.partition("/")
+        text = GOOD[name]["text"] if part == "screen" else "4.50 21.0 euros"
+        if part in b3_run.MAIN:
+            text = " ".join(BANK.item(name).key_points)
+        replies[slot.key] = {"base": text, "adapted": text}
+    run.execute(
+        LocalRuntime(tmp_path / "work"),
+        b3_run.payloads(study, corpus(), script=json.dumps(replies).encode()),
+        validators=b3_run.validators(study, 1048),
+        gate=b3_run.gate(study),
+    )
+    attach_reviews(run, study, human=None)
+    packets = b3_run.human_packets(run, study, BANK)
+    marks = {p["id"]: {"key_points": points} for p in packets}
+    attach_human(run, study, "agrees", marks=marks)
+    if points:
+        with pytest.raises(scoring.ScoringError):
+            run.conclude(b3_run.analyse(study, BANK))
+    else:
+        assert run.conclude(b3_run.analyse(study, BANK))["decision"] == "NO_EFFECT_SHOWN"
+
+
+def test_an_evidence_question_missed_by_one_arm_leaves_both(tmp_path: Path) -> None:
+    run, train = make(tmp_path)
+    runtime = LocalRuntime(tmp_path / "work")
+    inner = runtime.run
+
+    def late(
+        session: str, slot: str, module: str, payload: bytes, live: Path, deadline: float
+    ) -> Any:
+        """The adapted stage reaches its deadline before one evidence question ends."""
+        result = inner(session, slot, module, payload, live, deadline)
+        if slot.startswith("adapted"):
+            path = live / "replies.jsonl"
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            for row in rows:
+                if row["key"] == "evidence/q0a":
+                    row.update(finish="unfinished", tokens=0, text="")
+            path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            receipt = json.loads((live / "finished.json").read_bytes())
+            receipt["outputs"]["replies.jsonl"] = sha256(path.read_bytes())
+            (live / "finished.json").write_text(json.dumps(receipt))
+        return result
+
+    runtime.run = late  # type: ignore[method-assign]
+    run.execute(
+        runtime,
+        b3_run.payloads(STUDY, train, script=script("improves")),
+        validators=b3_run.validators(STUDY, 1048),
+        gate=b3_run.gate(STUDY),
+    )
+    assert [r["slot"] for r in run.ledger.of("window")] == list(b3_run.STAGES)
+    names = {p["id"] for p in b3_run.judge_packets(run, STUDY, BANK)}
+    assert not names & {label(run, arm, "evidence/q0a") for arm in ("base", "adapted")}
+    attach_reviews(run)
+    assert run.conclude(b3_run.analyse(STUDY, BANK))["decision"].startswith("FAVOURABLE")
+    metrics = json.loads((run.directory / "metrics.json").read_bytes())
+    assert metrics["evidence_dropped"] == 1 and metrics["adaptation"]["observations"] == 15
+    # The primary endpoint still covers every question.
+    assert metrics["all_closed_book"]["observations"] == 16
+
+
 def test_a_ruling_may_not_contradict_the_same_persons_grade(tmp_path: Path) -> None:
     run, _, adapted = _anchored(tmp_path)
     attach_human(
