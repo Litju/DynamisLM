@@ -274,3 +274,4 @@ docs/research/RES-1048/repair-disposition.json	configuration	-	RES-1048 machine-
 projects/science/b2/question-wordings.json	authority	35979b4d7789657cb40d7b88d68fe093730a953051b933887062e5d9c1971c90	RES-1029 general question wordings written by an Apache-2.0 model, with prompt, seed, reply and the lines used
 projects/science/b2/row-templates.json	authority	87c2a4a56ae259463006c9ac4ddeb0f003db8a5e172acf3bcaf49fcfb0e8d5f7	RES-1029 fixed phrases and problem wordings written by an Apache-2.0 model, with prompt, seed, replies and the ones used
 docs/research/RES-1029-FACT-CORPUS.md	documentation	-	RES-1029 record of the fact-record corpus: rejected release 1, superseded release 2 and release 3
+docs/research/RES-1030-SCIENCE-B3.md	documentation	-	RES-1030 record of the first Science adapter: decision VETOED at the checkpoint screen, limits and compute
