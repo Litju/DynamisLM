@@ -7,10 +7,10 @@ produces all 5 JSONL outputs (``A_native.jsonl``, ``B_evidence.jsonl``, ``C_tool
 Measured workload (single-load batched T4, ``batch_size = 8``):
 - ``A_native``: 24 prompts -> 3 batches
 - ``B_evidence``: 24 prompts -> 3 batches
-- ``C_tools``: 24 Turn-1 + 9 tool-eligible Turn-2 = 33 prompts -> 5 batches
-- ``D_combined``: 24 Turn-1 + 9 tool-eligible Turn-2 = 33 prompts -> 5 batches
+- ``C_tools``: 24 Turn-1 + 12 tool-eligible Turn-2 = 36 prompts -> 5 batches
+- ``D_combined``: 24 Turn-1 + 12 tool-eligible Turn-2 = 36 prompts -> 5 batches
 - ``retention``: 24 prompts -> 3 batches
-- Total: **138 generations** across **19 batches**, **1 model load**.
+- Total: **144 generations** across **19 batches**, **1 model load**.
 """
 
 from __future__ import annotations
@@ -81,6 +81,7 @@ def _complete_case_digest() -> str:
             "expected_refusal_class": c.expected_refusal_class,
             "expected_value": c.expected_value,
             "expected_unit": c.expected_unit,
+            "expected_magnitude_only": c.expected_magnitude_only,
             "required_evidence_ids": list(c.required_evidence_ids),
             "expected_observation_ids": list(c.expected_observation_ids),
             "expected_dates": list(c.expected_dates),

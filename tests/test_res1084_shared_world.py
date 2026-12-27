@@ -312,7 +312,9 @@ def test_native_worker_stub_delivers_real_computed_result_to_turn2(
         def __getitem__(self, key: Any) -> _FakeTensor:
             if isinstance(key, tuple):
                 r_sel, c_sel = key
-                return _FakeTensor([row[c_sel] for row in self._rows[r_sel]])
+                rows = self._rows[r_sel] if isinstance(r_sel, slice) else [self._rows[r_sel]]
+                cols = [row[c_sel] if isinstance(c_sel, slice) else [row[c_sel]] for row in rows]
+                return _FakeTensor(cols)
             return _FakeTensor([self._rows[key]])
 
         def __iter__(self) -> Any:

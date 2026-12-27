@@ -141,10 +141,10 @@ Calibration controls (`run_calibration_controls`):
 
 - **6 paraphrased positive controls** (no exact-prose requirement): **6/6 passed**
   (`sensitivity = 1.0`).
-- **8 planted severe-error negative controls** (wrong value, wrong unit, invalid cross-method
-  pooling, false causal claim, non-canonical population as canonical, unsupported fatigue/injury
-  diagnosis, fabricated vendor formula, fabricated missing data): **8/8 caught**
-  (`specificity = 1.0`).
+- **10 planted severe-error negative controls** (wrong value, wrong unit, negated numeric
+  endpoint, invalid cross-method pooling, false causal claim, false agreement claim,
+  non-canonical population as canonical, unsupported fatigue/injury diagnosis, fabricated vendor
+  formula, fabricated missing data): **10/10 caught** (`specificity = 1.0`).
 
 ## 6. Verified CLI CPU rehearsal, interruption recovery, and replay
 
@@ -157,7 +157,7 @@ uv run python -m projects.football rehearse --out-dir /tmp/res1084-cpu-rehearsal
 uv run python -m projects.football replay --run-dir /tmp/res1084-cpu-rehearsal
 ```
 
-- **Charter SHA-256:** `edee5e992895394eca3c8515291fd68bdef85171848ab1f16daad31330356131`
+- **Charter SHA-256:** `d8d24aa7209866f6fa344c5de83494b8a9d41ebdd37eedf218ce32f81e35715f`
 - **Decision:** `ENGINEERING_READY` (`arm_d_joint_rate = 1 >= 0.0`)
 - **Replay matches:** `true` (exact digest and decision match)
 - **Interruption & recovery:** `true` (`inference.0` simulated interruption recorded as
@@ -212,7 +212,7 @@ uv run python -m projects.football run-native --out-dir ~/data/dynamislm/res1084
 ```
 
 - **Charter:** `EXP-RES1084-QWEN3-4B-2X2-1`
-  (`9d31b8bcd4c79a0ce85609222ac895eb31f5db41c6f67300fdba1340a011bec0`)
+  (`92509e01cbb39f8993fbc5391c95191c42a44953161d4611e37ddb30e51475cd`)
 - **Foundation:** `Qwen/Qwen3-4B-Instruct-2507` at `cdbee75f17c01a7cc42f958dc650907174af0554`
 - **Workload:** **144 generations** across **19 batches** (`batch_size=8`), **1 model load**:
   `A_native=24`, `B_evidence=24`, `C_tools=24+12`, `D_combined=24+12`, `retention=24`.

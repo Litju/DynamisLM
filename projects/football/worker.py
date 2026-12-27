@@ -276,6 +276,8 @@ def _generate_batch(
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+    if getattr(model, "config", None) is not None:
+        model.config.use_cache = True
     t0 = time.monotonic()
     with torch.inference_mode():
         ids = model.generate(
