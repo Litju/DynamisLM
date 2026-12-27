@@ -210,7 +210,13 @@ def classify(sentence: str, section: str, *, primary: bool = True) -> tuple[str,
     methods = _METHODS.search(section) and not _RESULTS.search(section)
     # A sentence that gives an obtained value is no plain description of the procedure.
     obtained = re.search(r"\bresulted in\b|\d\s?\u00b1\s?\d.*\brespectively\b", sentence)
-    if methods and (done := cue(_DONE)) and not cue(_STATISTIC) and not obtained:
+    if (
+        methods
+        and not sentence.startswith("No ")
+        and (done := cue(_DONE))
+        and not cue(_STATISTIC)
+        and not obtained
+    ):
         return METHOD, done
     return nothing
 
