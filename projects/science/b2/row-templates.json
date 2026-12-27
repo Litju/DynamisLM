@@ -744,71 +744,82 @@
    ]
   },
   "problem/rsa-decrement": {
-   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player ran repeated sprints and the sprint times were {0}. The percentage decrement compares the total time with the time that would result if every sprint were as fast as the best sprint. The full calculation is the text {working} and the result is the text {result}. The decrement describes the loss of sprint performance. It does not measure physiological fatigue.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player ran repeated sprints and the sprint times were {0}. The percentage decrement compares the total time of all sprints with the total time that would result if every sprint were as fast as the best sprint. The full calculation is the text {working} and the result is the text {result}. So the total time was {result} longer than this ideal total time. The value is an average over the whole set. It does not show how the times changed from one sprint to the next, and it does not measure physiological fatigue.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. Say that the total time was longer than the ideal total time based on the best sprint. Do not say that the player slowed down, declined or became slower. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
    "replies": [
     {
      "seed": 4040,
-     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement tell us about the player's performance?  \nANSWER: The percentage decrement is {result}, indicating a loss of sprint performance. The calculation is {working}, which shows how much slower the player became compared to their best sprint. This metric reflects the decline in speed during repeated efforts, not the physical tiredness of the player. It highlights the impact of fatigue on performance without measuring the actual physiological strain."
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about the total time compared to the ideal scenario where every sprint was as fast as the best one?\n\nANSWER: The total time was {result} longer than the ideal total time based on the best sprint. The calculation is {working}, which shows how the actual total time deviates from the theoretical minimum. This measure reflects the average difference across all sprints but does not indicate specific changes in performance between individual sprints or the level of physiological fatigue experienced."
     },
     {
      "seed": 4041,
-     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about their performance?  \nANSWER: The percentage decrement is {result}. It shows how much slower the player's sprints became compared to their best performance. The calculation is {working}. This measure reflects the loss of sprint performance due to factors like technique or energy distribution, not physiological fatigue. It does not show how tired the player actually is."
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about the total time compared to the ideal scenario where every sprint was as fast as the best one?\n\nANSWER: The total time was {result} longer than the ideal total time based on the best sprint. The calculation is {working}, which shows how the actual total time differs from the theoretical minimum. This measure reflects the average difference across all sprints but does not show how individual sprint times changed or indicate physiological fatigue. It provides a general overview of performance relative to the fastest possible sprint."
     },
     {
      "seed": 4042,
-     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about their performance?  \nANSWER: The percentage decrement is {result}. It shows how much slower the player's sprints became compared to their best performance. The calculation is {working}. This measure reflects the loss of sprint performance due to factors like technique or energy distribution, not physiological fatigue. It does not show how tired the player actually is."
-    }
-   ],
-   "used": [
-    1
-   ],
-   "cut": {
-    "1": 1
-   },
-   "drop": [
-    ", which shows how much slower the player became compared to their best sprint"
-   ]
-  },
-  "problem/cod-deficit": {
-   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. The change of direction deficit is the turn-test time minus the straight sprint time. The full calculation is the text {working} and the result is the text {result}. The deficit describes the extra time that the turn costs. It does not describe the turning technique.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} and {1} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
-   "replies": [
-    {
-     "seed": 4040,
-     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?\n\nANSWER: The change of direction deficit is {result}. It is calculated by subtracting the straight sprint time from the turn-test time, which is shown in the working. This deficit indicates the extra time lost due to the need to change direction, not the efficiency of the turn itself. The result does not reflect the player's turning technique but rather the time impact of the directional change."
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about the total time compared to the ideal scenario where every sprint was as fast as the best one?\n\nANSWER: The total time was {result} longer than the ideal total time based on the best sprint. The calculation is {working}, which shows how the actual total time differs from the theoretical minimum. This measure reflects the average difference across all sprints but does not show how individual sprint times changed or indicate physiological fatigue. It provides a general insight into performance efficiency without detailing specific variations between sprints."
     },
     {
-     "seed": 4041,
-     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?  \nANSWER: The change of direction deficit is {result}. It is calculated by subtracting the straight sprint time from the turn-test time, which is {working}. This deficit shows the extra time lost due to the need to change direction, not the efficiency of the turn itself. The result does not indicate the player's turning technique."
-    },
-    {
-     "seed": 4042,
-     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and what does it indicate?  \nANSWER: The change of direction deficit is {result}. This deficit indicates the extra time lost due to the need to change direction in the turn test. The calculation is {working}, which shows the difference between the turn-test time and the straight sprint time. It does not reflect the player's turning technique but rather the additional time required for directional changes."
+     "seed": 4043,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about the total time compared to the ideal scenario where every sprint was as fast as the best one?\n\nANSWER: The total time was {result} longer than the ideal total time based on the best sprint. The calculation is {working}, which shows how the actual total time differs from the theoretical minimum. This measure reflects the average difference across all sprints but does not show how individual sprint times changed or indicate physiological fatigue. It provides a general insight into performance efficiency without detailing specific changes between sprints."
     }
    ],
    "used": [
     1,
-    3
+    2
    ]
   },
-  "problem/flight-height": {
-   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player's flight time in the rebound of a drop jump is {0}. The flight-time method assumes that the body has the same position at takeoff and at landing. The jump height is gravity times the squared flight time divided by eight. The full calculation is the text {working} and the result is the text {result}. If the player lands with bent legs the flight time becomes longer and the height is overestimated.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+  "problem/cod-deficit": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. The change of direction deficit is the turn-test time minus the straight sprint time. The full calculation is the text {working} and the result is the text {result}. The deficit is a difference between two measured times. It can be read only if both tests used comparable timing, start and distance. It does not isolate how much time the turn itself costs, and it does not describe the turning technique.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} and {1} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. Say that the deficit is a difference between two measured times and that both tests must be comparable. Do not say that the turn caused the extra time. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
    "replies": [
     {
      "seed": 4040,
-     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the estimated jump height, and what does it mean if the player lands with bent legs?\n\nANSWER: The calculation is {working}. The jump height is estimated as {result}, assuming the body returns to the same position at takeoff and landing. If the player lands with bent legs, the flight time increases, leading to an overestimated jump height. This method does not account for the actual landing mechanics, which can affect the accuracy of the measurement."
+     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?\n\nANSWER: The change of direction deficit is {result}. The calculation is {working}. It is a difference between two measured times, and both tests must be comparable in terms of start and distance. This deficit shows how much faster the player can run straight compared to turning, but it does not isolate the time lost during the turn or the turning technique."
     },
     {
      "seed": 4041,
-     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the estimated jump height, and what does it mean if the player lands with bent legs?  \nANSWER: The calculated jump height is {result}. This is based on the flight time, which is used in the formula: jump height = gravity × (flight time)^2 / 8. The calculation is {working}. If the player lands with bent legs, the flight time increases, leading to an overestimated height. This method assumes the body returns to the same position, but it does not account for the actual landing mechanics."
+     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?  \nANSWER: The change of direction deficit is {result}. The calculation is {working}. It is a difference between two measured times and requires both tests to be comparable in terms of timing, start, and distance. This deficit indicates the extra time taken in the turn test compared to the straight sprint, but it does not isolate the time spent on the turn itself or the turning technique."
     },
     {
      "seed": 4042,
-     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the estimated jump height, and what does it mean if the player lands with bent legs?\n\nANSWER: The calculated jump height is {result}. This is determined using the flight time with the formula: jump height = gravity × (flight time)² / 8. The calculation is {working}. If the player lands with bent legs, the flight time increases, leading to an overestimated jump height. This method assumes the body is in the same position at takeoff and landing, but it does not account for the actual landing mechanics."
+     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?\n\nANSWER: The change of direction deficit is {result}. The calculation is {working}. It is a difference between two measured times and requires both tests to be comparable in terms of start and distance. This deficit indicates the time difference between the turn test and the straight sprint but does not isolate the time spent on the turn itself or the turning technique."
+    },
+    {
+     "seed": 4043,
+     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?\n\nANSWER: The change of direction deficit is {result}. The calculation is {working}. It is a difference between two measured times and requires both tests to be comparable in terms of start and distance. This deficit shows how much slower the player is in the turn test compared to the straight sprint, but it does not isolate the time lost during the turn or the turning technique."
     }
    ],
    "used": [
     2,
     3
+   ]
+  },
+  "problem/flight-height": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player's flight time in the rebound of a drop jump is {0}. The jump height is gravity times the squared flight time divided by eight. The full calculation is the text {working} and the result is the text {result}. The method assumes that the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at the first contact of landing than at takeoff, the flight time is longer and the height is overestimated. Flight time alone does not show whether this happened.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. Say when the height is overestimated, and use the words centre of mass, takeoff and first contact. Do not write a formula in symbols. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the jump height, and what does it assume about the centre of mass at takeoff and first contact?\n\nANSWER: The calculation is {working}. The result {result} shows the estimated jump height. This method assumes the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at first contact than at takeoff, the flight time is longer and the height is overestimated. The result does not show whether this happened."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the estimated jump height, and what factors might affect the accuracy of this estimate?\n\nANSWER: The calculation is {working}. The estimated jump height is {result}. This estimate assumes the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at the first contact of landing than at takeoff, the flight time is longer and the height is overestimated. The result does not show whether this happened."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the estimated jump height, and what assumption is made about the centre of mass during takeoff and first contact?\n\nANSWER: The calculated jump height is {result}. This estimate assumes the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at first contact than at takeoff, the flight time is longer, and the height is overestimated. The calculation alone does not show whether this happened."
+    },
+    {
+     "seed": 4043,
+     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the estimated jump height, and what assumption is made about the centre of mass at takeoff and first contact?\n\nANSWER: The calculated jump height is {result}. This estimate assumes the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at first contact than at takeoff, the flight time is longer and the height is overestimated. The calculation alone does not show whether this happened."
+    }
+   ],
+   "used": [
+    1,
+    2
+   ],
+   "drop": [
+    " This method assumes the centre of mass is at the same height at takeoff and at the first contact of landing.",
+    " This estimate assumes the centre of mass is at the same height at takeoff and at the first contact of landing."
    ]
   },
   "problem/window-mean": {

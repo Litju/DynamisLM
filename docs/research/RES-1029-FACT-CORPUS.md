@@ -52,20 +52,28 @@ Measured with the pinned tokenizer, 72.0% of its supervised tokens were general 
 
 ## Release 3
 
-Training bytes: SHA-256 `211128320734045bd168ccf57f237aa617d797e526037939cf52126aff610d03`. `corpus_release` builds them, and two builds gave the same bytes. The release waits for the human audit.
+Release 3.1 is the current one. Training bytes: SHA-256 `5b339096e4bad1ff83f856c5e059a9867e1be2d787de88412c3ec7225d4aa6dd`. `corpus_release` builds them, and two builds gave the same bytes. The release waits for the human audit.
 
 | Part | Source of the answer | Rows | Supervised tokens | Share |
 | --- | --- | ---: | ---: | ---: |
-| `problem` | 13 kinds of calculation from nine registered operations, distance per minute, and declined questions | 80 | 7,613 | 37.9% |
+| `problem` | 13 kinds of calculation from nine registered operations, distance per minute, and declined questions | 80 | 7,617 | 37.9% |
 | `sort`, `check` | the verified sentences of release 2 | 132 | 8,000 | 39.8% |
 | `uncertainty` | results with a p value or an interval | 12 | 1,733 | 8.6% |
 | `knowledge` | general statements of the articles | 10 | 356 | 1.8% |
 | `method` | how a quantity was calculated or defined | 10 | 340 | 1.7% |
 | `limits` | limitations that the authors state | 4 | 284 | 1.4% |
 | `general` | the foundation's own replies to requests for writing | 5 | 1,758 | 8.8% |
-| All | | 253 | 20,084 | |
+| All | | 253 | 20,088 | |
 
 An AI reader, separate from the author, read all 255 science rows of the last build but one and recomputed the 70 numeric problems. It found no severe error, no wrong label and no wrong number. One clause about the sprint decrement was wrong in five rows and is gone. This reading is advisory.
+
+**Release 3 and 3.1.** Release 3 (`211128320734045bd168ccf57f237aa617d797e526037939cf52126aff610d03`) was not admitted. An advisory reading of its audit sample found three wordings that went beyond their numbers, in 15 rows. Release 3.1 replaces only those. All inputs and results are the same, and the other 238 rows are byte-identical.
+
+- Sprint decrement: the total time is longer than an ideal total based on the best sprint. It is no measure of slowing over time.
+- Flight height: it is overestimated if the centre of mass is lower at first contact than at takeoff. Bent legs alone do not decide that.
+- Change-of-direction deficit: a difference between two comparable measured times. It does not isolate the cost of the turn.
+
+The exclusion screen rejected one replacement sentence about flight height because it came close to a benchmark answer key. That sentence is left out.
 
 - **Balance.** Classification holds at most 40% of supervised tokens. Articles take turns for the places. The full verified set is published beside the training file as `extractive.jsonl`.
 - **Wording.** Connecting phrases come from a pinned Apache-2.0 model, word for word. `used` names the ones in use, and `cut` and `drop` remove what is wrong.
