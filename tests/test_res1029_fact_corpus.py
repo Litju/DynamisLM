@@ -315,9 +315,10 @@ def test_every_stage_leaves_time_to_start_all_its_rows() -> None:
     # Rows, seconds before the first row, and seconds per row, as measured on the T4.
     measured = {
         "write-pilot": (pilot, 550, 7.0),
-        "review-pilot": (pilot, 110, 10.5),
+        "review-pilot": (pilot, 152, 10.5),
         "write": (265, 110, 7.0),
-        "review": (200, 110, 10.5),
+        # About three rows in four pass the mechanical checks and are due here.
+        "review": (195, 152, 10.5),
     }
     for stage, (rows, start, each) in measured.items():
         role = "writer" if stage.startswith("write") else "reviewer"

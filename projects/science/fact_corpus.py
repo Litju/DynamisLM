@@ -49,6 +49,15 @@ AUDIT_ROWS = 48
 # Registered before any reply: half of the pilot must survive every check and the reviewer.
 PILOT_ACCEPTED = 18
 MINIMUM_WRITTEN = 0.6
+EARLIER = (
+    "This is a rerun. Charter fb10425beb1b845699987544844fda1a6ec6ba19098e5347e9ef10336601b256 "
+    "ended VETOED with 16 accepted pilot rows against the 18 required. A timing error left 11 of "
+    "27 due reviews unsent, and the gate counted them as rejections. Its results were seen before "
+    "this charter was frozen: all 16 reviewed rows were accepted, so 2 more acceptances would "
+    "have passed. Rows, prompts, checks and the threshold are unchanged. Stage times changed, and "
+    "an incomplete pilot now gives no verdict. The first run cost 0.40 units, 1088 s and one of "
+    "three allocations."
+)
 Record = fact_records.ScientificFactRecord
 Spec = fact_records.ValidatedInstructionSpec
 Pair = tuple[Record, Spec]
@@ -652,7 +661,7 @@ def charter(
     return canonical(
         {
             "schema": SCHEMA,
-            "id": "RES-1029-FACT-CORPUS-1",
+            "id": "RES-1029-FACT-CORPUS-2",
             "mission": "RES-1029",
             "track": "science",
             "purpose": "ENGINEERING_QUALIFICATION",
@@ -666,7 +675,7 @@ def charter(
             ),
             "arms": ["mechanical checks", "mechanical checks and reviewer"],
             "conditions": ["evidence shown", "self-contained problem"],
-            "controls": ["a gated pilot of four rows per domain before the full set"],
+            "controls": ["a gated pilot of four rows per domain before the full set", EARLIER],
             "foundation": {
                 "model": "Qwen/Qwen3-4B-Instruct-2507",
                 "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
@@ -829,7 +838,7 @@ def audit_result(train: bytes, review: Mapping[str, Any]) -> dict[str, Any]:
 STAGE_SECONDS = {
     "write-pilot": 1200,
     "review-pilot": 1000,
-    "retention": 1200,
+    "retention": 1300,
     "write": 2500,
     "review": 2600,
 }
