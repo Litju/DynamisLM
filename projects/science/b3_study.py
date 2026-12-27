@@ -188,7 +188,7 @@ def notes(asked: b3_run.Study, rows: Sequence[Mapping[str, Any]]) -> list[str]:
     taught = sum(c.taught for c in asked.cases)
     rates = ", ".join(f"{false_veto_rate(c, s):.1%}" for c, s in ((0.9, 0.05), (0.7, 0.15)))
     return [
-        f"{closed} of {len(rows)} training rows are self-contained science problems. The others "
+        f"{closed} of {len(rows)} training rows are self-contained science lessons. The others "
         "show their evidence or are general. The primary endpoint is closed book, so the contrast "
         "that matches the supervision is adaptation_with_evidence, which is reported and does not "
         "decide.",
