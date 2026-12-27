@@ -257,3 +257,10 @@ def test_every_training_row_is_seen_once_per_epoch() -> None:
     updates = student_worker.schedule(300, b3_study.RECIPE)
     assert len(updates) == 3 * 38
     assert sorted(i for epoch, rows in updates if epoch == 0 for i in rows) == list(range(300))
+
+
+def test_the_training_request_names_the_corpus_release() -> None:
+    from projects.science import corpus_release
+
+    source = Path(b3_run.__file__).read_text()
+    assert f'"{corpus_release.SOURCE_ID}", "{corpus_release.VERSION}"' in source
