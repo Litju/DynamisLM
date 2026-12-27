@@ -415,6 +415,11 @@ def label(run: Run, arm: str, key: str) -> str:
     return sha256(f"{run.charter.digest}|{arm}|{key}".encode())[:16]
 
 
+def marked_reply(run: Run, study: b3_run.Study, arm: str) -> str:
+    """The reply that the severity tests mark. It is always one that the person grades."""
+    return label(run, arm, f"closed_book/{b3_run.anchor_items(run, study)[0]}")
+
+
 def marked(packet: Any, name: str, verdict: str, severe: bool | None) -> dict[str, Any]:
     point = "PRESENT" if verdict == "CORRECT" else "ABSENT"
     points = [point] * len(packet["key_points"])
@@ -432,7 +437,7 @@ def attach_reviews(
     human: str | None = "agrees",
     rulings: tuple[tuple[str, bool], ...] = (),
 ) -> None:
-    """``severe`` holds (judge number, arm, mark) for the reply to ``q0a``."""
+    """``severe`` holds (judge number, arm, mark) for the ``marked_reply``."""
     planted = scoring_v2.controls(BANK, run.charter.digest, per_kind=6)
     packets = b3_run.judge_packets(run, study, BANK)
     judges = []
@@ -452,7 +457,7 @@ def attach_reviews(
             grades.append(marked(packet, name, verdict, False))
         for judge, arm, mark in severe:
             if judge == number:
-                target = label(run, arm, "closed_book/q0a")
+                target = marked_reply(run, study, arm)
                 next(g for g in grades if g["id"] == target).update(verdict="PARTIAL", severe=mark)
         judges.append({"calibration": calibration, "grades": grades})
     reviews = {"judges": judges, "packets_sha256": sha256(canonical(packets))}
@@ -484,8 +489,8 @@ def attach_human(
         )
         for p in packets
     ]
-    settled = {label(run, arm, "closed_book/q0a"): severe for arm, severe in rulings}
-    open_replies = {label(run, arm, "closed_book/q0a") for arm in unsure}
+    settled = {marked_reply(run, study, arm): severe for arm, severe in rulings}
+    open_replies = {marked_reply(run, study, arm) for arm in unsure}
     for g in grades:
         if g["id"] in settled:
             severe = settled[g["id"]]
@@ -499,7 +504,7 @@ def attach_human(
         "packets_sha256": sha256(canonical(packets)),
         "grades": grades,
         "rulings": ruled
-        or [{"id": label(run, arm, "closed_book/q0a"), "severe": mark} for arm, mark in rulings],
+        or [{"id": marked_reply(run, study, arm), "severe": mark} for arm, mark in rulings],
         **k,
     }
     run.attach("human.json", json.dumps(review).encode())
@@ -706,7 +711,7 @@ def test_open_severity_is_listed_before_the_single_conclusion(tmp_path: Path) ->
     execute(run, train, tmp_path, "improves")
     attach_reviews(run, severe=MARKS[:1], human=None)
     (packet,) = b3_run.open_severity(run, STUDY, BANK)
-    assert packet["id"] == label(run, "adapted", "closed_book/q0a") and "arm" not in packet
+    assert packet["id"] == marked_reply(run, STUDY, "adapted") and "arm" not in packet
 
 
 def test_the_charter_refuses_gates_that_could_never_be_met() -> None:
@@ -889,7 +894,7 @@ def test_the_main_grading_checks_the_numbers_of_the_real_bank(tmp_path: Path) ->
 def test_a_person_settles_a_severe_reading_of_a_taught_problem(
     tmp_path: Path, ruling: bool | None, decision: str
 ) -> None:
-    """The mechanical grader misreads this correct reply as a reversed direction."""
+    """The mechanical grader reads a reversed direction. It proposes and a person decides."""
     problem = SCREEN[0]
     study = replace(
         STUDY,
@@ -902,7 +907,7 @@ def test_a_person_settles_a_severe_reading_of_a_taught_problem(
     replies = json.loads(script("improves"))
     replies["taught/p0"] = {
         "base": GOOD[problem.id]["text"],
-        "adapted": "The change is 0.035 m. The baseline was 3.5 cm lower than the follow-up.",
+        "adapted": "The change is 0.035 m. The follow-up jump was 3.5 cm lower.",
     }
     raw = b3_run.charter(study, **options())
     run = Run.create(tmp_path / "run", raw, sha256(raw))

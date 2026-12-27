@@ -111,9 +111,9 @@ def _generate(directory: Path, request: dict[str, Any], output: Path) -> None:
             arm=arm,
         )
         return
-    recipe = student.Recipe(**request["recipe"])
     tokenizer, model = _load(_foundation(request))
     if arm == "adapted":
+        recipe = student.Recipe(**request["recipe"])
         model = adapted_for_generation(model, recipe, adapter.read_bytes())
     student.generate(
         tokenizer,

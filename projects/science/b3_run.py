@@ -332,7 +332,7 @@ def admit(raw: bytes, backend: str, grant: bytes | None) -> bytes:
     if grant is None:
         raise PermissionError("training real weights needs a live RES-416 grant")
     request = Request(
-        Source("science-b3-fact-records", "1", f"sha256:{sha256(raw)}", SourceClass.INSTRUCTION),
+        Source("science-b3-fact-records", "3.2", f"sha256:{sha256(raw)}", SourceClass.INSTRUCTION),
         Purpose.SFT,
         ("render verified ScientificFactRecords as chat supervision",),
     )

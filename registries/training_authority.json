@@ -1,6 +1,14 @@
 {
   "schema": "RES416-TRUST-1",
-  "grants": [],
+  "grants": [
+    {
+      "grant_sha256": "sha256:244f38f40c6633d873d998b3b980dc6091c9b6fa6ab0d1ee38440c260586ff60",
+      "authority": "Repository owner; RES-1029 and RES-1030 instructions of 27 December 2026",
+      "rights_evidence": "release-3.2/rights.json sha256:b7271bb214ab480ac4e9911b0521e73a1a392b1fbb3c45dc409133baf2db0e4f; licence and bytes of 29 articles checked against the stored XML",
+      "independent_review": "release-3.2/audit-review.json sha256:4948db7558fac5d50bebcc06a9844dc0428a2783fb5c314a6f165cdb5bbbe46f; human audit by Julio Rodriguez, 48 of 48 accurate, 0 severe",
+      "contamination_review": "PR #123: exclusion screen, HELD_OUT_VARIANTS and an independent AI content review of the exact training text; 32 rows removed; overlap in problem type with B02, F03 and F04 is disclosed"
+    }
+  ],
   "revoked": [],
   "protected_digests": []
 }

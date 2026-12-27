@@ -103,6 +103,35 @@ _DIRECTION_ANTONYMS: tuple[tuple[re.Pattern[str], re.Pattern[str]], ...] = (
 )
 
 
+# A bracketed list of references, such as "[25, 34-38]". Its numbers measure nothing.
+_CITATION = re.compile(r"\[\s*\d+[a-z]?(?:\s*(?:,|;|-|\u2013|\u2014)\s*\d+[a-z]?)*\s*,?\s*\]")
+
+
+@lru_cache(maxsize=1)
+def _wordings() -> dict[str, tuple[str, ...]]:
+    """General questions worded by an Apache-2.0 model. They carry no claim and no number."""
+    document = json.loads((b2_corpus.DATA / "question-wordings.json").read_bytes())
+    found = {}
+    for kind, entry in document["kinds"].items():
+        lines = [line.strip() for line in entry["reply"].splitlines() if line.strip()]
+        found[kind] = tuple(lines[number - 1] for number in entry["used"])
+    return found
+
+
+def _study_question(record: ScientificFactRecord, kind: str) -> str:
+    choices = _wordings()[kind]
+    digest = hashlib.sha256(f"{record.source_passage}|{kind}".encode()).digest()
+    return choices[digest[0] % len(choices)]
+
+
+# Frequent words that do not say what a sentence is about.
+_COMMON = frozenset(
+    "that this these those with from than then were been being have more most less such into over "
+    "both each other when while which their they there also only after before between during "
+    "study studies result results evidence finding findings authors value values".split()
+)
+
+
 class OriginKind(StrEnum):
     ENGINE_REGISTERED = "ENGINE_REGISTERED"
     SOURCE_JATS_VERBATIM = "SOURCE_JATS_VERBATIM"
@@ -515,11 +544,12 @@ def build_instruction_specs(
             exp_ep = ()
             req_ref = False
         elif view == ViewKind.STUDY_EVIDENCE_INTERPRETATION:
-            q_text = (
-                f"Based on the provided {record.protocol.modality_or_test} study evidence, "
-                f"summarize what the reported findings establish, their measurement and population "
-                f"scope, and what claims remain unsupported."
-            )
+            if reported:
+                q_text = _study_question(record, "values")
+            elif record.fact_kind == FactKind.MEASUREMENT_PROTOCOL:
+                q_text = _study_question(record, "methods")
+            else:
+                q_text = _study_question(record, "finding")
             exp_ep = reported[:2]
             req_ref = False
         elif view == ViewKind.STUDY_QUANTITATIVE_EVIDENCE:
@@ -532,11 +562,7 @@ def build_instruction_specs(
             req_ref = False
         elif view == ViewKind.APPLICABILITY_AND_COMPARABILITY:
             if evidence_visible:
-                q_text = (
-                    f"Evaluate how far the provided {record.protocol.modality_or_test} evidence "
-                    f"applies, identify why unbridged or incompatible protocols/populations cannot "
-                    f"be pooled directly, and state the maximum supported claim level."
-                )
+                q_text = _study_question(record, "scope")
             else:
                 q_text = (
                     f"{record.engine_setup} Under what conditions can these values be compared "
@@ -825,6 +851,39 @@ def _engine_conflicts(
     return found
 
 
+# "The lower limb" and "the lower limit" name a thing and state no direction.
+_NEUTRAL = re.compile(
+    r"(?:lower|higher)[- ](?:limbs?|limits?|bounds?|body|legs?|extremit\w+)\b", re.I
+)
+
+
+def _content(sentence: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]{4,}", sentence.lower()) if w not in _COMMON}
+
+
+def _contradicts(answer: str, opposite: re.Pattern[str], source: str) -> bool:
+    """Whether the answer uses an opposite wording that the source does not use for the same thing.
+
+    A passage can report one rise and one fall. The answer may repeat the fall only in a sentence
+    that is at least as close to the source's own sentence about a fall as to its other sentences.
+    """
+    given = [
+        (_content(s), {m[0].lower() for m in opposite.finditer(s)})
+        for s in statements.sentences(source)
+    ]
+    for sentence in statements.sentences(answer):
+        for match in opposite.finditer(sentence):
+            if _NEUTRAL.match(sentence, match.start()):
+                continue
+            word = match[0].lower()
+            about = _content(sentence) - {word}
+            same = max((len(about & (w - {word})) for w, used in given if word in used), default=0)
+            other = max((len(about & w) for w, used in given if word not in used), default=0)
+            if same < 2 or same < other:
+                return True
+    return False
+
+
 def verify_rendered_supervision(
     row: RenderedSupervisionRow,
     record: ScientificFactRecord,
@@ -942,7 +1001,7 @@ def verify_rendered_supervision(
     for statement in reference_statements:
         for pos_pat, neg_pat in _DIRECTION_ANTONYMS:
             if pos_pat.search(statement) and not neg_pat.search(statement):
-                if neg_pat.search(answer):
+                if _contradicts(answer, neg_pat, record.source_passage):
                     failures.append(
                         f"directional_contradiction: answer contradicts {statement[:60]!r}"
                     )
@@ -1525,10 +1584,17 @@ def fact_record_from_jats_passage(
         for sent in verbatim_sentences
     )
 
-    extracted_qs = quantities.extract_quantities(" ".join(verbatim_sentences))
+    quoted = re.sub(r"\s+", " ", _CITATION.sub(" ", " ".join(verbatim_sentences)))
+    # "80 mL kg-1 min-1" without its superscripts is cut inside the unit. Such a value is not used.
+    extracted_qs = [
+        q
+        for q in quantities.extract_quantities(quoted)
+        if not re.search(re.escape(q.text) + r"\s?[\u2212\u2013\u207b-]\s?\d", quoted)
+    ]
     verified_fqs: list[FactQuantity] = []
     for pq in extracted_qs[:4]:
-        if pq.has_unit or pq.percent or pq.is_interval:
+        # A range without a unit can be a span of years or a list of items.
+        if pq.has_unit or pq.percent:
             rep = quantities.verify_numerical_provenance(pq.text, evidence=text)
             if rep.status == "VERIFIED_CORRECT":
                 role = "interval" if pq.is_interval else "reported_finding"

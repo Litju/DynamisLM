@@ -1,0 +1,890 @@
+{
+ "schema": "RES1029-ROW-TEMPLATES-1",
+ "author": "Qwen/Qwen3-4B-GGUF",
+ "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+ "file": "Qwen3-4B-Q4_K_M.gguf",
+ "file_sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+ "license": "Apache-2.0",
+ "sampling": {
+  "temperature": 0.7,
+  "top_p": 0.8,
+  "top_k": 20,
+  "enable_thinking": false
+ },
+ "rule": "used holds the numbers (from 1) of the lines in use, or of the replies for a problem, word for word",
+ "dropped": "six problem types and two connecting phrases had no usable wording and are not used",
+ "entries": {
+  "status/aim": {
+   "prompt": "A sport-science student has just read one quoted statement from an article. The statement says what a study set out to do. It is not a result. Write 4 different versions of an explanation of what this status means for a reader. Each version has two short plain sentences, begins with \"This statement\", and says exactly these points and nothing more. Do not give examples, numbers or advice. Write one version per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2000,
+     "text": "This statement explains the purpose of the study, not the outcome.  \nThis statement clarifies the goal of the research, not the findings.  \nThis statement outlines what the study aimed to investigate, not what was discovered.  \nThis statement states the intent of the study, not the results it produced."
+    }
+   ],
+   "used": [
+    1,
+    3,
+    4
+   ]
+  },
+  "status/hypothesis": {
+   "prompt": "A sport-science student has just read one quoted statement from an article. The statement says what the authors expected before they had results. It has to be tested, so it is not a finding. Write 4 different versions of an explanation of what this status means for a reader. Each version has two short plain sentences, begins with \"This statement\", and says exactly these points and nothing more. Do not give examples, numbers or advice. Write one version per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2010,
+     "text": "This statement reflects the hypothesis the authors started with before conducting their study.  \nThis statement is not yet proven but represents their initial expectation.  \nThis statement is a prediction that guided the research process.  \nThis statement is a background assumption that may change with new evidence."
+    }
+   ],
+   "used": [
+    1,
+    2,
+    3
+   ]
+  },
+  "status/tentative": {
+   "prompt": "A sport-science student has just read one quoted statement from an article. The statement is worded as a possibility. The authors do not present it as established. Write 4 different versions of an explanation of what this status means for a reader. Each version has two short plain sentences, begins with \"This statement\", and says exactly these points and nothing more. Do not give examples, numbers or advice. Write one version per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2040,
+     "text": "This statement is a possibility, not a certainty.  \nThis statement reflects uncertainty in the authors' claim.  \nThis statement is presented as a potential scenario, not a fact.  \nThis statement leaves room for different interpretations."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "status/earlier": {
+   "prompt": "A sport-science student has just read one quoted statement from an article. The statement refers to a result of earlier work that is cited here. It is not a result of this study. Write 4 different versions of an explanation of what this status means for a reader. Each version has two short plain sentences, begins with \"This statement\", and says exactly these points and nothing more. Do not give examples, numbers or advice. Write one version per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2060,
+     "text": "This statement refers to a previous study's findings.  \nThis statement is not part of the current research.  \nThis statement is based on earlier research.  \nThis statement is not the result of this study."
+    }
+   ],
+   "used": [
+    4
+   ]
+  },
+  "status/method": {
+   "prompt": "Rewrite the following sentence in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one sentence of similar length. Begin each version with \"This statement\". Write one version per line, without numbers.\n\nSentence: This statement tells how the work was done and not what was found.",
+   "replies": [
+    {
+     "seed": 5000,
+     "text": "This statement explains the process of the work and does not mention the results.  \nThis statement describes the method used in the work and does not state the findings.  \nThis statement outlines the manner in which the work was conducted and does not indicate the outcomes.  \nThis statement clarifies the approach taken in the work and does not specify the discoveries.  \nThis statement details the way the work was carried out and does not state the conclusions.  \nThis statement clarifies the procedure of the work and does not report the results."
+    }
+   ],
+   "used": [
+    2,
+    3,
+    5,
+    6
+   ]
+  },
+  "status/finding": {
+   "prompt": "Rewrite the following sentence in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one sentence of similar length. Begin each version with \"This statement\". Write one version per line, without numbers.\n\nSentence: This statement reports a result of this study, and it holds for the people, methods and conditions of the study.",
+   "replies": [
+    {
+     "seed": 5001,
+     "text": "This statement reports a result of this study, and it applies to the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is valid for the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is relevant to the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is applicable to the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is consistent with the people, methods, and conditions of the study.  \nThis statement reports a result of this study, and it is true for the people, methods, and conditions of the study."
+    }
+   ],
+   "used": [
+    1,
+    4
+   ]
+  },
+  "status/limitation": {
+   "prompt": "Rewrite the following sentence in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one sentence of similar length. Begin each version with \"This statement\". Write one version per line, without numbers.\n\nSentence: This statement names a limit of the work or a question that is still open.",
+   "replies": [
+    {
+     "seed": 5002,
+     "text": "This statement identifies a limit of the work or an unresolved question.  \nThis statement refers to a boundary of the work or an open question.  \nThis statement points to a constraint of the work or a pending issue.  \nThis statement refers to a boundary of the work or a remaining question.  \nThis statement highlights a limit of the work or an unresolved matter.  \nThis statement denotes a constraint of the work or an open problem."
+    }
+   ],
+   "used": [
+    1,
+    2,
+    5
+   ]
+  },
+  "question/check": {
+   "prompt": "A sport-science student is shown a short piece of evidence and one statement quoted from it. Write 6 different questions that ask whether the evidence presents that statement as an established result of the study. Each question is one plain sentence, contains the exact placeholder {quote} in place of the statement, and calls the text \"this evidence\". Write one question per line and nothing else.",
+   "replies": [
+    {
+     "seed": 2080,
+     "text": "Does this evidence present {quote} as an established result of the study?  \nDoes this evidence support {quote} as an established finding from the research?  \nIs {quote} presented as an established conclusion in this evidence?  \nDoes this evidence claim {quote} as an established outcome of the study?  \nIs {quote} regarded as an established result in this evidence?  \nDoes this evidence assert {quote} as an established finding of the study?"
+    }
+   ],
+   "used": [
+    1,
+    4,
+    6
+   ]
+  },
+  "question/sort": {
+   "prompt": "Rewrite the following sentence in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one sentence of similar length. Keep all seven kinds and the words \"this evidence\". Write one version per line, without numbers.\n\nSentence: Which statements in this evidence can be recognised by their wording as an aim, a hypothesis, a method, a finding of the study, a possibility, a limit or earlier work, and what does each kind mean for a reader?",
+   "replies": [
+    {
+     "seed": 5003,
+     "text": "Which statements in this evidence can be identified as an aim, a hypothesis, a method, a finding of the study, a possibility, a limit, or earlier work, and what does each category mean for a reader?  \n\nWhat statements in this evidence can be recognized as an aim, a hypothesis, a method, a finding, a possibility, a limit, or earlier work, and what does each type mean for a reader?  \n\nWhich statements in this evidence can be classified as an aim, a hypothesis, a method, a finding of the study, a possibility, a limit, or earlier work, and what does each category mean for a reader?  \n\nWhat statements in this evidence can be identified as an aim, a hypothesis, a method, a finding, a possibility, a limit, or earlier work, and what does each kind mean for a reader?  \n\nWhich statements in this evidence can be recognized as an aim, a hypothesis, a method, a finding of the study, a possibility, a limit, or earlier work, and what does each kind mean for a reader?  \n\nWhat statements in this evidence can be recognized as an aim, a hypothesis, a method, a finding, a possibility, a limit, or earlier work, and what does each kind mean for a reader?"
+    }
+   ],
+   "used": [
+    1,
+    3,
+    5
+   ]
+  },
+  "problem/rate": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player covered the distance {0} in the playing time {1}. The average distance per minute is the distance divided by the time. It is a rate and not a distance. The full calculation is the text {working} and the result is the text {result}. The rate does not show how fast the player ran at any moment.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} and {1} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. Call the result \"the average distance per minute\". The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A player covered the distance {0} in the playing time {1}. What is the average distance per minute for the player?  \nANSWER: The average distance per minute is {result}. This is calculated by dividing the total distance {0} by the time {1}. The calculation is {working}. This rate shows how far the player moved on average each minute, but it does not indicate the speed at any specific moment during the game."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A player covered the distance {0} in the playing time {1}. What is the average distance per minute for the player?  \nANSWER: The average distance per minute is {result}. This is calculated by dividing the total distance {0} by the playing time {1}. The calculation is {working}. This rate indicates how much distance the player covered on average each minute during the game, but it does not show how fast the player ran at any specific moment."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A player covered the distance {0} in the playing time {1}. What is the average distance per minute for the player?  \nANSWER: The average distance per minute is {result}. This is calculated by dividing the total distance {0} by the playing time {1}. The calculation is {working}. This rate shows how far the player moved on average each minute, but it does not indicate the speed at any specific moment during the game."
+    }
+   ],
+   "used": [
+    1,
+    2,
+    3
+   ]
+  },
+  "problem/8": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a baseline jump height {0}. No second test was recorded. Asked: the change in jump height. It cannot be calculated, because a change needs two values. Needed: a second jump height measured in the same way.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. Use each placeholder such as {0} exactly once in the question and do not explain it. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2120,
+     "text": "QUESTION: A baseline jump height of {0} was recorded, and no second test was conducted. What is the change in jump height?  \nANSWER: The change in jump height cannot be calculated because it requires two values. The baseline jump height is known, but without a second jump height measured in the same way, the difference remains undetermined. To find the change, a second jump height must be recorded. Without this, it is impossible to determine the exact change in jump height."
+    },
+    {
+     "seed": 2121,
+     "text": "QUESTION: A baseline jump height of {0} was recorded, and no second test was conducted. What is the change in jump height?  \nANSWER: The change in jump height cannot be calculated because it requires two values. The baseline jump height is known, but without a second jump height measured in the same way, the difference remains undetermined. To find the change, a second jump height must be recorded. It is still possible to determine the change once the second value is available."
+    },
+    {
+     "seed": 2122,
+     "text": "QUESTION: A baseline jump height of {0} was recorded, and no second test was conducted. What is the change in jump height?  \nANSWER: The change in jump height cannot be calculated because it requires two values. The baseline jump height of {0} is known, but without a second jump height measured in the same way, the difference remains unknown. To determine the change, a second jump height must be recorded. It is still possible to say that the change depends on the second measurement, which is currently missing."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "problem/9": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: an old file lists two jump heights of one player, {0} and {1}. The file does not say which device or which method produced either value. The two recorded numbers differ. Whether the player's jump height really changed cannot be determined, because the difference may come from the devices or the methods, or from the player. The device and the method behind each value are needed.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} and {1} once each in the question. The question says that the file does not name the device or the method. The answer begins with the words: It cannot be determined. In the answer say that the recorded numbers differ and that this alone does not show whether the player changed. Do not repeat {0} and {1} in the answer. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: The file lists two jump heights for a player, {0} and {1}, but does not specify the devices or methods used to record each value. The values are different. What can be concluded about whether the player's jump height actually changed?  \nANSWER: It cannot be determined whether the player's jump height changed. The recorded numbers differ, but this alone does not show whether the player changed. The difference could be due to the devices or methods used, not the player's performance. Without knowing the specific devices and methods, it is impossible to confirm if the change is real or due to measurement variation. The result does not show whether the player's jump height truly changed."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: The file lists two jump heights for a player, {0} and {1}, but does not specify the devices or methods used to record each value. The values are different. What can be concluded about whether the player's jump height actually changed?  \nANSWER: It cannot be determined whether the player's jump height really changed. The recorded numbers differ, but this alone does not show whether the player changed. The difference could come from the devices or methods used, not necessarily from the player. Without knowing the specific devices and methods behind each value, it is impossible to confirm if the player's performance actually improved or decreased. The result does not show the true change in the player's ability."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: The file lists two jump heights for a player, {0} and {1}, but does not specify the devices or methods used to record each value. The values are different. What can be concluded about whether the player's jump height actually changed?  \nANSWER: It cannot be determined whether the player's jump height changed. The recorded numbers differ, but this alone does not show whether the player changed. The difference could come from the devices or methods used, not necessarily from the player. Without knowing the specific devices and methods behind each value, it is impossible to confirm if the player's performance truly changed. The result does not show whether the player's jump height actually increased or decreased."
+    },
+    {
+     "seed": 4043,
+     "text": "QUESTION: The file lists two jump heights for a player, {0} and {1}, but does not specify the devices or methods used to record each value. The values are different. What can be concluded about whether the player's jump height actually changed?  \nANSWER: It cannot be determined whether the player's jump height really changed. The recorded numbers differ, but this alone does not show whether the player changed. The difference could be due to variations in the devices or methods used, not necessarily the player's performance. Without knowing the specific devices and methods behind each value, it is impossible to assess if the player's ability improved or declined. The result does not confirm or refute a change in the player's jump height."
+    }
+   ],
+   "used": [
+    2,
+    3
+   ]
+  },
+  "problem/10": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a player jumped {0} before a training block and {1} after it, measured in the same way. Asked: the effect of the training. It cannot be determined, because there is no comparison condition and other explanations remain. Needed: a control condition.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. Use each placeholder such as {0} exactly once in the question and do not explain it. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2140,
+     "text": "QUESTION: A player jumped {0} before a training block and {1} after it, measured in the same way. What effect did the training have?  \nANSWER: The training's effect cannot be determined because there is no comparison condition. Without a control group, we cannot rule out other factors like fatigue or variation in performance. To determine the training's impact, a control condition is needed, such as comparing the player's performance to a baseline or another group that did not undergo the training. Without this, any change could be attributed to external factors rather than the training itself."
+    },
+    {
+     "seed": 2141,
+     "text": "QUESTION: A player jumped {0} before a training block and {1} after it, measured in the same way. What effect did the training have?  \nANSWER: The effect of the training cannot be determined because there is no comparison condition. Without a control group, we cannot rule out other factors. A control condition is needed to compare the player’s performance before and after the training accurately. It is possible that the change was due to external factors or practice effects, not the training itself. Therefore, further testing with a control group would clarify the true impact of the training."
+    },
+    {
+     "seed": 2142,
+     "text": "QUESTION: A player jumped {0} before a training block and {1} after it, measured in the same way. What effect did the training have?  \nANSWER: The training's effect cannot be determined because there is no comparison condition. Without a control group, we cannot rule out other factors. A control condition, such as measuring the player's jump before and after another session without training, would be needed. Without this, we can only say that the training may have had an effect, but we cannot confirm it definitively."
+    }
+   ],
+   "used": [
+    2
+   ],
+   "drop": [
+    " A control condition is needed to compare the player’s performance before and after the training accurately."
+   ]
+  },
+  "problem/12": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a player jumped {0} in one test and {1} in a later test. No training load was recorded. Asked: how strongly jump height is associated with training load. It cannot be determined, because an association needs repeated pairs of both variables. Needed: training load and jump height recorded together many times.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. Use each placeholder such as {0} exactly once in the question and do not explain it. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2150,
+     "text": "QUESTION: A player jumped {0} in one test and {1} in a later test. How strongly is jump height associated with training load when no training load was recorded?  \nANSWER: It cannot be determined because an association requires repeated pairs of both variables. Without training load data, we cannot establish a link between jump height and training load. To determine this association, training load and jump height need to be recorded together multiple times. Without this data, any conclusion about their relationship remains speculative."
+    },
+    {
+     "seed": 2151,
+     "text": "QUESTION: A player jumped {0} in one test and {1} in a later test. How strongly is jump height associated with training load when no training load was recorded?  \nANSWER: The association cannot be determined because an association requires repeated pairs of both variables. Without training load data, we cannot establish a link between jump height and training load. To determine this, training load and jump height must be recorded together multiple times. It is possible to say that without training load, the relationship remains undetermined."
+    },
+    {
+     "seed": 2152,
+     "text": "QUESTION: A player jumped {0} in one test and {1} in a later test. How strongly is jump height associated with training load when no training load was recorded?  \nANSWER: The association cannot be determined. Training load and jump height need to be recorded together repeatedly. Without paired data, causality or correlation cannot be established. Repeated measurements of both variables would allow for a stronger analysis. Currently, it is impossible to assess the relationship between training load and jump height definitively."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "problem/ift-vo2max": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: the final speed a player reached in an intermittent shuttle fitness test. Asked: whether it is the player's measured maximal oxygen uptake. It is not, because oxygen uptake is measured from expired gas and the final speed also depends on recovery and turning. Needed: a gas-exchange measurement.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2160,
+     "text": "QUESTION: A player reached a final speed of 8.5 m/s in an intermittent shuttle fitness test. Can this final speed be used to determine the player's maximal oxygen uptake?  \n\nANSWER: No, the final speed alone cannot determine maximal oxygen uptake. Oxygen uptake is measured from expired gas, not from speed. The final speed also depends on factors like recovery and turning, which may not reflect true maximal oxygen uptake. A gas-exchange measurement would be needed for an accurate assessment. However, the final speed can still provide useful information about anaerobic capacity and performance."
+    },
+    {
+     "seed": 2161,
+     "text": "QUESTION: A coach knows a player's final speed in an intermittent shuttle fitness test, but is that speed equivalent to the player's maximal oxygen uptake?  \n\nANSWER: No, the final speed is not equivalent to maximal oxygen uptake. Oxygen uptake is determined by gas-exchange measurements, which track oxygen consumption during exercise. The final speed may be influenced by factors like recovery and turning, which can affect performance but not directly reflect oxygen uptake. To accurately determine maximal oxygen uptake, a gas-exchange measurement is necessary. While the final speed provides insight into performance, it does not directly measure oxygen uptake."
+    },
+    {
+     "seed": 2162,
+     "text": "QUESTION: A coach knows a player's final speed in an intermittent shuttle fitness test, but is this speed equivalent to the player's measured maximal oxygen uptake?  \nANSWER: No, the final speed is not equivalent to maximal oxygen uptake. Oxygen uptake is determined from expired gas, which reflects aerobic capacity, while final speed depends on factors like recovery and turning. To accurately measure maximal oxygen uptake, a gas-exchange measurement is required. This method provides a direct assessment of oxygen consumption during exercise, which is not captured by final speed alone. Therefore, while final speed is a useful indicator of performance, it does not directly measure maximal oxygen uptake."
+    }
+   ],
+   "used": [
+    2
+   ]
+  },
+  "problem/cod-technique": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a coach subtracts a player's straight sprint time from the player's time in a turn test over the same distance and gets a small difference. A small difference does not show good turning technique, because it only compares two times and records nothing about the movement. An assessment of the movement during the turn is needed.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Ask whether the small difference shows good turning technique. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what would be needed or what the result leaves open. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4080,
+     "text": "QUESTION: A coach subtracts a player's straight sprint time from the player's time in a turn test over the same distance and gets a small difference. Does a small difference show good turning technique?\n\nANSWER: No, a small difference does not show good turning technique. This method only compares two times and provides no information about the movement. Assessing the actual movement during the turn is necessary to evaluate technique. The result leaves open the need for detailed analysis of the player's form and mechanics during the turn."
+    },
+    {
+     "seed": 4081,
+     "text": "QUESTION: A coach subtracts a player's straight sprint time from their turn test time over the same distance and finds a small difference. Does this small difference indicate good turning technique?\n\nANSWER: No, a small difference does not indicate good turning technique. The difference only compares two times and provides no information about the movement. Assessing the actual movement during the turn is necessary to evaluate technique. The result leaves open the need for detailed movement analysis to determine if the turn was executed effectively."
+    },
+    {
+     "seed": 4082,
+     "text": "QUESTION: A coach subtracts a player's straight sprint time from their turn test time over the same distance and finds a small difference. Does this small difference indicate good turning technique?\n\nANSWER: No, a small difference does not show good turning technique. This method only compares two times and provides no information about the movement. Assessing the actual movement during the turn is necessary to evaluate technique. The result leaves open the possibility of poor form that may not be detected by time differences alone."
+    },
+    {
+     "seed": 4083,
+     "text": "QUESTION: A coach subtracts a player's straight sprint time from their turn test time over the same distance and finds a small difference. Does this small difference indicate good turning technique?\n\nANSWER: No, a small difference does not show good turning technique. This method only compares two times and provides no information about the player's movement during the turn. To assess turning technique, a detailed analysis of the movement itself is necessary. The result leaves open the possibility that the player may have poor technique despite a small time difference."
+    }
+   ],
+   "used": [
+    1,
+    2
+   ]
+  },
+  "problem/cod-asymmetry": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a player turns faster off one leg than off the other in a timed turn test. Asked: whether this shows a deficit in the slower leg. It does not, because the difference can come from variation between trials or from entry speed. Needed: the reliability of the difference between sides.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2200,
+     "text": "QUESTION: A player turns faster off one leg than the other in a timed turn test—does this show a deficit in the slower leg?  \nANSWER: No, it does not show a deficit in the slower leg. The difference could arise from trial-to-trial variation or entry speed. The reliability of the difference between sides is needed to determine if the variation is consistent or random. Without knowing the reliability, we cannot conclude a true deficit. Therefore, further testing or analysis is required to assess whether the difference is due to a genuine performance difference or random variation."
+    },
+    {
+     "seed": 2201,
+     "text": "QUESTION: A player turns faster off one leg than the other in a timed turn test—does this indicate a deficit in the slower leg?  \nANSWER: No, it does not show a deficit in the slower leg. The difference could arise from trial-to-trial variation or entry speed. To determine reliability, we need to assess the consistency of the difference between sides. Without further analysis, the observed difference may not reflect a true deficit but rather variability or external factors. Thus, more data is required to confirm if the difference is due to a genuine imbalance or random variation."
+    },
+    {
+     "seed": 2202,
+     "text": "QUESTION: A player turns faster off one leg than the other in a timed turn test—does this show a deficit in the slower leg?  \nANSWER: No, it does not show a deficit in the slower leg. The difference could arise from trial-to-trial variation or entry speed. The reliability of the difference between sides is needed to determine if the variation is consistent or random. Without knowing the reliability, we cannot conclude a true deficit. Therefore, further testing or analysis is required to assess whether the difference is due to a genuine performance difference or measurement variability."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "problem/segment-velocity": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a player's average velocity between two timing gates in a sprint. Asked: whether it is the player's maximum sprint velocity. It is not, because an average is at most as high as the highest velocity in the segment. Needed: a continuous velocity record.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2210,
+     "text": "QUESTION: A coach knows a player's average velocity between two timing gates in a sprint. Can this average velocity be used to determine if the player reached their maximum sprint velocity during that segment?\n\nANSWER: No, the average velocity cannot confirm if the player reached their maximum sprint velocity. This is because an average is at most as high as the highest velocity in the segment. To determine maximum velocity, a continuous velocity record is needed. Without this data, it is impossible to confirm if the maximum velocity was achieved during the sprint segment."
+    },
+    {
+     "seed": 2211,
+     "text": "QUESTION: A coach knows a player's average velocity between two timing gates in a sprint. Can this average velocity be used to determine if the player reached their maximum sprint velocity during that segment?\n\nANSWER: No, the average velocity cannot confirm if the player reached their maximum sprint velocity. This is because an average is at most as high as the highest velocity in the segment. To determine if the maximum velocity was achieved, a continuous velocity record is needed. Without this data, it is impossible to confirm whether the player's speed peaked during that segment. Therefore, the average alone does not provide enough information to assess maximum velocity."
+    },
+    {
+     "seed": 2212,
+     "text": "QUESTION: A coach knows a player's average velocity between two timing gates in a sprint. Can this average velocity be used to determine if the player reached their maximum sprint velocity during that segment?\n\nANSWER: No, the average velocity cannot confirm the player's maximum sprint velocity. An average is at most as high as the highest velocity in the segment. To determine maximum velocity, a continuous velocity record is needed. Without this data, it's impossible to know if the player exceeded the average during the sprint. Thus, the average alone does not indicate maximum velocity."
+    }
+   ],
+   "used": [
+    2
+   ]
+  },
+  "problem/sustained-maximum": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: the highest single velocity sample of a sprint from a tracking device. Asked: whether the player sustained that velocity. This cannot be concluded, because one sample has no duration. Needed: a stated time for which the velocity was held.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2220,
+     "text": "QUESTION: A coach has the highest single velocity sample from a tracking device during a sprint. Can they conclude that the player sustained that velocity throughout the sprint?\n\nANSWER: No, they cannot conclude the player sustained that velocity. One sample has no duration, so it's impossible to know if the velocity was maintained. To determine sustainability, a stated time for which the velocity was held is needed. Without this, it's only possible to say that the player reached the highest velocity at some point, but not that they sustained it."
+    },
+    {
+     "seed": 2221,
+     "text": "QUESTION: A coach has the highest single velocity sample from a tracking device during a sprint. Can they conclude that the player sustained that velocity throughout the sprint?\n\nANSWER: No, they cannot conclude the player sustained that velocity. One sample has no duration, so it's impossible to know if the velocity was maintained. To determine sustainability, a stated time for which the velocity was held is needed. Without this, it's only possible to say that the player reached the highest velocity at some point, but not that it was sustained."
+    },
+    {
+     "seed": 2222,
+     "text": "QUESTION: A coach has the highest single velocity sample from a tracking device during a sprint. Can they conclude that the player sustained that velocity throughout the sprint?\n\nANSWER: No, they cannot conclude the player sustained that velocity. One sample has no duration, so it doesn't show how long the velocity was held. To determine sustainability, a stated time for which the velocity was maintained is needed. Without this, it's impossible to confirm if the velocity was consistent. Therefore, the conclusion cannot be made based on a single velocity measurement alone."
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "problem/split-acceleration": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: Known: a few split times of a sprint. Asked: the acceleration at each instant. It cannot be determined, because split times give only average velocities over segments. Needed: position or velocity recorded continuously.\nThe question is what a coach might ask, in one to three plain sentences, and gives everything that is known. The answer begins with the direct answer, then explains the reason in connected sentences, then says what would be needed and what can still be said. The answer has 60 to 130 words. Use only the facts. Do not add numbers or examples.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 2230,
+     "text": "QUESTION: A coach has split times for a sprint but wants to know the acceleration at each instant. Can they determine the acceleration from the split times alone?\n\nANSWER: No, the acceleration cannot be determined from the split times alone. Split times provide average velocities over specific segments, not instantaneous values. To calculate acceleration at each instant, continuous position or velocity data is required. Without this, it's impossible to determine the exact acceleration profile. However, it's clear that acceleration varies during the sprint, and more detailed data would help refine the analysis."
+    },
+    {
+     "seed": 2231,
+     "text": "QUESTION: A coach has split times for a sprint but wants to know the acceleration at each instant. Can this be determined with just the split times?  \nANSWER: No, the acceleration at each instant cannot be determined from split times alone. Split times provide average velocities over segments, not instantaneous data. To calculate acceleration, continuous position or velocity data is needed. Without this, only average acceleration over specific intervals can be estimated. Therefore, the exact acceleration at each moment remains undetermined."
+    },
+    {
+     "seed": 2232,
+     "text": "QUESTION: A coach has split times for a sprint but wants to know the acceleration at each instant. Can this be determined from the split times alone?\n\nANSWER: No, the acceleration at each instant cannot be determined from split times alone. Split times provide average velocities over segments, not instantaneous data. To calculate acceleration, continuous position or velocity data is required. Without this, it's impossible to determine the exact acceleration at any moment. However, it can be inferred if additional data like acceleration profiles or video analysis are available."
+    }
+   ],
+   "used": [
+    2
+   ]
+  },
+  "question/define": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep the exact placeholder {term}. Write one version per line, without numbers.\n\nQuestion: What is meant by {term}?",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "What does {term} refer to?  \nWhat is the definition of {term}?  \nWhat is the meaning of {term}?  \nWhat is {term} signify?  \nWhat is the significance of {term}?  \nWhat is {term} understood as?"
+    },
+    {
+     "seed": 4041,
+     "text": "What does {term} refer to?  \nWhat is the definition of {term}?  \nWhat is the meaning of {term}?  \nWhat is {term} defined as?  \nWhat is the significance of {term}?  \nWhat is the concept of {term}?"
+    }
+   ],
+   "used": [
+    2,
+    3
+   ]
+  },
+  "question/depend": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep the exact placeholder {term}. Every version asks what {term} depends on. Write one version per line, without numbers.\n\nQuestion: What does {term} depend on?",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "What factors influence {term}?  \nWhat determines {term}?  \nWhat variables affect {term}?  \nWhat causes {term} to change?  \nWhat elements influence {term}?  \nWhat is the basis of {term}?"
+    },
+    {
+     "seed": 4041,
+     "text": "What factors influence {term}?  \nWhat determines {term}?  \nWhat variables affect {term}?  \nWhat elements influence {term}?  \nWhat causes {term} to change?  \nWhat is the basis of {term}?"
+    }
+   ],
+   "used": [
+    1,
+    2
+   ]
+  },
+  "question/require": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep the exact placeholder {term}. Write one version per line, without numbers.\n\nQuestion: What is needed for {term}?",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "What is required for {term}?  \nWhat is necessary for {term}?  \nWhat is involved for {term}?  \nWhat is essential for {term}?  \nWhat is the prerequisite for {term}?  \nWhat is the condition for {term}?"
+    },
+    {
+     "seed": 4041,
+     "text": "What is required for {term}?  \nWhat is necessary for {term}?  \nWhat is the prerequisite for {term}?  \nWhat is the condition for {term}?  \nWhat is the basis for {term}?  \nWhat is the element for {term}?"
+    }
+   ],
+   "used": [
+    1
+   ]
+  },
+  "question/consist": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep the exact placeholder {term}. Write one version per line, without numbers.\n\nQuestion: What does {term} involve?",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "What does {term} entail?  \nWhat does {term} cover?  \nWhat does {term} include?  \nWhat does {term} consist of?  \nWhat does {term} address?  \nWhat does {term} encompass?"
+    },
+    {
+     "seed": 4041,
+     "text": "What does {term} entail?  \nWhat is the scope of {term}?  \nWhat are the components of {term}?  \nWhat is {term} about?  \nWhat does {term} cover?  \nWhat is the nature of {term}?"
+    }
+   ],
+   "used": [
+    12
+   ]
+  },
+  "question/use": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep the exact placeholder {term}. Write one version per line, without numbers.\n\nQuestion: What is {term} used for?",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "What is {term} used for?  \nWhat is the purpose of {term}?  \nWhat is {term} applied for?  \nWhat is {term} utilized for?  \nWhat is {term} employed for?  \nWhat is {term} intended for?"
+    },
+    {
+     "seed": 4041,
+     "text": "What is {term} used for?  \nWhat purpose does {term} serve?  \nWhat is the function of {term}?  \nWhat is {term} applied for?  \nWhat is {term} utilized for?  \nWhat is {term} employed for?"
+    }
+   ],
+   "used": [
+    2
+   ]
+  },
+  "question/effect": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep the exact placeholder {term}. Write one version per line, without numbers.\n\nQuestion: What effect or role does {term} have?",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "What is the impact of {term}?  \nWhat function does {term} serve?  \nWhat is the significance of {term}?  \nWhat is the role of {term} in this context?  \nWhat is the effect of {term} on the system?  \nWhat is the contribution of {term} in this scenario?"
+    },
+    {
+     "seed": 4041,
+     "text": "What is the impact of {term}?  \nWhat is the function of {term}?  \nWhat is the significance of {term}?  \nWhat is the role of {term}?  \nWhat is the influence of {term}?  \nWhat is the effect of {term}?"
+    }
+   ],
+   "used": [
+    10
+   ]
+  },
+  "question/how": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep the exact placeholder {term}. Keep the words \"this evidence\". Write one version per line, without numbers.\n\nQuestion: How was {term} obtained or defined in the study that this evidence describes?",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "How was {term} defined in the study that this evidence describes?  \nWhat was the origin of {term} as described in the study this evidence refers to?  \nHow was {term} established in the context of this evidence?  \nWhat is the basis of {term} according to the study this evidence is from?  \nHow was {term} determined in the study that provides this evidence?  \nHow was {term} characterized in the study that this evidence is based on?"
+    },
+    {
+     "seed": 4041,
+     "text": "How was {term} defined or acquired in the context of this evidence?  \nWhat is the origin or meaning of {term} as described by this evidence?  \nHow did the study establish or clarify {term} based on this evidence?  \nWhat is the basis for {term} as outlined in this evidence?  \nHow is {term} characterized or explained in the context of this evidence?  \nWhat method was used to define or derive {term} in this evidence?"
+    }
+   ],
+   "used": [
+    12
+   ]
+  },
+  "question/limits": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep the words \"this evidence\". Write one version per line, without numbers.\n\nQuestion: Which limits or open questions does this evidence state, and why do they matter for how far the results can be used?",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "Which limits or open questions does this evidence state, and why do they matter for how far the results can be used?  \nWhat limits or open questions does this evidence mention, and why is their significance important for the applicability of the results?  \nWhich limitations or unresolved questions does this evidence present, and why are they relevant to the extent the findings can be applied?  \nWhat constraints or open questions does this evidence outline, and why do they influence the generalizability of the results?  \nWhich boundaries or unanswered issues does this evidence identify, and why do they affect the usefulness of the findings?  \nWhat restrictions or open questions does this evidence indicate, and why are they critical for determining the scope of the results?"
+    },
+    {
+     "seed": 4041,
+     "text": "Which limits or open questions does this evidence state, and why do they matter for how far the results can be used?  \nWhat limits or open questions does this evidence mention, and why are they important for the applicability of the results?  \nWhich constraints or unresolved issues does this evidence highlight, and why do they influence the scope of the findings?  \nWhat boundaries or unanswered questions does this evidence present, and why do they affect the generalizability of the outcomes?  \nWhich restrictions or open-ended questions does this evidence outline, and why do they determine the extent of the results' utility?  \nWhat limitations or unexplored aspects does this evidence identify, and why do they impact the validity of the conclusions?"
+    }
+   ],
+   "used": [
+    1,
+    3
+   ]
+  },
+  "question/uncertainty": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep the words \"this evidence\". Write one version per line, without numbers.\n\nQuestion: Which result does this evidence report with a statistical test or an interval, and what does that statistic tell a reader?",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "Which result does this evidence report using a statistical test or an interval, and what does that statistic reveal to a reader?  \nWhat result does this evidence present through a statistical test or an interval, and what does that statistic indicate to a reader?  \nWhich result is reported by this evidence using a statistical test or an interval, and what does that statistic show to a reader?  \nWhat result does this evidence convey with a statistical test or an interval, and what does that statistic mean to a reader?  \nWhich result is described by this evidence through a statistical test or an interval, and what does that statistic explain to a reader?  \nWhat result does this evidence illustrate with a statistical test or an interval, and what does that statistic inform a reader about?"
+    },
+    {
+     "seed": 4041,
+     "text": "Which result does this evidence report using a statistical test or an interval, and what does that statistic reveal to a reader?  \nWhich result does this evidence present through a statistical test or an interval, and what does that statistic indicate to a reader?  \nWhich result does this evidence describe with a statistical test or an interval, and what does that statistic show to a reader?  \nWhich result does this evidence outline using a statistical test or an interval, and what does that statistic explain to a reader?  \nWhich result does this evidence convey through a statistical test or an interval, and what does that statistic inform a reader about?  \nWhich result does this evidence demonstrate with a statistical test or an interval, and what does that statistic tell a reader?"
+    }
+   ],
+   "used": [
+    1,
+    2,
+    3
+   ]
+  },
+  "question/examples": {
+   "prompt": "Rewrite the following question in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to one plain question of similar length. Keep all seven kinds, the words \"this evidence\" and the point that a complete list is not needed. Write one version per line, without numbers.\n\nQuestion: Give examples from this evidence of statements whose wording shows that they are an aim, a hypothesis, a method, a finding of the study, a possibility, a limit or earlier work. What does each kind mean for a reader? A complete list is not needed.",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "What examples from this evidence show statements are an aim, hypothesis, method, finding, possibility, or limit? What does each category mean for a reader? A complete list is not needed.  \n\nWhat statements from this evidence indicate they are an aim, hypothesis, method, finding, possibility, or earlier work? What does each type mean for a reader? A complete list is not needed.  \n\nWhat are examples from this evidence of statements that represent an aim, hypothesis, method, finding, possibility, or limit? What does each mean for a reader? A complete list is not needed.  \n\nWhat statements from this evidence demonstrate they are an aim, hypothesis, method, finding, possibility, or earlier work? What does each category mean for a reader? A complete list is not needed.  \n\nWhat examples from this evidence show statements are an aim, hypothesis, method, finding, possibility, or limit? What does each kind mean for a reader? A complete list is not needed.  \n\nWhat are examples from this evidence of statements that are an aim, hypothesis, method, finding, possibility, or earlier work? What does each mean for a reader? A complete list is not needed."
+    },
+    {
+     "seed": 4041,
+     "text": "What examples from this evidence show that statements are an aim, hypothesis, method, finding, possibility, or limit? What does each category mean for a reader? A complete list is not needed.  \n\nWhat examples from this evidence indicate that statements are an aim, hypothesis, method, finding, possibility, or earlier work? What does each type mean for a reader? A complete list is not needed.  \n\nWhat examples from this evidence demonstrate that statements are an aim, hypothesis, method, finding, possibility, or limit? What does each category mean for a reader? A complete list is not needed.  \n\nWhat examples from this evidence reveal that statements are an aim, hypothesis, method, finding, possibility, or earlier work? What does each kind mean for a reader? A complete list is not needed.  \n\nWhat examples from this evidence show that statements are an aim, hypothesis, method, finding, possibility, or limit? What does each type mean for a reader? A complete list is not needed.  \n\nWhat examples from this evidence illustrate that statements are an aim, hypothesis, method, finding, possibility, or earlier work? What does each category mean for a reader? A complete list is not needed."
+    }
+   ],
+   "used": [
+    3
+   ]
+  },
+  "status/limits-use": {
+   "prompt": "Rewrite the following text in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to two sentences of similar length. Write one version per line, without numbers.\n\nText: A limit that the authors state narrows how far the results can be used. It does not make the results wrong.",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "A limit the authors mention restricts the applicability of the results. It does not invalidate the findings.  \nThe authors point out a constraint on the results' usefulness. It doesn't make them incorrect.  \nA boundary the authors define limits the extent of the results' use. It doesn't render them false.  \nThe authors highlight a restriction on the results' scope. It doesn't mean they are wrong.  \nA boundary set by the authors limits how the results can be applied. It doesn't make them inaccurate.  \nThe authors specify a limit that constrains the results' relevance. It does not make them incorrect."
+    },
+    {
+     "seed": 4041,
+     "text": "A limit the authors mention restricts the applicability of the results. It does not invalidate the findings.  \n\nThe authors point out a constraint that limits the results' use. It does not render the results incorrect.  \n\nA boundary the authors define limits the results' scope. It does not make the results false.  \n\nThe authors identify a restriction that limits the results' relevance. It does not make the results inaccurate.  \n\nA boundary set by the authors narrows the results' applicability. It does not make the results incorrect.  \n\nThe authors state a limit that reduces the results' utility. It does not make the results wrong."
+    }
+   ],
+   "used": [
+    1,
+    8
+   ],
+   "cut": {
+    "1": 1,
+    "8": 1
+   }
+  },
+  "status/interval": {
+   "prompt": "Rewrite the following text in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to two sentences of similar length. Write one version per line, without numbers.\n\nText: The confidence interval shows the range of values that fit the data reasonably well. A wide interval means that the estimate is imprecise.",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "The confidence interval indicates the range of values consistent with the data. A broad interval suggests limited precision in the estimate.  \n\nA confidence interval represents the range of values likely to include the true parameter. A wide interval reflects uncertainty in the estimate.  \n\nThe confidence interval reflects the range of values that the data supports. A large interval indicates a less precise estimate.  \n\nA confidence interval shows the range of values supported by the data. A wide interval implies lower precision in the estimate.  \n\nThe confidence interval defines the range of values that fit the data. A broad interval shows a less accurate estimation.  \n\nThe confidence interval represents the range of plausible values for the parameter. A wide interval indicates a less precise estimate."
+    },
+    {
+     "seed": 4041,
+     "text": "The confidence interval indicates the range of values consistent with the data. A broad interval suggests the estimate lacks precision.  \nThe confidence interval reflects the range of values that align with the data. A large interval indicates uncertainty in the estimate.  \nThe confidence interval represents the range of values that fit the data. A wide interval implies the estimate is not very precise.  \nThe confidence interval shows the range of values supported by the data. A wide interval means the estimate is imprecise.  \nThe confidence interval defines the range of values that match the data. A broad interval indicates a less accurate estimate.  \nThe confidence interval illustrates the range of values that align with the data. A wide interval reflects a lack of precision in the estimate."
+    }
+   ],
+   "used": [
+    1,
+    10
+   ]
+  },
+  "status/p-value": {
+   "prompt": "Rewrite the following text in 6 different ways. Keep the complete meaning, add nothing, name no example, and keep each version to two sentences of similar length. Write one version per line, without numbers.\n\nText: The p value is the probability of data at least this extreme if there were no real effect. It does not say how large or how important the effect is.",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "The p value represents the probability of observing data this extreme under the assumption of no real effect. It does not indicate the magnitude or importance of the effect.  \nThe p value is the chance of obtaining data at least this extreme when there is no true effect. It does not measure the effect's size or significance.  \nThe p value reflects the likelihood of data as extreme as observed if no real effect exists. It does not convey the effect's strength or relevance.  \nThe p value is the probability of data this extreme assuming no real effect is present. It does not determine the effect's importance or magnitude.  \nThe p value indicates the probability of observing such data without a real effect. It does not assess the effect's size or significance.  \nThe p value is the chance of data at least this extreme under the null hypothesis. It does not reflect the effect's strength or practical importance."
+    },
+    {
+     "seed": 4041,
+     "text": "The p value represents the probability of observing data as extreme as this if there is no real effect. It does not indicate the magnitude or significance of the effect.  \nThe p value is the chance of obtaining such data when there is no true effect. It does not measure the importance or size of the effect.  \nThe p value reflects the likelihood of the data under the null hypothesis. It does not convey the effect's strength or relevance.  \nThe p value indicates the probability of the data when no effect exists. It does not reflect the effect's significance or impact.  \nThe p value is the probability of the observed data in the absence of an effect. It does not determine the effect's magnitude or importance.  \nThe p value is the chance of extreme data under the null hypothesis. It does not assess the effect's size or relevance."
+    }
+   ],
+   "used": [
+    6
+   ]
+  },
+  "problem/0": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a session report gives a total distance of {0}. Changing kilometres to metres multiplies the number by a fixed factor. The full calculation is the text {working} and the result is the text {result}. Only the unit changes. The measured distance and its measurement error stay the same. The distance does not show the intensity of the session.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A session report gives a total distance of {0}. How do you convert this distance from kilometres to metres, and what is the result of this conversion?\n\nANSWER: The result of converting {0} kilometres to metres is {result}. The calculation is {working}. This conversion only changes the unit from kilometres to metres without affecting the actual measured distance or its measurement error. The result does not show the intensity of the session."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A session report shows a total distance of {0}. How do you convert this distance from kilometres to metres, and what does the result indicate?  \nANSWER: The result of converting {0} kilometres to metres is {result}. The calculation is {working}. This conversion only changes the unit, not the actual measured distance or its error. The result does not show the intensity of the session, only the total distance in metres."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A session report shows a total distance of {0}. How do you convert this distance from kilometers to meters, and what does the result represent?  \nANSWER: The result of converting {0} kilometers to meters is {result}. The calculation is {working}. This conversion only changes the unit, not the actual measured distance or its error. The result shows the total distance in meters but does not indicate the intensity of the session."
+    }
+   ],
+   "used": [
+    1,
+    2
+   ]
+  },
+  "problem/speed-ms": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a tracking report gives a running speed of {0}. The coach wants it in metres per second. The conversion divides the number by a fixed factor, because an hour has many seconds and a kilometre has many metres. The full calculation is the text {working} and the result is the text {result}. Only the unit changes and the speed is the same. A changed unit does not make two tracking systems agree.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: How do I convert a running speed of {0} from kilometres per hour to metres per second?  \nANSWER: The result is {result} metres per second. The calculation is {working}. To convert, divide the speed in kilometres per hour by 3.6, as an hour has 3600 seconds and a kilometre has 1000 metres. This change in unit does not alter the actual speed but adjusts the measurement system. It also does not make two tracking systems agree, as the units are fundamentally different."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: How do I convert a running speed of {0} from kilometres per hour to metres per second?  \nANSWER: The result is {result} metres per second. The calculation is {working}. To convert, divide the speed in kilometres per hour by 3.6, as one kilometre equals 1000 metres and one hour equals 3600 seconds. This change in units does not alter the actual speed but adjusts the measurement system. It also shows that the two tracking systems do not agree on the same unit, but the speed remains consistent."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: How do I convert the running speed from kilometres per hour to metres per second using the tracking report value of {0}?\n\nANSWER: The result of converting {0} kilometres per hour to metres per second is {result}. The calculation is {working}. This conversion divides the original speed by a fixed factor to adjust the units without changing the actual speed value. The result shows the speed in metres per second but does not indicate any agreement between tracking systems."
+    }
+   ],
+   "used": [
+    1,
+    3
+   ],
+   "cut": {
+    "1": 1
+   }
+  },
+  "problem/speed-kmh": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a sprint test gives a running speed of {0}. The coach wants it in kilometres per hour. The conversion multiplies the number by a fixed factor. The full calculation is the text {working} and the result is the text {result}. Only the unit changes and the speed is the same. The conversion adds no accuracy to the measurement.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: How do I convert the sprint test speed of {0} to kilometres per hour?  \nANSWER: The result of the conversion is {result}. The calculation is {working}. To convert the speed, you multiply the given value by a fixed factor to change the unit from the original to kilometres per hour. This conversion does not add any accuracy to the measurement, as the speed itself remains unchanged. The result only shows the unit change, not the actual value of the speed."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: How do I convert the sprint test speed of {0} to kilometres per hour?  \nANSWER: The conversion is {result}. The calculation is {working}. To change the unit from meters per second to kilometres per hour, you multiply by 3.6. This conversion ensures the speed remains accurate but changes the unit of measurement. The result does not add any new information to the original measurement, only the way it is expressed."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: How do I convert the sprint test speed of {0} to kilometres per hour?  \nANSWER: The result of the conversion is {result}. The calculation is {working}. To convert the speed, you multiply the given value by a fixed factor to change the unit from the original to kilometres per hour. This conversion does not add any accuracy to the measurement, as the speed remains the same, only the unit is changed."
+    }
+   ],
+   "used": [
+    1,
+    3
+   ],
+   "cut": {
+    "1": 1
+   }
+  },
+  "problem/split": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: timing gates give a player's time from the start to the gate at {0} as {1}, and from the start to the gate at {2} as {3}. The time between the two gates is the later time minus the earlier time. The full calculation is the text {working} and the result is the text {result}. The split time does not show the acceleration at each moment.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} and {1} and {2} and {3} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A coach wants to know the time between the two timing gates in a sprint, given the times from the start to gate at {0} as {1}, and from the start to gate at {2} as {3}.  \nANSWER: The time between the two gates is {result}. This is calculated by subtracting the earlier time {1} from the later time {3}. The calculation is {working}. This method provides the duration between the gates but does not show the acceleration at each moment during the sprint."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A coach might ask, \"What is the time between the two gates if the time from the start to gate at {0} is {1}, and from the start to gate at {2} is {3}?\"  \nANSWER: The time between the two gates is {result}. This is calculated by subtracting the earlier time {1} from the later time {3}. The calculation is {working}. This method determines the duration between the two gates but does not show the acceleration at each moment during the movement."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A coach asks, \"What is the time between the two timing gates if the time from the start to gate {0} is {1}, and from the start to gate {2} is {3}?\"  \nANSWER: The time between the two gates is {result}. This is calculated by subtracting the earlier time {1} from the later time {3}. The calculation is {working}. This method gives the duration between the two gates but does not show the acceleration at each moment during the movement."
+    }
+   ],
+   "used": [
+    1,
+    2
+   ]
+  },
+  "problem/segment": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player needed the time {1} to run the distance {0} between two timing gates in a sprint. The average velocity between the gates is the distance divided by the time. The full calculation is the text {working} and the result is the text {result}. The average velocity is not the player's maximum velocity, because the player may have run faster at some moment.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} and {1} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A player ran between two timing gates, covering a distance of {0} and taking {1} seconds. What is the average velocity for this run, and why is it not the same as the player's maximum velocity?\n\nANSWER: The average velocity is {result}. This is calculated by dividing the distance {0} by the time {1}, as shown in the working. The result represents the overall speed over the entire distance, not the peak speed achieved at any point. The average velocity does not indicate the player's maximum velocity, which could have been higher during the sprint."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A player ran between two timing gates, covering a distance of {0} and taking {1} seconds. What is the average velocity of the player between the gates, and why is it not the same as the player's maximum velocity?\n\nANSWER: The average velocity between the gates is {result}. This is calculated by dividing the distance {0} by the time {1}, as shown in the working. The result represents the player's overall speed during the run, not the peak speed achieved at any moment. The average velocity does not show the player's maximum velocity, which could have been higher at certain points during the sprint."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A player ran between two timing gates, covering a distance of {0} and taking {1} seconds. What is the average velocity for this run, and why is it not the same as the player's maximum velocity?  \nANSWER: The average velocity is {result}. This is calculated by dividing the distance {0} by the time {1}, as shown in the working. The result represents the player's overall speed during the run, but it does not reflect the highest speed achieved at any point, as the player may have accelerated or decelerated during the sprint."
+    }
+   ],
+   "used": [
+    1,
+    2,
+    3
+   ]
+  },
+  "problem/rsa-total": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player ran repeated sprints and the sprint times were {0}. The total sprint time is the sum of all sprint times. The full calculation is the text {working} and the result is the text {result}. The total does not show how the times changed from sprint to sprint.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What is the total sprint time, and how was it calculated?  \nANSWER: The total sprint time is {result}. The calculation is {working}. This total represents the sum of all individual sprint times, providing the overall duration of the session. However, the result does not show how the times changed from sprint to sprint, only the total duration."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What is the total sprint time, and how was it calculated?  \nANSWER: The total sprint time is {result}. The calculation is {working}. This total represents the sum of all individual sprint times, providing a cumulative measure of the player's performance across all sprints. However, the total does not show how the times changed from sprint to sprint, such as improvements or declines in speed during each individual attempt."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What is the total sprint time, and how was it calculated?  \nANSWER: The total sprint time is {result}. The calculation is {working}. This result shows the sum of all sprint times but does not indicate how the times changed from one sprint to the next. It provides a total duration without details on performance variability or progression during the sprints. Coaches can use this total to assess overall exertion but may need additional data to understand individual sprint performance trends."
+    }
+   ],
+   "used": [
+    2
+   ]
+  },
+  "problem/rsa-mean": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player ran repeated sprints and the sprint times were {0}. The mean sprint time is the sum of the times divided by the number of sprints. The full calculation is the text {working} and the result is the text {result}. The mean does not show whether the player slowed down during the test.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What is the mean sprint time, and how is it calculated?  \nANSWER: The mean sprint time is {result}. The calculation is {working}. To find the mean, you sum all the sprint times and divide by the number of sprints. This gives an average time but does not show if the player slowed down during the test. The result only indicates the overall pace, not the variation in performance across sprints."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What is the mean sprint time, and how is it calculated?  \nANSWER: The mean sprint time is {result}. The calculation is {working}. To find the mean, you sum all the sprint times and divide by the number of sprints. This gives the average time per sprint. However, the mean does not show whether the player slowed down during the test. It only provides the overall average, not the variability in performance across sprints."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What is the mean sprint time, and how is it calculated?  \nANSWER: The mean sprint time is {result}. The calculation is {working}. To find the mean, you sum all the sprint times and divide by the number of sprints. This gives an average time but does not show whether the player slowed down during the test. The result only provides the average, not the variability in performance across sprints."
+    }
+   ],
+   "used": [
+    2,
+    3
+   ]
+  },
+  "problem/rsa-decrement": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player ran repeated sprints and the sprint times were {0}. The percentage decrement compares the total time of all sprints with the total time that would result if every sprint were as fast as the best sprint. The full calculation is the text {working} and the result is the text {result}. So the total time was {result} longer than this ideal total time. The value is an average over the whole set. It does not show how the times changed from one sprint to the next, and it does not measure physiological fatigue.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. Say that the total time was longer than the ideal total time based on the best sprint. Do not say that the player slowed down, declined or became slower. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about the total time compared to the ideal scenario where every sprint was as fast as the best one?\n\nANSWER: The total time was {result} longer than the ideal total time based on the best sprint. The calculation is {working}, which shows how the actual total time deviates from the theoretical minimum. This measure reflects the average difference across all sprints but does not indicate specific changes in performance between individual sprints or the level of physiological fatigue experienced."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about the total time compared to the ideal scenario where every sprint was as fast as the best one?\n\nANSWER: The total time was {result} longer than the ideal total time based on the best sprint. The calculation is {working}, which shows how the actual total time differs from the theoretical minimum. This measure reflects the average difference across all sprints but does not show how individual sprint times changed or indicate physiological fatigue. It provides a general overview of performance relative to the fastest possible sprint."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about the total time compared to the ideal scenario where every sprint was as fast as the best one?\n\nANSWER: The total time was {result} longer than the ideal total time based on the best sprint. The calculation is {working}, which shows how the actual total time differs from the theoretical minimum. This measure reflects the average difference across all sprints but does not show how individual sprint times changed or indicate physiological fatigue. It provides a general insight into performance efficiency without detailing specific variations between sprints."
+    },
+    {
+     "seed": 4043,
+     "text": "QUESTION: A player ran repeated sprints with times {0}. What does the percentage decrement indicate about the total time compared to the ideal scenario where every sprint was as fast as the best one?\n\nANSWER: The total time was {result} longer than the ideal total time based on the best sprint. The calculation is {working}, which shows how the actual total time differs from the theoretical minimum. This measure reflects the average difference across all sprints but does not show how individual sprint times changed or indicate physiological fatigue. It provides a general insight into performance efficiency without detailing specific changes between sprints."
+    }
+   ],
+   "used": [
+    1
+   ],
+   "drop": [
+    ", which shows how the actual total time deviates from the theoretical minimum"
+   ]
+  },
+  "problem/cod-deficit": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. The change of direction deficit is the turn-test time minus the straight sprint time. The full calculation is the text {working} and the result is the text {result}. The deficit is a difference between two measured times. It can be read only if both tests used comparable timing, start and distance. It does not isolate how much time the turn itself costs, and it does not describe the turning technique.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} and {1} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. Say that the deficit is a difference between two measured times and that both tests must be comparable. Do not say that the turn caused the extra time. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?\n\nANSWER: The change of direction deficit is {result}. The calculation is {working}. It is a difference between two measured times, and both tests must be comparable in terms of start and distance. This deficit shows how much faster the player can run straight compared to turning, but it does not isolate the time lost during the turn or the turning technique."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?  \nANSWER: The change of direction deficit is {result}. The calculation is {working}. It is a difference between two measured times and requires both tests to be comparable in terms of timing, start, and distance. This deficit indicates the extra time taken in the turn test compared to the straight sprint, but it does not isolate the time spent on the turn itself or the turning technique."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?\n\nANSWER: The change of direction deficit is {result}. The calculation is {working}. It is a difference between two measured times and requires both tests to be comparable in terms of start and distance. This deficit indicates the time difference between the turn test and the straight sprint but does not isolate the time spent on the turn itself or the turning technique."
+    },
+    {
+     "seed": 4043,
+     "text": "QUESTION: A player's mean time in a turn test is {0} and the same player's mean time in a straight sprint of the same distance is {1}. What is the change of direction deficit and how is it calculated?\n\nANSWER: The change of direction deficit is {result}. The calculation is {working}. It is a difference between two measured times and requires both tests to be comparable in terms of start and distance. This deficit shows how much slower the player is in the turn test compared to the straight sprint, but it does not isolate the time lost during the turn or the turning technique."
+    }
+   ],
+   "used": [
+    2
+   ]
+  },
+  "problem/flight-height": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player's flight time in the rebound of a drop jump is {0}. The jump height is gravity times the squared flight time divided by eight. The full calculation is the text {working} and the result is the text {result}. The method assumes that the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at the first contact of landing than at takeoff, the flight time is longer and the height is overestimated. Flight time alone does not show whether this happened.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. Say when the height is overestimated, and use the words centre of mass, takeoff and first contact. Do not write a formula in symbols. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the jump height, and what does it assume about the centre of mass at takeoff and first contact?\n\nANSWER: The calculation is {working}. The result {result} shows the estimated jump height. This method assumes the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at first contact than at takeoff, the flight time is longer and the height is overestimated. The result does not show whether this happened."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the estimated jump height, and what factors might affect the accuracy of this estimate?\n\nANSWER: The calculation is {working}. The estimated jump height is {result}. This estimate assumes the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at the first contact of landing than at takeoff, the flight time is longer and the height is overestimated. The result does not show whether this happened."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the estimated jump height, and what assumption is made about the centre of mass during takeoff and first contact?\n\nANSWER: The calculated jump height is {result}. This estimate assumes the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at first contact than at takeoff, the flight time is longer, and the height is overestimated. The calculation alone does not show whether this happened."
+    },
+    {
+     "seed": 4043,
+     "text": "QUESTION: A player's flight time in the rebound of a drop jump is {0}. How does this flight time relate to the estimated jump height, and what assumption is made about the centre of mass at takeoff and first contact?\n\nANSWER: The calculated jump height is {result}. This estimate assumes the centre of mass is at the same height at takeoff and at the first contact of landing. If the centre of mass is lower at first contact than at takeoff, the flight time is longer and the height is overestimated. The calculation alone does not show whether this happened."
+    }
+   ],
+   "used": [
+    2
+   ],
+   "drop": [
+    " This estimate assumes the centre of mass is at the same height at takeoff and at the first contact of landing."
+   ]
+  },
+  "problem/window-mean": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player's jump heights in one session were {0}. The mean is the sum of the values divided by the number of jumps. The full calculation is the text {working} and the result is the text {result}. The mean summarises the session. It does not show how much the jumps differed from each other.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: What is the average jump height of the player based on the recorded jump heights in the session?  \nANSWER: The mean jump height is {result}. This is calculated by summing all the jump heights and dividing by the number of jumps, as shown in {working}. The mean provides a summary of the session's performance. However, it does not indicate the variation in jump heights across different attempts."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: What is the average jump height of the player based on the recorded jump heights in the session?  \nANSWER: The mean jump height is {result}. This is calculated by summing all the jump heights and dividing by the number of jumps, as shown in {working}. The mean provides a summary of the session's performance. However, it does not indicate how much the individual jumps varied from each other."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: What is the average jump height of the player based on the recorded jump heights in the session?  \nANSWER: The mean jump height is {result}. This is calculated by summing all the jump heights and dividing by the number of jumps, as shown in {working}. The mean provides a summary of the session's performance. However, it does not indicate how much the jumps varied from each other."
+    }
+   ],
+   "used": [
+    2,
+    3
+   ]
+  },
+  "problem/window-median": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player's jump heights in one session were {0}. The median is the middle value after the values are put in order. The ordered values are the text {working} and the median is the text {result}. One unusually high or low jump changes the median less than the mean. The median does not show how much the jumps differed from each other.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The ordered values are {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: What does the median of the player's jump heights represent, given that the ordered values are {working} and the median is {result}?  \nANSWER: The median of the player's jump heights is {result}. The ordered values are {working}, which shows the middle value when the jumps are arranged in order. This median is less affected by extreme values compared to the mean, making it a stable measure of central tendency. However, the median does not show how much the jumps differed from each other."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: What does the median of the player's jump heights indicate, and how does it compare to the other values in the session?  \nANSWER: The median of the player's jump heights is {result}. The ordered values are {working}. Since the median is the middle value when the data is ordered, it is less affected by extreme values compared to the mean. This means it reflects the central tendency without being influenced by unusually high or low jumps. However, the median does not show how much the jumps differed from each other."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: What does the median of the player's jump heights indicate, given that the ordered values are {working} and the median is {result}?  \nANSWER: The median of the player's jump heights is {result}. The ordered values are {working}, and {result} represents the middle value when the jumps are arranged in order. This measure is less affected by extreme values compared to the mean, so it provides a central tendency without being influenced by unusually high or low jumps. However, the median does not show how much the jumps differed from each other."
+    }
+   ],
+   "used": [
+    2
+   ],
+   "cut": {
+    "2": 2
+   }
+  },
+  "problem/window-range": {
+   "prompt": "Write one question and one worked answer for a sport-science course.\nFacts: a player's jump heights in one session were {0}. The range is the highest value minus the lowest value. The full calculation is the text {working} and the result is the text {result}. The range uses only the two extreme jumps. It does not separate real variation of the player from measurement error.\nThe question is what a coach might ask, in one to three plain sentences, and gives what is known. Use {0} once each in the question. In the answer use {result} once in the first sentence and use {working} once in a sentence such as: The calculation is {working}. The answer begins with the direct answer, then explains the reason in connected sentences, and ends with what the result does not show. The answer has 50 to 110 words. Use only the facts. Do not write any digits, numbers or examples of your own.\nReply in exactly this format:\nQUESTION: <the question>\nANSWER: <the answer>",
+   "replies": [
+    {
+     "seed": 4040,
+     "text": "QUESTION: What is the range of the player's jump heights in the session, and how is it calculated using the given data?  \nANSWER: The range is {result}, calculated by subtracting the lowest jump from the highest jump. The calculation is {working}. This measure shows the difference between the highest and lowest jumps, providing a simple indicator of variability. However, it does not account for measurement errors or subtle variations within the data."
+    },
+    {
+     "seed": 4041,
+     "text": "QUESTION: What is the range of the player's jump heights in the session, and how was it calculated using the given data?  \nANSWER: The range is {result}, calculated by subtracting the lowest jump from the highest jump. The calculation is {working}. This measure shows the difference between the highest and lowest jumps, indicating the spread of the player's performance. However, it does not account for measurement errors or the true variability in the player's ability."
+    },
+    {
+     "seed": 4042,
+     "text": "QUESTION: What is the range of the player's jump heights in the session, and how is it calculated using the given data?  \nANSWER: The range is {result}, calculated by subtracting the lowest jump from the highest jump. The calculation is {working}. This value represents the difference between the extreme jumps in the session. It provides a measure of the overall variation in the player's performance but does not account for individual differences or measurement errors within the data."
+    }
+   ],
+   "used": [
+    1,
+    2
+   ]
+  }
+ }
+}
