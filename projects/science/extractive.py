@@ -51,6 +51,10 @@ PER_SOURCE = 14
 CHECKS_PER_KIND = 10
 PASSAGE_WORDS = (40, 420)
 ENGINE_SEEDS = 10
+# Passages whose own statements disagree. A reader cannot tell which one the authors mean.
+CONTRADICTORY = {
+    "source-PMC10680285-0016": "names two different groups for the lateral cone jump difference",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,6 +213,8 @@ def _source_rows(job: tuple[str, Mapping[str, Any], bytes, str]) -> list[Row]:
             domain=domains[0],
             primary=primary,
         )
+        if built and built[0].id.rpartition(":")[0] in CONTRADICTORY:
+            continue
         if built and not fact_corpus._SCREEN.matches(text):
             rows += built
     return rows
