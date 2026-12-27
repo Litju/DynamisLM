@@ -764,8 +764,10 @@
     }
    ],
    "used": [
-    1,
-    2
+    1
+   ],
+   "drop": [
+    ", which shows how the actual total time deviates from the theoretical minimum"
    ]
   },
   "problem/cod-deficit": {
@@ -789,8 +791,7 @@
     }
    ],
    "used": [
-    2,
-    3
+    2
    ]
   },
   "problem/flight-height": {
@@ -814,11 +815,9 @@
     }
    ],
    "used": [
-    1,
     2
    ],
    "drop": [
-    " This method assumes the centre of mass is at the same height at takeoff and at the first contact of landing.",
     " This estimate assumes the centre of mass is at the same height at takeoff and at the first contact of landing."
    ]
   },

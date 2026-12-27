@@ -865,7 +865,7 @@ def _contradicts(answer: str, opposite: re.Pattern[str], source: str) -> bool:
     """Whether the answer uses an opposite wording that the source does not use for the same thing.
 
     A passage can report one rise and one fall. The answer may repeat the fall only in a sentence
-    that shares its subject matter with the source's own sentence about it.
+    that is at least as close to the source's own sentence about a fall as to its other sentences.
     """
     given = [
         (_content(s), {m[0].lower() for m in opposite.finditer(s)})
@@ -877,9 +877,9 @@ def _contradicts(answer: str, opposite: re.Pattern[str], source: str) -> bool:
                 continue
             word = match[0].lower()
             about = _content(sentence) - {word}
-            if not any(
-                word in used and len(about & (words - {word})) >= 2 for words, used in given
-            ):
+            same = max((len(about & (w - {word})) for w, used in given if word in used), default=0)
+            other = max((len(about & w) for w, used in given if word not in used), default=0)
+            if same < 2 or same < other:
                 return True
     return False
 

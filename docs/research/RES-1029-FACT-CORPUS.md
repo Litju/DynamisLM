@@ -52,32 +52,36 @@ Measured with the pinned tokenizer, 72.0% of its supervised tokens were general 
 
 ## Release 3
 
-Release 3.1 is the current one. Training bytes: SHA-256 `5b339096e4bad1ff83f856c5e059a9867e1be2d787de88412c3ec7225d4aa6dd`. `corpus_release` builds them, and two builds gave the same bytes. The release waits for the human audit.
+Release 3.2 is the current one. Training bytes: SHA-256 `8eba9aa994210cab609b8c67b8c878891185cd384399c5084010dc46a67d2814`. `corpus_release` builds them, and two builds gave the same bytes. The release waits for the human audit.
 
 | Part | Source of the answer | Rows | Supervised tokens | Share |
 | --- | --- | ---: | ---: | ---: |
-| `problem` | 13 kinds of calculation from nine registered operations, distance per minute, and declined questions | 80 | 7,617 | 37.9% |
-| `sort`, `check` | the verified sentences of release 2 | 132 | 8,000 | 39.8% |
-| `uncertainty` | results with a p value or an interval | 12 | 1,733 | 8.6% |
-| `knowledge` | general statements of the articles | 10 | 356 | 1.8% |
-| `method` | how a quantity was calculated or defined | 10 | 340 | 1.7% |
-| `limits` | limitations that the authors state | 4 | 284 | 1.4% |
-| `general` | the foundation's own replies to requests for writing | 5 | 1,758 | 8.8% |
-| All | | 253 | 20,088 | |
+| `problem` | 13 kinds of calculation from nine registered operations, distance per minute, and declined questions | 80 | 7,523 | 43.0% |
+| `sort`, `check` | the verified sentences of release 2 | 106 | 6,201 | 35.4% |
+| `uncertainty` | results with a p value or an interval | 8 | 1,115 | 6.4% |
+| `knowledge` | general statements of the articles | 10 | 356 | 2.0% |
+| `method` | how a quantity was calculated or defined | 9 | 324 | 1.9% |
+| `limits` | limitations that the authors state | 3 | 218 | 1.2% |
+| `general` | the foundation's own replies to requests for writing | 5 | 1,758 | 10.0% |
+| All | | 221 | 17,495 | |
 
-An AI reader, separate from the author, read all 255 science rows of the last build but one and recomputed the 70 numeric problems. It found no severe error, no wrong label and no wrong number. One clause about the sprint decrement was wrong in five rows and is gone. This reading is advisory.
+Two AI readers, separate from the author, read the rows and recomputed the 70 numeric problems. They found no wrong number and no wrong label. Their findings on wording and on unseen topics are repaired in release 3.2. These readings are advisory.
 
-**Release 3 and 3.1.** Release 3 (`211128320734045bd168ccf57f237aa617d797e526037939cf52126aff610d03`) was not admitted. An advisory reading of its audit sample found three wordings that went beyond their numbers, in 15 rows. Release 3.1 replaces only those. All inputs and results are the same, and the other 238 rows are byte-identical.
+**From release 3 to 3.2.** Neither release 3 (`211128320734045bd168ccf57f237aa617d797e526037939cf52126aff610d03`) nor 3.1 (`5b339096e4bad1ff83f856c5e059a9867e1be2d787de88412c3ec7225d4aa6dd`) was admitted. No person graded either. Release 3.2 differs from release 3 in two ways, and every other row is byte-identical.
+
+*Fifteen rows are reworded.* An advisory reading found three wordings that went beyond their numbers. All inputs and results are the same.
 
 - Sprint decrement: the total time is longer than an ideal total based on the best sprint. It is no measure of slowing over time.
 - Flight height: it is overestimated if the centre of mass is lower at first contact than at takeoff. Bent legs alone do not decide that.
 - Change-of-direction deficit: a difference between two comparable measured times. It does not isolate the cost of the turn.
 
-The exclusion screen rejected one replacement sentence about flight height because it came close to a benchmark answer key. That sentence is left out.
+The exclusion screen rejected a sentence about flight height that came close to a benchmark answer key. It is left out, and no question asks for it.
+
+*Thirty-two rows are removed.* They named seven unseen benchmark groups in a spelling or direct synonym that the frozen cues miss. Examples are rate of torque development (N04), 1-RM (S03), lifting velocity (S04), standard error of measurement (M05) and integrating the acceleration (G03). No other row took their places.
 
 - **Balance.** Classification holds at most 40% of supervised tokens. Articles take turns for the places. The full verified set is published beside the training file as `extractive.jsonl`.
 - **Wording.** Connecting phrases come from a pinned Apache-2.0 model, word for word. `used` names the ones in use, and `cut` and `drop` remove what is wrong.
 - **Passage shown.** Every row that rests on an article shows its passage. A first build asked general statements without it. An independent AI reader found that about 10 of 24 lost their meaning, and no wording rule can settle that.
-- **Left out on purpose.** Absolute change and the spread of trials belong to the checkpoint screen. Topics of the 17 unseen benchmark groups stay excluded.
+- **Left out on purpose.** Absolute change and the spread of trials belong to the checkpoint screen. The 17 unseen benchmark groups stay excluded by the frozen cues and by `HELD_OUT_VARIANTS`. That is a filter on wording. General words still occur, such as agreement, comparable, training load, perceived exertion and maximal oxygen uptake, and so do names of joint moments and force-velocity profiles as measured outcomes.
 
-**Known limits.** The only rows without a passage are registered problems and general replies. The closed-book benchmark is therefore matched by calculation and refusal rows, and not by general domain knowledge. The articles state little that is general, complete and free of its context. The audit sample leaves out the general replies.
+**Known limits.** The only rows without a passage are registered problems and general replies. The closed-book benchmark is therefore matched by calculation and refusal rows, and not by general domain knowledge. The articles state little that is general, complete and free of its context. The decrement, flight-height and deficit problems have the same type as the benchmark groups F03, B02 and F04, so a gain there is taught and not transfer. The benchmark calls the deficit a better isolation of the turning cost, and the corpus says that it does not isolate it. The audit sample leaves out the general replies.

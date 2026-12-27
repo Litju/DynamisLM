@@ -98,7 +98,13 @@ _HYPOTHETICAL = re.compile(
 )
 _CLAUSE = re.compile(r"[,;:]|\b(?:but|yet|and|surprising that|clear that|note that)\b", re.I)
 
-_FROM_BASELINE = re.compile(r"\s*(?:the |his |her |their )?baseline\b(?!.*\bfollow-up\b)", re.I)
+# "Baseline was 3 cm lower" compares two states. "Baseline jump height fell" names a change of the
+# value itself and keeps its direction, as does "the baseline to post change was lower".
+_FROM_BASELINE = re.compile(
+    r"\s*(?:the |his |her |their )?baseline\b(?!\s+to\b)(?!.*\b(?:follow-up|change|difference)\b)",
+    re.I,
+)
+_STATE = re.compile(r"\b(?:was|is|were|are)\b.*\b(?:higher|lower)\b", re.I)
 _CONNECTOR = re.compile(r"\s*(?:(?:or|and|then|equally|that|it|has|had|have)\s*)*", re.I)
 
 
@@ -116,8 +122,8 @@ def moves(text: str) -> list[tuple[int, str]]:
                 before = clauses.pop()
             if not _HYPOTHETICAL.search(before):
                 down = bool(match["down"] or match[0].lower().startswith("reduced by"))
-                # "Baseline was 3 cm lower" says that the value went up afterwards.
-                signs.add(-1 if down != bool(_FROM_BASELINE.match(before)) else 1)
+                swapped = bool(_FROM_BASELINE.match(before) and _STATE.search(before + match[0]))
+                signs.add(-1 if down != swapped else 1)
         if len(signs) == 1:
             found.append((signs.pop(), sentence))
     return found
