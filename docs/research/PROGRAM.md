@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 24 December 2026; Science status updated 27 December 2026. Scheduling authority lives in the Linear project
+Sequencing updated 27 December 2026; shared-world baseline prepared under [RES-1084](RES-1084-SHARED-WORLD-BASELINE.md). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -25,17 +25,21 @@ The program keeps four things apart:
 
 ## Tracks
 
-The research sequence is **Science → Reason V2 → Action V2 → Unified**
-(owner decision, 24 December 2026). Science tests whether domain knowledge
-adaptation improves the foundation's scientific competence and, later, how
-well Reason and Action can be learned. That is a hypothesis to test, not an
-assumption.
+The program returns to the sealed [V2 scientific constitution](../architecture/SCIENTIFIC_CONSTITUTION_V2.md):
+elite men's senior first-team top-division professional association football
+(owner decision, 27 December 2026). **[RES-1084](RES-1084-SHARED-WORLD-BASELINE.md)** establishes
+one shared, explicitly synthetic football development environment and a matched 2x2
+untouched `Qwen/Qwen3-4B-Instruct-2507` inference baseline (native direct, evidence only,
+registered tools only, combined) before selecting the next targeted fine-tuning intervention.
+The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
+(24 December 2026) is retained below as program history.
 
 | Track | Status | Linear milestone |
 | --- | --- | --- |
-| B — DynamisLM-Science: knowledge and domain adaptation | First adapter VETOED ([RES-1030](RES-1030-SCIENCE-B3.md)): it lost 3 of 24 general probes, so the benchmark comparison did not run. The untouched foundation is retained. The corpus is audited and admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). The next step is the B4 decision. | Track B — Scientific Knowledge and Domain Adaptation |
-| C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: NO_CANDIDATE, release NO_GO ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). Reason V2 follows the Science decision. | Track C — Scientific and Mathematical Reasoning |
-| A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling PAUSE, A6.1 manuscript RES-836 still prioritized. Action V2 follows Reason V2. | Track A — Scientific Action Selection and Tool Learning |
+| Shared baseline — RES-1084 | `ENGINEERING_READY` (CPU-rehearsed, replayable, 0.0 CU). Single-allocation Colab T4 inference proposal awaits consolidated owner approval ([RES-1084](RES-1084-SHARED-WORLD-BASELINE.md)). | DynamisLM (cross-track) |
+| B — DynamisLM-Science: knowledge and domain adaptation | Science V1 closed: `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)); first adapter lost 3 of 24 general probes, benchmark comparison did not run. Untouched foundation retained; corpus admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). Future adaptation conditional on RES-1084 diagnosis. | Track B — Scientific Knowledge and Domain Adaptation |
+| C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: `NO_CANDIDATE`, release `NO_GO` ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). V2 conditional on RES-1084 diagnosis. | Track C — Scientific and Mathematical Reasoning |
+| A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling `PAUSE`, A6.1 manuscript RES-836 still prioritized. V2 conditional on RES-1084 diagnosis. | Track A — Scientific Action Selection and Tool Learning |
 | D — DynamisLM-Unified: integration | Deferred. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
 
 ### Research method (26 December 2026)
@@ -50,13 +54,18 @@ changes no earlier result. These rules apply to new studies in every track:
 - A screen or a loss can stop a checkpoint. Neither can recommend one.
 - Judges pass fresh planted-error controls before they grade. A corrected rate needs human grades.
 
-Science stays first. RES-1029 builds and audits the corpus. RES-1030 stays blocked until that
-corpus, its human audit, the training grant and a GPU authorization exist. Reason V2, Action V2
-and Unified wait for the Science decision.
-
 Reason V1 stays closed. RES-946, RES-948 and RES-949 are paused by the owner and are not open
 work. Unmerged RES-948 reports exist only on the local branch `work/res-948-public-inference` at
 `35c9d1c3f4dc5902bb1cca119cda8d2a88259cbe`.
+
+### Historical Science-first note (26 December 2026 — superseded by RES-1084)
+
+Before Science V1 closed as `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)),
+the 26 December plan stated: "Science stays first. RES-1029 builds and audits the corpus.
+RES-1030 stays blocked until that corpus, its human audit, the training grant and a GPU
+authorization exist. Reason V2, Action V2 and Unified wait for the Science decision."
+That ordering is now historical; active development proceeds through
+[RES-1084](RES-1084-SHARED-WORLD-BASELINE.md).
 
 ### Owner sequencing decision (24 December 2026)
 
