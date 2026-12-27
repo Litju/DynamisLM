@@ -37,3 +37,39 @@ The writing prompt asked the model to say what was not reported, and that produc
 The first run stopped because of a defect in the controller. Its time margin left 11 of 27 reviews unsent, and the gate counted them as rejections. All 16 reviewed rows were accepted. The second charter says that it repeats the first, with the same rows, prompts, checks and threshold.
 
 Both decisions replay from the retained bytes at the commit that each charter binds: `508ab5d` for the first and `8a2fc41` for the second.
+
+## Release 2: superseded before the audit
+
+Release 2 (`edbae21a1a2146d3229957d99f3faefbb84aba0ab9788f054db9c5aa80ac12b1`) quoted its sources word for word. It was not admitted, and no model was trained on it.
+
+Measured with the pinned tokenizer, 72.0% of its supervised tokens were general replies, 24.9% classified statements and 3.1% were computations. It would have taught little about the domain. It also had these defects:
+
+- one passage counts 24 reliable variables and lists 23
+- distance per minute was called "the average distance", in 18 near-identical rows
+- the classification question asked for all statements, and the answer gave examples
+- the answer about two jumps of unknown origin did not separate the recorded difference from a change in the player
+- general replies held facts that nobody had checked, and some were wrong
+
+## Release 3
+
+Training bytes: SHA-256 `211128320734045bd168ccf57f237aa617d797e526037939cf52126aff610d03`. `corpus_release` builds them, and two builds gave the same bytes. The release waits for the human audit.
+
+| Part | Source of the answer | Rows | Supervised tokens | Share |
+| --- | --- | ---: | ---: | ---: |
+| `problem` | 13 kinds of calculation from nine registered operations, distance per minute, and declined questions | 80 | 7,613 | 37.9% |
+| `sort`, `check` | the verified sentences of release 2 | 132 | 8,000 | 39.8% |
+| `uncertainty` | results with a p value or an interval | 12 | 1,733 | 8.6% |
+| `knowledge` | general statements of the articles | 10 | 356 | 1.8% |
+| `method` | how a quantity was calculated or defined | 10 | 340 | 1.7% |
+| `limits` | limitations that the authors state | 4 | 284 | 1.4% |
+| `general` | the foundation's own replies to requests for writing | 5 | 1,758 | 8.8% |
+| All | | 253 | 20,084 | |
+
+An AI reader, separate from the author, read all 255 science rows of the last build but one and recomputed the 70 numeric problems. It found no severe error, no wrong label and no wrong number. One clause about the sprint decrement was wrong in five rows and is gone. This reading is advisory.
+
+- **Balance.** Classification holds at most 40% of supervised tokens. Articles take turns for the places. The full verified set is published beside the training file as `extractive.jsonl`.
+- **Wording.** Connecting phrases come from a pinned Apache-2.0 model, word for word. `used` names the ones in use, and `cut` and `drop` remove what is wrong.
+- **Passage shown.** Every row that rests on an article shows its passage. A first build asked general statements without it. An independent AI reader found that about 10 of 24 lost their meaning, and no wording rule can settle that.
+- **Left out on purpose.** Absolute change and the spread of trials belong to the checkpoint screen. Topics of the 17 unseen benchmark groups stay excluded.
+
+**Known limits.** The only rows without a passage are registered problems and general replies. The closed-book benchmark is therefore matched by calculation and refusal rows, and not by general domain knowledge. The articles state little that is general, complete and free of its context. The audit sample leaves out the general replies.

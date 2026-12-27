@@ -8,12 +8,13 @@ import re
 import pytest
 from projects.science import (
     b2_corpus,
+    computed,
     corpus_release,
     extractive,
     fact_corpus,
-    fact_records,
     quantities,
     sentence_roles,
+    source_lessons,
 )
 
 R = sentence_roles
@@ -120,6 +121,7 @@ def test_explicit_wording_gives_a_role(role: str, section: str, sentence: str) -
         ),
         ("Results", "There were small negative associations between the two errors (r = 0.16)."),
         ("Discussion", "Future studies may implement this approach after ligament injuries."),
+        ("Methods", "No a priori power analysis was performed before the start of the study."),
     ],
 )
 def test_mixed_or_borrowed_wording_gives_none(section: str, sentence: str) -> None:
@@ -191,7 +193,13 @@ def test_every_phrase_in_use_is_word_for_word_from_the_open_model() -> None:
     for name, chosen in extractive.templates().items():
         assert chosen, name
         for phrase in chosen:
-            assert any(phrase in reply for reply in replies)
+            entry = document["entries"][name]
+            shortened = set(replies)
+            for passage in entry.get("drop", ()):
+                assert any(passage in r["text"] for r in entry["replies"])
+                shortened |= {r.replace(passage, "") for r in replies}
+            assert any(phrase in reply for reply in shortened)
+            assert not name.startswith("problem/") or phrase.count("ANSWER:") == 1
             assert name.startswith("problem/") or not re.search(r"\d", phrase)
     assert all("of the study" in q for q in extractive.templates()["question/check"])
 
@@ -199,12 +207,9 @@ def test_every_phrase_in_use_is_word_for_word_from_the_open_model() -> None:
 def test_engine_problems_carry_only_computed_numbers() -> None:
     problems = extractive.engine_rows()
     records = {f"problem-{r.record_id}": r for r in fact_corpus.engine_records()}
-    records |= {
-        f"problem-{r.record_id}": r
-        for r in (fact_records.fact_record_rate(5000 + n) for n in range(extractive.ENGINE_SEEDS))
-    }
     held = {i.record.lineage_group for i in fact_corpus.screen_items()}
-    assert len(problems) == len({p.question for p in problems}) >= 20
+    assert len(problems) == len({p.question for p in problems}) >= 14
+    assert sum(p.id.startswith("problem-engine-rate") for p in problems) == extractive.RATE_ROWS
     for problem in problems:
         record = records[problem.id]
         assert problem.lineage == record.lineage_group and problem.lineage not in held
@@ -273,3 +278,212 @@ def test_the_salvage_names_what_a_rejected_answer_did() -> None:
     }
     (found,) = corpus_release.salvage(json.dumps(row).encode(), rows())
     assert len(found["flags"]) == 3 and found["outcome"] == "dropped"
+
+
+def pick(name: str, key: str) -> str:
+    return "Q {term} this evidence?" if name.startswith("question/") else "Note."
+
+
+def test_every_computed_problem_comes_from_an_operation_and_its_working_holds() -> None:
+    made = computed.problems()
+    assert made == computed.problems()
+    assert len({p.kind for p in made}) == 13 and len(made) == 13 * computed.SETS
+    assert len({p.operation for p in made}) == 9
+    held = {i.record.lineage_group for i in fact_corpus.screen_items()}
+    for problem in made:
+        assert problem.lineage not in held
+        equations = quantities.equations_strict(problem.working)
+        assert all(e.holds for e in equations), problem
+        assert equations or problem.kind == "window-median"
+        (stated,) = quantities.extract_quantities(problem.result)
+        assert problem.kind == "window-median" or any(
+            abs(float(problem.result.split()[0]) - q.si_value) < 1e-9
+            or quantities._si_matches(stated, q)
+            for q in quantities.extract_quantities(problem.working)
+        )
+
+
+def test_registered_values_match_hand_arithmetic() -> None:
+    from dynamislm.measurement.field_testing import rsa
+
+    times = (7.0, 7.1, 7.2, 7.3, 7.4, 7.5)
+    assert computed._repeated(times, rsa.calculate_rsa_total_time) == pytest.approx(43.5)
+    decrement = computed._repeated(times, rsa.calculate_rsa_percent_decrement)
+    assert decrement == pytest.approx(100 * (43.5 / 42 - 1))
+    assert computed._deficit(2.4, 1.85) == pytest.approx(0.55)
+    assert computed._interval(5.0, 10.0, 1.0, 1.8).source_time_seconds == pytest.approx(0.8)
+    assert computed._window((0.35, 0.31, 0.33), "median") == 0.33
+    with pytest.raises(ValueError, match="refused"):
+        computed._interval(5.0, 10.0, 1.8, 1.0)
+
+
+def test_computed_rows_state_the_working_and_no_other_number() -> None:
+    rows = extractive.computed_rows()
+    by_id = {f"problem-computed-{p.kind}-{p.number}": p for p in computed.problems()}
+    assert set(by_id) == {r.id for r in rows}
+    for row in rows:
+        problem = by_id[row.id]
+        assert problem.working in row.answer and problem.result.split()[0] in row.answer
+        assert all(value.split()[0] in row.question for value in problem.inputs)
+        rest = row.question + " " + row.answer
+        values = (problem.working, problem.result, *problem.inputs)
+        numbers = {v.split()[0] for v in values}
+        for known in sorted({*values, *numbers}, key=len)[::-1]:
+            rest = rest.replace(known, "")
+        # Constants of the unit factor and of the flight-time equation.
+        constants = {"3.6", "3600", "1000", "2", "8"}
+        assert set(re.findall(r"\d+(?:\.\d+)?", rest)) <= constants, (row.id, rest)
+        assert not re.search(r" (?:km|m|s|km/h|m/s) (?:kilomet|met|second)", rest)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "topic"),
+    [
+        (
+            "The term residual refers to the signal content that remains when filtered data is "
+            "subtracted from the raw data (Robertson, 2005).",
+            "residual",
+        ),
+        (
+            "Neuromuscular fatigue is commonly defined as a decrement in voluntary force "
+            "generating capabilities [2].",
+            "neuromuscular fatigue",
+        ),
+        (
+            "The performance capacity of an athlete depends on an optimal balance between "
+            "training and recovery.",
+            "the performance capacity of an athlete",
+        ),
+        (
+            "Longer rest may allow athletes to perform each repetition with greater speed.",
+            "longer rest",
+        ),
+    ],
+)
+def test_general_statements_become_knowledge(sentence: str, topic: str) -> None:
+    (lesson,) = source_lessons.knowledge(sentence, pick)
+    assert lesson.topic == topic and lesson.quotes == (sentence,)
+    assert sentence in lesson.answer
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "The fixed exponents allow interpretations for initial acceleration and the angle at peak.",
+        "The systematic shift of 1 cm represents a small and realistic learning effect for tests.",
+        "Either scenario would result in misidentification of the initiation of the pull itself.",
+        "Fatigue increases the risk of injury during sports training and later rehabilitation too.",
+        "Velocity-oriented COD is characterized by rapid muscle actions, as occur in sprinting.",
+        "Our protocol requires a careful compromise between signal attenuation and noise removal.",
+        "Power output demand in sprinting increases exponentially with velocity.",
+        "The countermovement jump (CMJ) is the test more frequently used to assess jumping.",
+        "Active recovery was used to limit the oxidative potential for resynthesis in each sprint.",
+    ],
+)
+def test_statements_that_lean_on_one_study_are_not_knowledge(sentence: str) -> None:
+    assert source_lessons.knowledge(sentence, pick) == []
+
+
+def test_method_limit_and_uncertainty_lessons_quote_the_evidence() -> None:
+    text = (
+        "Leg stiffness was calculated as the ratio between peak eccentric force and displacement. "
+        "The main limitation of the present study was the small sample size of eleven players. "
+        "Sprint time improved after the training in the group with long rest (p = 0.004). "
+    )
+    (method,) = source_lessons.methods(text, pick)
+    (limit,) = source_lessons.limits(text, "Discussion", pick)
+    (result,) = source_lessons.uncertainty(text, "Results", pick)
+    for lesson in (method, limit, result):
+        assert all(q in text and q in lesson.answer for q in lesson.quotes)
+    assert method.topic == "leg stiffness"
+    assert source_lessons.uncertainty(text, "Statistical analysis", pick) == []
+    assert source_lessons.methods("Similar findings were obtained by the second group.", pick) == []
+    for call in (
+        "Future research should use larger samples to address this common limitation of the field.",
+        "Whether the deficits are also present during sprinting in these athletes is unknown.",
+    ):
+        assert source_lessons.limits(call, "Discussion", pick) == []
+
+
+@pytest.mark.parametrize("value", ["P = 0.012", "p<0.05", "P =  < 0.001", "p-value < 0.01"])
+def test_a_p_value_is_found_in_every_usual_form(value: str) -> None:
+    text = f"Sprint time improved after the training in the group with long rest ({value})."
+    assert len(source_lessons.uncertainty(text, "Results", pick)) == 1
+
+
+def test_every_article_lesson_shows_its_passage() -> None:
+    text = (
+        "Neuromuscular fatigue is commonly defined as a decrement in voluntary force. "
+        "The main limitation of the present study was the small sample size of eleven players. "
+        + "The players ran on grass and wore the same shoes in every session of the season. "
+        * 3
+    )
+    made = extractive.lesson_rows(
+        text, "Discussion", name="source-PMC1-0001", lineage="g", domain="football_field"
+    )
+    assert {r.kind for r in made} == {"knowledge", "limits"}
+    assert all(r.question.endswith(f"Evidence:\n{text}") for r in made)
+    (limit,) = (r for r in made if r.kind == "limits")
+    assert "A complete list is not needed." in limit.question
+    # Whether a limit undermines a finding depends on the limit.
+    assert not re.search(r"invalidate|incorrect", limit.answer)
+
+
+def test_a_value_fills_a_named_unit_only_if_it_is_one_value() -> None:
+    assert extractive._fill("in {0} seconds", "{0}", "1.43 s") == "in 1.43 seconds"
+    with pytest.raises(b2_corpus.CorpusError):
+        extractive._fill("in {0} seconds", "{0}", "7.01 s, 7.08 s and 7.11 s")
+
+
+def test_counts_that_do_not_add_up_remove_a_passage() -> None:
+    wrong = (
+        "Only 24 out of 45 variables were reliable: performance (3 out of 4), kinetic "
+        "(12 out of 23) and kinematic variables (8 out of 18)."
+    )
+    assert source_lessons.miscounted(wrong)
+    assert not source_lessons.miscounted(wrong.replace("24 out of 45", "23 out of 45"))
+    # The parts are not the whole here, so their sum says nothing.
+    assert not source_lessons.miscounted(wrong.replace("8 out of 18", "8 out of 17"))
+
+
+def test_general_replies_stay_only_without_facts_to_get_wrong() -> None:
+    def fits(prompt: str, answer: str) -> bool:
+        return corpus_release.general_reply_fits(
+            {"messages": [{"content": prompt}, {"content": answer}]}
+        )
+
+    calm = "the river ran on and the light grew soft over the fields and the quiet hills"
+    assert fits("Write five lines about a river.", calm)
+    assert not fits("What is en passant in chess", calm)
+    assert not fits("Provide an argument for my yearly raise.", calm)
+    assert not fits("Explain why paper falls, and write it down.", calm)
+    assert not fits("Write about a card.", "it has 16 GB and not 8 GB like the Radeon by AMD")
+
+
+def test_the_exposure_counts_tokens_by_kind() -> None:
+    train = extractive.export(
+        rows(), [{"id": "retention/x", "lineage": "o", "messages": [{"content": ""}] * 2}]
+    )
+    found = corpus_release.exposure(train, lambda row: 10)
+    assert found["supervised_tokens"] == 30
+    assert found["kinds"]["general"] == {"rows": 1, "tokens": 10, "share": 0.3333}
+    assert set(found["kinds"]) == {"sort", "check", "general"}
+
+
+def test_classification_is_capped_and_articles_take_turns() -> None:
+    def row(kind: str, number: int, source: str) -> extractive.Row:
+        return extractive.Row(
+            f"source-{source}-{number:04d}:{kind}", "g", "d", kind, source, "q", "a", ()
+        )
+
+    long = [row("sort", n, "PMC1") for n in range(20)]
+    given = [*long, row("sort", 50, "PMC2"), *(row("limits", n, "PMC3") for n in range(6))]
+    kept = corpus_release.balance(given, [], lambda _row: 10)
+    sorts = [r for r in kept if r.kind == "sort"]
+    assert len(sorts) == 4 and {r.source for r in sorts} == {"PMC1", "PMC2"}
+    assert [r for r in given if r in kept] == kept
+
+
+def test_the_decrement_is_not_called_the_slowing_of_the_player() -> None:
+    made = [r for r in extractive.computed_rows() if "rsa-decrement" in r.id]
+    assert made and all("how much slower" not in r.answer for r in made)

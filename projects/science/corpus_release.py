@@ -1,8 +1,9 @@
-"""RES-1029 release 2: the bytes offered for training, their rights and the human audit packet.
+"""RES-1029 release 3: the bytes offered for training, their rights and the human audit packet.
 
-Release 1 held answers written by a model and was rejected. This release holds no written answer.
-Its science rows quote the source or come from the registered engine, and only the foundation's own
-replies to general prompts are taken over from the earlier run.
+Release 1 held answers written by a model and was rejected. Release 2 quoted its sources, but it
+taught little beyond the kind of a statement, and 72% of its supervised tokens were general replies.
+This release keeps the verified rows of release 2, adds knowledge, method, limit, uncertainty and
+varied calculation rows, and keeps only general replies that state no facts to get wrong.
 """
 
 from __future__ import annotations
@@ -11,19 +12,113 @@ import argparse
 import collections
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from projects.harness.ledger import canonical, publish, sha256
-from projects.science import extractive, fact_corpus, review_page, sentence_roles
+from projects.science import extractive, fact_corpus, review_page, sentence_roles, student_worker
 
-SOURCE_ID, VERSION = "science-b3-fact-records", "2"
+SOURCE_ID, VERSION = "science-b3-fact-records", "3"
 TRANSFORMATIONS = ("render verified ScientificFactRecords as chat supervision",)
+MAXIMUM_TOKENS = 2560
 MODELS = (
     "Qwen/Qwen3-4B-GGUF (Apache-2.0): fixed phrases and problem wordings",
     "Qwen/Qwen3-4B-Instruct-2507 (Apache-2.0): replies to general prompts",
 )
+
+
+# Nobody has checked the facts in a general reply. So a reply stays only if its prompt asks for
+# writing or ideas, and if names and numbers are rare in it.
+_OPEN_REQUEST = re.compile(
+    r"\bwrite\b|\bstory\b|\bmemoir\b|\bsentence shorter\b",
+    re.I,
+)
+_ASKS_FACTS = re.compile(
+    r"\bexplain\b|\bcode\b|\bwhy\b|\bwhat (?:is|are|do|does)\b|\bhow (?:can we|much|many)\b",
+    re.I,
+)
+MAXIMUM_NAMES_AND_NUMBERS = 0.08
+
+
+def names_and_numbers(answer: str) -> float:
+    """Share of words that are a name inside a sentence or a number."""
+    body = re.sub(r"(?m)^\s*(?:#+\s*)?\d+\.", "", answer)
+    marked = re.findall(r"(?<=[a-z,;] )[A-Z][\w-]+|\d[\d.,]*", body)
+    return len(marked) / max(1, len(answer.split()))
+
+
+def general_reply_fits(row: Mapping[str, Any]) -> bool:
+    prompt, answer = (m["content"] for m in row["messages"])
+    return (
+        _OPEN_REQUEST.search(prompt) is not None
+        and not _ASKS_FACTS.search(prompt)
+        and names_and_numbers(answer) < MAXIMUM_NAMES_AND_NUMBERS
+    )
+
+
+def kind_of(row: Mapping[str, Any]) -> str:
+    name = str(row["id"])
+    if name.startswith("retention/"):
+        return "general"
+    return "problem" if name.startswith("problem-") else name.rpartition(":")[2].split("-")[0]
+
+
+def exposure(train: bytes, count: Callable[[Mapping[str, Any]], int]) -> dict[str, Any]:
+    """Rows and supervised tokens by kind, where ``count`` encodes a row as the trainer does."""
+    rows: collections.Counter[str] = collections.Counter()
+    tokens: collections.Counter[str] = collections.Counter()
+    for row in (json.loads(line) for line in train.splitlines()):
+        rows[kind_of(row)] += 1
+        tokens[kind_of(row)] += count(row)
+    total = sum(tokens.values())
+    return {
+        "supervised_tokens": total,
+        "kinds": {
+            k: {"rows": rows[k], "tokens": tokens[k], "share": round(tokens[k] / total, 4)}
+            for k in sorted(rows)
+        },
+    }
+
+
+CLASSIFICATION = ("sort", "check")
+MAXIMUM_CLASSIFICATION = 0.4
+
+
+def balance(
+    rows: Sequence[extractive.Row],
+    general: Sequence[Mapping[str, Any]],
+    count: Callable[[Mapping[str, Any]], int],
+) -> list[extractive.Row]:
+    """Leave out ``sort`` rows until classification holds at most its share of supervised tokens.
+
+    Articles take turns, so a long article cannot fill the part that stays. The full verified set
+    is published beside the training file. The order of the rows is kept.
+    """
+    sizes = {r.id: count(r.export()) for r in rows}
+    other = sum(count(g) for g in general)
+    other += sum(sizes[r.id] for r in rows if r.kind not in CLASSIFICATION)
+    room = other * MAXIMUM_CLASSIFICATION / (1 - MAXIMUM_CLASSIFICATION)
+    room -= sum(sizes[r.id] for r in rows if r.kind == "check")
+    turns: collections.Counter[str] = collections.Counter()
+    queue: list[tuple[int, int, str]] = []
+    for row in (r for r in rows if r.kind == "sort"):
+        queue.append((turns[row.source], len(queue), row.id))
+        turns[row.source] += 1
+    kept = set()
+    for _, _, name in sorted(queue):
+        if sizes[name] > room:
+            break
+        room -= sizes[name]
+        kept.add(name)
+    return [r for r in rows if r.kind != "sort" or r.id in kept]
+
+
+def supervised_tokens(tokenizer: Path) -> Callable[[Mapping[str, Any]], int]:
+    from transformers import AutoTokenizer  # type: ignore[import-not-found, unused-ignore]
+
+    loaded = AutoTokenizer.from_pretrained(tokenizer)  # type: ignore[no-untyped-call, unused-ignore]
+    return lambda row: student_worker.encode(loaded, row, MAXIMUM_TOKENS).supervised
 
 
 def source_of(row: Mapping[str, Any]) -> str:
@@ -147,17 +242,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--general", type=Path, required=True, help="release 1 train.jsonl")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--tokenizer", type=Path, required=True)
     args = parser.parse_args(argv)
     first = args.general.read_bytes()
     general = [
         row
         for row in (json.loads(line) for line in first.splitlines())
-        if row["id"].startswith("retention/")
+        if row["id"].startswith("retention/") and general_reply_fits(row)
     ]
-    rows = extractive.choose([*extractive.source_rows(args.evidence), *extractive.engine_rows()])
+    rows = extractive.choose(
+        [
+            *extractive.source_rows(args.evidence),
+            *extractive.engine_rows(),
+            *extractive.computed_rows(),
+        ]
+    )
     if flagged := extractive.contamination(rows, args.evidence):
         raise ValueError(f"contaminated rows: {flagged[:3]}")
-    train = extractive.export(rows, general)
+    count = supervised_tokens(args.tokenizer)
+    verified = extractive.export([r for r in rows if r.kind in CLASSIFICATION], [])
+    train = extractive.export(balance(rows, general, count), general)
     sources = {p: entry for p, (entry, _) in fact_corpus.load_sources(args.evidence).items()}
     record = rights(train, sources)
     sample = fact_corpus.audit_sample(train)
@@ -167,11 +271,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         binding={"train_sha256": sha256(train)},
         file="audit-review.json",
     )
+    measured = exposure(train, count)
     dispositions = salvage(first, rows)
     args.output.mkdir(mode=0o700, parents=True, exist_ok=True)
     for name, raw in {
         "train.jsonl": train,
+        "extractive.jsonl": verified,
         "rights.json": canonical(record),
+        "exposure.json": canonical(measured),
         "salvage.json": canonical(dispositions),
         "audit.json": canonical(sample),
         "audit.html": page.encode(),
@@ -180,7 +287,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     shown = {k: v for k, v in record.items() if k not in ("articles", "models")}
     flags = collections.Counter(f for d in dispositions for f in d["flags"] or ["no flag"])
     outcomes = collections.Counter(d["outcome"] for d in dispositions)
-    print(json.dumps({**shown, "kinds": collections.Counter(r.kind for r in rows)}))
+    print(json.dumps(shown))
+    print(json.dumps(measured))
     print(json.dumps({"rejected_rows": len(dispositions), "flags": flags, "outcomes": outcomes}))
     return 0
 
