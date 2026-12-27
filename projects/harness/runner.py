@@ -297,11 +297,22 @@ class Run:
             if rate > budget["max_rate"]:
                 raise RunError(f"the provider charges {rate}, above {budget['max_rate']}")
             deadline = start + hold - (RELEASE_SECONDS if rate else 0.0)
-            for stage in pending:
+            for number, stage in enumerate(pending):
                 if deadline - time.monotonic() < stage["seconds"]:
                     self.ledger.append("not_started", slot=stage["name"], reason="too little time")
                     break
-                stage_end = min(deadline, time.monotonic() + stage["seconds"])
+                stage_end = time.monotonic() + stage["seconds"]
+                if rate:
+                    # Paid time that an earlier stage did not use goes to this one. What the later
+                    # stages were promised stays reserved for them.
+                    later = sum(s["seconds"] for s in pending[number + 1 :])
+                    stage_end = max(stage_end, deadline - later)
+                stage_end = min(deadline, stage_end)
+                self.ledger.append(
+                    "window",
+                    slot=stage["name"],
+                    seconds=round(stage_end - time.monotonic(), 1),
+                )
                 done = self._attempt(
                     runtime,
                     session,

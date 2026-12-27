@@ -23,6 +23,7 @@ import io
 import json
 import math
 import random
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from importlib import import_module
@@ -285,8 +286,12 @@ class TorchEngine:
         device = self.trainable[0][1].device
         ids = torch.tensor([example.tokens], device=device)
         # Position t predicts token t + 1.
-        labels = torch.tensor(example.labels[1:], device=device)
-        logits = self.model(input_ids=ids, use_cache=False).logits[0, :-1].float()
+        # The reply is the end of the row, so only its scores are computed. A long prompt would
+        # otherwise need gigabytes for scores that carry no loss.
+        kept = example.supervised + 1
+        labels = torch.tensor(example.labels[1 - kept :], device=device)
+        output = self.model(input_ids=ids, use_cache=False, logits_to_keep=kept)
+        logits = output.logits[0, :-1].float()
         loss = torch.nn.functional.cross_entropy(
             logits, labels, ignore_index=IGNORE, reduction="sum"
         )
@@ -353,7 +358,8 @@ class TorchEngine:
         self.optimizer.load_state_dict(state["optimizer"])
 
 
-PART_BYTES = 32 * 1024 * 1024
+# The size that earlier campaigns moved over the Colab CLI without a timeout.
+PART_BYTES = 16 * 1024 * 1024
 
 
 def write_parts(output: Path, raw: bytes, size: int = PART_BYTES) -> list[str]:
@@ -400,6 +406,14 @@ class Slot:
     prompt: str
 
 
+# The stage ended before this reply did. Nothing is known about it.
+UNFINISHED = "unfinished"
+
+
+class _DeadlineError(Exception):
+    """Raised between two replies to leave the decoder at the deadline."""
+
+
 def slot_seed(seed: int, position: int) -> int:
     return seed * SEED_STRIDE + position
 
@@ -433,8 +447,16 @@ def generate(
     budget: int,
     sampling: Mapping[str, Any],
     concurrency: int,
+    long_prompts: int = 0,
+    long_concurrency: int = 0,
+    until: float = math.inf,
 ) -> None:
-    """Write one record per slot as soon as it ends, through the decoder B1 used."""
+    """Write one record per slot as soon as it ends, through the decoder B1 used.
+
+    Prompts of ``long_prompts`` tokens or more run last and with their own concurrency, because
+    every slot reserves memory for the longest prompt of its job. Each slot keeps its own position
+    and random stream. After ``until`` (monotonic) the remaining slots are recorded as unfinished.
+    """
     decode = import_module("projects.reason.conversation.recovery_decode")
     if len({s.key for s in slots}) != len(slots) or len({s.position for s in slots}) != len(slots):
         raise ValueError("slots need distinct keys and positions")
@@ -449,9 +471,17 @@ def generate(
             decode.Request(slot.position, tokens, budget, slot_seed(seed, slot.position))
         )
     model.eval()
+    jobs = [(requests, concurrency)]
+    if long_prompts:
+        jobs = [
+            ([r for r in requests if len(r.tokens) < long_prompts], concurrency),
+            ([r for r in requests if len(r.tokens) >= long_prompts], long_concurrency),
+        ]
+    written: set[int] = set()
     with output.open("x", encoding="utf-8") as stream:
 
         def ended(request: Any) -> None:
+            written.add(request.key)
             slot = by_position[request.key]
             visible, reason = finish(request.reply, budget)
             record = {
@@ -465,17 +495,39 @@ def generate(
             }
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
             stream.flush()
+            if time.monotonic() > until:
+                raise _DeadlineError
 
-        decode.run(
-            model,
-            requests,
-            slots=concurrency,
-            capacity=max(len(r.tokens) for r in requests) + budget,
-            stop_ids=STOP_IDS,
-            sampling=dict(sampling),
-            finished=ended,
-            label="student",
-        )
+        try:
+            for job, slots_used in jobs:
+                if job:
+                    decode.run(
+                        model,
+                        job,
+                        slots=slots_used,
+                        capacity=max(len(r.tokens) for r in job) + budget,
+                        stop_ids=STOP_IDS,
+                        sampling=dict(sampling),
+                        finished=ended,
+                        label="student",
+                    )
+        except _DeadlineError:
+            print(
+                f"stopped at the deadline with {len(written)} of {len(slots)} replies", flush=True
+            )
+        for request in requests:
+            if request.key not in written:
+                slot = by_position[request.key]
+                record = {
+                    "key": slot.key,
+                    "position": slot.position,
+                    "seed": request.seed,
+                    "prompt_sha256": hashlib.sha256(slot.prompt.encode()).hexdigest(),
+                    "finish": UNFINISHED,
+                    "tokens": 0,
+                    "text": "",
+                }
+                stream.write(json.dumps(record) + "\n")
 
 
 def read_replies(raw: bytes, slots: Sequence[Slot], *, seed: int) -> dict[str, dict[str, Any]]:
@@ -493,7 +545,7 @@ def read_replies(raw: bytes, slots: Sequence[Slot], *, seed: int) -> dict[str, d
             or row.get("position") != slot.position
             or row.get("seed") != slot_seed(seed, slot.position)
             or row.get("prompt_sha256") != hashlib.sha256(slot.prompt.encode()).hexdigest()
-            or row.get("finish") not in ("eos", "length")
+            or row.get("finish") not in ("eos", "length", UNFINISHED)
             or not isinstance(row.get("text"), str)
         ):
             raise ValueError(f"a reply differs from its registered slot: {row.get('key')}")

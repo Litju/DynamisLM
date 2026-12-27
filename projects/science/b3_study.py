@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Mapping, Sequence
+import random
+from collections.abc import Collection, Mapping, Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -47,18 +49,40 @@ RECIPE = student_worker.Recipe(
 )
 GENERATION = {
     "seed": SEED,
-    "budget": 4096,
+    # The longest of the 158 replies in B1 has 2,863 tokens.
+    "budget": 3072,
     "sampling": {"do_sample": True, "temperature": 0.7, "top_p": 0.8, "top_k": 20},
-    "concurrency": 8,
+    "concurrency": 16,
+    # Only the questions with evidence are this long.
+    "long_prompts": 400,
+    "long_concurrency": 12,
 }
-# One lost retention probe in 24 is within sampling noise, and a reply may be up to 40% shorter.
+# The screen looks for a collapse. Its 12 items are 4 problems with 3 sets of numbers, and each arm
+# answers once, so two arms of equal ability differ by chance. Severe errors are judged in the main
+# comparison. Earlier collapsed adapters kept 0.13 of the reply length.
 LIMITS = checkpoint_screen.Limits(
-    new_severe_errors=0,
-    lost_correct=2,
-    lost_pairs=1,
+    new_severe_errors=None,
+    lost_correct=None,
+    lost_pairs=None,
     lost_retention=2,
-    minimum_length_ratio=0.6,
+    minimum_length_ratio=0.3,
+    net_severe_errors=5,
+    net_lost_correct=5,
+    new_incomplete_replies=2,
 )
+
+
+def false_veto_rate(correct: float, severe: float, draws: int = 20_000) -> float:
+    """How often two arms of equal ability differ enough on 12 items for a veto, by simulation."""
+    rng, vetoed = random.Random(SEED), 0
+    for _ in range(draws):
+        arms = [[rng.random() for _ in range(12)] for _ in range(2)]
+        right = [sum(v < correct for v in arm) for arm in arms]
+        wrong = [sum(v > 1 - severe for v in arm) for arm in arms]
+        vetoed += right[0] - right[1] > 5 or wrong[1] - wrong[0] > 5
+    return vetoed / draws
+
+
 GATES = {
     "youden": 0.7,
     "severe_sensitivity": 0.85,
@@ -87,7 +111,8 @@ _RATE = (
 )
 
 
-def taught_cases() -> list[b3_run.Case]:
+def taught_cases(trained: Collection[str] | None = None) -> list[b3_run.Case]:
+    """Questions on trained problem types. ``trained`` holds the lineages of the real corpus."""
     records = [
         (record, _TAUGHT[index])
         for index in _TAUGHT
@@ -98,6 +123,8 @@ def taught_cases() -> list[b3_run.Case]:
     records += [(fact_records.fact_record_rate(7000 + seed), _RATE) for seed in range(3)]
     cases = []
     for record, wording in records:
+        if trained is not None and record.lineage_group not in trained:
+            continue
         inputs = [q.parsed.text for q in record.quantities if q.role == "input"]
         question = wording.format(*inputs)
         item = checkpoint_screen.Item(record.record_id, record.lineage_group, record, question)
@@ -109,9 +136,9 @@ def taught_cases() -> list[b3_run.Case]:
     return cases
 
 
-def study(bank: benchmark.Bank) -> b3_run.Study:
+def study(bank: benchmark.Bank, train: bytes) -> b3_run.Study:
     return b3_run.Study(
-        (*b3_run.bank_cases(bank), *taught_cases()),
+        (*b3_run.bank_cases(bank), *taught_cases(b3_run._lineages(train))),
         tuple(fact_corpus.screen_items()),
         bank.retention,
         LIMITS,
@@ -129,7 +156,7 @@ def charter(
 ) -> bytes:
     rows = [json.loads(line) for line in train.splitlines()]
     shown = {m["content"] for r in rows for m in r["messages"] if m["role"] == "user"}
-    asked = study(bank)
+    asked = study(bank, train)
     if shown & {s.prompt for s in asked.slots()}:
         raise ValueError("a question of this study is a training prompt")
     return b3_run.charter(
@@ -148,7 +175,60 @@ def charter(
         stage_seconds=stage_seconds,
         analysis=ANALYSIS,
         authorization=authorization,
+        notes=notes(asked, rows),
     )
+
+
+def notes(asked: b3_run.Study, rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """What a reader must know to weigh the result, frozen with the charter."""
+    closed = sum(
+        "Evidence:\n" not in r["messages"][0]["content"] and not r["id"].startswith("retention/")
+        for r in rows
+    )
+    taught = sum(c.taught for c in asked.cases)
+    rates = ", ".join(f"{false_veto_rate(c, s):.1%}" for c, s in ((0.9, 0.05), (0.7, 0.15)))
+    return [
+        f"{closed} of {len(rows)} training rows are self-contained science problems. The others "
+        "show their evidence or are general. The primary endpoint is closed book, so the contrast "
+        "that matches the supervision is adaptation_with_evidence, which is reported and does not "
+        "decide.",
+        f"{taught} taught questions remain after removing problem types without a training row",
+        "power is low: a simulation with 32 human anchors and assumed rates met both favourable "
+        "rules in about 20% of runs for a true net gain of 10 points and 60% for 17 points",
+        "false vetoes of the screen between equal arms, simulated for 90% and 70% correct answers: "
+        + rates,
+    ]
+
+
+TOKENIZER = Path.home() / ".cache/dynamislm-tokenizers/Qwen3-4B-Instruct-2507-cdbee75f"
+
+
+def measure(train: bytes, tokenizer: Path = TOKENIZER) -> dict[str, int]:
+    """Encode every row exactly as the worker will, before any compute is requested."""
+    from transformers import AutoTokenizer  # type: ignore[import-not-found, unused-ignore]
+
+    loaded = AutoTokenizer.from_pretrained(tokenizer)  # type: ignore[no-untyped-call, unused-ignore]
+    rows = [json.loads(line) for line in train.splitlines()]
+    examples = [student_worker.encode(loaded, row, RECIPE.max_tokens) for row in rows]
+    return {
+        "rows": len(examples),
+        "tokens": sum(len(e.tokens) for e in examples),
+        "supervised": sum(e.supervised for e in examples),
+        "longest": max(len(e.tokens) for e in examples),
+    }
+
+
+def check_permission(run: Run, train: bytes, grant: bytes, audit: bytes, now: datetime) -> None:
+    """Everything that would otherwise stop the training stage after the base stage was paid."""
+    recorded = run.charter["authorization"]
+    if sha256(audit) != recorded.get("human_audit") or sha256(grant) != recorded["training_grant"]:
+        raise PermissionError("the audit or the grant is not the one in the charter")
+    if not fact_corpus.audit_result(train, json.loads(audit))["passed"]:
+        raise PermissionError("the human audit did not pass its registered gate")
+    b3_run.admit(train, "native", grant)
+    held = now + timedelta(seconds=float(run.charter["budget"]["seconds"]))
+    if datetime.fromisoformat(json.loads(grant)["expires"]) <= held:
+        raise PermissionError("the grant ends before the run does")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -158,19 +238,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         "action", choices=("prepare", "check", "dispatch", "packets", "conclude", "replay")
     )
     parser.add_argument("--run", type=Path, required=True)
-    parser.add_argument("--train", type=Path)
+    parser.add_argument("--train", type=Path, required=True)
     parser.add_argument("--grant", type=Path)
+    parser.add_argument("--audit", type=Path, help="the attached human audit")
     parser.add_argument("--plan", type=Path, help="JSON: budget, stage_seconds, authorization, ...")
     parser.add_argument("--charter", help="the reviewed SHA-256")
     args = parser.parse_args(argv)
     bank = benchmark.load()
-    asked = study(bank)
+    train = args.train.read_bytes()
+    asked = study(bank, train)
     if args.action in ("prepare", "check"):
-        raw = charter(bank, args.train.read_bytes(), **json.loads(args.plan.read_bytes()))
+        raw = charter(bank, train, **json.loads(args.plan.read_bytes()))
         blockers = preflight(load(raw))
         if args.action == "prepare":
             Run.create(args.run, raw, sha256(raw))
-        print(json.dumps({"charter": sha256(raw), "slots": len(asked.slots())}))
+        shown = {"charter": sha256(raw), "slots": len(asked.slots()), **measure(train)}
+        print(json.dumps(shown))
         for blocker in blockers:
             print(f"{blocker.code}: {blocker.problem} -> {blocker.action}")
         return 0
@@ -178,9 +261,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.action == "dispatch":
         from projects.harness.colab import ColabRuntime
 
+        grant = args.grant.read_bytes()
+        check_permission(run, train, grant, args.audit.read_bytes(), datetime.now(UTC))
+        measure(train)
         status = run.execute(
             ColabRuntime(args.run),
-            b3_run.payloads(asked, args.train.read_bytes(), grant=args.grant.read_bytes()),
+            b3_run.payloads(asked, train, grant=grant),
             validators=b3_run.validators(asked, SEED),
             gate=b3_run.gate(asked),
         )
