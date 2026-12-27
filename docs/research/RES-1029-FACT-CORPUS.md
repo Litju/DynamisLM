@@ -52,7 +52,7 @@ Measured with the pinned tokenizer, 72.0% of its supervised tokens were general 
 
 ## Release 3
 
-Release 3.2 is the current one. Training bytes: SHA-256 `8eba9aa994210cab609b8c67b8c878891185cd384399c5084010dc46a67d2814`. `corpus_release` builds them, and two builds gave the same bytes. The release waits for the human audit.
+Release 3.2 is the current one. Training bytes: SHA-256 `8eba9aa994210cab609b8c67b8c878891185cd384399c5084010dc46a67d2814`. `corpus_release` builds them, and two builds gave the same bytes. The owner, Julio Rodriguez, stated on 27 December 2026 having read all 48 sampled rows and judged every one accurate, with no severe error. The gate is 46. The statement was given as a whole and not row by row. The RES-416 grant `244f38f40c6633d873d998b3b980dc6091c9b6fa6ab0d1ee38440c260586ff60` admits exactly these bytes until 10 January 2027.
 
 | Part | Source of the answer | Rows | Supervised tokens | Share |
 | --- | --- | ---: | ---: | ---: |
