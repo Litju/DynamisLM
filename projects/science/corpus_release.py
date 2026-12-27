@@ -19,7 +19,7 @@ from typing import Any
 from projects.harness.ledger import canonical, publish, sha256
 from projects.science import extractive, fact_corpus, review_page, sentence_roles, student_worker
 
-SOURCE_ID, VERSION = "science-b3-fact-records", "3.1"
+SOURCE_ID, VERSION = "science-b3-fact-records", "3.2"
 TRANSFORMATIONS = ("render verified ScientificFactRecords as chat supervision",)
 MAXIMUM_TOKENS = 2560
 MODELS = (
@@ -79,6 +79,25 @@ def exposure(train: bytes, count: Callable[[Mapping[str, Any]], int]) -> dict[st
             for k in sorted(rows)
         },
     }
+
+
+# The frozen cues of seven unseen benchmark groups miss these spellings and direct synonyms.
+# ``b2_corpus.HELD_OUT_CUES`` stays as it is, because sealed results replay through it.
+HELD_OUT_VARIANTS = {
+    "B03": r"\bbodyweight was (?:\w+ )?determined\b",
+    "G03": r"\bintegrating the acceleration\b|\bintegration errors?\b",
+    "M05": r"\bstandard errors? of (?:the )?measurement\b|\b(?:SEM|MDC)\b",
+    "N04": r"\brate of (?:torque development|force production)\b|\bRTD\b",
+    "S03": r"\b1[- \u2010-\u2013]RM\b|\bload\s?[\u2010-\u2013]\s?velocity\b",
+    "S04": r"\blifting velocity\b|\bencoders?\b",
+    "T03": r"\binter[- \u2010-\u2013]individual\b",
+}
+
+
+def held_out(row: extractive.Row) -> list[str]:
+    """Unseen benchmark groups that a row names in another spelling, in its passage or answer."""
+    text = f"{row.question}\n{row.answer}"
+    return [g for g, cue in HELD_OUT_VARIANTS.items() if re.search(cue, text, re.IGNORECASE)]
 
 
 CLASSIFICATION = ("sort", "check")
@@ -261,7 +280,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         raise ValueError(f"contaminated rows: {flagged[:3]}")
     count = supervised_tokens(args.tokenizer)
     verified = extractive.export([r for r in rows if r.kind in CLASSIFICATION], [])
-    train = extractive.export(balance(rows, general, count), general)
+    # After the balance, so that no other row moves into a place that becomes free.
+    chosen = balance(rows, general, count)
+    removed = collections.Counter(g for r in chosen for g in held_out(r))
+    train = extractive.export([r for r in chosen if not held_out(r)], general)
     sources = {p: entry for p, (entry, _) in fact_corpus.load_sources(args.evidence).items()}
     record = rights(train, sources)
     sample = fact_corpus.audit_sample(train)
@@ -289,6 +311,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     outcomes = collections.Counter(d["outcome"] for d in dispositions)
     print(json.dumps(shown))
     print(json.dumps(measured))
+    print(json.dumps({"removed_for_unseen_groups": removed}))
     print(json.dumps({"rejected_rows": len(dispositions), "flags": flags, "outcomes": outcomes}))
     return 0
 

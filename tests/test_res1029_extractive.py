@@ -493,10 +493,47 @@ def test_field_results_are_read_as_what_was_measured() -> None:
         )
     for answer in made["rsa-decrement"]:
         assert "longer than the ideal total time" in answer
-        assert not re.search(r"slower|declin|loss of", answer)
+        assert not re.search(r"slower|declin|loss of|fastest possible|theoretical", answer)
     for answer in made["flight-height"]:
         assert "If the centre of mass is lower at" in answer and "bent" not in answer
+    # The sentence that states the assumption is screened out, so no question may ask for it.
+    assert not any(
+        "assum" in r.question for r in extractive.computed_rows() if "flight-height" in r.id
+    )
     for answer in made["cod-deficit"]:
         assert "difference between two measured times" in answer
-        assert "comparable" in answer and "does not isolate" in answer
+        assert "comparable in terms of timing, start" in answer and "does not isolate" in answer
         assert not re.search(r"\blost\b|due to", answer)
+
+
+def test_other_spellings_of_unseen_topics_are_removed_and_nothing_replaces_them() -> None:
+    def row(text: str) -> extractive.Row:
+        return extractive.Row("source-PMC1-0001:sort", "g", "d", "sort", "PMC1", text, "a", ())
+
+    for text, group in (
+        ("Early RTD depends on the onset.", "N04"),
+        ("The rate of torque development rose.", "N04"),
+        ("They lifted 80% of 1-RM.", "S03"),
+        ("The load\u2013velocity profile was linear.", "S03"),
+        ("Lifting velocity fell.", "S04"),
+        ("A linear encoder was used.", "S04"),
+        ("Two encoders were compared.", "S04"),
+        ("The initial rate of force production fell.", "N04"),
+        ("Velocity came from integrating the acceleration.", "G03"),
+        ("Integration errors grow with time.", "G03"),
+        ("The standard error of the measurement was small.", "M05"),
+        ("The SEM and MDC were small.", "M05"),
+        ("Bodyweight was initially determined on the plate.", "B03"),
+        ("Inter-individual variance was large.", "T03"),
+    ):
+        assert corpus_release.held_out(row(text)) == [group]
+    assert corpus_release.held_out(row("Torque steadiness and jump height were measured.")) == []
+
+
+def test_the_training_request_names_the_corpus_release() -> None:
+    from pathlib import Path
+
+    from projects.science import b3_run
+
+    source = Path(b3_run.__file__).read_text()
+    assert f'"{corpus_release.SOURCE_ID}", "{corpus_release.VERSION}"' in source

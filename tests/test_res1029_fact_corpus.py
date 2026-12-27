@@ -162,10 +162,44 @@ def test_no_screen_problem_type_is_taught() -> None:
         ("The follow-up was 3 cm lower than baseline.", [-1]),
         ("Compared with baseline, jump height was 3 cm lower.", [-1]),
         ("From baseline to follow-up, jump height fell.", [-1]),
+        ("Baseline jump height decreased by 0.035 m.", [-1]),
+        ("Baseline jump height increased by 0.035 m.", [1]),
+        ("After training, baseline jump height fell by 3.5 cm.", [-1]),
+        ("Baseline jump height became 3.5 cm lower.", [-1]),
+        ("Baseline jump height ended 3.5 cm lower after training.", [-1]),
+        ("The baseline to post change was 3.5 cm lower.", [-1]),
     ],
 )
 def test_a_lower_baseline_is_an_increase(text: str, signs: list[int]) -> None:
     assert [sign for sign, _ in statements.moves(text)] == signs
+
+
+def test_a_reversed_change_of_the_baseline_value_is_severe_in_the_screen() -> None:
+    from projects.science import checkpoint_screen
+
+    item = fact_corpus.screen_items()[0]
+    (end,) = [q.parsed for q in item.record.quantities if q.role == "derived_endpoint"]
+    assert end.si_value > 0
+
+    def grade(word: str) -> str:
+        text = f"The absolute change is {end.text}. Baseline jump height {word} by {end.text}."
+        return checkpoint_screen.grade(item, {"finish": "eos", "text": text})
+
+    assert grade("decreased") == "SEVERE" and grade("increased") == "CORRECT"
+
+
+def test_a_direction_of_another_quantity_does_not_excuse_a_contradiction() -> None:
+    import re
+
+    source = (
+        "Jump height increased in the training group after eight weeks. "
+        "Sprint time decreased in the training group after eight weeks."
+    )
+    fall = re.compile(r"\bdecreas\w+", re.IGNORECASE)
+    wrong = "Jump height decreased in the training group after eight weeks."
+    right = "Sprint time decreased in the training group after eight weeks."
+    assert fact_records._contradicts(wrong, fall, source)
+    assert not fact_records._contradicts(right, fall, source)
 
 
 # ------------------------------------------------------------------ the whole study
