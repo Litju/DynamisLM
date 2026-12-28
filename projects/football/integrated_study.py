@@ -275,7 +275,7 @@ def analyse(run: Run) -> Row:
             result["unresolved"] |= record["status"] != "complete"
         if len(outputs["calls"]) != 96 + sum(len(r["replies"]) for r in records):
             raise ValueError("generation denominator differs")
-        expected = []
+        expected: list[dict[str, str] | None] = []
         for i, spec in enumerate(ev.development()):
             group = records[4 * i : 4 * i + 4]
             masses = [Fraction(row[2]) for row in spec["joint"]]
