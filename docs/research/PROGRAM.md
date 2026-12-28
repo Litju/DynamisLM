@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 28 December 2026 after completing native inference under [RES-1084](RES-1084-SHARED-WORLD-BASELINE.md). Scheduling authority lives in the Linear project
+Sequencing updated 28 December 2026 for the [RES-1085 corpus](#integrated-corpus). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -40,7 +40,7 @@ The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
 | B — DynamisLM-Science: knowledge and domain adaptation | Science V1 closed: `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)); first adapter lost 3 of 24 general probes, benchmark comparison did not run. Untouched foundation retained; corpus admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). Future adaptation conditional on RES-1084 diagnosis. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: `NO_CANDIDATE`, release `NO_GO` ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). V2 conditional on RES-1084 diagnosis. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling `PAUSE`, A6.1 manuscript RES-836 still prioritized. V2 conditional on RES-1084 diagnosis. | Track A — Scientific Action Selection and Tool Learning |
-| D — DynamisLM-Unified: integration | Deferred. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
+| D — DynamisLM-Unified: integration | Integrated CPU corpus built. Adaptation remains untested. | Track D — Unified Scientific Language Model |
 
 ### Shared-world follow-up (28 December 2026)
 
@@ -50,6 +50,93 @@ targeted learning objective for measurement comparability and refusal consistenc
 Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
+
+### Integrated corpus
+
+**RES-1085, 28 December 2026.** The private CPU build combines Science, Reason
+and Action in a single provisional corpus for human performance and neuromuscular
+assessment. See the [prospective V2.1 scope](../architecture/SCIENTIFIC_CONSTITUTION_V2_1_PROSPECTIVE.md).
+The first integrated profile and all empirical eligibility rules stay under V2.
+This work changes no prior decision, including the RES-1084 inconclusive result.
+
+The build verified 663 White CMJ trials and 653 GymAware landmine repetitions
+against the local ETL manifests and deposit rights. It used trial summaries and
+published table statistics separately. The simulation uses BioSynGen's prescribed
+one-dimensional push and the RES-812 independent integration reference. The
+remaining testing families use typed scalar scenarios. All twelve have both
+authorized changes and method or protocol refusals. This supplies no evidence
+of biological fidelity, player-specific prediction or individual qualification.
+
+The 948 training conversations contain 356,427 forward tokens and 72,134
+assistant tokens including chat ends. The largest has 1,741 tokens. The
+following shares apply to one exposure. The provisional mix gives extra weight
+to the registered trajectories after capping repetitive extraction examples by
+study and keeping tool pairs intact. No examples are repeated to fill a quota.
+
+| Primary objective | Rows | Supervised tokens | Target | Actual |
+| --- | ---: | ---: | ---: | ---: |
+| Scientific knowledge | 176 | 12,653 | 20% | 17.54% |
+| Reasoning and measurement decisions | 308 | 25,683 | 35% | 35.60% |
+| Tool calls and interpretations | 144 | 19,336 | 25% | 26.81% |
+| General retention | 320 | 14,462 | 20% | 20.05% |
+
+Development has 96 examples. Validation has 190, including 70 evidence tasks
+from separate study lineages and 24 tool trajectories that ask for the outer
+visits around an intervening measurement. A template repetition is not an
+independent concept. The 43-example post-correction sample passed two calibrated
+AI reviews. That evidence is limited to the sample. The private dataset card
+and machine-readable manifests record coverage, model interface and rights.
+No human approval, RES-416 grant, training, GPU execution or release is implied.
+
+#### Reproduction
+
+Use Python 3.12 in the authorized environment with the existing source stores,
+BioSynGen and NeuroTestsBench checkouts and the pinned cached tokenizer. Use
+fresh private output paths. The first command builds the screened input pool.
+The second binds the scientific layers and the third renders the model export.
+An alternate template only requires a new export of the frozen L3 tasks.
+
+```bash
+D="$HOME/data/res1085-v1"
+uv run --group tokenizer-check python -m projects.football.corpus "$D/candidate"
+uv run --group tokenizer-check --with duckdb==2.0.1 --with pyarrow==27.0.0 --with scipy==1.18.1 \
+  python -m projects.football.corpus_layers "$D/candidate" "$D/integrated"
+uv run --group tokenizer-check --with pyarrow==27.0.0 \
+  python -m projects.football.corpus_export "$D/integrated" "$D/integrated/L4"
+```
+
+The JSONL rows expose messages and tool schemas. Task IDs, lineages and gold
+metadata stay in aligned sidecars. The Parquet exports supply precomputed
+input IDs, attention masks and labels with −100 outside assistant contents and
+EOS. Use these labels unchanged, disable packing and automatic chat reformatting,
+and mask padding. The existing single-reply encoder cannot consume raw multi-turn
+JSONL. A future PEFT/TRL integration must test its collator against these masks.
+
+#### Prospective single-adapter comparison
+
+Test whether one integrated QLoRA adapter reduces inappropriate changes while
+preserving valid answers. The draft recipe uses Qwen3-4B-Instruct-2507, NF4
+with FP16 compute, rank 8, alpha 16, dropout 0.05, learning rate 0.00002,
+six warm-up updates, accumulation eight, seed 1085 and one pass, or 119 updates.
+Check retention and response length before training, halfway and at the end.
+Stop on new severe errors, unauthorized execution or a retention regression.
+Compare untouched and adapted weights on matched native, retrieval, tool and
+combined prompts. Use identical requests and streams, a fresh general panel,
+and both members of each pair. Freeze the validation set before adaptation.
+The primary comparison is combined paired joint accuracy over the twelve
+testing families. Require a gain of at least ten points with a positive lower
+95% family bootstrap bound, no veto and independent human evaluation. Unresolved
+grades, uncalibrated judges or incomplete evidence are inconclusive.
+
+[RES-1029](RES-1029-SCIENCE-B2.md) measured 240 forward tokens/s on shorter
+examples. This pass would take about 25 minutes at that rate or 50 minutes at
+half speed. [RES-1084](RES-1084-SHARED-WORLD-BASELINE.md#11-completed-native-comparison)
+measured 6,135 s of generation for the 24-case factorial plus retention. Two
+such comparisons plus training at half speed are about 4.24 h or 5.60 CU at
+1.32 CU/h before setup, extra checkpoint probes and retries. This estimate
+covers a 24-case matched panel per model, not all 190 validation conversations.
+Measure long-context memory and time and cost the extra probes before freezing
+a runnable harness charter. No budget is granted here.
 
 ### Research method (26 December 2026)
 
