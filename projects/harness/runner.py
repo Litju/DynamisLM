@@ -11,6 +11,7 @@ import json
 import subprocess
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -42,12 +43,32 @@ HANDOVER_SECONDS = 60.0
 
 Validator = Callable[[Mapping[str, bytes]], None]
 Payload = Callable[["Run", str], bytes]
-Gate = Callable[["Run", str], bool]
+# A gate returns True or False, or ``Verdict`` when the reason must be on the record.
+Gate = Callable[["Run", str], "bool | Verdict"]
 Analysis = Callable[["Run"], Mapping[str, Any]]
 
 
 class RunError(RuntimeError):
     """The run stopped. The ledger holds the reason."""
+
+
+@dataclass(frozen=True, slots=True)
+class Verdict:
+    """Why a gate opened or closed.
+
+    ``ENGINEERING_FAILURE`` means that the evidence cannot be interpreted. ``OUTCOME`` means that
+    the evidence is sound and met a registered rule. A study must never report one as the other.
+    """
+
+    open: bool
+    kind: str
+    reason: str
+
+    def __post_init__(self) -> None:
+        if self.kind not in ("OUTCOME", "ENGINEERING_FAILURE") or not self.reason.strip():
+            raise ValueError("a verdict needs a known kind and a reason")
+        if self.open and self.kind == "ENGINEERING_FAILURE":
+            raise ValueError("an engineering failure cannot open a gate")
 
 
 def outside_repositories(path: Path, root: Path = ROOT) -> None:
@@ -131,6 +152,10 @@ class Run:
             },
             "spent": self.ledger.spent(),
             "possibly_running": self.ledger.unreleased(),
+            "gates": {
+                r["after"]: {k: r[k] for k in ("open", "basis", "reason") if k in r}
+                for r in self.ledger.of("gate")
+            },
             "decision": (self.ledger.of("decision") or [{}])[-1].get("decision"),
         }
 
@@ -221,6 +246,8 @@ class Run:
         validators = validators or {}
         with exclusive(self.directory):
             self.ledger = Ledger(self.directory / "ledger.jsonl")
+            if self.ledger.of("decision"):
+                raise RunError("this charter is decided; further work needs a new charter")
             self.reconcile()
             if running := self.ledger.unreleased():
                 raise RunError(f"verify that {running} is released before a new allocation")
@@ -270,8 +297,11 @@ class Run:
         if not recorded:
             if gate is None:
                 raise RunError(f"{stage['name']} needs its gate before the study continues")
-            is_open = bool(gate(self, stage["name"]))
-            recorded = [self.ledger.append("gate", after=stage["name"], open=is_open)]
+            verdict = gate(self, stage["name"])
+            facts: dict[str, Any] = {"open": bool(verdict)}
+            if isinstance(verdict, Verdict):
+                facts = {"open": verdict.open, "basis": verdict.kind, "reason": verdict.reason}
+            recorded = [self.ledger.append("gate", after=stage["name"], **facts)]
         return bool(recorded[0]["open"])
 
     def _allocate(
@@ -449,4 +479,4 @@ class Run:
         )
 
 
-__all__ = ["RECEIPT", "LedgerError", "Run", "RunError", "write_receipt"]
+__all__ = ["RECEIPT", "LedgerError", "Run", "RunError", "Verdict", "write_receipt"]

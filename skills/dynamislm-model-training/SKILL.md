@@ -24,11 +24,12 @@ This skill authorizes nothing. Training needs an owner-authorized charter and a 
 ## Procedure
 
 1. Encode every row with `student_worker.encode` and the pinned tokenizer. Compare reply lengths with the foundation's own replies. Much shorter targets teach shorter answers.
-2. Qualify the mechanics on a CPU with a tiny random model: loss against the library, resume against an uninterrupted run, replies against batch size.
-3. Freeze the recipe in the charter.
-4. Train with `fit`. Save after updates and keep the receipts.
-5. To resume, restore the checkpoint and pass the receipts. The digest of the restored adapter must match the last receipt.
-6. Screen the checkpoint with `checkpoint_screen.verdict` before any larger evaluation. The screen can veto and cannot approve.
+2. Check that every assistant turn, rendered as the server will render it, is the exact token prefix the corpus supervised.
+3. Qualify the mechanics on a CPU with a tiny random model: loss against the library, resume against an uninterrupted run, replies against batch size.
+4. Freeze the recipe in the charter.
+5. Train with `fit`. Save after updates and keep the receipts.
+6. To resume, verify the complete checkpoint first: adapter, optimizer state, step counts, loss scale, receipts, schedule and corpus digest. An exported adapter alone cannot resume. Restore it and pass the receipts. The digest of the restored adapter must match the last receipt.
+7. Screen the checkpoint with `checkpoint_screen.verdict` before any larger evaluation. The screen can veto and cannot approve.
 
 ## Verify
 

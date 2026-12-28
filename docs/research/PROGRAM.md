@@ -40,7 +40,7 @@ The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
 | B — DynamisLM-Science: knowledge and domain adaptation | Science V1 closed: `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)); first adapter lost 3 of 24 general probes, benchmark comparison did not run. Untouched foundation retained; corpus admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). Future adaptation conditional on RES-1084 diagnosis. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: `NO_CANDIDATE`, release `NO_GO` ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). V2 conditional on RES-1084 diagnosis. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling `PAUSE`, A6.1 manuscript RES-836 still prioritized. V2 conditional on RES-1084 diagnosis. | Track A — Scientific Action Selection and Tool Learning |
-| D — DynamisLM-Unified: integration | RES-1086 stopped at midpoint. INCONCLUSIVE. No candidate. | Track D — Unified Scientific Language Model |
+| D — DynamisLM-Unified: integration | RES-1086 first charter INCONCLUSIVE at the midpoint. [Continuation](#res-1086-continuation-plan) registered. No candidate. | Track D — Unified Scientific Language Model |
 
 ### Shared-world follow-up (28 December 2026)
 
@@ -166,6 +166,72 @@ Private evidence under `~/data/res1086/` includes `campaign/DECISION.md`,
 From the run commit, replay the recorded stop without dispatching work using
 `PYTHONPATH="$PWD" uv run python "$HOME/data/res1086/replay_stop.py"`.
 The study's exact-byte grant applies only to the authorized campaign.
+
+#### RES-1086 continuation plan
+
+Written before any continuation output. The first charter stays closed with its
+scores and its INCONCLUSIVE decision. This is a new charter that finishes the
+same adaptation: updates 62 to 123 on the 491 rows not yet used, with the same
+recipe, corpus and grant. It pins the checkpoint, receipts, foundation digest and
+schedule of the first campaign and adds that campaign's cost to its own.
+
+**What was wrong with the instrument.** Each defect is reproduced in
+`tests/test_res1086_resume.py`.
+
+| Defect | Repair |
+| --- | --- |
+| Reply budgets were literals in the worker. 40 of 120 baseline replies were cut off | The charter sends every budget. The worker reports the contract it ran |
+| A baseline reply cut off on a question it had not answered raised inside the gate | A gate records a verdict. Truncation is a model failure. Missing or mismatched evidence is an engineering failure |
+| Decisions were taught with native calls and prose but tested with JSON and user turns | The same roles, tool declarations and `Stop with X` wording as the lessons |
+| Exact text decided retention | Completion, form and answer are separate. The original strict safeguard still applies |
+| One score mixed endpoint, claims, action and format | Seven separate reports. Unreadable is never correct |
+| The host allowed a call only if it matched the reference action | The registered authority alone allows or refuses |
+
+All 1,152 assistant turns of the corpus render to the exact token prefix that the
+worker serves. On the retained replies the revised gate finds no matched loss.
+The historical 17 and 18 of 24 are unchanged.
+
+**Comparison.** Foundation, 62-update adapter and 124-update adapter read
+identical prompts with one greedy decoder and equal budgets.
+
+| Panel | Items | Use |
+| --- | --- | --- |
+| Changes between visits, fresh | 12 test families, each with a valid question, its invalid twin (one date differs) and a rewording | Primary |
+| Changes, original 24 | The first panel under the new interface | Exposed, diagnostic |
+| Quantitative reasoning | 8 structures, two variants each | Descriptive |
+| Decisions | 2 fresh graphs and the exposed graph, two conditions each, 26 paths | Descriptive |
+| Retention | The original 24 and 24 fresh probes | Safeguard |
+
+The change questions run without tools, and with retrieved evidence and the
+registered tool. The primary outcome is a family solved in full with evidence and
+tool: both twins complete, correct in value, sign and unit or correctly refused,
+free of unsupported claims, with the right proposal and a bound result.
+
+**Budgets.** Unrelated prompts run first on the foundation. Each channel takes the
+smallest registered budget that is at least 1.25 times its longest calibration
+reply. The study stops there if one arm would not fit its window.
+
+**Rules, in order.** Unusable evidence is inconclusive. Any loss on the original
+retention probes, strict or by answer, vetoes, as does an exact one-sided test at
+0.05 over all 48. An unreadable reply where the foundation was right is
+inconclusive. A new severe error on a fresh combined item vetoes. A family interval
+wholly below zero is harm. A gain of ten points with an interval above zero is
+favourable only if a person has graded every fresh combined reply and the gain
+remains. An upper bound under ten points shows no effect. The retention rule also
+runs at the midpoint and stops the training.
+
+The mechanical claim checks can only lower a score. Twelve families that share
+one template support a development screen, not generalisation. Reasoning,
+decisions and fresh retention have no threshold. One T4, at most 14,400 seconds
+and 6.0 CU, no purchase, no second attempt.
+
+```bash
+export PYTHONPATH="$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+uv run python -m projects.football.resume_study rehearse "$HOME/data/res1086r/rehearsal"
+uv run python -m projects.football.resume_study propose \
+  "$HOME/data/res1086/release-1.1" "$HOME/data/res1086r/proposal.json"
+uv run python -m projects.harness check "$HOME/data/res1086r/proposal.json"
+```
 
 #### Rebuilding the pre-admission export
 

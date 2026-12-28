@@ -21,9 +21,10 @@ The question, what is already known (including negative results), the available 
 3. Add a control that shows the recipe can learn at all, such as taught problems in new wording, and one that shows harm, such as retention prompts.
 4. Count independent clusters. Derive counts from verified supply and do not assume them. Fewer than five clusters give no interval.
 5. Choose the primary metric, the smallest effect that matters, and the severe-error rule.
-6. Write ordered decision rules: vetoes, judge failure, harm, favourable, no effect. A missing metric must end as inconclusive. A loss can never support a favourable decision.
-7. Set the budget and the stages. Put the cheapest stage that can stop the study first.
-8. Fill in the charter and clear its blockers.
+6. State how each kind of missing evidence is handled before any output exists: a model failure stays in the denominator, an engineering failure is inconclusive. A baseline that was already wrong cannot veto an adapter.
+7. Write ordered decision rules: vetoes, judge failure, harm, favourable, no effect. A missing metric must end as inconclusive. A loss can never support a favourable decision.
+8. Set the budget and the stages. Put the cheapest stage that can stop the study first.
+9. Fill in the charter and clear its blockers.
 
 ## Commands
 

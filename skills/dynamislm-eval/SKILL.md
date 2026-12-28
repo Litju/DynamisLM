@@ -20,9 +20,14 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 - Severity is clear, unresolved or severe. An unresolved reply is never counted as a severe error or as its absence, in either arm.
 - A favourable result needs human grades of the replies that the charter drew at random. Judges alone give a preliminary gain.
 - An exposed benchmark supports development, not qualification.
+- Report completion, format, endpoint, claims, tool use, decisions and retention separately. A truncated or unreadable reply fails and stays in every denominator.
+- A revised scorer is a new version beside the old one. It never rewrites a recorded score.
+- Every reply budget is a charter value that the worker receives and reports back. Size it on unrelated calibration prompts before any arm runs.
+- Serve the message roles, tool declarations and terminal wording that the corpus was encoded with. A different interface measures the interface.
 
 ## Procedure
 
+0. Before any weight runs, drive the real worker, parser, authority and scorer with reference replies and with one planted failure of each kind. References must all pass and failures must all fail.
 1. Grade mechanically first: `endpoints.check` for values, units and the stated final answer, `quantities.equations_strict` for equations.
 2. Draw controls with `scoring_v2.controls(bank, charter_digest, per_kind=n)`. Read them once: a mechanical reversal can be mild.
 3. Give judges `b3_run.control_packets(...)` and `b3_run.judge_packets(...)` only. They have one layout and do not name the arm.
@@ -35,7 +40,7 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 ## Verify
 
 ```bash
-uv run pytest -q tests/test_res1048_evaluation.py tests/test_res1027_science_benchmark.py
+uv run pytest -q tests/test_res1048_evaluation.py tests/test_res1027_science_benchmark.py tests/test_res1086_resume.py
 ```
 
 ## If it fails

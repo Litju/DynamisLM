@@ -15,6 +15,9 @@ description: Run, resume, account for and tear down an authorized experiment on 
 - Rehearse the whole study on a CPU before any allocation.
 - An attempt is recorded before it starts. Failed, invalid and interrupted attempts stay in the ledger with their partial output.
 - Exit code 0 proves nothing by itself. A stage is complete when its outputs exist and the worker's receipt names the payload it ran.
+- A model that reaches its limit or answers badly is a result. A missing slot, another prompt or another configuration is an engineering failure. `projects.harness.slots` names both, and a gate returns `Verdict` so that the ledger records which one closed it.
+- A decided charter never runs again. Continuing from its checkpoint needs a new charter that pins the old bytes, and its cost is added to the old cost.
+- Run the calibration and baseline preflight before the expensive stage. It must exercise the same controller, payload and worker.
 - An allocation with an unknown end is charged for its whole hold.
 - No purchase, no second concurrent GPU, and no GPU held during a long review.
 - Evidence lives outside every worktree.
@@ -43,6 +46,7 @@ uv run pytest -q tests/test_res1048_harness.py
 | Teardown is unverified | Check the provider at once. The watchdog stays armed. Then record the proof with `confirm_released`. |
 | Bootstrap failed but the CLI returned 0 | The stage is `INVALID` or the start raises. Read `worker.log`, repair, and use the next attempt. |
 | Attempts or budget are used up | Stop. A larger envelope needs a new charter and a new authorization. |
+| A gate raised | Nothing was recorded, so the study cannot continue or conclude cleanly. Write gates that return a `Verdict` for unusable evidence. |
 | Bound code changed | Before results: review the change and issue a new charter. After results: conclude and replay from the commit the charter binds. |
 
 ## If it fails
