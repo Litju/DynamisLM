@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 28 December 2026 for the [RES-1085 corpus](#integrated-corpus). Scheduling authority lives in the Linear project
+Sequencing updated 28 December 2026 for [RES-1086](#integrated-adaptation). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -50,6 +50,88 @@ targeted learning objective for measurement comparability and refusal consistenc
 Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
+
+### Integrated adaptation
+
+**RES-1086 • 28 December 2026 • open, pre-admission.** Starting from
+`efe98d6`, the RES-1085 source pool and L0–L4 replay matched byte for byte.
+The entire 948-row TRAIN split passed template and mask replay and the two
+available substantive exclusion screens. The 171 article extraction targets
+were checked against their excerpts. Reproduction cannot verify all prose,
+authorize training or rule out overlap with protected material.
+
+Private `~/data/res1086/release-1.1` preserves all original rows and the
+96 development and 190 validation conversations. Two builds produced identical
+files. The SHA-256 of SHA256SUMS is
+`51f3450dfaec806e79a6dde1a4ad1a79bd7a313cb8e2961783072f6ca315edde`.
+The TRAIN Parquet digest is
+`3e6a05961af75e85273ceede429121d195d13ce3f8a43de8272726e16bbd30b3`.
+The data card, attribution, screening limits and 60-row blind audit sample
+are private. Keep the parent card and source references with this release.
+
+| Objective | Rows | Supervised tokens | Planning share | Actual | Median final tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Knowledge | 180 | 12,865 | 17% | 17.01% | 69 |
+| Reasoning | 311 | 25,906 | 34% | 34.25% | 89 |
+| Tools | 145 | 19,446 | 25% | 25.71% | 75 |
+| Decision | 15 | 2,551 | 5% | 3.37% | 152 |
+| Retention | 336 | 14,860 | 19% | 19.65% | 45 |
+
+The allocation leaves about one fifth for retention and makes room for
+decision reasoning without repeating examples. The 15 trajectories come from
+eight specifications across four graphs. They share prefixes. Exact planning
+and independent policy enumeration agree on initial actions and risk.
+Only hypothetical loss points are used. Sixteen original retention additions
+include editing, ambiguity, translation, Python and follow-up instructions.
+Most supervision still comes from v1. The additional evidence exercises reuse
+the same cleared studies and deposit summaries. They establish no football norms.
+
+**Development plan.** One Qwen3-4B-Instruct-2507 NF4 adapter, FP16 compute,
+all-linear rank 8, alpha 16, dropout 0.05, learning rate 0.00002, six warm-up
+updates, seed 1086, accumulation eight, no packing. One exposure totals 987
+rows, 368,224 forward and 75,628 target tokens over 124 updates. Screen the
+same 24 fresh exact-answer probes before training, after update 62 and at 124.
+Any lost baseline pass vetoes the run. The screen is narrow and cannot show
+general retention by itself.
+
+Match greedy native and combined retrieval plus V3 on 12 validation families
+with two outer-visit cases each. Require both members correct, including
+endpoint, claims, scientific validity and the combined tool receipt. The
+primary gain must reach ten percentage points (at least two net families,
+so one family cannot decide it) with positive lower 95% bound over 10,000
+paired family resamples. Shared structure limits inference. Require blinded
+human scores for all replies. New severe errors veto. Missing grades, unresolved
+severity or incomplete evidence preclude a favourable result. Decision transfer
+uses an explicit JSON action protocol, two fee conditions and four paths each
+on one separate packet-deferral graph. Report failures in the denominator and
+cost, conditional regret and realized loss separately. No forecast endpoint
+or independent qualification claim.
+
+At 120–240 forward tokens/s the training estimate is 26–51 minutes.
+At the RES-1084 average of 6,135 seconds per 144 generations, up to 264 calls
+plus the slower training estimate take about 3.98 hours. The proposal reserves
+five hours on one T4 at up to 1.5 CU/h including setup, checkpoint transfers
+and release, with no purchase or retry. These are projections. The CPU
+rehearsal used synthetic weights and the tiny NF4 checks used random Qwen3.
+No T4 throughput, real adapter or matched model scores exist for this study.
+
+To reproduce, use the parent environment and prepare an isolated directory
+outside Git with only the four public decision modules. The BioSynGen check
+uses the original RES-812 reference checkout separately.
+
+```bash
+D="$HOME/data/res1086"
+mkdir -p "$D/primitives"
+git -C ../DynamisNeuroTestsBench archive 08c8f984ca961d639f2f6a717c085b44255d1167 \
+  src/dynamisneurotestsbench/decision/{contracts,planning,static}.py \
+  src/dynamisneurotestsbench/reference/decision.py | tar -x -C "$D/primitives"
+export PYTHONPATH="$D/primitives/src/dynamisneurotestsbench"
+uv run --group tokenizer-check --with pyarrow==27.0.0 python -m projects.football.integrated \
+  "$HOME/data/res1085-v1/integrated" "$D/fresh"
+uv run python -m projects.football.integrated_study rehearse "$D/new-rehearsal"
+uv run python -m projects.football.integrated_study "$D/fresh" "$D/new-proposal.json"
+uv run python -m projects.harness check "$D/new-proposal.json"
+```
 
 ### Integrated corpus
 
