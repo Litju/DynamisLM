@@ -2,7 +2,7 @@
 
 DynamisLM studies compact language models for human performance and neuromuscular assessment. The [prospective V2.1 clarification](docs/architecture/SCIENTIFIC_CONSTITUTION_V2_1_PROSPECTIVE.md) describes the wider knowledge domain. The first integrated development and qualification profile remains elite men's first-team football under sealed V2.
 
-[RES-1086](docs/research/PROGRAM.md#integrated-adaptation) preserves the RES-1085 corpus and adds decision trajectories, scientific exercises and retention tasks. The private v1.1 export awaits human audit, training admission and compute authorization. The untouched foundation remains the comparator.
+[RES-1086](docs/research/PROGRAM.md#integrated-adaptation) preserves the RES-1085 corpus and adds decision trajectories, scientific exercises and retention tasks. The authorized T4 run stopped at update 62 of 124 because one baseline retention reply was truncated. The decision replays as INCONCLUSIVE. The private midpoint adapter remains unqualified and the untouched foundation is retained.
 
 [RES-1085](docs/research/PROGRAM.md#integrated-corpus) builds private Science, Reason and Action examples with registered computation and matched refusal cases. The dataset requires separate admission before training.
 

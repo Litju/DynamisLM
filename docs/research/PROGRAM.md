@@ -40,7 +40,7 @@ The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
 | B — DynamisLM-Science: knowledge and domain adaptation | Science V1 closed: `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)); first adapter lost 3 of 24 general probes, benchmark comparison did not run. Untouched foundation retained; corpus admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). Future adaptation conditional on RES-1084 diagnosis. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: `NO_CANDIDATE`, release `NO_GO` ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). V2 conditional on RES-1084 diagnosis. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling `PAUSE`, A6.1 manuscript RES-836 still prioritized. V2 conditional on RES-1084 diagnosis. | Track A — Scientific Action Selection and Tool Learning |
-| D — DynamisLM-Unified: integration | Integrated CPU corpus built. Adaptation remains untested. | Track D — Unified Scientific Language Model |
+| D — DynamisLM-Unified: integration | RES-1086 stopped at midpoint. INCONCLUSIVE. No candidate. | Track D — Unified Scientific Language Model |
 
 ### Shared-world follow-up (28 December 2026)
 
@@ -53,7 +53,7 @@ authorization. The development baseline confers no qualification.
 
 ### Integrated adaptation
 
-**RES-1086 • 28 December 2026 • open, pre-admission.** Starting from
+**RES-1086 • 28 December 2026 • INCONCLUSIVE, no candidate.** Starting from
 `efe98d6`, the RES-1085 source pool and L0–L4 replay matched byte for byte.
 The entire 948-row TRAIN split passed template and mask replay and the two
 available substantive exclusion screens. The 171 article extraction targets
@@ -111,12 +111,66 @@ At 120–240 forward tokens/s the training estimate is 26–51 minutes.
 At the RES-1084 average of 6,135 seconds per 144 generations, up to 264 calls
 plus the slower training estimate take about 3.98 hours. The proposal reserves
 five hours on one T4 at up to 1.5 CU/h including setup, checkpoint transfers
-and release, with no purchase or retry. These are projections. The CPU
-rehearsal used synthetic weights and the tiny NF4 checks used random Qwen3.
-No T4 throughput, real adapter or matched model scores exist for this study.
+and release, with no purchase or retry. These planning estimates preceded the run.
+
+#### RES-1086 execution and stop
+
+The owner attested to the human audit and authorized one private T4 run.
+The reviewed instruction derivative passed live RES-416 admission. The
+independent review verified 29 article sources, two aggregate sources,
+191 facts and 408 worlds. The available screens found no substantive
+matches against 2,304 historical and 48 football entries. No protected
+reserve was accessed. This does not certify protected isolation or production
+RES-417 clearance. The four private NeuroTestsBench modules remain within
+the owner's environment. No distribution of their code or data is authorized.
+
+At `f4a027ac37cdb04e723e4e038b25774afec821fb` the charter digest was
+`7bf9859f19fb3f96ec8e06bde2e3da2d9bee68c1b8151ef71725b793fd323ca5`.
+The untouched Qwen foundation produced 120 calls and 14,450 generated tokens.
+All 24 native science answers, 13 of 24 combined interpretations, two of
+24 action proposals and one of 24 retention replies reached the token limit.
+V3 refused all 24 proposals. None matched the registered target and no operation
+executed. All eight decision paths acquired both observations and then proposed
+an unavailable terminal action. They incurred 0.6 or 3.1 points in fees across
+the two conditions. The reference minimum expected total losses were 0.5
+and 2 points respectively. No valid model terminal loss or regret was available.
+
+The adapter received 62 updates on 496 distinct rows, with 184,839 forward
+and 38,024 supervised tokens and no overflow retries. The checkpoint includes
+all five objectives. All 504 LoRA tensors round-tripped to the private PEFT
+export. The original optimizer checkpoint SHA-256 is
+`d76540012638ebb4366bc3aac8f39cf37bebd35035254f57c235a1096bba3c40`.
+The adapter safetensors SHA-256 is
+`9e99e2eba060901037a0a108b6d45e8108fbe5a721bd7991dd9a82a6fba859a9`.
+
+On the same 24 retention prompts the raw exact counts were 17 at baseline
+and 18 at midpoint, with one gain and no lost passes. Baseline prompt 16
+reached the 32-token cap. The gate requires complete replies from both arms.
+It raised before recording its verdict. The controller released the T4.
+The retained recovery script reproduced the exception, recorded a closed gate
+through the harness and left the overall veto metric unmeasured. The frozen
+missing-evidence rule yielded INCONCLUSIVE on replay. This was an invalid
+screen. The counts provide no retention claim. There was no second allocation.
+
+The remaining 62 updates and adapted scientific and decision panels did not
+run. Paired gain, endpoint and claim validity, counterfactual consistency,
+severe-error differences and decision transfer remain unmeasured. Retain
+the foundation. The intermediate checkpoint is private and unqualified.
+
+The ledger records one 3,584.252-second allocation at 1.32 CU/h. The balance
+difference was 1.20 CU and the harness charged 1.314226 CU using the larger
+metered value. Teardown was verified with no outstanding assignments.
+Private evidence under `~/data/res1086/` includes `campaign/DECISION.md`,
+`campaign/ledger.jsonl`, `campaign/allocation-7bf9859f-1/provider.jsonl`,
+`midpoint-62/`, `readback.json`, `base-summary.json` and `replay_stop.py`.
+From the run commit, replay the recorded stop without dispatching work using
+`PYTHONPATH="$PWD" uv run python "$HOME/data/res1086/replay_stop.py"`.
+The study's exact-byte grant applies only to the authorized campaign.
+
+#### Rebuilding the pre-admission export
 
 To reproduce, use the parent environment and prepare an isolated directory
-outside Git with only the four public decision modules. The BioSynGen check
+outside Git with only the four owner-controlled decision modules. The BioSynGen check
 uses the original RES-812 reference checkout separately.
 
 ```bash
