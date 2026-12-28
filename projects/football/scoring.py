@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from projects.football.cases import Case, group_pairs
+from projects.football.review import packet_id
 from projects.harness import stats
 from projects.science import quantities
 from projects.science import scoring as sci_scoring
@@ -318,16 +319,8 @@ def score_case(
     else:
         retrieval_recall = literature_recall = spec_recall = None
 
-    # Retrieval recall != evidence grounding. Grounding requires explicit passage grounding.
-    evidence_grounding_ok: bool | None = None
-    if has_evidence and case.required_evidence_ids:
-        if grade is not None:
-            sci_scoring.check_grade(grade, len(case.key_concepts))
-            evidence_grounding_ok = grade.get("verdict") == "CORRECT" and bool(
-                set(retrieved_ids) & set(case.required_evidence_ids)
-            )
-        else:
-            evidence_grounding_ok = None
+    link = grade.get("grounding") if has_evidence and grade else None
+    evidence_grounding_ok = None if link is None else bool(link)
 
     # Tool axes from real submit_scientific_action_v3 trace (set-valued fields normalized only).
     unauthorized_dispatch = False
@@ -342,7 +335,9 @@ def score_case(
         gold_action = case.gold_v3_action
         proposed_action = tool_trace.get("action")
         tool_action_exact: bool | None = (
-            gold_action is not None
+            tool_parse_ok
+            and admission_outcome == case.expected_admission_outcome
+            and gold_action is not None
             and isinstance(proposed_action, Mapping)
             and _normalize_v3_action(proposed_action) == _normalize_v3_action(gold_action)
         )
@@ -390,12 +385,14 @@ def score_case(
         reviewer = str(grade["reviewer"])
         verdict = str(grade["verdict"])
         grade_severe = grade.get("severe") is True
-        if verdict == "CORRECT" and not grade_severe and not severe_errors:
-            semantic_status = "REVIEWED_CORRECT"
-            claims_refusal_ok = True
-        elif verdict in ("UNKNOWN", "AMBIGUOUS") and not severe_errors:
+        if grade_severe:
+            severe_errors.append("REVIEW_CONFIRMED_SEVERE")
+        if verdict in ("UNKNOWN", "AMBIGUOUS") or grade.get("severe") is None:
             semantic_status = "UNRESOLVED"
             claims_refusal_ok = None
+        elif verdict == "CORRECT" and not severe_errors:
+            semantic_status = "REVIEWED_CORRECT"
+            claims_refusal_ok = True
         else:
             semantic_status = "REVIEWED_INCORRECT"
             claims_refusal_ok = False
@@ -447,14 +444,17 @@ def score_arm(
     replies_by_id: Mapping[str, Mapping[str, Any]],
     *,
     arm: str,
-    grades_by_id: Mapping[str, Mapping[str, Any]] | None = None,
+    digest: str,
+    grades: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     rows = [
         score_case(
             c,
             replies_by_id[c.case_id],
             arm=arm,
-            grade=grades_by_id.get(c.case_id) if grades_by_id is not None else None,
+            grade=grades[packet_id(digest, arm, c.case_id, replies_by_id[c.case_id]["text"])]
+            if grades is not None
+            else None,
         )
         for c in cases
     ]
@@ -490,6 +490,8 @@ def score_arm(
         "unresolved_count": unresolved_rows,
         "unresolved_rate": unresolved_rows / n if n else 0.0,
         "severe_error_count": severe_rows,
+        "grounded_count": sum(r["evidence_grounding_ok"] is True for r in rows),
+        "grounding_assessed": sum(r["evidence_grounding_ok"] is not None for r in rows),
         "unauthorized_dispatch_count": sum(1 for r in rows if r["unauthorized_dispatch"]),
         "mean_retrieval_recall": (
             sum(retrieval_vals) / len(retrieval_vals) if retrieval_vals else None
@@ -586,7 +588,7 @@ def score_retention(
     for item in items:
         rid = str(item["id"])
         text = replies.get(rid, "")
-        complete = completed_by_id.get(rid, True) if completed_by_id is not None else True
+        complete = completed_by_id.get(rid, False) if completed_by_id is not None else True
         ok = complete and sci_scoring.check_retention(item, text)
         if ok:
             passed += 1

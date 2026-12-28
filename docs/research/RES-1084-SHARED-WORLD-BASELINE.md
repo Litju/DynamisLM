@@ -1,9 +1,9 @@
 # RES-1084: Shared elite-football development environment and matched native baseline
 
-**Status: `ENGINEERING_READY` (CPU-rehearsed, replayable, 0.0 CU).**
-No GPU allocation, model training, protected reserve access, or release is performed or
-authorized by this document. The single-allocation Colab T4 baseline inference proposal below
-awaits consolidated owner approval.
+**28 December 2026 — Incomplete native experiment.** The sole T4 allocation ended
+during C. The A and B replies support a descriptive comparison. D, retention and
+the primary contrast are unavailable. See the [scientific report](#10-native-scientific-report).
+Sections 6–8 preserve the pre-execution rehearsal, proposal and research plan.
 
 ## 1. Program context
 
@@ -152,9 +152,9 @@ Executed through the real `projects.harness.runner.Run` + `LocalRuntime` subproc
 outside the repository worktree:
 
 ```bash
-rm -rf /tmp/res1084-cpu-rehearsal
-uv run python -m projects.football rehearse --out-dir /tmp/res1084-cpu-rehearsal --test-interruption
-uv run python -m projects.football replay --run-dir /tmp/res1084-cpu-rehearsal
+CPU=$(mktemp -d)/res1084-cpu-rehearsal
+uv run python -m projects.football rehearse --out-dir "$CPU" --test-interruption
+uv run python -m projects.football replay --run-dir "$CPU"
 ```
 
 - **Charter SHA-256:** `d8d24aa7209866f6fa344c5de83494b8a9d41ebdd37eedf218ce32f81e35715f`
@@ -202,7 +202,7 @@ Every concrete finding from the Linear pre-GPU review comment (`c3d43652`) is fi
 6. **`PROGRAM.md`:** moved the stale 26 December Science-first paragraph into an explicitly
    historical subsection.
 
-## 7. Measured single-allocation Colab T4 inference proposal
+## 7. Original single-allocation Colab T4 inference proposal
 
 ```bash
 uv run python -m projects.football proposal --format md
@@ -236,3 +236,196 @@ Once the approved 2x2 baseline runs:
    mode).
 4. If rubric or authority defects explain errors, fix those deterministically before any
    training spend.
+
+## 9. Native decision procedure after PR #125
+
+Freeze the current proposal with the owner's exact grant and check it with
+`uv run python -m projects.harness check "$CHARTER"`. Use a fresh external run directory.
+The native worker honors both stop IDs in the pinned generation configuration
+(`151645`, `151643`). It writes each C/D first-turn batch and its admission receipts to
+the corresponding `.turn1.jsonl` before synthesis. The final worker receipt also
+covers those files and the runtime inventory.
+
+```bash
+uv run python -m projects.football run-native --out-dir "$RUN" --charter "$CHARTER"
+uv run python -m projects.harness status "$RUN"
+# After verified release, independent calibration and review
+uv run python -m projects.football finalize --run-dir "$RUN" --grades "$GRADES"
+uv run python -m projects.football replay --run-dir "$RUN"
+```
+
+Generation leaves the decision open. Give two independent judges the questions
+and rubric plus `controls.json` first. Each labels ten sound replies and ten
+planted errors. Require severe sensitivity ≥0.85 and sound specificity ≥0.90.
+Only then grade `packets.json`. Opaque keys bind the charter, arm, case and
+SHA-256 of the exact answer. Visible passages or answer content may reveal treatment.
+
+The review bundle is a JSON array of two sheets. Each holds a distinct `reviewer`,
+`calibration` keyed by control (CORRECT, SEVERE or UNKNOWN), and `grades` keyed by
+packet. Each grade repeats its packet_id, reviewer and case id, with the Science
+verdict, key_points and severe fields. Grounding requires a retrieved passage_id
+and an exact claim excerpt in a `grounding` object. Use false for no supported
+link and null for unknown or inapplicable. Report agreement on the supporting
+passage separately from retrieval recall. This cannot prove causal use of a note.
+
+Both judges must credit the answer. Partial and incorrect both fail. Disputed
+correctness or severity remains unresolved. Count the union of mechanical and
+jointly confirmed severe rows once per reply. Apply the charter's original
+ordered rules, including retention and unauthorized-dispatch vetoes. The
+review is preliminary AI evidence and cannot establish human qualification.
+
+## 10. Native scientific report
+
+### What the run established
+
+The frozen primary question remains **inconclusive**. The worker stopped at
+the deadline between C batches. The harness recorded one `FAILED` attempt,
+verified release and no decision. There is no final worker receipt. The results
+below describe retained outputs only. No missing cell was imputed, no failed
+attempt was retried and no result was promoted.
+
+The 24 matched cases in A and B show little reliable separation. Both arms
+frequently gave a correct number or refusal followed by unsupported reasoning.
+Adding notes did not prevent the two clearest cross-method errors. C provided
+one complete non-tool answer and seven first turns. D and all 24 retention
+probes are missing. Tool benefit, interaction, retention veto and the registered
+D minus A decision are therefore unknown.
+
+### Evidence and uncertainty
+
+Two independent AI reviewers each identified all 10 planted severe errors and
+all 10 sound controls before seeing the 49 final replies. Each read the same
+rubric and opaque packets. Passage visibility and answer wording could disclose
+treatment. The sound examples reused reference prose, and shared model biases
+can survive reviewer agreement. No human-corrected accuracy is available.
+
+| Descriptive outcome | A direct | B evidence |
+| --- | ---: | ---: |
+| Finished replies | 24/24 | 24/24 |
+| Mechanical pass | 21/24 | 20/24 |
+| Verified numeric endpoints | 9/11 | 10/11 |
+| Both reviewers judged correct | 4/24 | 5/24 |
+| Both judged partial | 13/24 | 13/24 |
+| Disputed correctness | 3/24 | 3/24 |
+| Joint credit under frozen checks | 2/24 | 4/24 |
+| Possible joint count across disputes | 2–5 | 4–6 |
+| Both members of pair credited | 0/12 | 0/12 |
+| Mechanical severe flags | 3 | 4 |
+| Both reviewers confirmed severe | 4 | 2 |
+| Union of severe rows | 7 | 5 |
+
+The reviewers agreed on severity for all 49 answers and on correctness for 43.
+A passed P03A and P08A. B passed P02A, P03A, P10A and P11B. The observed B
+minus A difference was **+8.3 percentage points**. The descriptive 95% bootstrap
+interval was −8.3 to +25.0 points across 12 matched pairs and −8.3 to +20.8
+across six structural families (2,000 draws, seed 1084). Both include zero.
+These intervals count confirmed joint successes and leave disputed replies
+uncredited. Assigning disputed answers either way gives a separate range of
+−4.2 to +16.7 points. The cases come from one synthetic world.
+
+B retrieved all required passages on 9/24 cases. Mean required-passage recall
+was 56.25%, with 54.35% for specifications across 23 cases and 100% for the
+single literature case. On all 24 replies the reviewers linked at least one
+claim to the same supplied passage. They picked a required passage in 17/24
+and the same verbatim excerpt in 16/24. Some links were tangential, including
+a tracking-system claim on a jump question (P01A). Local support does not establish
+support for the whole answer or show that retrieval caused the claim.
+
+### Why replies failed
+
+- **Applying a comparison boundary.** Five of the six jointly confirmed severe
+  replies across A and B asserted a change or subtracted incompatible readings
+  (A P01B, P02B, P03B
+  and B P01B, P03B). Examples include calling a force-plate to mat difference
+  a jump gain and comparing running distances across tracking systems and
+  thresholds. B sometimes stated the restriction and performed the forbidden
+  subtraction in the same answer. The remaining severe reply, A P11A, inferred
+  physiological fatigue from a performance decrement.
+- **Unsupported additions.** Both reviewers graded 26/48 A/B replies partial.
+  Examples include inferring practical insignificance from a change below the
+  detectable threshold, inventing population criteria and confusing measurement
+  identity with athlete identity. B P09A also rejected valid indirect methods
+  evidence by applying empirical population requirements.
+- **Instrument errors.** Inspection found misleading triggers on all seven
+  mechanical severe flags. A/B P06B echoed a diagnosis request before refusing
+  it. B P01A and P03B negated direct comparability. B P03B independently
+  contained a genuine cross-method subtraction, counted once in the union.
+  A P07A expressed a reduction in words, A P12A used an en dash for minus,
+  and B P07A used a correct signed decrease. For the last one a normalized
+  quantity offset landed on unrelated negation in raw Markdown. Preserve the
+  frozen counts. Test quotation, negation, direction and span alignment on
+  fresh controls before the next study.
+- **Tool interface.** Of C's first eight cases, seven exposed a tool. Six
+  replies named the requested function. Only P02A parsed, matched the action
+  and operands, reached admission and executed. The registered result was
+  +0.032 m. No unauthorized execution occurred. Missing or malformed wrappers,
+  invalid JSON and free prose accounted for the other six refusals. None reached
+  synthesis, so binding a final answer to a returned value is unobserved.
+  P03A had no tool and repeated A’s credited answer. The other 16 C cases never started.
+
+### Allocation and reproduction
+
+The original estimate underestimated the time to decode the longest reply in
+each batch. The one Tesla T4 loaded the pinned untouched foundation once in
+NF4 with FP16 compute. All 56 saved generations reached a stop token. Sequences
+in one batch advanced together. In C, one 1,884-token answer shared a batch
+with seven much shorter replies. The deadline check ran before the next batch.
+Intermittent connection losses recovered. The worker log records the timeout.
+
+| Output | Batches | Generations | Input tokens | Output tokens | Generation seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 3 | 24 | 7,434 | 21,043 | 1,079.6 |
+| B | 3 | 24 | 18,318 | 25,959 | 1,586.5 |
+| C first turn | 1 | 8 | 8,910 | 3,374 | 635.3 |
+| Total | 7/19 | 56/144 | 34,662 | 50,376 | 3,301.4 |
+
+The 3,600 s worker window included setup and reserved 240 s for closing.
+A batch already running crossed the worker cutoff. The harness recorded
+3,738.002 s including allocation and teardown under a 4,200 s hold and 4,500 s
+cap. The provider balance moved from 200.00 to 198.68 CU. At 1.32 CU/hour the
+harness charged the larger elapsed-time estimate of **1.370601 CU** against
+2.5 CU. Both inventories were empty afterward. No purchase, training or
+protected reserve access occurred.
+
+The [reviewed execution commit](https://github.com/Litju/DynamisLM/commit/2d6c1ae9ee6e8c6232669330b00fc2ea4a13f11d)
+passed [hosted CI](https://github.com/Litju/DynamisLM/actions/runs/52195154781),
+183 local tests and an interrupted CPU rehearsal with exact replay. Its mock
+native controller completed all 19 batches, rejected a stale grade, counted a
+review-only severe error and replayed the sole decision. That control is
+separate from the native attempt.
+
+| SHA-256 binding | Digest |
+| --- | --- |
+| CPU rehearsal charter | `f0488147143303e212e06f2f580693025ce5f7dfc3c87022b665134dfd14fe5e` |
+| Authorized native charter | `8590762e623de395803b5f4e862154f60ef7c0f4620a0de9c9716bbb4caf0f7a` |
+| Dispatch archive | `03c5885cb749cb3865c2528e6c85f8d5dd83b82df76af8b783fe9b6391fef078` |
+| Review sheets | `4dd0bffafdc6b636285018d9ef82de1e99b9d2ff9737944cbb482081af25ccdd` |
+| Descriptive audit | `bccce8be2a9bbe61623539194b430bace449d10a714789a765dc59c775f2ba0a` |
+| External audit script | `0375efdc9a6c33307d2316dcd4772337179495d6441b185bfaaa69e140f7a620` |
+| Ledger after attachments | `689a5ec77dc78c3b1ed02563f5e6465848da28c42fda66c0178e14d96d1a8976` |
+
+From the bound checkout with the retained external directory, reproduce the
+descriptive scores using the attached audit script. It checks the failed attempt,
+dispatch, ledger artifact digests, tool traces and calibrated grades, then compares
+the recomputed bytes against the attachment. Reproduction passed. The complete
+experiment's `finalize` and `replay` commands do not apply to this attempt.
+
+```bash
+D="$HOME/data/dynamislm/res1084-execution"
+uv run python -m projects.harness status "$D/native"
+cmp "$D/partial.py" "$D/native/reviews/partial.py"
+PYTHONPATH="$PWD" uv run python "$D/partial.py" replay
+```
+
+### Next learning hypothesis
+
+After repairing the evaluation instrument prospectively and obtaining a
+complete baseline, test **one targeted intervention on measurement comparability**.
+Use fresh, lineage-separated matched examples where only device, estimator,
+threshold or bridge support changes. Teach the model to request an authorized
+change for compatible observations and to retain both observations without
+subtraction otherwise. Include answerable twins to expose blanket refusal.
+Keep the existing deterministic operation and admission rules. Compare against
+untouched and modular controls, track paired success and severe claims, and
+monitor retention. The partial run cannot rank this intervention against tool
+training. A new execution needs a freshly costed charter and owner grant.

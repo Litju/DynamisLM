@@ -50,6 +50,9 @@ CLOSING_SECONDS = 240.0
 _ROOT = Path(__file__).resolve().parents[2]
 _RETENTION_JSON = _ROOT / "projects/science/bank/retention.json"
 
+STOP_IDS = [151645, 151643]
+TURN_FILES = ("C_tools.turn1.jsonl", "D_combined.turn1.jsonl")
+
 ModelLoader = Callable[[str, str], tuple[Any, Any]]
 
 
@@ -240,7 +243,7 @@ def _turn2_messages(
 
 
 def _write_jsonl(path: Path, rows: Sequence[Mapping[str, Any]]) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = path.with_name("." + path.name + ".tmp")
     content = "".join(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n" for r in rows)
     tmp.write_text(content, encoding="utf-8")
     tmp.replace(path)
@@ -253,7 +256,13 @@ def _default_model_loader(model_id: str, revision: str) -> tuple[Any, Any]:
     snapshot = Path(hub.snapshot_download(model_id, revision=revision))
     if snapshot.name != revision:
         raise ValueError(f"snapshot {snapshot.name!r} differs from pinned revision {revision!r}")
-    return conv_worker.load(source=str(snapshot))  # type: ignore[no-any-return]
+    tokenizer, model = conv_worker.load(source=str(snapshot))
+    if (
+        model.generation_config.eos_token_id != STOP_IDS
+        or [tokenizer.eos_token_id, tokenizer.pad_token_id] != STOP_IDS
+    ):
+        raise ValueError("unexpected pinned generation stop IDs")
+    return tokenizer, model
 
 
 def _generate_batch(
@@ -284,25 +293,24 @@ def _generate_batch(
             **inputs,
             **dict(sampling),
             max_new_tokens=max_new_tokens,
-            eos_token_id=tokenizer.eos_token_id,
+            eos_token_id=STOP_IDS,
             pad_token_id=tokenizer.pad_token_id,
         )
     batch_seconds = time.monotonic() - t0
     input_len = int(inputs["input_ids"].shape[1])
     out: list[dict[str, Any]] = []
-    eos_id = tokenizer.eos_token_id
-    for sequence in ids[:, input_len:]:
+    for i, sequence in enumerate(ids[:, input_len:]):
         tokens = sequence.tolist()
-        ended = eos_id in tokens
-        if ended:
-            tokens = tokens[: tokens.index(eos_id)]
+        stop = next((j for j, token in enumerate(tokens) if token in STOP_IDS), None)
+        ended = stop is not None
+        tokens = tokens[:stop]
         text = str(tokenizer.decode(tokens, skip_special_tokens=True))
         out.append(
             {
                 "text": text,
                 "completed": ended,
                 "finish": "eos" if ended else "length",
-                "prompt_tokens": input_len,
+                "prompt_tokens": int(inputs["attention_mask"][i].sum().item()),
                 "completion_tokens": len(tokens),
                 "elapsed_seconds": round(batch_seconds / max(1, len(message_lists)), 4),
             }
@@ -446,7 +454,8 @@ def _run_native(
             prepared.append((case, prompt, retrieved_ids))
 
         # Turn 1 (batched across cases, persisted incrementally after every batch).
-        turn1_by_id: dict[str, dict[str, Any]] = {}
+        first: list[dict[str, Any]] = []
+        tool_items: list[tuple[Case, dict[str, Any], dict[str, Any], list[dict[str, str]]]] = []
         for start_idx in range(0, len(prepared), batch_size):
             if time.monotonic() >= deadline:
                 raise TimeoutError(f"deadline reached during {arm} turn 1")
@@ -460,42 +469,23 @@ def _run_native(
                 sampling=sampling,
             )
             for (case, prompt, ret_ids), gen in zip(batch, gens, strict=True):
-                turn1_by_id[case.case_id] = {
-                    "case": case,
-                    "prompt": prompt,
-                    "retrieved_ids": ret_ids,
-                    **gen,
-                }
-                if arm not in ("C_tools", "D_combined") or case.bound_request is None:
-                    rows.append(
-                        {
-                            "id": case.case_id,
-                            "arm": arm,
-                            "text": gen["text"],
-                            "turn1_text": None,
-                            "completed": gen["completed"],
-                            "finish": gen["finish"],
-                            "retrieved_ids": ret_ids,
-                            "tool_trace": None,
-                            "prompt_tokens": gen["prompt_tokens"],
-                            "completion_tokens": gen["completion_tokens"],
-                            "elapsed_seconds": gen["elapsed_seconds"],
-                        }
+                row = {"id": case.case_id, "arm": arm, "retrieved_ids": ret_ids, **gen}
+                if arm in ("C_tools", "D_combined") and case.bound_request is not None:
+                    trace = _execute_tool(case, gen["text"])
+                    row["tool_trace"] = trace
+                    tool_items.append(
+                        (case, row, trace, _turn2_messages(prompt, gen["text"], trace))
                     )
-            if arm not in ("C_tools", "D_combined"):
+                else:
+                    row.update(turn1_text=None, tool_trace=None)
+                    rows.append(row)
+                first.append(row)
+            if arm in ("C_tools", "D_combined"):
+                _write_jsonl(output / f"{arm}.turn1.jsonl", first)
+            else:
                 _write_jsonl(output / f"{arm}.jsonl", rows)
 
-        # Turn 2 for tool-eligible cases on C_tools / D_combined.
-        if arm in ("C_tools", "D_combined"):
-            tool_items: list[tuple[Case, dict[str, Any], dict[str, Any], list[dict[str, str]]]] = []
-            for case, _, _ in prepared:
-                if case.bound_request is None:
-                    continue
-                t1 = turn1_by_id[case.case_id]
-                trace = _execute_tool(case, str(t1["text"]))
-                msgs = _turn2_messages(str(t1["prompt"]), str(t1["text"]), trace)
-                tool_items.append((case, t1, trace, msgs))
-
+        if tool_items:
             for start_idx in range(0, len(tool_items), batch_size):
                 if time.monotonic() >= deadline:
                     raise TimeoutError(f"deadline reached during {arm} turn 2")
@@ -564,7 +554,7 @@ def _run_native(
             )
         _write_jsonl(output / "retention.jsonl", ret_rows)
 
-    return list(OUTPUT_FILES)
+    return [*OUTPUT_FILES, *TURN_FILES]
 
 
 def execute(
@@ -586,6 +576,8 @@ def execute(
         outputs = _run_native(request, cases, output, model_loader=model_loader)
     else:
         raise ValueError(f"unknown backend {backend!r}")
+    if backend == "native" and model_loader is None:
+        outputs.append("runtime.json")
     write_receipt(directory, outputs)
     return outputs
 

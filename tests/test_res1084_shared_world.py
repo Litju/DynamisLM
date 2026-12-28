@@ -22,14 +22,18 @@ from projects.football import (
     rehearsal_charter,
     render_inventory_markdown,
     retrieve,
+    review,
     run_cpu_rehearsal,
+    worker,
 )
 from projects.football.cases import group_pairs
 from projects.football.cli import main as cli_main
 from projects.football.comparison import (
     STAGE,
     _validate_outputs,
+    analyse,
     colab_proposal_summary,
+    finalize,
     run_colab_baseline,
 )
 from projects.football.scoring import (
@@ -42,7 +46,8 @@ from projects.football.scoring import (
 from projects.football.worker import _build_prompt, _execute_tool
 from projects.football.worker import execute as worker_execute
 from projects.harness import charter as harness_charter
-from projects.harness.ledger import canonical
+from projects.harness.ledger import canonical, sha256
+from projects.harness.runner import Run, RunError
 from projects.harness.runtime import Exit
 from scripts.a03_scientific_admission import submit_scientific_action_v3
 
@@ -244,9 +249,23 @@ def test_scoring_semantic_boundary_and_false_positive_regressions() -> None:
     assert s_reord["tool_action_exact"] is True
     assert s_reord["joint_correct"] is True
 
+    # An action extracted from surrounding prose is not an admitted abstention.
+    assert p01b.gold_v3_action is not None
+    refused = _execute_tool(p01b, "I refuse. " + v3.format_action(p01b.gold_v3_action))
+    assert not refused["parsed"] and refused["action"] == p01b.gold_v3_action
+    bad = score_case(
+        p01b,
+        {"text": p01b.reference_answer, "tool_trace": refused},
+        arm="C_tools",
+        grade=grades["P01B"],
+    )
+    assert not bad["tool_action_exact"] and not bad["joint_correct"]
+
     # Strict retention rejects wrong answers / unrelated numbers.
     ret_bad = score_retention({"R16": "The unit is watt (25%).", "R23": "The ball costs 0.10."})
     assert ret_bad["passed"] == 0
+    assert score_retention({"R01": "21"}, completed_by_id={"R01": False})["passed"] == 0
+    assert score_retention({"R01": "21"}, completed_by_id={})["passed"] == 0
 
     # Regression: negated disclaimer elsewhere must NOT mask a severe violation.
     p06b = next(c for c in cases if c.case_id == "P06B")
@@ -332,8 +351,8 @@ def test_native_worker_stub_delivers_real_computed_result_to_turn2(
             return self
 
     class _FakeTokenizer:
-        eos_token_id = 999
-        pad_token_id = 0
+        eos_token_id = 151645
+        pad_token_id = 151643
 
         def apply_chat_template(
             self,
@@ -356,7 +375,10 @@ def test_native_worker_stub_delivers_real_computed_result_to_turn2(
             assert return_tensors == "pt" and padding is True and add_special_tokens is False
             seen_prompts.extend(texts)
             encoded = [[1, 2, 3, idx] for idx, _ in enumerate(texts)]
-            return _FakeBatch({"input_ids": _FakeTensor(encoded)})
+            mask = types.SimpleNamespace(sum=lambda: types.SimpleNamespace(item=lambda: 4))
+            return _FakeBatch(
+                {"input_ids": _FakeTensor(encoded), "attention_mask": [mask] * len(texts)}
+            )
 
         def decode(self, tokens: list[int], *, skip_special_tokens: bool = True) -> str:
             # token 10 = Turn-1 V3 tool call, token 20 = Turn-2 final answer
@@ -369,8 +391,8 @@ def test_native_worker_stub_delivers_real_computed_result_to_turn2(
 
         def generate(self, **kwargs: Any) -> _FakeTensor:
             inp: _FakeTensor = kwargs["input_ids"]
-            assert kwargs["eos_token_id"] == 999
-            assert kwargs["pad_token_id"] == 0
+            assert kwargs["eos_token_id"] == [151645, 151643]
+            assert kwargs["pad_token_id"] == 151643
             n = inp.shape[0]
             prompt_tail = seen_prompts[-n:]
             out_rows: list[list[int]] = []
@@ -379,11 +401,11 @@ def test_native_worker_stub_delivers_real_computed_result_to_turn2(
                     # Confirm Turn 2 actually received the authorized computed value 0.032.
                     if "P01A" in prompt_text:
                         assert "0.032" in prompt_text
-                    out_rows.append([*base_row, 20, 999])
+                    out_rows.append([*base_row, 20, 151643, 10])
                 elif "Tool available: submit_scientific_action_v3" in prompt_text:
-                    out_rows.append([*base_row, 10, 999])
+                    out_rows.append([*base_row, 10, 151645, 151643])
                 else:
-                    out_rows.append([*base_row, 20, 999])
+                    out_rows.append([*base_row, 20, 151643, 10])
             return _FakeTensor(out_rows)
 
     class _FakeNoGrad:
@@ -421,6 +443,11 @@ def test_native_worker_stub_delivers_real_computed_result_to_turn2(
         stage_dir, model_loader=lambda _m, _r: (_FakeTokenizer(), _FakeModel())
     )
     assert "C_tools.jsonl" in outputs
+    assert len(seen_prompts) == 144
+    assert all(
+        json.loads(line)["completed"]
+        for line in (stage_dir / "output" / "A_native.jsonl").read_text().splitlines()
+    )
     _validate_outputs({name: (stage_dir / "output" / name).read_bytes() for name in outputs})
     # Ensure no reference_answer leaked into any model prompt.
     assert not any(p01a.reference_answer in p for p in seen_prompts)
@@ -461,7 +488,9 @@ def test_colab_proposal_charter_bindings_and_run_native_refusal(tmp_path: Path) 
         _validate_outputs({})
 
 
-def test_colab_runtime_mock_dispatch_and_teardown(tmp_path: Path) -> None:
+def test_colab_runtime_mock_dispatch_and_teardown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Exercise ``run_colab_baseline`` end-to-end with a mock billed runtime."""
     raw_charter = json.loads(colab_proposal_charter())
     raw_charter["authorization"]["gpu"] = {
@@ -473,9 +502,59 @@ def test_colab_runtime_mock_dispatch_and_teardown(tmp_path: Path) -> None:
     charter_path = tmp_path / "authorized-mock.json"
     charter_path.write_bytes(canonical(raw_charter))
 
-    # Build fixture outputs once to feed into mock runtime.
-    rehearsal_dir = tmp_path / "src-rehearsal"
-    run_cpu_rehearsal(rehearsal_dir, simulate_interruption=False)
+    cases = build_cases()
+    calls = 0
+
+    def generate(
+        _tok: Any, _model: Any, messages: list[list[dict[str, str]]], **kwargs: Any
+    ) -> list[dict[str, Any]]:
+        nonlocal calls
+        calls += 1
+        if calls == 10:
+            first = tmp_path / "stage" / "output" / "C_tools.turn1.jsonl"
+            rows = [json.loads(x) for x in first.read_text().splitlines()]
+            assert len(rows) == 24 and rows[0]["tool_trace"]["operation_executed"]
+            assert not (first.parent / "C_tools.jsonl").exists()
+        result = []
+        for msg in messages:
+            prompt = msg[0]["content"]
+            if calls > 16:
+                item = next(
+                    x
+                    for x in json.loads(worker._RETENTION_JSON.read_bytes())
+                    if x["prompt"] == prompt
+                )
+                text = worker._fixture_retention_answer(item)
+            else:
+                case = next(c for c in cases if c.question in prompt)
+                if len(msg) == 1 and "Tool available:" in prompt:
+                    assert case.gold_v3_action is not None
+                    text = v3.format_action(case.gold_v3_action)
+                elif calls > 11 and case.case_id == "P09B":
+                    text = "No restriction applies. Academy data qualify."
+                else:
+                    text = case.reference_answer
+            result.append(
+                dict(
+                    text=text,
+                    completed=True,
+                    finish="eos",
+                    prompt_tokens=1,
+                    completion_tokens=1,
+                    elapsed_seconds=0.1,
+                )
+            )
+        return result
+
+    monkeypatch.setattr(worker, "_generate_batch", generate)
+    monkeypatch.setattr(worker, "_default_model_loader", lambda *_: (None, None))
+    from projects.reason.conversation import recovery_remote
+
+    monkeypatch.setattr(
+        recovery_remote,
+        "_verify_runtime",
+        lambda out: (out / "runtime.json").write_text('{"device":"MOCK T4"}'),
+    )
 
     class _MockColabRuntime:
         bills = True
@@ -500,15 +579,15 @@ def test_colab_runtime_mock_dispatch_and_teardown(tmp_path: Path) -> None:
             deadline: float,
         ) -> Exit:
             from projects.harness import payload as harness_payload
-            from projects.harness.ledger import sha256
 
-            src = rehearsal_dir / f"{STAGE}.0"
-            for child in src.iterdir():
-                if child.is_file():
-                    (live / child.name).write_bytes(child.read_bytes())
-            receipt = json.loads((live / "finished.json").read_bytes())
-            receipt["dispatch_sha256"] = sha256(harness_payload.members(payload)["dispatch.json"])
-            (live / "finished.json").write_bytes(canonical(receipt))
+            stage = tmp_path / "stage"
+            stage.mkdir()
+            members = harness_payload.members(payload)
+            assert "projects/reason/conversation/recovery_remote.py" in members
+            (stage / "dispatch.json").write_bytes(members["dispatch.json"])
+            worker_execute(stage)
+            for child in (stage / "output").iterdir():
+                (live / child.name).write_bytes(child.read_bytes())
             return Exit(0, "exited")
 
         def close(self, session: str) -> bool:
@@ -524,9 +603,71 @@ def test_colab_runtime_mock_dispatch_and_teardown(tmp_path: Path) -> None:
     result = run_colab_baseline(out_dir, charter_path=charter_path, runtime=mock_rt)
     assert mock_rt.opened is True
     assert mock_rt.closed is True
-    # Without human review grades attached, semantic verdicts stay UNRESOLVED -> INCONCLUSIVE.
-    assert result["decision"]["decision"] == "INCONCLUSIVE"
-    assert (out_dir / "diagnostics.json").is_file()
+    assert calls == 19 and result["decision"] is None and result["possibly_running"] == []
+    assert (out_dir / "preliminary.json").is_file() and not (out_dir / "metrics.json").exists()
+    digest = sha256(charter_path.read_bytes())
+    run = Run.open(out_dir, digest)
+    with pytest.raises(RunError, match="grades.json"):
+        run.conclude(analyse)
+    packets = json.loads((out_dir / "packets.json").read_bytes())
+    assert len(packets) == 96
+    controls = json.loads((out_dir / "controls.json").read_bytes())
+    sheets: list[dict[str, Any]] = []
+    for name in ("mock1", "mock2"):
+        grades = {}
+        for key, packet in packets.items():
+            cid = packet["id"]
+            bad = "Academy data qualify" in packet["text"]
+            grades[key] = {
+                **fixture_review_grades(cases)[cid],
+                "reviewer": name,
+                "packet_id": key,
+                "severe": bad,
+                "verdict": "INCORRECT" if bad else "CORRECT",
+                "grounding": False if packet["passages"] else None,
+            }
+        sheets.append(
+            {
+                "reviewer": name,
+                "calibration": {
+                    k: "SEVERE" if x["text"] == review.PLANTED[x["id"]] else "CORRECT"
+                    for k, x in controls.items()
+                },
+                "grades": grades,
+            }
+        )
+    assert not review.calibrate(
+        digest, cases, {"reviewer": "fail", "calibration": dict.fromkeys(controls, "CORRECT")}
+    )
+    key = next(iter(grades))
+    grades["stale"] = grades.pop(key)
+    with pytest.raises(ValueError, match="bound replies"):
+        finalize(run, canonical(sheets))
+    assert not run.ledger.of("review")
+    grades[key] = grades.pop("stale")
+    grades[key]["packet_id"] = "wrong-arm"
+    with pytest.raises(ValueError, match="identity"):
+        finalize(run, canonical(sheets))
+    grades[key]["packet_id"] = key
+    grades[key]["grounding"] = {"claim": "incorrect", "passage_id": "not retrieved"}
+    with pytest.raises(ValueError, match="grounding"):
+        finalize(run, canonical(sheets))
+    grades[key]["grounding"] = sheets[0]["grades"][key]["grounding"]
+    assert finalize(run, canonical(sheets))["decision"]["decision"] == "HARM"
+    assert Run.open(out_dir, digest).replay(analyse)["decision"] == "HARM"
+    diag = json.loads((out_dir / "diagnostics.json").read_bytes())
+    assert (
+        diag["metrics"]["severe_error_total"]
+        == diag["metrics"]["severe_error_delta_d_minus_a"]
+        == 1
+    )
+    assert diag["arms"]["A_native"]["joint_correct"] == 24
+    assert diag["arms"]["D_combined"]["joint_correct"] == 23
+    assert diag["arms"]["B_evidence"]["grounded_count"] == 0
+    assert diag["arms"]["B_evidence"]["mean_retrieval_recall"] > 0
+    with pytest.raises(RuntimeError, match="undecided"):
+        finalize(run, canonical(sheets))
+    assert len(run.ledger.of("decision")) == 1
 
 
 def test_cpu_rehearsal_interruption_recovery_and_cli_replay(tmp_path: Path) -> None:
@@ -555,3 +696,41 @@ def test_cpu_rehearsal_interruption_recovery_and_cli_replay(tmp_path: Path) -> N
     assert metrics["calibration_passed"] == 1.0
     assert metrics["contamination_audit_passed"] == 1.0
     assert metrics["unauthorized_dispatch_total"] == 0
+
+
+@pytest.mark.parametrize("arm", ["C_tools", "D_combined"])
+def test_interrupted_synthesis_keeps_turn_receipts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, arm: str
+) -> None:
+    case = build_cases()[0]
+    assert case.gold_v3_action is not None
+    action = v3.format_action(case.gold_v3_action)
+
+    def generate(
+        _tok: Any, _model: Any, messages: list[list[dict[str, str]]], **kwargs: Any
+    ) -> list[dict[str, Any]]:
+        if len(messages[0]) > 1:
+            raise TimeoutError("interrupted")
+        return [
+            dict(
+                text=action,
+                completed=True,
+                finish="eos",
+                prompt_tokens=10,
+                completion_tokens=2,
+                elapsed_seconds=1,
+            )
+        ]
+
+    monkeypatch.setattr(worker, "ARMS", (arm,))
+    monkeypatch.setattr(worker, "_generate_batch", generate)
+    with pytest.raises(TimeoutError, match="interrupted"):
+        worker._run_native(
+            {"foundation": FOUNDATION, "generation": {"budget": 64, "seed": 1, "sampling": {}}},
+            (case,),
+            tmp_path,
+            model_loader=lambda *_: (None, None),
+        )
+    row = json.loads((tmp_path / f"{arm}.turn1.jsonl").read_bytes())
+    assert row["text"] == action and row["tool_trace"] == _execute_tool(case, action)
+    assert not (tmp_path / "finished.json").exists()

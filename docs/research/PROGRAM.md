@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 27 December 2026; shared-world baseline prepared under [RES-1084](RES-1084-SHARED-WORLD-BASELINE.md). Scheduling authority lives in the Linear project
+Sequencing updated 28 December 2026 after partial native inference under [RES-1084](RES-1084-SHARED-WORLD-BASELINE.md). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -28,7 +28,7 @@ The program keeps four things apart:
 The program returns to the sealed [V2 scientific constitution](../architecture/SCIENTIFIC_CONSTITUTION_V2.md):
 elite men's senior first-team top-division professional association football
 (owner decision, 27 December 2026). **[RES-1084](RES-1084-SHARED-WORLD-BASELINE.md)** establishes
-one shared, explicitly synthetic football development environment and a matched 2x2
+one shared, explicitly synthetic football development environment and a planned matched 2×2
 untouched `Qwen/Qwen3-4B-Instruct-2507` inference baseline (native direct, evidence only,
 registered tools only, combined) before selecting the next targeted fine-tuning intervention.
 The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
@@ -36,11 +36,20 @@ The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
 
 | Track | Status | Linear milestone |
 | --- | --- | --- |
-| Shared baseline — RES-1084 | `ENGINEERING_READY` (CPU-rehearsed, replayable, 0.0 CU). Single-allocation Colab T4 inference proposal awaits consolidated owner approval ([RES-1084](RES-1084-SHARED-WORLD-BASELINE.md)). | DynamisLM (cross-track) |
+| Shared baseline — RES-1084 | [Incomplete native run](RES-1084-SHARED-WORLD-BASELINE.md#10-native-scientific-report). T4 released after 56/144 generations. Descriptive joint scores were 2/24 direct and 4/24 with evidence. No 2×2 decision or retention result. | DynamisLM (cross-track) |
 | B — DynamisLM-Science: knowledge and domain adaptation | Science V1 closed: `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)); first adapter lost 3 of 24 general probes, benchmark comparison did not run. Untouched foundation retained; corpus admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). Future adaptation conditional on RES-1084 diagnosis. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: `NO_CANDIDATE`, release `NO_GO` ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). V2 conditional on RES-1084 diagnosis. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling `PAUSE`, A6.1 manuscript RES-836 still prioritized. V2 conditional on RES-1084 diagnosis. | Track A — Scientific Action Selection and Tool Learning |
 | D — DynamisLM-Unified: integration | Deferred. Integration remains a hypothesis. | Track D — Unified Scientific Language Model |
+
+### Shared-world follow-up (28 December 2026)
+
+The single authorized allocation is spent. Resolve scorer false positives on new
+controls and use measured batch durations to size a prospective comparison.
+The leading learning hypothesis is to teach the model when measurement identity
+permits a change and when to preserve two observations separately. Test that
+hypothesis against untouched and modular controls only after a complete baseline.
+No training, new allocation or candidate promotion is authorized here.
 
 ### Research method (26 December 2026)
 
