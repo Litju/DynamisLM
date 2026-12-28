@@ -205,7 +205,9 @@ identical prompts with one greedy decoder and equal budgets.
 The change questions run without tools, and with retrieved evidence and the
 registered tool. The primary outcome is a family solved in full with evidence and
 tool: both twins complete, correct in value, sign and unit or correctly refused,
-free of unsupported claims, with the right proposal and a bound result.
+with the right proposal and a bound result. Half of the valid changes fall and half
+rise. The same correct science must score the same whether it is terse, worked, in
+LaTeX or in the wording of the lessons.
 
 **Budgets.** Unrelated prompts run first on the foundation. Each channel takes the
 smallest registered budget that is at least 1.25 times its longest calibration
@@ -213,17 +215,27 @@ reply. The study stops there if one arm would not fit its window.
 
 **Rules, in order.** Unusable evidence is inconclusive. Any loss on the original
 retention probes, strict or by answer, vetoes, as does an exact one-sided test at
-0.05 over all 48. An unreadable reply where the foundation was right is
-inconclusive. A new severe error on a fresh combined item vetoes. A family interval
-wholly below zero is harm. A gain of ten points with an interval above zero is
-favourable only if a person has graded every fresh combined reply and the gain
-remains. An upper bound under ten points shows no effect. The retention rule also
-runs at the midpoint and stops the training.
+0.05 over all 48. An unreadable reply where the foundation was right is inconclusive
+on the original probes, and on the fresh ones if it could change that test. The
+retention rules also run at the midpoint and stop the training there. A new severe
+error on a fresh combined item vetoes. Severe means a complete reply that states a
+change across methods, or a wrong value, sign or unit. A family interval wholly below
+zero is harm. A gain of ten points with an interval above zero is favourable only if
+a person has graded every fresh combined reply in both arms and the gain holds on
+those grades.
 
-The mechanical claim checks can only lower a score. Twelve families that share
-one template support a development screen, not generalisation. Reasoning,
-decisions and fresh retention have no threshold. One T4, at most 14,400 seconds
-and 6.0 CU, no purchase, no second attempt.
+Everything else is inconclusive, including no difference. Twelve families cannot
+exclude a ten-point gain, and if both arms solve nothing the interval has no width.
+The smallest gain that can pass is four families with none lost. The families share
+one template, so this is a development screen, not evidence of generalisation.
+Possible causal and beyond-error claims are listed for reviewers and decide nothing,
+because patterns misread them. Reasoning, decisions and fresh retention have no
+threshold. One T4, at most 14,400 seconds and 6.0 CU, no purchase, no second attempt.
+
+Two independent agent reviews of `d3088eb` came before this version. They reproduced
+a scorer that penalised written working, a human check that could confirm a scorer
+error, a false no-effect rule and a time projection that would have closed the first
+gate on a healthy machine. All four are repaired and tested.
 
 ```bash
 export PYTHONPATH="$HOME/data/res1086/primitives/src/dynamisneurotestsbench"

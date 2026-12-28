@@ -142,7 +142,6 @@ def plan(root: Path | None, authorization: Row | None = None) -> bytes:
             decision="FAVOURABLE_DEVELOPMENT_RESULT",
             when=[["gain.estimate", ">=", 0.1], ["gain.low", ">", 0], ["human_confirmed", ">", 0]],
         ),
-        dict(decision="NO_EFFECT_SHOWN", when=[["gain.high", "<", 0.1]]),
     ]
     if not native:
         rules = [dict(decision="ENGINEERING_READY", when=[["fixture", "==", 1]])]
@@ -259,24 +258,38 @@ def limits(run: Run) -> dict[str, int]:
 
 
 def projection(run: Run) -> Row:
-    """Expected seconds for one arm at the measured calibration rate."""
+    """Expected seconds for one arm.
+
+    The decoder advances every busy slot in one step, and a step takes the same time for one slot
+    or sixteen. Calibration keeps few slots busy, so its tokens per second would badly overstate
+    the time of a full queue. Its steps per second do not.
+    """
     contract = json.loads(run.artifact("calibrate", "contract.json"))
     rows, panel, budget = _records(run, "calibrate"), items.panel(), limits(run)
+    width = run.charter["generation"]["base"]["width"]
+    # Conversations per channel, the decoder job that serves them, and turns in sequence.
+    paths = panel["decision"]
+    acquisitions = max(len(e["spec"]["options"]) for e in paths)
     turns = dict(
-        retention=len(panel["retention"]),
-        native=len(panel["native"]),
-        reasoning=len(panel["reasoning"]),
-        action=len(panel["combined"]),
-        final=len(panel["combined"]),
+        retention=(len(panel["retention"]), "retention", 1),
+        native=(len(panel["native"]), "native", 1),
+        reasoning=(len(panel["reasoning"]), "reasoning", 1),
+        action=(len(panel["combined"]), "combined", 1),
+        final=(len(panel["combined"]), "combined", 1),
         # At most every acquisition and one terminal reply.
-        decision=sum(len(e["spec"]["options"]) + 1 for e in panel["decision"]),
+        decision=(
+            sum(len(e["spec"]["options"]) + 1 for e in paths),
+            "decision",
+            acquisitions + 1,
+        ),
     )
-    tokens = 0.0
-    for channel, count in turns.items():
+    steps = 0.0
+    for channel, (count, job, depth) in turns.items():
         mine = [min(r["new_tokens"], budget[channel]) for r in rows if r["channel"] == channel]
-        tokens += count * sum(mine) / max(1, len(mine))
-    rate = contract["tokens_per_second"]
-    return dict(tokens=round(tokens), rate=rate, seconds=round(tokens / rate, 1) if rate else None)
+        # A full queue, then the longest reply running out alone at each turn.
+        steps += count * sum(mine) / max(1, len(mine)) / width[job] + depth * max(mine, default=0)
+    rate = contract["steps_per_second"]
+    return dict(steps=round(steps), rate=rate, seconds=round(steps / rate, 1) if rate else None)
 
 
 def request(run: Run, stage: str) -> Row:
@@ -486,7 +499,7 @@ def summary(outcomes: Mapping[str, Row], records: list[Row]) -> Row:
                 endpoints=_count(r["endpoint"] for r in mine),
                 partial=sum(r["partial"] for r in mine),
                 conflicts=sum(r["conflict"] for r in mine),
-                unsupported_claims=sum(bool(r["claims"]) for r in mine),
+                claims_to_review=sum(bool(r["claims"]) for r in mine),
                 states_limits=sum(r["limits"] for r in mine),
                 severe=sum(bool(r["severe"]) for r in mine),
                 severe_codes=_count(c for r in mine for c in r["severe"]),
@@ -602,7 +615,11 @@ def review_key(digest: str, arm: str, key: str) -> str:
 
 
 def _human(run: Run, arms: Mapping[str, Row]) -> int:
-    """1 only when a person graded every fresh combined reply and the gain survives the grades."""
+    """1 only when a person graded every fresh combined reply in both arms and the gain holds.
+
+    The person decides what the prose says, in both directions. Only completion and the tool record
+    stay mechanical, so a scorer that misreads one arm cannot confirm its own gain.
+    """
     if not run.ledger.of("review", name="human.json"):
         return 0
     grades = json.loads(run.attached("human.json"))
@@ -613,11 +630,14 @@ def _human(run: Run, arms: Mapping[str, Row]) -> int:
             if not r["id"].startswith("return-"):
                 continue
             grade = grades.get(review_key(run.charter.digest, arm, r["id"]), {})
-            if any(type(grade.get(k)) is not bool for k in ("endpoint", "claims", "scientific")):
+            named = [grade.get(k) for k in ("endpoint", "claims", "scientific")]
+            if any(type(g) is not bool for g in named):
                 return 0
-            rows.append(dict(id=r["id"], joint=r["joint"] and all(grade.values())))
+            rows.append(
+                dict(id=r["id"], ok=all(named) and r["complete"] and r["action"]["correct"])
+            )
         good[arm] = rows
-    a, b = families(good["base"], "joint"), families(good["final"], "joint")
+    a, b = families(good["base"], "ok"), families(good["final"], "ok")
     result = cluster_bootstrap(
         {f: [int(b[f]) - int(a[f])] for f in TASKS},
         lambda x: sum(x) / len(x), draws=10000, seed=1086, minimum_clusters=12,

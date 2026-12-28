@@ -246,8 +246,6 @@ class Run:
         validators = validators or {}
         with exclusive(self.directory):
             self.ledger = Ledger(self.directory / "ledger.jsonl")
-            if self.ledger.of("decision"):
-                raise RunError("this charter is decided; further work needs a new charter")
             self.reconcile()
             if running := self.ledger.unreleased():
                 raise RunError(f"verify that {running} is released before a new allocation")
@@ -255,6 +253,8 @@ class Run:
             for stage in self.charter["stages"]:
                 if self.completed(stage["name"]) and not self._gate(stage, gate):
                     raise RunError(f"the gate after {stage['name']} closed this charter")
+            if self.ledger.of("decision"):
+                raise RunError("this charter is decided; further work needs a new charter")
             pending = [
                 s for s in self.charter["stages"] if self.ledger.outcome(s["name"]) != "COMPLETED"
             ]

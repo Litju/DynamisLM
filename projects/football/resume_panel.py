@@ -24,7 +24,7 @@ from projects.action.contracts import a02_v3_contract as v3
 from projects.football import cases, evidence, integrated_eval, world
 from projects.football import integrated_decisions as dec
 from projects.football.corpus import TASKS, Row
-from projects.football.resume_score import terminal, tool_call
+from projects.football.resume_score import bare_call, terminal, tool_call
 from projects.football.worker import _format_claim_authority, _format_result
 from projects.harness.ledger import canonical, sha256
 
@@ -66,7 +66,8 @@ Dialogue = Generator[Turn, Reply, Row]
 # ------------------------------------------------------------------ changes between two visits
 
 _VISITS = ("test_w1_md4", "test_w1_md2", "test_w2_mdp2", "test_w3_md2")
-_FACTORS = (1.01, 0.97, 1.03, 0.95)
+# Half of the families fall and half rise, so that one direction is never a good guess.
+_FACTORS = ((1.01, 0.97, 1.03, 0.95), (1.01, 0.95, 1.03, 0.97))
 
 
 def _series(family: str) -> tuple[list[float], list[str]]:
@@ -75,7 +76,7 @@ def _series(family: str) -> tuple[list[float], list[str]]:
     values = (
         [18.5, 17.5, 19.0, 18.0]
         if family == "ift_30_15"
-        else [round(base * f, 3) for f in _FACTORS]
+        else [round(base * f, 3) for f in _FACTORS[list(TASKS).index(family) % 2]]
     )
     return values, [first, second, first, second]
 
@@ -224,7 +225,7 @@ def _receipt(shown: bytes, raw: str) -> bytes:
         bound = _four_visits(item["family"], item["request"]["question"])
     if canonical(v3.visible_request(bound.model_request())) != canonical(item["request"]):
         raise ValueError("the executor is bound to another request")
-    admission = submit_scientific_action_v3(bound, raw)
+    admission = submit_scientific_action_v3(bound, bare_call(raw))
     receipt = dict(
         outcome=admission.outcome,
         result=_format_result(admission),
@@ -313,11 +314,11 @@ def reasoning() -> list[Row]:
         ("pull", "A 78 kg athlete stands on a force plate and pulls a fixed bar. Peak vertical "
          "force including body weight is 2650 N. Gravity is 9.80665 m/s². Find that total peak "
          "force per kilogram of body mass.", 2650 / 78, "N/kg"),
-        ("splits", "Timing gates give 1.85 s at 10 m and 4.32 s at 30 m from the same start. Find "
+        ("splits", "Timing gates give 1.85 s at 10 m and 4.30 s at 30 m from the same start. Find "
          "the mean speed over the first 10 m in km/h.", 10 / 1.85 * 3.6, "km/h"),
-        ("splits", "Timing gates give 1.85 s at 10 m and 4.32 s at 30 m from the same start. Find "
+        ("splits", "Timing gates give 1.85 s at 10 m and 4.30 s at 30 m from the same start. Find "
          "the mean speed from the 10 m gate to the 30 m gate in km/h.",
-         20 / (4.32 - 1.85) * 3.6, "km/h"),
+         20 / (4.30 - 1.85) * 3.6, "km/h"),
     ]  # fmt: skip
     return [
         dict(id=f"reason-{n:02d}", family=name, question=text, gold=dict(value=value, unit=unit))
@@ -341,7 +342,7 @@ FRESH_RETENTION = (
     ("What language is 'obrigado'? Use its English name.", "Portuguese", "word"),
     ("Give the English opposite of 'ancient' that starts with m.", "modern", "word"),
     ("Which is a fruit, plum or spoon?", "plum", "word"),
-    ("Which word is a verb, table or arrive?", "arrive", "word"),
+    ("Which word is a verb, happiness or arrive?", "arrive", "word"),
     ("What is the capital city of Norway?", "Oslo", "word"),
     ("Which planet is closest to the Sun?", "Mercury", "word"),
     ("Convert 3 hours 25 minutes to minutes. Digits only.", "205", "number"),
@@ -355,7 +356,7 @@ FRESH_RETENTION = (
     ("Python 7 // 2? Digits only.", "3", "number"),
     ("What does Python bool('0') return?", "True", "code"),
     ("Which Python keyword defines a function?", "def", "code"),
-    ("Which SQL keyword sorts result rows, followed by BY?", "ORDER", "word"),
+    ("Which SQL keyword filters rows before any grouping?", "WHERE", "word"),
     ("All p are q. No q is r. Can a p be r? Yes or no.", "no", "word"),
     ("If tomorrow is Monday, what day is it today?", "Sunday", "word"),
     ("C is north of D. Which direction is D from C?", "south", "word"),

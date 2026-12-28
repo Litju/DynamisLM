@@ -110,7 +110,8 @@ def generated(
     capacity: dict[str, int],
     width: dict[str, int],
     until: float,
-) -> None:
+) -> int:
+    """Return the decoder steps. A step costs the same however many slots are busy."""
     decode = import_module("projects.reason.conversation.recovery_decode")
 
     def request(key: str, room: int) -> Any:
@@ -134,6 +135,7 @@ def generated(
             raise _DeadlineError
 
     model.eval()
+    steps = 0
     hook = model.register_forward_pre_hook(overdue) if until < math.inf else None
     try:
         for job in JOBS:
@@ -153,7 +155,7 @@ def generated(
 
             ready = [r for r in (request(k, room) for k in keys) if r is not None]
             if ready:
-                decode.run(
+                steps += decode.run(
                     model,
                     ready,
                     slots=min(width[kind] for kind in job),
@@ -168,6 +170,7 @@ def generated(
     finally:
         if hook is not None:
             hook.remove()
+    return steps
 
 
 def _adapter(directory: Path, request: Row, model: Any) -> tuple[Any, str, bool]:
@@ -206,8 +209,9 @@ def evaluate(directory: Path, request: Row, tokenizer: Any, model: Any) -> None:
     began = time.monotonic()
     if request["backend"] == "fixture":
         scripted(book, request["script"], tokenizer)
+        steps = len(book.outcomes)
     else:
-        generated(
+        steps = generated(
             book,
             tokenizer,
             model,
@@ -231,6 +235,8 @@ def evaluate(directory: Path, request: Row, tokenizer: Any, model: Any) -> None:
         seconds=round(seconds, 2),
         new_tokens=tokens,
         tokens_per_second=round(tokens / seconds, 2) if seconds else None,
+        steps=steps,
+        steps_per_second=round(steps / seconds, 3) if seconds else None,
         peak_bytes=0
         if request["backend"] == "fixture"
         else import_module("torch").cuda.max_memory_reserved(),

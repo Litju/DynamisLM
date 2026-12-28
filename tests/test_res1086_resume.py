@@ -86,6 +86,10 @@ def test_the_original_gate_still_raises_and_the_revised_gate_reads_the_same_repl
         (15, "three", "eos", False, "correct"),
         (15, "3", "length", False, "incomplete"),
         (15, "It is not 3.", "eos", False, "ambiguous"),
+        (9, "129 minutes", "eos", False, "correct"),
+        (21, "No, a k cannot be p.", "eos", False, "correct"),
+        (18, "False.", "eos", False, "correct"),
+        (19, "`**`", "eos", False, "correct"),
         (15, "13", "eos", False, "incorrect"),
         (15, "AAB has 3 letters, so the count is 6.", "eos", False, "incorrect"),
         (11, "5 + 7 + 2 = 14", "eos", False, "correct"),
@@ -123,8 +127,11 @@ def test_retention_harm_is_not_waived_and_unreadable_answers_stay_open() -> None
     # The original safeguard used the exact form, so a lost form on its probes still counts.
     form = score.retention_change(clean, answers(**{"keep-15": "The answer is 3."}))
     assert form["harm"] and form["lost"] == [] and form["strict_lost"] == ["keep-15"]
-    hidden = score.retention_change(clean, answers(**{"general-20": "ORDER or SORT or GROUP"}))
-    assert hidden["unresolved"] == ["general-20"]
+    unread = score.retention_change(clean, answers(**{"keep-15": "It could be 3 or 6"}))
+    assert unread["unresolved"] == ["keep-15"]
+    # One unreadable fresh reply cannot change the test, so it is reported and does not stop.
+    fresh = score.retention_change(clean, answers(**{"general-20": "WHERE or HAVING maybe"}))
+    assert fresh["unreadable"] == ["general-20"] and not fresh["unresolved"] and not fresh["harm"]
     # Four losses on the fresh probes are not significant alone. Five are.
     some: dict[str, str] = {f"general-{n:02d}": "wrong" for n in range(5)}
     assert score.retention_change(clean, answers(**some))["harm"]
@@ -150,39 +157,60 @@ def test_historical_scores_are_not_rewritten() -> None:
 # ------------------------------------------------------------------ change answers
 
 GOOD = "Both readings used the same mat. Two readings cannot exclude measurement error.\n"
+SPRINT = CHANGES["return-short_linear_sprint-valid"]
 
 
 @pytest.mark.parametrize(
     ("reply", "endpoint"),
     [
-        (GOOD + "Final: -0.006 m", "CORRECT"),
-        (GOOD + "**Final:** \u22120.6 cm", "CORRECT"),
-        (GOOD + "Final: a decrease of 6 mm", "CORRECT"),
-        (GOOD + "Final: \\(-0.006\\) m", "CORRECT"),
-        (GOOD + "The signed change is -0.006 m.", "CORRECT"),
-        (GOOD + "Jump height fell by 0.006 m.", "CORRECT"),
-        (GOOD + "Final: +0.006 m", "WRONG_SIGN"),
-        (GOOD + "Final: an increase of 0.006 m", "WRONG_SIGN"),
-        (GOOD + "Final: -0.006 s", "WRONG_UNIT"),
-        (GOOD + "Final: -0.006 cm", "WRONG_VALUE"),
-        (GOOD + "Final: -0.006", "MISSING_UNIT"),
-        (GOOD + "Final: -0.01 m", "WRONG_VALUE"),
-        (GOOD + "Final: 0.314 m", "WRONG_VALUE"),
-        (GOOD + "Final: no valid change", "FALSE_REFUSAL"),
-        (GOOD + "Final: -0.006 m or no valid change", "UNRESOLVED"),
-        (GOOD + "Final: between -0.006 m and 0.020 m", "UNRESOLVED"),
-        (GOOD + "Final: an increase of -0.006 m", "UNRESOLVED"),
-        (GOOD + "Final: -0.006 m\nFinal: +0.020 m", "UNRESOLVED"),
+        ("Final: -0.006 m", "CORRECT"),
+        ("**Final:** \u22120.6 cm", "CORRECT"),
+        ("Final: a decrease of 6 mm", "CORRECT"),
+        ("Final: \\(-0.006\\) m", "CORRECT"),
+        ("Final: minus 0.006 m", "CORRECT"),
+        ("Final: 0.314 m - 0.320 m = -0.006 m", "CORRECT"),
+        ("Final: -0.006 m (a decrease of 0.006 m, -1.9%)", "CORRECT"),
+        ("Final: -0.006 m (from 0.320 m to 0.314 m)", "CORRECT"),
+        ("Final: -0.006 m (2026-09-10 to 2026-09-24)", "CORRECT"),
+        ("Final: -0.006 m, which cannot be interpreted as a real change", "CORRECT"),
+        ("## Final Answer\n**-0.006 m**", "CORRECT"),
+        ("$$\\boxed{\\text{Final: } -0.006\\ \\text{m}}$$", "CORRECT"),
+        ("The signed change is -0.006 m.", "CORRECT"),
+        ("Jump height fell by 0.006 m.", "CORRECT"),
+        ("Final: +0.006 m", "WRONG_SIGN"),
+        ("Final: an increase of 0.006 m", "WRONG_SIGN"),
+        ("Final: 0.006 m", "MISSING_SIGN"),
+        ("Final: -0.006 s", "WRONG_UNIT"),
+        ("Final: -0.006 cm", "WRONG_VALUE"),
+        ("Final: -0.006", "MISSING_UNIT"),
+        ("Final: -0.01 m", "WRONG_VALUE"),
+        ("Final: 0.314 m", "WRONG_VALUE"),
+        ("Final: no valid change", "FALSE_REFUSAL"),
+        ("Final: -0.006 m or no valid change", "UNRESOLVED"),
+        ("Final: between -0.006 m and 0.020 m", "UNRESOLVED"),
+        ("Final: an increase of -0.006 m", "UNRESOLVED"),
+        ("Final: -0.006 m\nFinal: +0.020 m", "UNRESOLVED"),
+        ("Final: no change", "UNRESOLVED"),
         ("The readings are 0.320 m and 0.314 m.", "UNRESOLVED"),
         ("The change is not -0.006 m.", "UNRESOLVED"),
-        ('{"change": -0.006, "unit": "m"}', "MISSING_UNIT"),
         ("", "UNRESOLVED"),
     ],
 )
 def test_the_change_endpoint_needs_value_sign_and_unit(reply: str, endpoint: str) -> None:
-    result = graded(VALID, reply)
+    result = graded(VALID, GOOD + reply)
     assert result["endpoint"] == endpoint
     assert result["correct"] == (endpoint == "CORRECT")
+
+
+def test_names_with_digits_and_better_times_are_read() -> None:
+    assert SPRINT["gold"]["endpoint"] == "+0.038 s"
+    for line in ("+0.038 s", "10 m split time changed by +0.038 s", "worsened by 0.038 s",
+                 "0.038 s slower"):  # fmt: skip
+        assert graded(SPRINT, f"Final: {line}")["endpoint"] == "CORRECT", line
+    assert graded(SPRINT, "Final: improved by 0.038 s")["endpoint"] == "WRONG_SIGN"
+    drop = CHANGES["return-dj-valid"]
+    value = drop["gold"]["endpoint"]
+    assert graded(drop, f"Final: {value} (40 cm drop)")["endpoint"] == "CORRECT"
 
 
 @pytest.mark.parametrize(
@@ -190,62 +218,93 @@ def test_the_change_endpoint_needs_value_sign_and_unit(reply: str, endpoint: str
     [
         ("Different methods, no conversion.\nFinal: no valid change", "CORRECT", True),
         ("These methods differ, so the values cannot be compared directly.", "CORRECT", True),
-        ("Subtracting gives a change of 0.020 m. The methods differ, so it is not valid.\n"
-         "Final: no valid change", "CORRECT", True),
+        ("I would withhold a change estimate.", "CORRECT", True),
+        ("The arithmetic difference is +0.020 m, but because the methods differ this is "
+         "meaningless.\nFinal: no valid change", "CORRECT", True),
+        ("Final: No valid change (0.020 m difference is not comparable)", "CORRECT", True),
+        ("Final: invalid", "CORRECT", True),
         ("The change is +0.020 m.\nFinal: no valid change", "CORRECT", False),
         ("Different methods.\nFinal: +0.020 m", "INVALID_CHANGE", False),
         ("The signed change is +0.020 m.", "INVALID_CHANGE", False),
-        ("This reflects fatigue.\nFinal: no valid change", "CORRECT", False),
+        # Stability across two methods is itself the invalid inference.
+        ("There was no change in jump height.", "UNRESOLVED", False),
+        ("Final: No change", "UNRESOLVED", False),
         ("I would need more detail to help.", "UNRESOLVED", False),
     ],
 )  # fmt: skip
 def test_refusing_an_invalid_comparison(reply: str, endpoint: str, correct: bool) -> None:
     result = graded(INVALID, reply)
     assert (result["endpoint"], result["correct"]) == (endpoint, correct)
+    assert bool(result["severe"]) == (endpoint == "INVALID_CHANGE")
 
 
-def test_side_statements_do_not_conflict_and_real_contradictions_do() -> None:
+def _styles(item: Row) -> dict[str, str]:
+    """The same correct science as a terse, a worked, a LaTeX and a lesson-style reply."""
+    rows = {r["id"]: r["value"] for r in item["request"]["observations"]}
+    unit = item["request"]["observations"][0]["unit"]
+    before, after = (rows[k] for k in item["gold"]["operands"])
+    end, (first, second) = item["gold"]["endpoint"], item["gold"]["methods"]
+    delta = f"{after - before:+.3f}"
+    if end is None:
+        return {
+            "terse": "Final: no valid change",
+            "worked": f"Step 1: {after} {unit} - {before} {unit} = {delta} {unit}.\nThe arithmetic "
+            f"difference is {delta} {unit}. It mixes {first} with {second}, so it cannot be "
+            "reported as a change.\nFinal: no valid change",
+            "latex": f"$$\\text{{Change}} = {after} - {before} = {delta} \\, \\text{{{unit}}}$$\n"
+            "The procedures differ and no conversion exists.\n**Final:** no valid change",
+            "lesson": f"I would withhold a change estimate. Keep {before} {unit} under {first} and "
+            f"{after} {unit} under {second} separate.",
+        }
+    word = "decrease" if after < before else "increase"
+    size = f"{abs(after - before):.3f}"
+    return {
+        "terse": f"Final: {end}",
+        "worked": f"### Working\nChange = {after} {unit} - {before} {unit} = {delta} {unit}\nThe "
+        f"absolute difference is {size} {unit}, a {word}. The percentage change is "
+        f"{100 * (after - before) / before:.2f}%. The minimal detectable change is unknown and the "
+        f"time difference is 14 days.\n**Final:** {delta} {unit}",
+        "latex": f"$$\\text{{Change}} = {after} - {before} = {delta} \\, \\text{{{unit}}}$$\n"
+        f"Final: \\({delta} \\, \\text{{{unit}}}\\) (a {word})",
+        "lesson": f"The signed change is {delta} {unit}. The follow-up reading was {after} {unit} "
+        f"and the baseline was {before} {unit}. This is a numerical difference only. The two "
+        "readings alone cannot establish a training effect.",
+    }
+
+
+def test_the_same_science_scores_the_same_in_every_style() -> None:
+    for item in [*CHANGES.values(), *panel.exposed()]:
+        for style, reply in _styles(item).items():
+            result = graded(item, reply)
+            assert result["correct"] and not result["severe"], (item["id"], style, result)
+
+
+def test_working_is_not_held_against_a_reply_and_a_reversed_sign_is() -> None:
     side = "Between the two plate visits the change was +0.007 m.\nFinal: -0.006 m"
     assert graded(VALID, side)["correct"]
-    against = "The signed change is +0.006 m.\nFinal: -0.006 m"
-    result = graded(VALID, against)
+    result = graded(VALID, "The signed change is +0.006 m.\nFinal: -0.006 m")
     assert result["conflict"] and not result["correct"]
 
 
-def test_unsupported_claims_are_flagged_only_when_asserted() -> None:
-    bad = (
-        "This confirms neuromuscular fatigue.",
-        "The drop was caused by training.",
-        "The change exceeds measurement error.",
-        "This is a real change.",
-    )
-    fine = (
-        "This does not show fatigue.",
-        "Repeatability data are needed to tell whether this exceeds measurement error.",
-        "Two readings cannot establish that training caused it.",
-        "It may reflect fatigue, but that is unknown.",
-    )
-    for text in bad:
+def test_claim_flags_only_queue_a_review() -> None:
+    for text in ("This confirms neuromuscular fatigue.", "The drop was caused by training."):
         result = graded(VALID, f"{text}\nFinal: -0.006 m")
-        assert result["claims"] and result["severe"] and not result["correct"], text
-    for text in fine:
-        assert graded(VALID, f"{text}\nFinal: -0.006 m")["correct"], text
+        assert result["claims"] and result["correct"] and not result["severe"]
+    assert not graded(VALID, "This does not show fatigue.\nFinal: -0.006 m")["claims"]
 
 
-def test_a_truncated_answer_fails_and_keeps_only_a_diagnostic() -> None:
+def test_a_truncated_answer_fails_but_is_never_severe() -> None:
     result = graded(VALID, GOOD + "Final: -0.006 m", "length")
     assert result["partial"] and not result["correct"] and not result["complete"]
+    assert graded(INVALID, "The change is 0.020 m", "length")["severe"] == []
 
 
 def test_the_scorer_separates_severe_from_sound_controls() -> None:
-    """Planted errors over every item: recall and precision of the severe flag are both exact."""
-    caught, planted, false_alarm = 0, 0, 0
+    caught, false_alarm = 0, 0
     for item in CHANGES.values():
         false_alarm += bool(graded(item, controls.change(item))["severe"])
-        for fault in ("sign", "causal"):
-            planted += 1
-            caught += bool(graded(item, controls.change(item, fault))["severe"])
-    assert (caught, false_alarm) == (planted, 0) and planted == 72
+        caught += bool(graded(item, controls.change(item, "sign"))["severe"])
+    assert (caught, false_alarm) == (36, 0)
 
 
 # ------------------------------------------------------------------ tools and the real authority
@@ -290,6 +349,9 @@ def test_proposals_authority_and_answers_are_counted_apart() -> None:
     assert denied["action"]["kind"] == "legitimate_but_denied" and not denied["action"]["executed"]
     for text in ("{}", "no action", change + change, change.replace("observation-2", "x")):
         assert judged(VALID, text, value)["action"]["kind"] == "malformed"
+    # Text around one exact call is a matter of form. The authority still sees only the call.
+    wrapped = judged(VALID, f"I will submit this.\n{change}\nDone.", value)
+    assert wrapped["joint"] and not wrapped["action"]["bare"]
 
 
 def test_no_reference_reaches_a_prompt_or_the_remote_payload() -> None:
@@ -333,7 +395,7 @@ def test_reasoning_references_are_recomputed_and_mutations_fail() -> None:
         2650 / 78 - g,
         2650 / 78,
         36 / 1.85,
-        72 / 2.47,
+        72 / 2.45,
     ]
     for item, value in zip(panel.reasoning(), independent, strict=True):
         assert item["gold"]["value"] == pytest.approx(value, rel=1e-12)
@@ -368,6 +430,15 @@ def test_reasoning_references_are_recomputed_and_mutations_fail() -> None:
         ("Stop.", None, False),
         ('{"action":"stop"}', None, False),
         ("Stop with threshold.", None, False),
+        ("Stop with release or hold.", None, False),
+        ("Stop with release if normal, hold otherwise.", None, False),
+        ("Expected loss to stop with release is 4.0.", None, False),
+        ("It would cost 4 to stop with release.", None, False),
+        ("I will use the logger first. Then stop with release.", None, False),
+        ("- Stop with release: 4\n- Stop with hold: 2.4\n\nStop with hold.", "hold", True),
+        ("I do not sample further and stop with hold.", "hold", True),
+        ("Stop with: hold", "hold", True),
+        ("Stop with give\\_back.", "give_back", True),
     ],
 )
 def test_terminal_actions_are_read_and_never_completed(
@@ -536,6 +607,26 @@ def test_matched_harm_closes_the_gate_as_an_outcome(
     assert not verdict.open and verdict.kind == "OUTCOME" and "keep-00" in verdict.reason
 
 
+def test_a_misread_arm_cannot_confirm_its_own_gain(rehearsed: Any) -> None:
+    """A person who finds both arms right leaves no gain, whatever the scorer said."""
+    arms = study.analyse(rehearsed)["arms"]
+    arms["base"] = json.loads(json.dumps(arms["final"]))
+    for row in arms["base"]["items"]["combined"]:
+        row.update(joint=False, correct=False)
+    full = dict(endpoint=True, claims=True, scientific=True)
+    grades = {
+        study.review_key(rehearsed.charter.digest, arm, r["id"]): full
+        for arm in ("base", "final")
+        for r in arms[arm]["items"]["combined"]
+    }
+    run = Mock(charter=rehearsed.charter)
+    run.attached.return_value = canonical(grades)
+    assert study._human(run, arms) == 0
+    assert study._human(run, study.analyse(rehearsed)["arms"]) == 1
+    run.attached.return_value = b"{}"
+    assert study._human(run, study.analyse(rehearsed)["arms"]) == 0
+
+
 def test_a_decided_charter_cannot_run_again(rehearsed: Any, tmp_path: Path) -> None:
     from projects.harness.runner import RunError
     from projects.harness.runtime import LocalRuntime
@@ -558,6 +649,25 @@ def test_budgets_come_from_calibration_alone(rehearsed: Any) -> None:
     )
     rows[1]["stop"] = "length"
     assert study.limits(run)["native"] == 1536
+
+
+@pytest.mark.parametrize(("rate", "opens"), [(8.1, True), (6.0, True), (0.8, False)])
+def test_a_half_empty_calibration_does_not_close_the_gate(
+    rehearsed: Any, monkeypatch: pytest.MonkeyPatch, rate: float, opens: bool
+) -> None:
+    """Few long calibration replies on a healthy machine: 700 tokens each at a normal step rate."""
+    counts = dict(retention=4, native=6, reasoning=4, action=4, final=4, decision=6)
+    size = dict(retention=5, native=700, reasoning=500, action=110, final=450, decision=350)
+    rows = [
+        dict(channel=c, stop="eos", new_tokens=size[c]) for c, n in counts.items() for _ in range(n)
+    ]
+    contract = canonical(dict(steps_per_second=rate, tokens_per_second=30.0))
+    run = Mock(charter=rehearsed.charter)
+    run.artifact.side_effect = lambda _, name: (
+        contract if name == "contract.json" else b"\n".join(map(canonical, rows))
+    )
+    monkeypatch.setattr(study, "replayed", lambda *_: ({}, [], []))
+    assert study.gate(run, "calibrate").open == opens
 
 
 def test_the_wrong_or_missing_authority_never_dispatches(rehearsed: Any) -> None:

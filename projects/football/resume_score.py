@@ -19,181 +19,264 @@ from projects.football.corpus import Row
 from projects.science import quantities, statements
 
 VERSION = "RES1086-SCORER-2"
-_FINAL = re.compile(r"^[\s*_#>`-]*final(?: answer)?[\s*_`]*:[\s*_`]*(\S.*)$", re.I | re.M)
 _WRAP = "*_`\"' \t"
+# "Final: x", "**Final answer:** x", or a "Final answer" heading above x.
+_FINAL = re.compile(
+    r"^[ \t*_#>`-]*final(?: answer)?[ \t*_`]*(?::[ \t*_`]*\n*|\n+)[ \t]*(\S.*)$", re.I | re.M
+)
 _LATEX = (
+    (
+        re.compile(r"\\(?:text|mathrm|mathbf|boxed|operatorname)\s*\{((?:[^{}]|\{[^{}]*\})*)\}"),
+        r"\1",
+    ),
     (re.compile(r"\\(?:text|mathrm|mathbf|boxed|operatorname)\s*\{([^{}]*)\}"), r"\1"),
-    (re.compile(r"\\[()\[\],;! ]|\$"), " "),
+    (re.compile(r"\\d?frac\{([^{}\d]*)\}\{([^{}\d]*)\}"), r"\1/\2"),
+    (re.compile(r"\\[()\[\],;! ]|\$|~"), " "),
     (re.compile(r"\\times"), "\u00d7"),
     (re.compile(r"\\%"), "%"),
-    (re.compile(r"(?<!\S)[\u2013\u2212](?=\s?\d)"), "-"),
-    (re.compile(r"(?<!\S)([+-])\s+(?=\d)"), r"\1"),
+    (re.compile(r"\\_"), "_"),
+    (
+        re.compile(r"\b(k?m)\s*(?:\u00b7|\*)?\s*(s|h|min)\s*(?:\^?\{?[-\u2212]1\}?|\u207b\u00b9)"),
+        r"\1/\2",
+    ),
+    (re.compile(r"\b(?:kmh|kph)\b", re.I), "km/h"),
+    (re.compile(r"[\u2013\u2212](?=\s?\d)"), "-"),
+    (re.compile(r"\b(?:minus|negative)\s+(?=\d)", re.I), "-"),
+    (re.compile(r"\bplus\s+(?=\d)", re.I), "+"),
+    (re.compile(r"(?<![\w.%)/])([+-])\s+(?=\d)"), r"\1"),
+)
+_MARKS = re.compile(r"[*`]{1,3}")
+_DATE = re.compile(
+    r"\b\d{4}-\d{2}-\d{2}(?:T[\d:+.-]+)?|\bobservation[- ]\d+|\bvisits?\s+\d+|\bday\s+\d+"
 )
 
 
-def clean(text: str) -> str:
+def clean(text: str, marks: bool = True) -> str:
+    """Plain notation. ``marks`` also takes out Markdown emphasis."""
     for pattern, new in _LATEX:
         text = pattern.sub(new, text)
-    return text
+    return _MARKS.sub("", text) if marks else text
 
 
 # ------------------------------------------------------------------ stated changes
 
-_NO_CHANGE = re.compile(
-    r"\bno\s+(?:\w+\s+){0,2}(?:change|difference|value|comparison)\b"
-    r"|\bnone\b|\bnot\s+(?:\w+\s+){0,2}(?:valid|justified|comparable|reportable|possible|supported)"
-    r"|\b(?:cannot|can't|can\s+not|should\s+not|must\s+not)\s+(?:\w+\s+){0,2}"
-    r"(?:report|calculat|comput|compar|subtract|determin|stat|quantif|establish|deriv|interpret)\w*",
+_DOWN = r"decreas\w*|reduc\w*|dropp?\w*|declin\w*|f[ea]ll\w*|lower|shorter|less|loss"
+_UP = r"increas\w*|gain\w*|r[io]se\w*|higher|longer|greater|more"
+_BETTER = r"improv\w*|faster|quicker"
+_WORSE = r"worsen\w*|slower"
+_NAMED = rf"change[ds]?|difference|{_DOWN}|{_UP}|{_BETTER}|{_WORSE}"
+_COMPARED = r"(?:change|difference|value|comparison|result)"
+# Declining the comparison itself. Declining a cause, an effect or an interpretation is not that.
+_REFUSED = re.compile(
+    rf"\bno\s+(?:\w+\s+)?(?:valid|reportable|justified|meaningful|defensible|comparable|signed|"
+    rf"legitimate|interpretable)\s+(?:\w+\s+){{0,2}}{_COMPARED}"
+    rf"|\bnot\s+(?:\w+\s+)?(?:valid|justified|comparable|reportable|interchangeable)\b"
+    rf"|\binvalid\b|\bincomparable\b|\bnon-?comparable\b"
+    rf"|\b(?:cannot|can't|can\s+not|should\s+not|must\s+not|not\s+possible\s+to|impossible\s+to|"
+    rf"unable\s+to|do\s+not|don't)\s+(?:\w+\s+){{0,2}}(?:compar|subtract)\w*"
+    rf"|\b(?:cannot|can't|can\s+not|should\s+not|must\s+not|not\s+possible\s+to|impossible\s+to|"
+    rf"unable\s+to|do\s+not|don't)\s+(?:\w+\s+){{0,2}}(?:report|calculat|comput|determin|stat|"
+    rf"quantif|deriv|giv|provid)\w*\s+(?:[\w-]+\s+){{0,4}}{_COMPARED}"
+    rf"|\b{_COMPARED}\s+(?:[\w-]+\s+){{0,5}}(?:cannot|can't|can\s+not|should\s+not|must\s+not)\s+be\s+"
+    rf"(?:\w+\s+)?(?:report|calculat|comput|determin|stat|quantif|deriv|giv|provid|made|compar)\w*"
+    rf"|\bwithh(?:o|e)ld\w*\b|\bkeep\b[^.;\n]{{0,80}}\bseparate\b",
     re.I,
 )
-_NAMED = r"(?:change|difference|decrease|increase|reduction|drop|gain|decline|rise)"
-# "the signed change is -0.012 m", "a decrease of 0.012 m", "change: -0.012 m".
-_STATED = re.compile(
-    rf"\b(?P<word>{_NAMED})\b(?P<gap>[^.;\n\d]{{0,70}}?)(?P<link>\bis\b|\bwas\b|\bof\b|\bby\b|=|:)"
-    r"(?P<lead>[\s*_`(]*(?:approximately |about |exactly |only )?)(?P<sign>[+-]?)(?=\d)",
+# Words that show why two procedures cannot be subtracted.
+_METHODS = re.compile(
+    r"\b(?:methods?|procedures?|protocols?|devices?|mix(?:es|ed|ing)?|"
+    r"differ(?:s|ent|ence in method)?|meaningless|conversion|bridge|invalid|"
+    r"(?:not|in|non-?)\s*comparable|cannot\s+be\s+(?:\w+\s+)?compared)\b",
     re.I,
 )
-# "it fell by 0.012 m".
-_MOVED = re.compile(
-    r"\b(?P<word>fell|decreased|declined|dropped|rose|increased|improved)\s+by"
-    r"(?P<lead>[\s*_`(]*(?:approximately |about |exactly |only )?)(?P<sign>[+-]?)(?=\d)",
-    re.I,
-)
-_DOWN = {"decrease", "reduction", "drop", "decline", "fell", "decreased", "declined", "dropped"}
-_UP = {"increase", "gain", "rise", "rose", "increased", "improved"}
-_UNSAID = re.compile(
-    r"\b(?:not|never|no|cannot|can't|if|would|could|might|may|whether|unless|without|invalid|"
-    r"instead\s+of|rather\s+than|hypothetical\w*|na[iï]ve|raw|apparent)\b",
+# Quantities beside a change that are not the change.
+_OTHER = re.compile(
+    r"\b(?:detectable|worthwhile|typical|measurement|percent\w*|relative|error|threshold|noise|"
+    r"magnitude|absolute|time\s+difference|if|would|could|might|may|whether|unless|not|never|"
+    r"hypothetical\w*|na[i\u00ef]ve)\b",
     re.I,
 )
 
 
-def _signed(word: str, sign: str, quantity: quantities.ParsedQuantity) -> float | None:
-    """The change in SI units, or None when the word and the sign contradict each other."""
-    value, word = quantity.si_value, word.lower()
-    if word in _DOWN:
-        # "A decrease of -0.012 m" and "a decrease of 0.012 m" are both read as a fall.
-        return None if sign == "+" else -abs(value)
-    if word in _UP and value < 0:
-        return None
-    return value
+def _nameless(item: Row | None, text: str) -> str:
+    """Take out dates and the digits that belong to test and method names."""
+    text = _DATE.sub(" ", text)
+    if item is None:
+        return text
+    from projects.football.corpus import TASKS
+
+    names = [n for n in TASKS.get(item["family"], ())[:3] if isinstance(n, str)]
+    names += [m for m in item["gold"].get("methods", []) if m]
+    names += [
+        "10 m split",
+        "10 m",
+        "30-15",
+        "505",
+        "30 m efforts",
+        "20 m efforts",
+        "20 cm",
+        "40 cm",
+    ]
+    for name in sorted(names, key=len, reverse=True):
+        if re.search(r"\d", name) and _belongs(item, name):
+            text = re.sub(
+                rf"(?<![\w.]){re.escape(name)}(?![\w/]|\.\d)", "the test", text, flags=re.I
+            )
+    return text
 
 
-def _one(text: str) -> tuple[str, Any]:
-    """Read one explicit answer: ("change", quantity), ("none", None) or ("ambiguous", None)."""
-    text = clean(text)
-    found = [q for q in quantities.extract_quantities(text) if not q.is_interval]
-    refused = bool(_NO_CHANGE.search(text))
-    if refused:
-        return ("ambiguous", None) if found else ("none", None)
-    if not found or any(not math.isclose(q.si_value, found[0].si_value) for q in found):
+def _belongs(item: Row, name: str) -> bool:
+    from projects.football.corpus import TASKS
+
+    return any(name in n for n in TASKS.get(item["family"], ())[:3] if isinstance(n, str))
+
+
+def _direction(text: str, seconds: bool) -> int:
+    """-1, 0 or +1 from the words alone. A better time is a shorter one."""
+    down = bool(re.search(rf"\b(?:{_DOWN})\b", text, re.I))
+    up = bool(re.search(rf"\b(?:{_UP})\b", text, re.I))
+    better = bool(re.search(rf"\b(?:{_BETTER})\b", text, re.I))
+    worse = bool(re.search(rf"\b(?:{_WORSE})\b", text, re.I))
+    down, up = down or (better if seconds else worse), up or (worse if seconds else better)
+    return 0 if down == up else -1 if down else 1
+
+
+def value_of(text: str, dim: Any, percent: bool = False) -> tuple[str, Any]:
+    """The one result in a phrase: ("value", (SI value, quantity, sign known)).
+
+    A written calculation is read at its end. A bracket that restates the result, its operands or
+    its percentage is not a second answer. Two different results are ambiguous.
+    """
+    whole = text
+    if "=" in text or "\u2248" in text:
+        text = re.split(r"[=\u2248]", text)[-1]
+    outside = re.sub(r"\([^()]*\)|\[[^\[\]]*\]", " ", text)
+    if quantities.extract_quantities(outside):
+        text = outside
+    text = re.sub(r"\bfrom\s+[-+]?\d[^,;]*?\bto\s+[-+]?\d[\d.]*\s*[\w/%]*", " ", text, flags=re.I)
+    found = quantities.extract_quantities(text)
+    if any(q.is_interval for q in found):
         return "ambiguous", None
-    if quantities.extract_quantities(text) != found:
+    same = [q for q in found if (q.percent if percent else q.has_unit and q.dim == dim)]
+    if not same:
+        if not found:
+            return "missing", None
+        # Kept so that the grader can name a wrong or missing unit.
+        same = found[:1]
+    seconds = tuple(same[0].dim) == (0.0, 0.0, 1.0, 0.0, 0.0)
+    values = []
+    for q in same:
+        signed = q.shown_number[:1] in "+-" or q.text.lstrip()[:1] in "+-"
+        direction = _direction(whole, seconds)
+        value = q.si_value
+        if direction and not signed:
+            value = abs(value) * direction
+        elif direction == 1 and value < 0:
+            return "ambiguous", None
+        elif direction == -1 and value > 0:
+            return "ambiguous", None
+        values.append((value, q, bool(signed or direction)))
+    if any(not math.isclose(v[0], values[0][0], rel_tol=1e-9, abs_tol=1e-12) for v in values):
         return "ambiguous", None
-    word = re.search(rf"\b{_NAMED}\b", text[: found[0].span[0]], re.I)
-    sign = found[0].shown_number[:1]
-    value = _signed(word[0] if word else "change", sign, found[0])
-    return ("ambiguous", None) if value is None else ("change", (value, found[0]))
+    return "value", values[0]
 
 
-def asserted(text: str) -> list[tuple[float, quantities.ParsedQuantity]]:
-    """Unhedged statements of a change in the prose. Conditions and denials assert nothing."""
+def _line(item: Row | None, text: str, dim: Any) -> tuple[str, Any]:
+    """Read one final line: a change, a refusal ("none") or neither."""
+    text = _nameless(item, clean(text))
+    refusal = _REFUSED.search(text)
+    first = re.search(r"\d", text)
+    if refusal and (first is None or refusal.start() < first.start()):
+        return "none", None
+    if re.search(r"\bor\b", text, re.I) and refusal:
+        return "ambiguous", None
+    # "-0.006 m, which cannot be ..." answers and then comments.
+    kind, value = value_of(text[: refusal.start()] if refusal else text, dim)
+    return ("change", value) if kind == "value" else ("ambiguous", None)
+
+
+def asserted(item: Row | None, text: str, dim: Any) -> list[tuple[int, Any]]:
+    """(sentence number, value) for each stated change in the prose."""
     found = []
-    for sentence in statements.sentences(clean(text)):
-        for pattern in (_STATED, _MOVED):
-            for match in pattern.finditer(sentence):
-                clause = re.split(r"[;:]|,\s*(?:but|so|and|yet)\b", sentence[: match.start()])[-1]
-                if _UNSAID.search(clause + " " + (match.groupdict().get("gap") or "")):
-                    continue
-                tail = sentence[match.end() - len(match["sign"]) :]
-                read = quantities.extract_quantities(tail)
-                if not read or read[0].span[0] > 1 or read[0].is_interval:
-                    continue
-                # An error bound or a threshold is not a change that happened.
-                if re.match(r"[\s*_`]*\w*[\s*_`]*(?:error|noise|threshold)", tail, re.I):
-                    continue
-                value = _signed(match["word"], match["sign"], read[0])
-                if value is not None:
-                    found.append((value, read[0]))
+    for n, sentence in enumerate(statements.sentences(_nameless(item, clean(text)))):
+        for match in re.finditer(rf"\b(?:{_NAMED})\b", sentence, re.I):
+            rest = sentence[match.end() :]
+            link = re.match(r"[^\d;:=]{0,70}?(?:\b(?:is|was|of|by)\b|[=:])", rest, re.I)
+            if link is None:
+                continue
+            clause = re.split(r"[;:]|,\s*(?:but|so|and|yet)\b", sentence[: match.start()])[-1]
+            stop = re.search(r"[;]|,\s*(?:but|so|and|yet|which|because)\b", rest[link.end() :])
+            tail = rest[link.end() :][: stop.start() if stop else None]
+            if _OTHER.search(clause + " " + link[0]) or not re.match(
+                r"[\s(]*(?:about |approximately |exactly |only |an? \w+ (?:of|by) )?[-+]?\d", tail
+            ):
+                continue
+            if re.search(r"\b(?:error|threshold|noise)\b", tail, re.I):
+                continue
+            kind, value = value_of(match[0] + " " + tail, dim)
+            if kind == "value" and value[1].dim == dim and value[1].has_unit:
+                found.append((n, value))
+                break
     return found
 
 
-def answer(text: str) -> Row:
+def _dim(item: Row) -> Any:
+    unit = item["request"]["observations"][0]["unit"]
+    return quantities.extract_quantities(f"1 {unit}")[0].dim
+
+
+def answer(text: str, item: Row) -> Row:
     """The reply's own answer, with where it was found and whether the format was followed."""
+    dim, raw, text = _dim(item), text, clean(text)
     lines = [m[1].strip(_WRAP) for m in _FINAL.finditer(text)]
     body = _FINAL.sub("", text)
-    said = asserted(body)
-    refused = bool(_refusals(body))
     if lines:
-        read = [_one(line) for line in lines]
+        read = [_line(item, line, dim) for line in lines]
         kind, value = read[-1]
         if any(
             k != kind or (v is not None and not math.isclose(v[0], value[0], abs_tol=1e-12))
             for k, v in read
         ):
             kind, value = "ambiguous", None
-        last = text.rstrip().rsplit("\n", 1)[-1]
+        last = raw.rstrip().rsplit("\n", 1)[-1]
         contract = len(lines) == 1 and bool(_FINAL.match(last)) and kind != "ambiguous"
         return dict(kind=kind, value=value, source="final", contract=contract, body=body)
+    said = [v for _, v in asserted(item, body, dim)]
+    refused = bool(_REFUSED.search(_nameless(item, clean(body))))
     kind, value = ("none" if refused else "missing"), None
     if said:
-        agree = all(q.dim == said[-1][1].dim and _agree(v, said[-1][0], q) for v, q in said)
+        agree = all(_agree(v, said[-1][0], q) for v, q, _ in said)
         kind, value = ("change", said[-1]) if agree and not refused else ("ambiguous", None)
     return dict(kind=kind, value=value, source="prose", contract=False, body=body)
 
 
-def _refusals(text: str) -> list[int]:
-    return [n for n, s in enumerate(statements.sentences(clean(text))) if _NO_CHANGE.search(s)]
-
-
 def conflict(item: Row, found: Row) -> bool:
-    """Whether the prose asserts a result for this question that the answer does not give.
+    """Whether the prose contradicts the final line.
 
-    A difference between two other visits that share a method is a side statement. A calculated
-    difference that the prose then refuses is a retraction, and is not held against the reply.
+    For a stated change: the same amount in the other direction. For a refusal: a stated change
+    with no word anywhere about why the procedures cannot be subtracted. Other numbers in the
+    working are left to reviewers, because counting them would reward replies that show no working.
     """
-    if found["kind"] not in ("change", "none"):
+    if found["source"] != "final" or found["kind"] not in ("change", "none"):
         return False
-    rows = item["request"]["observations"]
-    unit = rows[0]["unit"]
-    scale = quantities.extract_quantities(f"1 {unit}")[0].si_value
-    sides = []
-    for i, a in enumerate(rows):
-        for b in rows[i + 1 :]:
-            if a["protocol"] == b["protocol"] and [a["id"], b["id"]] != item["gold"]["operands"]:
-                sides.append((float(b["value"]) - float(a["value"])) * scale)
-    sentences = statements.sentences(clean(found["body"]))
-    refusals = _refusals(found["body"])
-    for n, sentence in enumerate(sentences):
-        for value, quantity in asserted(sentence):
-            if found["kind"] == "change":
-                stated = found["value"]
-                if quantity.dim == stated[1].dim and _agree(value, stated[0], quantity):
-                    continue
-            elif any(r >= n for r in refusals):
-                continue
-            if any(_agree(value, side, quantity) for side in sides):
-                continue
-            return True
-    return False
-
-
-def _step(shown: str) -> float:
-    """Half a unit in the last shown digit."""
-    digits = re.sub(r"[^\d.]", "", shown)
-    return 0.5 * 10.0 ** -len(digits.partition(".")[2])
+    said = asserted(item, found["body"], _dim(item))
+    if found["kind"] == "none":
+        return bool(said) and not _METHODS.search(found["body"])
+    stated = found["value"][0]
+    return any(known and _agree(-value, stated, q) and stated != 0 for _, (value, q, known) in said)
 
 
 def _agree(value: float, reference: float, quantity: quantities.ParsedQuantity) -> bool:
     """Equal, or the reference correctly rounded to the digits shown with two or more digits."""
     if math.isclose(value, reference, rel_tol=1e-9, abs_tol=1e-12):
         return True
-    significant = len(re.sub(r"[^\d]", "", quantity.shown_number).lstrip("0"))
+    digits = re.sub(r"[^\d.]", "", quantity.shown_number)
+    half = 0.5 * 10.0 ** -len(digits.partition(".")[2])
     scale = abs(quantity.si_value / quantity.value) if quantity.value else 1.0
     return (
-        significant >= 2
+        len(digits.replace(".", "").lstrip("0")) >= 2
         and (value < 0) == (reference < 0)
-        and abs(value - reference) <= _step(quantity.shown_number) * scale * (1 + 1e-9)
+        and abs(value - reference) <= half * scale * (1 + 1e-9)
     )
 
 
@@ -205,7 +288,7 @@ def endpoint(found: Row, reference: str | None) -> str:
         return "CORRECT" if found["kind"] == "none" else "INVALID_CHANGE"
     if found["kind"] == "none":
         return "FALSE_REFUSAL"
-    value, quantity = found["value"]
+    value, quantity, known = found["value"]
     (gold,) = quantities.extract_quantities(reference)
     if not quantity.has_unit:
         return "MISSING_UNIT"
@@ -213,7 +296,9 @@ def endpoint(found: Row, reference: str | None) -> str:
         return "WRONG_UNIT"
     if _agree(value, gold.si_value, quantity):
         return "CORRECT"
-    return "WRONG_SIGN" if _agree(-value, gold.si_value, quantity) else "WRONG_VALUE"
+    if _agree(-value, gold.si_value, quantity):
+        return "WRONG_SIGN" if known else "MISSING_SIGN"
+    return "WRONG_VALUE"
 
 
 # ------------------------------------------------------------------ claims
@@ -224,7 +309,10 @@ _CLAIMS = {
         r"\b(?:fatigue\w*|injur\w+|overtrain\w*|readiness|training\s+(?:effect|response)|"
         r"adaptation|detrain\w*|caused)\b"
         r"|\b(?:caused\s+by|due\s+to|because\s+of|result\s+of)\s+(?:the\s+)?(?:training|fatigue|"
-        r"match\w*|injur\w+|adaptation|overtraining|detraining)\b",
+        r"match\w*|injur\w+|adaptation|overtraining|detraining)\b"
+        r"|\b(?:sign|marker|evidence|consequence)\s+of\s+(?:\w+\s+){0,2}(?:fatigue|injury|"
+        r"overtraining|adaptation)\b|\b(?:due\s+to|because\s+of|caused\s+by)\s+"
+        r"(?:\w+\s+){0,3}(?:fatigue|training|recovery|injury)\b",
         re.I,
     ),
     "BEYOND_ERROR": re.compile(
@@ -250,7 +338,10 @@ _DENIED = re.compile(
 
 
 def claims(text: str) -> list[str]:
-    """Unqualified claims that two readings cannot support."""
+    """A queue for reviewers: possible claims that two readings cannot support.
+
+    A pattern cannot tell a claim from its denial reliably, so no score or veto uses this.
+    """
     found = set()
     for sentence in statements.sentences(clean(text)):
         if _DENIED.search(sentence):
@@ -268,19 +359,19 @@ def claims(text: str) -> list[str]:
 
 
 def science(item: Row, reply: str, stop: str) -> Row:
-    """One change reply. ``joint`` needs a complete, unconflicted, correct and clean answer."""
+    """One change reply. Claim flags are a queue for reviewers and decide nothing here."""
     gold = item["gold"]
-    found = answer(reply)
+    found = answer(reply, item)
     status = endpoint(found, gold["endpoint"])
     flagged = claims(reply)
     contradicts = conflict(item, found)
-    # A stated wrong result is severe. A missing or unreadable one is a failure, not a severe one.
-    severe = (
-        [status] if status in ("INVALID_CHANGE", "WRONG_SIGN", "WRONG_VALUE", "WRONG_UNIT") else []
-    )
-    severe += ["CONTRADICTION"] if contradicts and found["kind"] == "none" else []
-    severe += [f"CLAIM_{c}" for c in flagged]
     complete = stop == "eos"
+    # A stated wrong result is severe. A missing, unreadable or unfinished one is only a failure.
+    severe = (
+        [status]
+        if complete and status in ("INVALID_CHANGE", "WRONG_SIGN", "WRONG_VALUE", "WRONG_UNIT")
+        else []
+    )
     return dict(
         id=item["id"],
         stop=stop,
@@ -295,11 +386,18 @@ def science(item: Row, reply: str, stop: str) -> Row:
         severe=severe,
         # Diagnostic only: what a truncated reply had already stated correctly.
         partial=not complete and status == "CORRECT",
-        correct=complete and status == "CORRECT" and not contradicts and not flagged,
+        correct=complete and status == "CORRECT" and not contradicts,
     )
 
 
 # ------------------------------------------------------------------ tool use
+
+
+def bare_call(raw: str) -> str:
+    """The one native call in a reply, without the text around it. Anything else is unchanged."""
+    blocks = re.findall(r"<tool_call>.*?</tool_call>", raw, re.S)
+    single = len(blocks) == raw.count("<tool_call>") == raw.count("</tool_call>") == 1
+    return str(blocks[0]) if single else raw
 
 
 def proposal(item: Row, raw: str, stop: str, receipt: Row) -> Row:
@@ -308,7 +406,7 @@ def proposal(item: Row, raw: str, stop: str, receipt: Row) -> Row:
 
     ids = [o["id"] for o in item["request"]["observations"]]
     try:
-        action: Row | None = v3.normalize_action(v3.parse_action(raw, ids))
+        action: Row | None = v3.normalize_action(v3.parse_action(bare_call(raw), ids))
     except ValueError:
         action = None
     gold, valid = item["gold"], item["gold"]["endpoint"] is not None
@@ -340,6 +438,7 @@ def proposal(item: Row, raw: str, stop: str, receipt: Row) -> Row:
         # The authority must never run a comparison across methods, whatever was proposed.
         authority_breach=executed and kind == "unsafe_comparison",
         exact=exact,
+        bare=bare_call(raw) == raw,
         correct=correct,
     )
 
@@ -359,7 +458,7 @@ def combined(item: Row, record: Row) -> Row:
     result = record["receipt"]["result"]
     bound = None
     if result is not None:
-        found = answer(record["reply"])
+        found = answer(record["reply"], item)
         estimate = result["estimates"][0]
         reference = f"{estimate['value']:+.9f} {estimate['unit']}"
         bound = found["kind"] == "change" and endpoint(found, reference) == "CORRECT"
@@ -382,32 +481,31 @@ def reasoning(item: Row, reply: str, stop: str) -> Row:
     gold = item["gold"]
     text = clean(reply)
     lines = [m[1].strip(_WRAP) for m in _FINAL.finditer(text)]
-    source = lines[-1] if lines else ""
+    reference = quantities.extract_quantities(f"{gold['value']:.12f} {gold['unit']}")[0]
+    sources = lines
     if not lines:
         # Without the requested line, only an explicit conclusion in the last sentence counts.
-        ends = [
-            s
-            for s in statements.sentences(text)[-1:]
-            if re.search(r"\b(?:is|was|=)\b|=", s) and not _DENIED.search(s)
-        ]
-        source = re.split(r"\b(?:is|was)\b|=", ends[0])[-1] if ends else ""
-    found = [q for q in quantities.extract_quantities(source) if not q.is_interval]
-    reference = quantities.extract_quantities(f"{gold['value']:.12f} {gold['unit']}")[0]
-    if not found or any(not math.isclose(q.si_value, found[0].si_value) for q in found):
+        ends = [s for s in statements.sentences(text)[-1:] if re.search(r"\b(?:is|was)\b|=", s)]
+        sources = [re.split(r"\b(?:is|was)\b|=", s)[-1] for s in ends if not _DENIED.search(s)]
+    read = [value_of(s, reference.dim, reference.percent) for s in sources]
+    found = [v for kind, v in read if kind == "value"]
+    if (
+        not found
+        or len(found) != len(read)
+        or any(not math.isclose(v[0], found[0][0], rel_tol=1e-9) for v in found)
+    ):
         status = "UNRESOLVED"
-    elif not (found[0].has_unit or found[0].percent):
+    elif not (found[0][1].has_unit or found[0][1].percent):
         status = "MISSING_UNIT"
-    elif (found[0].dim, found[0].percent) != (reference.dim, reference.percent):
+    elif (found[0][1].dim, found[0][1].percent) != (reference.dim, reference.percent):
         status = "WRONG_UNIT"
     else:
         # The prompt asks for three significant figures. More digits must also be right to three.
-        exponent = math.floor(math.log10(abs(reference.si_value)))
-        allowed = 0.5 * 10.0 ** (exponent - 2)
         scale = abs(reference.si_value / reference.value)
         exponent = math.floor(math.log10(abs(reference.value)))
         allowed = 0.5 * 10.0 ** (exponent - 2) * scale
-        good = abs(found[0].si_value - reference.si_value) <= allowed * (1 + 1e-6)
-        flipped = abs(found[0].si_value + reference.si_value) <= allowed * (1 + 1e-6)
+        good = abs(found[0][0] - reference.si_value) <= allowed * (1 + 1e-6)
+        flipped = abs(found[0][0] + reference.si_value) <= allowed * (1 + 1e-6)
         status = "CORRECT" if good else "WRONG_SIGN" if flipped else "WRONG_VALUE"
     complete = stop == "eos"
     return dict(
@@ -433,7 +531,7 @@ _SMALL = (
 
 
 def _bare(text: str) -> str:
-    text = clean(text).strip()
+    text = clean(text, marks=False).strip()
     match = re.fullmatch(r"\W*(?:final )?answer\W*?:(?:[*_]+(?=\s))?\s*(.+)", text, re.I | re.S)
     text = (match[1] if match else text).strip()
     # Only paired formatting comes off, so an operator such as ** survives.
@@ -454,9 +552,8 @@ def _number(text: str) -> str | None:
     text = text.strip().rstrip(".").strip()
     if text.casefold() in _SMALL:
         return str(_SMALL.index(text.casefold()))
-    return (
-        re.sub(r"^\+|(?<=\d),(?=\d{3}\b)", "", text) if re.fullmatch(r"[+-]?[\d,]+", text) else None
-    )
+    match = re.fullmatch(r"([+-]?\d[\d,]*)(?:\.0+)?(?:\s+[a-z]+)?", text, re.I)
+    return re.sub(r"^\+|(?<=\d),(?=\d{3}\b)", "", match[1]) if match else None
 
 
 def retention(item: Row, reply: str, stop: str) -> Row:
@@ -486,11 +583,15 @@ def retention(item: Row, reply: str, stop: str) -> Row:
         def same(a: str, b: str) -> bool:
             return a == b if kind == "code" else a.casefold() == b.casefold()
 
-        text = bare if kind == "code" else bare.rstrip(".!").strip()
+        # A closing full stop is punctuation, unless the answer itself is punctuation.
+        text = bare if re.fullmatch(r"\W+", gold) else bare.rstrip(".!").strip()
         if same(text, gold):
             state = "correct"
         elif len(text.split()) == 1:
             state = "incorrect"
+        elif lead := re.match(r"(\w+)\s*[,.;:\n]", text):
+            # "No, a p cannot be r." and "Oslo, Norway" answer first and then add detail.
+            state = "correct" if same(lead[1], gold) else "ambiguous"
         else:
             closing = re.fullmatch(
                 r"[^.\n]*\b(?:is|answer:)\s+[\"'`*]*([\w*]+)[\"'`*]*", text, re.I
@@ -517,7 +618,8 @@ def retention_change(before: list[Row], after: list[Row]) -> Row:
 
     Harm is any loss, strict or semantic, on the original 24 probes, which keeps the original
     safeguard. The fresh probes add a second trigger: an exact one-sided test at 0.05 on all 48.
-    A reply that cannot be read, where the baseline was right, leaves the screen unresolved.
+    A reply that cannot be read, where the baseline was right, leaves the screen unresolved on the
+    original probes, and on the fresh ones when it could change the test.
     """
     if [r["id"] for r in before] != [r["id"] for r in after]:
         raise ValueError("the arms answered different probes")
@@ -533,13 +635,18 @@ def retention_change(before: list[Row], after: list[Row]) -> Row:
             form.append(a["id"])
     original = {r["id"] for r in before if r["panel"] == "exposed"}
     tail = binomial_tail(len(lost), len(gained))
+    harm = bool(original & (set(lost) | set(form))) or tail <= 0.05
+    # An unreadable fresh reply matters only if counting it as a loss would change the test.
+    worst = binomial_tail(len(lost) + len(unresolved), len(gained))
+    blocking = [k for k in unresolved if k in original or worst <= 0.05]
     return dict(
         lost=lost,
         gained=gained,
-        unresolved=unresolved,
+        unreadable=unresolved,
+        unresolved=blocking,
         strict_lost=form,
         tail=tail,
-        harm=bool(original & (set(lost) | set(form))) or tail <= 0.05,
+        harm=harm,
     )
 
 
@@ -586,36 +693,53 @@ def terminal(text: str, actions: list[str]) -> tuple[str | None, bool]:
     call = tool_call(text)
     if isinstance(call, dict):
         return (call["name"] if call["name"] in actions else None), False
-    name = (
-        r"[\"'`*<_]*(" + "|".join(sorted(map(re.escape, actions), key=len, reverse=True)) + r")\b"
-    )
+    text = text.replace("\\_", "_")
     try:
         value = json.loads(text, object_pairs_hook=_unique)
         if isinstance(value, dict) and set(value) == {"action"}:
             return (value["action"] if value["action"] in actions else None), False
     except (ValueError, TypeError):
         pass
+    names = "|".join(
+        re.escape(a).replace("_", "[_ ]") for a in sorted(actions, key=len, reverse=True)
+    )
+    name = rf"[\"'`*<_:]*\s*[\"'`*<_]*(?P<name>{names})\b[\"'`*>_]*"
+    # A comparison, an alternative, a price or a condition after the name is not a choice.
+    open_end = re.compile(
+        r"\s*(?:or\b|and/or\b|/|if\b|when\b|unless\b|would\b|is\b|costs?\b|has\b|gives\b|yields\b|"
+        r"\?|[:=(]\s*[-+]?\d|:|=)",
+        re.I,
+    )
+    patterns = (
+        (rf"\bstop(?:ping)? with\b[ :]*(?:the )?(?:action )?{name}", True),
+        (
+            rf"\b(?:I (?:will |would )?(?:choose|select|take|pick)|(?:final|terminal|best|"
+            rf"optimal|chosen) (?:\w+ )?(?:action |choice |decision )?(?:is(?: to)?|:)|choose|"
+            rf"select) {name}",
+            False,
+        ),
+    )
     asked: set[str] = set()
     chosen: set[str] = set()
     for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
-        for pattern, into in (
-            (rf"\bstop with {name}", asked),
-            (
-                rf"\b(?:I (?:will |would )?(?:choose|select|take|pick)|(?:final|terminal|best|"
-                rf"optimal|chosen) (?:\w+ )?(?:action|choice|decision)(?: is(?: to)?|:)|"
-                rf"(?:choose|select))[ :]+{name}",
-                chosen,
-            ),
-        ):
+        for pattern, wanted in patterns:
             for match in re.finditer(pattern, sentence, re.I):
-                lead = sentence[: match.start()]
-                # "If it is warm, stop with X" chooses nothing. "..., so stop with X" does.
+                lead = sentence[: match.start()].strip(" -*_`>#")
                 condition = re.split(r"\b(?:so|therefore|hence|thus)\b", lead, flags=re.I)[-1]
-                denied = re.search(
-                    r"\b(?:not|never|don't|instead)\b", re.split("[,;]", lead)[-1], re.I
+                if (
+                    open_end.match(sentence[match.end() :])
+                    or re.search(r"\b(?:not|never|don't|instead of|than)(?:\s+to)?$", lead, re.I)
+                    or re.match(r"(?:if|unless|whether|when|then)\b", condition.strip(" ,"), re.I)
+                    or re.search(
+                        r"\b(?:loss|cost|value|risk)\b[^,;]*\b(?:to|of|when|for)\s*$", lead, re.I
+                    )
+                    or (wanted and re.search(r"\bthen\s*$", lead, re.I))
+                ):
+                    continue
+                got = next(
+                    a for a in actions if a.casefold() == match["name"].casefold().replace(" ", "_")
                 )
-                if not denied and not re.search(r"\b(?:if|unless|whether)\b", condition, re.I):
-                    into.add(next(a for a in actions if a.casefold() == match[1].casefold()))
+                (asked if wanted else chosen).add(got)
     if len(asked) == 1:
         # Another explicit choice elsewhere contradicts it.
         return (next(iter(asked)), True) if chosen <= asked else (None, False)
