@@ -236,3 +236,40 @@ Once the approved 2x2 baseline runs:
    mode).
 4. If rubric or authority defects explain errors, fix those deterministically before any
    training spend.
+
+## 9. Native decision procedure after PR #125
+
+Freeze the current proposal with the owner's exact grant and check it with
+`uv run python -m projects.harness check "$CHARTER"`. Use a fresh external run directory.
+The native worker honors both stop IDs in the pinned generation configuration
+(`151645`, `151643`). It writes each C/D first batch and its admission receipts to
+the corresponding `.turn1.jsonl` before synthesis. The final worker receipt also
+covers those files and the runtime inventory.
+
+```bash
+uv run python -m projects.football run-native --out-dir "$RUN" --charter "$CHARTER"
+uv run python -m projects.harness status "$RUN"
+# After verified release, independent calibration and review
+uv run python -m projects.football finalize --run-dir "$RUN" --grades "$GRADES"
+uv run python -m projects.football replay --run-dir "$RUN"
+```
+
+Generation leaves the decision open. Give two independent judges the questions
+and rubric plus `controls.json` first. Each labels ten sound replies and ten
+planted errors. Require severe sensitivity ≥0.85 and sound specificity ≥0.90.
+Only then grade `packets.json`. Opaque keys bind the charter, arm, case and
+SHA-256 of the exact answer. Visible passages or answer content may reveal treatment.
+
+The review bundle is a JSON array of two sheets. Each holds a distinct `reviewer`,
+`calibration` keyed by control (CORRECT, SEVERE or UNKNOWN), and `grades` keyed by
+packet. Each grade repeats its packet_id, reviewer and case id, with the Science
+verdict, key_points and severe fields. Grounding requires a retrieved passage_id
+and an exact claim excerpt in a `grounding` object. Use false for no supported
+link and null for unknown or inapplicable. Report agreement on the supporting
+passage separately from retrieval recall. This cannot prove causal use of a note.
+
+Both judges must credit the answer. Partial and incorrect both fail. Disputed
+correctness or severity remains unresolved. Count the union of mechanical and
+jointly confirmed severe rows once per reply. Apply the charter's original
+ordered rules, including retention and unauthorized-dispatch vetoes. The
+review is preliminary AI evidence and cannot establish human qualification.

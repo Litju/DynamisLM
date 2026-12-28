@@ -11,6 +11,7 @@ from projects.football.comparison import (
     analyse,
     colab_proposal_charter,
     colab_proposal_summary,
+    finalize,
     rehearsal_charter,
     run_colab_baseline,
     run_cpu_rehearsal,
@@ -48,6 +49,10 @@ def main(argv: list[str] | None = None) -> int:
     p_native = sub.add_parser("run-native")
     p_native.add_argument("--out-dir", type=Path, required=True)
     p_native.add_argument("--charter", type=Path, required=True)
+
+    p_final = sub.add_parser("finalize")
+    p_final.add_argument("--run-dir", type=Path, required=True)
+    p_final.add_argument("--grades", type=Path, required=True)
 
     p_replay = sub.add_parser("replay")
     p_replay.add_argument("--run-dir", type=Path, required=True)
@@ -90,9 +95,12 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"error": str(error)}, indent=2))
             return 2
         print(json.dumps(result, indent=2))
-    elif args.command == "replay":
+    elif args.command in ("replay", "finalize"):
         charter = load((args.run_dir / "charter.json").read_bytes())
         run = Run.open(args.run_dir, charter.digest)
+        if args.command == "finalize":
+            print(json.dumps(finalize(run, args.grades.read_bytes()), indent=2))
+            return 0
         outcome = run.replay(analyse)
         print(json.dumps({"charter_sha256": charter.digest, "replayed": outcome}, indent=2))
     elif args.command == "proposal":

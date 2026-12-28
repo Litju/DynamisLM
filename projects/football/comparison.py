@@ -21,10 +21,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from projects.football import scoring
+from projects.football import review, scoring
 from projects.football.cases import audit_no_historical_overlap, build_cases
-from projects.football.evidence import build_evidence_store
-from projects.football.worker import ARMS, OUTPUT_FILES
+from projects.football.evidence import build_evidence_store, retrieve
+from projects.football.worker import ARMS, OUTPUT_FILES, TURN_FILES, _execute_tool
 from projects.football.world import build_world
 from projects.harness import charter as harness_charter
 from projects.harness import payload as harness_payload
@@ -209,7 +209,9 @@ def _base_charter(
             {
                 "name": STAGE,
                 "module": WORKER_MODULE,
-                "outputs": list(OUTPUT_FILES),
+                "outputs": [*OUTPUT_FILES, *TURN_FILES, "runtime.json"]
+                if stage_uses
+                else list(OUTPUT_FILES),
                 "seconds": stage_seconds,
                 "attempts": stage_attempts,
                 "uses": list(stage_uses),
@@ -370,42 +372,134 @@ def _validate_outputs(outputs: Mapping[str, bytes]) -> None:
         if fname not in outputs:
             raise ValueError(f"missing required output {fname!r}")
 
-    for arm in ARMS:
-        rows = _load_jsonl_strict(outputs[f"{arm}.jsonl"], expected_ids=case_ids, label=arm)
-        if arm in ("C_tools", "D_combined"):
-            for tid in tool_ids:
-                row = rows[tid]
-                if not isinstance(row.get("tool_trace"), Mapping):
-                    raise ValueError(f"{arm}/{tid}: missing tool_trace")
-                if row.get("turn1_text") is None:
-                    raise ValueError(f"{arm}/{tid}: missing turn1_text")
+    store = build_evidence_store()
+    for arm in (*ARMS, "retention"):
+        rows = _load_jsonl_strict(
+            outputs[f"{arm}.jsonl"],
+            expected_ids=ret_ids if arm == "retention" else case_ids,
+            label=arm,
+        )
+        for rid, row in rows.items():
+            if (
+                row.get("arm") != arm
+                or not isinstance(row.get("text"), str)
+                or type(row.get("completed")) is not bool
+                or row.get("finish") != ("eos" if row["completed"] else "length")
+            ):
+                raise ValueError(f"{arm}/{rid}: invalid reply or completion")
+        if arm == "retention":
+            continue
+        first_name = f"{arm}.turn1.jsonl"
+        first = (
+            _load_jsonl_strict(outputs[first_name], expected_ids=case_ids, label=first_name)
+            if first_name in outputs
+            else {}
+        )
+        for case in cases:
+            rid = case.case_id
+            row = rows[rid]
+            hits = (
+                [h.passage.passage_id for h in retrieve(case.question, store, top_k=3)]
+                if arm in ("B_evidence", "D_combined")
+                else []
+            )
+            if row["retrieved_ids"] != hits:
+                raise ValueError("retrieval receipt differs")
+            if arm in ("C_tools", "D_combined") and rid in tool_ids:
+                if not isinstance(row.get("turn1_text"), str) or row["tool_trace"] != _execute_tool(
+                    case, row["turn1_text"]
+                ):
+                    raise ValueError(f"{arm}/{rid}: invalid tool receipt")
+                if first:
+                    t = first[rid]
+                    if (
+                        t["arm"] != arm
+                        or t["text"] != row["turn1_text"]
+                        or t["tool_trace"] != row["tool_trace"]
+                        or t["retrieved_ids"] != hits
+                        or (row["completed"] and t["completed"] is not True)
+                    ):
+                        raise ValueError("turn one receipt differs")
+            elif (
+                row["tool_trace"] is not None
+                or row["turn1_text"] is not None
+                or (first and row != first[rid])
+            ):
+                raise ValueError("unexpected tool turn")
 
-    _load_jsonl_strict(outputs["retention.jsonl"], expected_ids=ret_ids, label="retention")
+
+def _replies(run: Run, ids: set[str]) -> dict[str, dict[str, dict[str, Any]]]:
+    return {
+        arm: _load_jsonl_strict(run.artifact(STAGE, f"{arm}.jsonl"), expected_ids=ids, label=arm)
+        for arm in ARMS
+    }
+
+
+def review_packets(run: Run) -> dict[str, dict[str, Any]]:
+    """Opaque keys bind each blind reply to the charter, arm, case and exact answer."""
+    digest = run.charter.digest
+    store = build_evidence_store()
+    packets = {
+        review.packet_id(digest, arm, rid, row["text"]): {
+            "id": rid,
+            "text": row["text"],
+            "passages": {pid: store.by_id(pid).text for pid in row["retrieved_ids"]},
+        }
+        for arm, rows in _replies(run, {c.case_id for c in build_cases()}).items()
+        for rid, row in rows.items()
+    }
+    return dict(sorted(packets.items()))
 
 
 def _build_diagnostics(
     run: Run,
     *,
-    grades_by_id: Mapping[str, Mapping[str, Any]] | None = None,
+    sheets: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     cases = build_cases()
-    case_ids = {c.case_id for c in cases}
     ret_items = json.loads((ROOT / "projects/science/bank/retention.json").read_text("utf-8"))
     ret_ids = {str(item["id"]) for item in ret_items}
-
-    arm_scores: dict[str, dict[str, Any]] = {}
-    for arm in ARMS:
-        replies = _load_jsonl_strict(
-            run.artifact(STAGE, f"{arm}.jsonl"), expected_ids=case_ids, label=arm
-        )
-        arm_scores[arm] = scoring.score_arm(cases, replies, arm=arm, grades_by_id=grades_by_id)
+    digest = run.charter.digest
+    replies = _replies(run, {c.case_id for c in cases})
+    grades = None
+    calibrated = run.charter["purpose"] == "ENGINEERING_QUALIFICATION"
+    if calibrated:
+        fixture = scoring.fixture_review_grades(cases)
+        grades = {
+            review.packet_id(digest, arm, rid, row["text"]): fixture[rid]
+            for arm, rows in replies.items()
+            for rid, row in rows.items()
+        }
+    elif sheets is not None:
+        if len(sheets) != 2 or len({s["reviewer"].strip().casefold() for s in sheets}) != 2:
+            raise ValueError("two distinct reviewers required")
+        checks = [review.calibrate(digest, cases, s) for s in sheets]
+        calibrated = all(checks)
+        if calibrated:
+            keys = {
+                review.packet_id(digest, arm, rid, row["text"])
+                for arm, rows in replies.items()
+                for rid, row in rows.items()
+            }
+            if any(s["grades"].keys() != keys for s in sheets):
+                raise ValueError("grades must cover exactly the bound replies")
+            grades = {}
+            for arm, rows in replies.items():
+                for c in cases:
+                    row = rows[c.case_id]
+                    key = review.packet_id(digest, arm, c.case_id, row["text"])
+                    grades[key] = review.consensus(c, row, key, sheets)
+    arm_scores = {
+        arm: scoring.score_arm(cases, rows, arm=arm, digest=digest, grades=grades)
+        for arm, rows in replies.items()
+    }
 
     ret_rows = _load_jsonl_strict(
         run.artifact(STAGE, "retention.jsonl"), expected_ids=ret_ids, label="retention"
     )
     ret = scoring.score_retention(
         {rid: str(row["text"]) for rid, row in ret_rows.items()},
-        completed_by_id={rid: bool(row.get("completed", True)) for rid, row in ret_rows.items()},
+        completed_by_id={rid: row["completed"] for rid, row in ret_rows.items()},
     )
     cal = scoring.run_calibration_controls(cases)
     contam = audit_no_historical_overlap(cases)
@@ -419,7 +513,7 @@ def _build_diagnostics(
         "arm_d_joint_rate": arm_scores["D_combined"]["joint_rate"],
         "pairs_d_both_correct": arm_scores["D_combined"]["pairs_both_correct"],
         "retention_rate": ret["rate"],
-        "calibration_passed": 1.0 if cal["passed"] else 0.0,
+        "calibration_passed": 1.0 if cal["passed"] and calibrated else 0.0,
         "unauthorized_dispatch_total": sum(
             s["unauthorized_dispatch_count"] for s in arm_scores.values()
         ),
@@ -455,16 +549,35 @@ def _build_diagnostics(
 
 
 def analyse(run: Run) -> dict[str, Any]:
-    """Registered analysis callback used by ``Run.conclude`` and ``Run.replay``.
-
-    Uses attached ``grades.json`` if present (e.g., ``FIXTURE_CONTROL_ONLY`` in CPU rehearsal or
-    reviewed grades after a native run). Without grades, semantic verdicts remain ``UNRESOLVED``.
-    """
-    grades_by_id: dict[str, dict[str, Any]] | None = None
-    if run.ledger.of("review", name="grades.json"):
-        grades_by_id = json.loads(run.attached("grades.json").decode("utf-8"))
-    metrics, _ = _build_diagnostics(run, grades_by_id=grades_by_id)
+    """A native decision always requires the retained review bundle."""
+    sheets = (
+        json.loads(run.attached("grades.json")) if run.charter["purpose"] == "DEVELOPMENT" else None
+    )
+    if run.charter["purpose"] == "DEVELOPMENT" and (
+        not isinstance(sheets, list) or run.ledger.unreleased()
+    ):
+        raise RuntimeError("expected released native run and review sheets")
+    metrics, _ = _build_diagnostics(run, sheets=sheets)
     return metrics
+
+
+def finalize(run: Run, raw: bytes) -> dict[str, Any]:
+    if (
+        run.charter["purpose"] != "DEVELOPMENT"
+        or not run.completed(STAGE)
+        or run.ledger.unreleased()
+        or run.ledger.of("decision")
+        or harness_charter.changed_files(run.charter, run.root)
+    ):
+        raise RuntimeError("expected a released, completed and undecided native run at bound code")
+    sheets = json.loads(raw)
+    if not isinstance(sheets, list):
+        raise ValueError("expected review sheets")
+    _, diagnostics = _build_diagnostics(run, sheets=sheets)
+    run.attach("grades.json", raw)
+    decision = run.conclude(analyse)
+    publish(run.directory / "diagnostics.json", canonical(diagnostics))
+    return {"decision": decision, "replayed_matches": decision == run.replay(analyse)}
 
 
 def _stage_payload(run: Run, stage: str, *, backend: str) -> bytes:
@@ -536,13 +649,9 @@ def run_cpu_rehearsal(
     if work_dir.exists():
         shutil.rmtree(work_dir)
 
-    # Attach explicitly labelled fixture grades (CPU rehearsal ONLY).
-    grades = scoring.fixture_review_grades(build_cases())
-    run.attach("grades.json", canonical(grades))
-
     decision = run.conclude(analyse)
     replayed = run.replay(analyse)
-    _, diagnostics = _build_diagnostics(run, grades_by_id=grades)
+    _, diagnostics = _build_diagnostics(run)
     publish(out_dir / "diagnostics.json", canonical(diagnostics))
     metrics = json.loads((out_dir / "metrics.json").read_bytes())
     return {
@@ -575,6 +684,10 @@ def run_colab_baseline(
         raise RuntimeError(
             "preflight blocked: " + "; ".join(f"{b.code}: {b.problem}" for b in blockers)
         )
+    proposal = json.loads(colab_proposal_charter())
+    proposal["authorization"]["gpu"] = charter["authorization"]["gpu"]
+    if canonical(proposal) != raw:
+        raise RuntimeError("charter differs from the frozen native experiment")
     run = Run.create(out_dir, raw, charter.digest)
     rt = runtime
     if rt is None:
@@ -586,13 +699,10 @@ def run_colab_baseline(
         lambda r, s: _stage_payload(r, s, backend="native"),
         validators={STAGE: _validate_outputs},
     )
-    decision = run.conclude(analyse)
-    _, diagnostics = _build_diagnostics(run, grades_by_id=None)
-    publish(out_dir / "diagnostics.json", canonical(diagnostics))
-    return {
-        "out_dir": str(out_dir),
-        "charter_sha256": run.charter.digest,
-        "decision": decision,
-        "spent": run.ledger.spent(),
-        "open_attempts": len(run.ledger.open_attempts()),
-    }
+    if not run.completed(STAGE):
+        raise RuntimeError(f"inference incomplete: {run.status()}")
+    _, diagnostics = _build_diagnostics(run)
+    publish(out_dir / "preliminary.json", canonical(diagnostics))
+    publish(out_dir / "packets.json", canonical(review_packets(run)))
+    publish(out_dir / "controls.json", canonical(review.controls(charter.digest, build_cases())))
+    return {"out_dir": str(out_dir), "state": "AWAITING_REVIEW", **run.status()}
