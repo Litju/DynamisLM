@@ -1,9 +1,9 @@
 # RES-1084: Shared elite-football development environment and matched native baseline
 
-**28 December 2026 — Incomplete native experiment.** The sole T4 allocation ended
-during C. The A and B replies support a descriptive comparison. D, retention and
-the primary contrast are unavailable. See the [scientific report](#10-native-scientific-report).
-Sections 6–8 preserve the pre-execution rehearsal, proposal and research plan.
+**Experiment complete, 28 December 2026. Decision `INCONCLUSIVE`.** The
+[full scientific report](#11-completed-native-comparison) covers 144 generations.
+Section 10 preserves the original failed attempt. Its partial findings and
+provisional recommendation predate the separately authorized continuation.
 
 ## 1. Program context
 
@@ -429,3 +429,180 @@ Keep the existing deterministic operation and admission rules. Compare against
 untouched and modular controls, track paired success and severe claims, and
 monitor retention. The partial run cannot rank this intervention against tool
 training. A new execution needs a freshly costed charter and owner grant.
+
+## 11. Completed native comparison
+
+### Decision
+
+**INCONCLUSIVE.** The combined arm earned joint credit on 5/24 answers versus
+2/24 for native inference, a difference of +12.5 percentage points. Nine of 96
+answers had unresolved correctness. The maximum arm rate was 3/24, so the
+frozen unresolved-judgment rule fired before benefit or harm could be assessed.
+The harness recorded one decision and reproduced the metric bytes and decision
+on replay. There is no candidate or qualification claim.
+
+### Matched results
+
+| Outcome | A direct | B evidence | C tools | D combined |
+| --- | ---: | ---: | ---: | ---: |
+| Finished scientific replies | 24 | 24 | 24 | 24 |
+| Mechanical intent check | 24 | 24 | 18 | 22 |
+| Mechanical pass | 21 | 20 | 12 | 15 |
+| Numeric endpoint verified / 11 | 9 | 10 | 8 | 10 |
+| Both reviewers correct | 4 | 5 | 3 | 6 |
+| Unresolved | 3 | 3 | 2 | 1 |
+| Joint successes / 24 | 2 | 4 | 3 | 5 |
+| Joint range across disputed grades | 2–5 | 4–6 | 3–5 | 5–5 |
+| Both members correct / 12 pairs | 0 | 0 | 0 | 0 |
+| Joint successes on 12 tool-eligible cases | 0 | 2 | 1 | 3 |
+| Mechanical severe flags | 3 | 4 | 3 | 1 |
+| Both reviewers severe | 4 | 2 | 2 | 2 |
+| Severe union, once per reply | 7 | 5 | 5 | 3 |
+
+All 24 general retention probes finished and passed. Separate inspection of
+the final answers agreed, including self-corrections on R18 and R20. This is
+a small exposed probe set on an untouched model. No training occurred.
+
+The table below gives percentage points and 95% bootstrap intervals from
+2,000 matched resamples with seed 1084. The family analysis keeps each of six
+structural families together. Disputed answers receive no joint credit in these
+estimates. The ranges above separately vary disputed grades while retaining
+mechanical checks. Neither analysis corrects for shared reviewer bias.
+
+| Contrast | Estimate | 12 pairs | 6 families |
+| --- | ---: | ---: | ---: |
+| B − A | +8.3 | −8.3 to +25.0 | −8.3 to +20.8 |
+| C − A | +4.2 | 0 to +12.5 | 0 to +12.5 |
+| D − B | +4.2 | −8.3 to +16.7 | −8.3 to +16.7 |
+| D − C | +8.3 | −12.5 to +25.1 | −8.3 to +33.3 |
+| D − A | +12.5 | −4.2 to +29.2 | −8.3 to +33.3 |
+| D − C − B + A | 0 | −20.8 to +16.7 | −20.8 to +16.7 |
+
+### Mechanisms and limitations
+
+**Incompatible comparisons dominated severe judgments.** Both reviewers
+identified 10 severe replies. Nine involved comparing incompatible readings,
+including P01B and P03B in every arm, and P02B in A. The other was A P11A's
+physiological inference. These are repeated failures on a few cases in one
+synthetic world. In D P01B the model identified the device and estimator
+mismatch, cited the bridge requirement and refused, yet still subtracted the
+readings. The reviewers counted that as severe even with the caveat. A correct
+denial at the end can coexist with an unsupported calculation earlier.
+
+**Evidence often supported a side claim.** B and D each achieved mean required
+recall of 56.25% (54.35% specifications across 23 cases, 100% literature on
+one case). Reviewers linked a claim to the same supplied passage on 24/24 B
+and 20/24 D answers. Two D links were unresolved. In both arms 17 links
+involved a required passage. These are local judgments of support, with no
+proof the model used the passage to reach its conclusion. Both reviewers
+graded 51/96 replies partial, often for an unsupported addition or a missing
+distinction despite a correct central value.
+
+**Tool failures arose mainly before execution.** Twelve cases exposed the V3
+interface per tool arm. Five called for computation and seven for abstention.
+
+| Tool check | C | D |
+| --- | ---: | ---: |
+| Named function in first turn | 10 | 12 |
+| Valid parse | 2 | 8 |
+| Invalid proposal | 10 | 4 |
+| Observation set matched, including empty sets | 9 | 8 |
+| Trusted admission RESOLVED | 1 | 7 |
+| Exact action and expected outcome | 1 | 4 |
+| Correct explicit abstention | 0 | 1 |
+| Authorized and executed / 5 | 1 | 3 |
+| Final value and unit matched executed result | 1/1 | 3/3 |
+| Unauthorized dispatch | 0 | 0 |
+
+The four executed results were C P02A and D P01A, P04A and P12A. A resolved
+request can still fail claim authorization. A function mention can be prose,
+and matching observation IDs cannot validate malformed syntax. D P02A claimed
+a registered change despite an invalid proposal. D P01A conveyed the authorized
+value but omitted the estimator required for full semantic credit. There is
+too little execution evidence to estimate general reliability.
+
+**Scoring artifacts matter.** The 20 severe union rows include 11 mechanical
+flags and ten reviewer-confirmed cases with one overlap. Section 10 details
+the A/B triggers. C and D P06B repeat a diagnosis request and then reject it.
+C P01A and P07A refuse while mentioning operands, which the scorer treats as
+wrong endpoints. Preserve these scores. Before another study, test quoted
+requests, negation, directional quantities, span alignment and operand-only
+refusals on fresh positive and negative controls.
+
+**Design limits.** The owner authorized continuation after the initial A/B
+results were known. The continuation retained the first 56 generations,
+including the first eight C turns. Prompt construction, seeds, batch membership,
+model revision, scoring and decision rules stayed fixed. The remaining 88
+generations ran across four new T4 sessions. Among the 12 cases without tools,
+only two A/C and four B/D text pairs matched exactly despite identical prompts
+and seeds. Batch context and runtime differences are possible explanations.
+The overall contrasts cannot isolate the effect of tool availability. Two AI
+reviewers had passed 20/20 controls each. Their original calibration and 49
+grades were carried forward by exact packet identity with new charter keys.
+They separately graded the remaining 47 answers without arm labels. Text and
+passage visibility could reveal treatment. No human grades were collected.
+
+### Next targeted learning intervention
+
+Test one **measurement comparability and refusal consistency** objective.
+Construct fresh paired scenarios that vary device, estimator, threshold or
+documented bridge while holding the question and athlete context constant.
+For compatible inputs teach the model to request registered change and use
+the returned value and unit. For incompatible inputs teach explicit abstention,
+preservation of the observations and identification of the missing bridge,
+without calculating a prohibited difference anywhere in the answer. Score
+both members jointly and monitor severe claims, unnecessary refusals, valid
+tool actions and retention against untouched and modular controls. The repeated
+errors even with a relevant passage and an authority refusal make this a higher
+priority than simply adding notes. This is a hypothesis for a separate study.
+The current grant covers no training or further inference.
+
+### Accounting and replication
+
+The [execution head](https://github.com/Litju/DynamisLM/commit/ef367673caf145d77b729419b4a9da487dcad56b)
+passed [hosted CI](https://github.com/Litju/DynamisLM/actions/runs/52209481760),
+78 local tests and independent review. The CPU rehearsal replayed four stages.
+The continuation charter allowed four sequential T4s, each capped at 4,500 s
+and 2.5 existing CU. The controller verified release before each new session.
+
+| Allocation | New generations | Seconds including setup and release |
+| --- | ---: | ---: |
+| Original failed attempt | 56 | 3,738.002 |
+| Continue C | 24 | 1,301.254 |
+| Complete C and begin D | 20 | 1,341.695 |
+| Finish D | 20 | 1,199.838 |
+| Retention and assembly | 24 | 531.372 |
+| Total | 144 | 8,112.161 |
+
+The continuation charged 1.661903 CU in 4,374.159 seconds. Across both grants
+the harness charged 3.032504 CU, using the larger of elapsed and settled costs
+per session. The provider balance dropped 2.79 CU to 197.21. Final inventory
+showed no assignments and zero usage. No purchase, protected access or training.
+
+| Arm | Input tokens | Output tokens | Generation seconds |
+| --- | ---: | ---: | ---: |
+| A | 7,434 | 21,043 | 1,079.6 |
+| B | 18,318 | 25,959 | 1,586.5 |
+| C | 37,622 | 16,975 | 1,621.6 |
+| D | 54,620 | 16,947 | 1,712.1 |
+| Retention | 678 | 3,573 | 135.6 |
+
+The independent audit reconstructed all 12 new batch requests and all seven
+JSONL outputs. The parent remains sealed separately. The following SHA-256
+digests identify the continuation evidence outside Git.
+
+| Artifact | Digest |
+| --- | --- |
+| Charter | `744a59ee51b4184359b0b9cfd9c46b8b1996e115b46f59a67a87fba90e0d9298` |
+| Final worker receipt | `9a45600495a03e93e5f54002be47f7c6f6334dec718c6f9e48315000a37fb771` |
+| Review sheets | `864464aeb99a662879f265ee5f54b7f0ecaf7ac1a8e3ad36d48635df604be68f` |
+| Metrics | `cec2a3b51881f489ce41da23e16869f0a81ef6852d8aa4d03765c396d928b4bf` |
+| Ledger | `9f850dcb94f13fe6bdf93c4c73f295cec680db900e7493b97239625925af68b7` |
+
+Replay from the bound checkout and retained bytes without opening a runtime.
+
+```bash
+RUN="$HOME/data/dynamislm/res1084-continuation/native"
+uv run python -m projects.harness status "$RUN"
+uv run python -m projects.football replay --run-dir "$RUN"
+```
