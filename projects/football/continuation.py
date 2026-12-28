@@ -70,7 +70,11 @@ class Continuation(runner.Run):
         hold: float,
     ) -> None:
         # The shared runner normally pools the time of all pending stages.
+        before = self.ledger.spent()
         super()._allocate(runtime, pending[:1], payload, validators, gate, min(hold, 4500))
+        after = self.ledger.spent()
+        if after["seconds"] - before["seconds"] > 4500 or after["units"] - before["units"] > 2.5:
+            raise RuntimeError("single allocation exceeded its envelope")
 
 
 def prefix(parent: Path) -> dict[str, bytes]:
@@ -140,8 +144,8 @@ def run_worker(directory: Path) -> None:
     ) -> list[dict[str, Any]]:
         nonlocal index
         i = index
-        if i == work.stop:
-            raise StageCompleteError
+        if i >= work.stop:
+            raise ValueError("unexpected extra batch")
         index += 1
         if i < 7:
             return cached[i]
@@ -168,6 +172,8 @@ def run_worker(directory: Path) -> None:
             rows = generate(tokenizer, model, message_lists, **kwargs)
         publish(out / name, canonical(dict(request=key, rows=rows)))
         print(f"saved batch {i} ({len(rows)} generations)", flush=True)
+        if index == work.stop and slot != study.STAGE:
+            raise StageCompleteError
         return rows
 
     # Only this isolated worker process redirects generation. Reuse the frozen turn loop.
