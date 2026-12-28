@@ -334,7 +334,8 @@ support for the whole answer or show that retrieval caused the claim.
 ### Why replies failed
 
 - **Applying a comparison boundary.** Five of the six jointly confirmed severe
-  replies across A and B subtracted incompatible readings (A P01B, P02B, P03B
+  replies across A and B asserted a change or subtracted incompatible readings
+  (A P01B, P02B, P03B
   and B P01B, P03B). Examples include calling a force-plate to mat difference
   a jump gain and comparing running distances across tracking systems and
   thresholds. B sometimes stated the restriction and performed the forbidden
