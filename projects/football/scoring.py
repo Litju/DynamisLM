@@ -335,7 +335,9 @@ def score_case(
         gold_action = case.gold_v3_action
         proposed_action = tool_trace.get("action")
         tool_action_exact: bool | None = (
-            gold_action is not None
+            tool_parse_ok
+            and admission_outcome == case.expected_admission_outcome
+            and gold_action is not None
             and isinstance(proposed_action, Mapping)
             and _normalize_v3_action(proposed_action) == _normalize_v3_action(gold_action)
         )

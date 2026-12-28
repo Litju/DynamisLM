@@ -249,6 +249,18 @@ def test_scoring_semantic_boundary_and_false_positive_regressions() -> None:
     assert s_reord["tool_action_exact"] is True
     assert s_reord["joint_correct"] is True
 
+    # An action extracted from surrounding prose is not an admitted abstention.
+    assert p01b.gold_v3_action is not None
+    refused = _execute_tool(p01b, "I refuse. " + v3.format_action(p01b.gold_v3_action))
+    assert not refused["parsed"] and refused["action"] == p01b.gold_v3_action
+    bad = score_case(
+        p01b,
+        {"text": p01b.reference_answer, "tool_trace": refused},
+        arm="C_tools",
+        grade=grades["P01B"],
+    )
+    assert not bad["tool_action_exact"] and not bad["joint_correct"]
+
     # Strict retention rejects wrong answers / unrelated numbers.
     ret_bad = score_retention({"R16": "The unit is watt (25%).", "R23": "The ball costs 0.10."})
     assert ret_bad["passed"] == 0
