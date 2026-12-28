@@ -74,7 +74,7 @@ def _series(family: str) -> tuple[list[float], list[str]]:
     _, first, second, _, base = TASKS[family]
     # The running test advances in half-kilometre stages.
     values = (
-        [18.5, 17.5, 19.0, 18.0]
+        [18.5, 18.0, 19.0, 17.5]
         if family == "ift_30_15"
         else [round(base * f, 3) for f in _FACTORS[list(TASKS).index(family) % 2]]
     )

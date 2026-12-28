@@ -55,8 +55,8 @@ LADDER = dict(
 )
 CAPACITY = dict(retention=2304, reasoning=2304, native=2304, decision=4096, combined=4096)
 WIDTH = dict(retention=16, reasoning=16, native=16, decision=12, combined=12)
-# The projection covers one whole arm and must fit in its window with this factor to spare.
-SAFETY = 1.3
+# The projection already exceeds the simulated time by 6 to 86 percent, so the factor is small.
+SAFETY = 1.1
 
 
 def generation(limits: Mapping[str, int]) -> Row:
@@ -445,7 +445,7 @@ def gate(run: Run, stage: str) -> Verdict:
         if stage == "calibrate":
             expected = projection(run)
             window = run.charter.stage("base")["seconds"]
-            # Half of the reserve for loading the model is included in the safety factor.
+            # 600 seconds are kept for loading the model and moving files.
             if not expected["seconds"] or expected["seconds"] * SAFETY > window - 600:
                 return broken([f"one arm needs {expected}, its window is {window} s"])
             return Verdict(True, "OUTCOME", f"budgets {limits(run)}; projection {expected}")

@@ -232,10 +232,12 @@ Possible causal and beyond-error claims are listed for reviewers and decide noth
 because patterns misread them. Reasoning, decisions and fresh retention have no
 threshold. One T4, at most 14,400 seconds and 6.0 CU, no purchase, no second attempt.
 
-Two independent agent reviews of `d3088eb` came before this version. They reproduced
-a scorer that penalised written working, a human check that could confirm a scorer
-error, a false no-effect rule and a time projection that would have closed the first
-gate on a healthy machine. All four are repaired and tested.
+Two independent agent reviews, of `d3088eb` and then `aee9411`, came before this
+version. They reproduced a scorer that penalised written working and could call a
+refusal a severe error, a human check that could confirm a scorer error, a false
+no-effect rule and a time projection that would have closed the first gate on a
+healthy machine. All are repaired and tested. Without a final line, a stated change
+followed by a remark that other procedures are not comparable stays unresolved.
 
 ```bash
 export PYTHONPATH="$HOME/data/res1086/primitives/src/dynamisneurotestsbench"

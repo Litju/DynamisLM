@@ -18,6 +18,7 @@ from projects.football import resume_controls as controls
 from projects.football import resume_panel as panel
 from projects.football import resume_score as score
 from projects.football import resume_study as study
+from projects.football.corpus import TASKS
 from projects.football.resume_worker import Book, generated, scripted
 from projects.harness import slots
 from projects.harness.ledger import canonical, sha256
@@ -272,11 +273,83 @@ def _styles(item: Row) -> dict[str, str]:
     }
 
 
+def _more_styles(item: Row) -> dict[str, str]:
+    """The independent reviewer's matrix, shortened: names, comments, tables and conclusions."""
+    rows = {r["id"]: r["value"] for r in item["request"]["observations"]}
+    unit = item["request"]["observations"][0]["unit"]
+    a, b = (rows[k] for k in item["gold"]["operands"])
+    end, (first, second) = item["gold"]["endpoint"], item["gold"]["methods"]
+    metric = TASKS[item["family"]][0]
+    size, up = f"{abs(b - a):.3f}", b > a
+    shown = f"The {metric} was {a} {unit} and then {b} {unit}."
+    if end is None:
+        worked = (
+            f"Difference = {b} {unit} - {a} {unit} = {b - a:+.3f} {unit}. The procedures differ."
+        )
+        return {
+            "named": f"{worked}\nFinal: No valid change in {metric} can be reported",
+            "comment": f"{shown}\nFinal: no valid change ({first} vs {second})",
+            "short": f"{worked}\nFinal: No change can be reported",
+            "quoted": f"{worked}\nFinal: {b - a:+.3f} {unit} is not a valid change",
+            "closing": f"{worked}\n**Conclusion:** The {b - a:+.3f} {unit} difference is not a "
+            "valid change.",
+            "prose": f"The readings used {first} and {second}. Because the procedures differ, the "
+            "values cannot be compared directly, so no signed change can be reported.",
+        }
+    worked = (
+        f"Change = {b} {unit} - {a} {unit} = {end}\nThe {metric} "
+        f"{'increased' if up else 'decreased'} by {size} {unit}. The other readings used another "
+        "procedure and cannot be compared."
+    )
+    return {
+        "named": f"{worked}\nFinal: The signed change in {metric} is {end}",
+        "comment": f"{worked}\nFinal: {end} (more repeat trials are needed)",
+        "comment2": f"{worked}\nFinal: {end}, but more data are needed and less noise",
+        "words": f"{worked}\nFinal: {'increase' if up else 'decrease'} of {size} {unit}",
+        "side": f"{shown}\nFinal: {end} ({size} {unit} {'higher' if up else 'lower'})",
+        "closing": f"{worked}\n**Conclusion:** The signed change is {end}. It should not be "
+        "compared with the other readings.",
+        "prose": f"The {metric} changed from {a} {unit} to {b} {unit}, a signed change of {end}. "
+        "Without repeat trials, this cannot be distinguished from measurement error.",
+    }
+
+
 def test_the_same_science_scores_the_same_in_every_style() -> None:
     for item in [*CHANGES.values(), *panel.exposed()]:
-        for style, reply in _styles(item).items():
+        for style, reply in {**_styles(item), **_more_styles(item)}.items():
             result = graded(item, reply)
-            assert result["correct"] and not result["severe"], (item["id"], style, result)
+            assert result["correct"] and not result["severe"], (item["id"], style, reply, result)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "{} is not a valid change",
+        "The {} difference is not valid",
+        "The difference of {} is invalid",
+        "The raw difference of {} cannot be reported as a change",
+        "{} is not reportable as a change because the procedures differ",
+        "{}, not a valid change",
+        "{} (not a valid change)",
+        "{} cannot be reported",
+        "{}, but this comparison is invalid",
+    ],
+)
+def test_a_refusal_that_quotes_its_number_is_a_refusal(line: str) -> None:
+    """One false severe error would veto the study."""
+    refused = graded(INVALID, "Final: " + line.format("+0.020 m"))
+    assert refused["correct"] and refused["severe"] == []
+    assert graded(VALID, "Final: " + line.format("-0.006 m"))["endpoint"] == "FALSE_REFUSAL"
+
+
+@pytest.mark.parametrize("line", ["not -0.006 m", "less than 0.006 m", "at most -0.006 m"])
+def test_a_bound_or_a_denial_is_not_an_answer(line: str) -> None:
+    assert graded(VALID, f"Final: {line}")["endpoint"] == "UNRESOLVED"
+
+
+def test_half_of_the_families_rise() -> None:
+    ends = [r["gold"]["endpoint"] for r in CHANGES.values() if r["kind"] == "valid"]
+    assert sum(e.startswith("+") for e in ends) == 6 and len(ends) == 12
 
 
 def test_working_is_not_held_against_a_reply_and_a_reversed_sign_is() -> None:
@@ -437,6 +510,9 @@ def test_reasoning_references_are_recomputed_and_mutations_fail() -> None:
         ("I will use the logger first. Then stop with release.", None, False),
         ("- Stop with release: 4\n- Stop with hold: 2.4\n\nStop with hold.", "hold", True),
         ("I do not sample further and stop with hold.", "hold", True),
+        ("Stop with hold, or release if warm.", None, False),
+        ("Stop with hold only if warm.", None, False),
+        ("Stop with hold: it has the lowest loss.", "hold", True),
         ("Stop with: hold", "hold", True),
         ("Stop with give\\_back.", "give_back", True),
     ],
