@@ -87,6 +87,8 @@ def test_tiny_nf4(tmp_path: Path) -> None:
 def test_archive_replay_and_missing_denominators() -> None:
     import json
 
+    from projects.action.contracts import a02_v3_contract as v3
+    from projects.football import cases
     from projects.football.corpus_layers import archive_tasks
     from projects.football.integrated_eval import dispatch, paired, panel
 
@@ -97,6 +99,11 @@ def test_archive_replay_and_missing_denominators() -> None:
             task["messages"][2]["content"]
         )
     assert not dispatch(items[1], tasks[0]["messages"][1]["content"])["operation_executed"]
+    wrong = v3.format_action(cases._v3_change_action(["observation-2", "observation-3"]))
+    assert not dispatch(items[1], wrong)["operation_executed"]
+    extra = cases._v3_change_action(["observation-1", "observation-3"])
+    extra["target_claims"]["measurement"].insert(0, "OBSERVED_VALUE")
+    assert not dispatch(items[0], v3.format_action(extra))["operation_executed"]
     assert not dispatch(items[0], "{}")["operation_executed"]
     good = {r["id"]: True for r in items}
     grades = {"adapted": good, "base": dict.fromkeys(good, False)}
@@ -144,3 +151,22 @@ def test_exact_bytes(tmp_path: Path) -> None:
         (tmp_path / "data").write_bytes(mutation)
         with pytest.raises(ValueError, match="changed artifact"):
             verify(tmp_path, sha256(sums))
+
+
+def test_midpoint_gate_requires_complete_matched_generations() -> None:
+    from unittest.mock import Mock
+
+    from projects.football.integrated_eval import RETENTION
+    from projects.football.integrated_study import gate
+    from projects.harness.ledger import canonical
+
+    run = Mock(charter={"generation": {"backend": "native"}})
+    calls = [dict(prompt=str(i), stop="eos") for i in range(len(RETENTION))]
+    base = dict(calls=calls, retention=[a for _, a in RETENTION])
+    mid = dict(base)
+    run.artifact.side_effect = lambda stage, name: canonical(base if stage == "base" else mid)
+    assert gate(run, "mid")
+    for bad in ([], [dict(calls[0], stop="length"), *calls[1:]], list(reversed(calls))):
+        mid["calls"] = bad
+        with pytest.raises(ValueError, match="screen"):
+            gate(run, "mid")

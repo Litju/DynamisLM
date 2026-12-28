@@ -3,6 +3,7 @@
 import json
 import sys
 from dataclasses import asdict
+from fractions import Fraction
 from pathlib import Path
 
 from dynamislm.training_data.admission import (
@@ -230,6 +231,15 @@ def retention(run: Run, stage: str) -> list[bool]:
 
 
 def gate(run: Run, stage: str) -> bool:
+    if run.charter["generation"]["backend"] == "native":
+        baseline = json.loads(run.artifact("base", "replies.json"))["calls"]
+        current = json.loads(run.artifact(stage, "replies.json"))["calls"]
+        n = len(ev.RETENTION)
+        if len(baseline) < n or len(current) < n or (stage == "mid" and len(current) != n):
+            raise ValueError("incomplete screen")
+        for a, b in zip(baseline[:n], current[:n], strict=True):
+            if a["prompt"] != b["prompt"] or a["stop"] != "eos" or b["stop"] != "eos":
+                raise ValueError("unmatched or truncated screen")
     return all(
         not old or new
         for old, new in zip(retention(run, "base"), retention(run, stage), strict=True)
@@ -265,7 +275,20 @@ def analyse(run: Run) -> Row:
             result["unresolved"] |= record["status"] != "complete"
         if len(outputs["calls"]) != 96 + sum(len(r["replies"]) for r in records):
             raise ValueError("generation denominator differs")
-        result["decisions"][arm] = records
+        expected = []
+        for i, spec in enumerate(ev.development()):
+            group = records[4 * i : 4 * i + 4]
+            masses = [Fraction(row[2]) for row in spec["joint"]]
+            if all(r["status"] == "complete" for r in group):
+                expected.append(
+                    {
+                        k: str(sum(p * Fraction(r[k]) for p, r in zip(masses, group, strict=True)))
+                        for k in ("cost", "regret", "realized_loss")
+                    }
+                )
+            else:
+                expected.append(None)
+        result["decisions"][arm] = dict(paths=records, expectations=expected)
         result["unresolved"] |= any(c["stop"] != "eos" for c in outputs["calls"])
     return result
 

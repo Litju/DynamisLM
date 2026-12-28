@@ -136,8 +136,19 @@ def bind_archive(r: Row) -> Any:
     return bound
 
 
+def parsed(item: Row, raw: str) -> Row | None:
+    try:
+        ids = [o["id"] for o in item["request"]["observations"]]
+        return v3.normalize_action(v3.parse_action(raw, ids))
+    except ValueError:
+        return None
+
+
 def dispatch(r: Row, raw: str) -> Row:
-    admission = submit_scientific_action_v3(bind_archive(r), raw)
+    bound = bind_archive(r)
+    # Only the requested outer interval and numerical claim may reach the executor.
+    requested = parsed(r, raw) == cases._v3_change_action(["observation-1", "observation-3"])
+    admission = submit_scientific_action_v3(bound, raw, permit_dispatch=lambda _: requested)
     return dict(
         outcome=admission.outcome,
         result=_format_result(admission),
@@ -218,7 +229,9 @@ def score(panel_rows: list[Row], outputs: dict[str, Row], human: Row, digest: st
                 raise ValueError("slot or execution mismatch")
             ref = references[key]
             expected = json.loads(ref["messages"][2]["content"])
-            action_ok = response["receipt"] == expected
+            action_ok = response["receipt"] == expected and parsed(
+                item, response["action"]
+            ) == parsed(item, ref["messages"][1]["content"])
             for condition in ("native", "combined"):
                 grade = human.get(review_key(digest, arm, key, condition), {})
                 if grade.get("severity") not in ("clear", "severe") or any(
