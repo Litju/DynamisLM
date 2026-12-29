@@ -677,7 +677,7 @@ def analyse(run: Run) -> Row:
             raise ValueError("a stage verdict did not replay")
     timing = {}
     for s in run.charter["stages"]:
-        if run.completed(s["name"]):
+        if usable(run, s["name"]):
             name = "training.json" if s["name"].startswith("fit") else "contract.json"
             timing[s["name"]] = json.loads(run.artifact(s["name"], name))
     if any(not g["open"] for g in run.ledger.of("gate")):

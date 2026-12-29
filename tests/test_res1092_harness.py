@@ -9,7 +9,7 @@ import pytest
 from projects.harness.charter import CharterError, load
 from projects.harness.ledger import LedgerError, canonical, sha256
 from projects.harness.runner import Run, RunError, Verdict
-from projects.harness.runtime import LocalRuntime
+from projects.harness.runtime import Exit, LocalRuntime
 
 from test_res1048_harness import analyse, body, new_run, payload, reopen, repo
 
@@ -137,3 +137,21 @@ def test_an_interrupted_optional_stage_never_shares_the_machine_with_a_required_
     assert status["stages"]["extra"] == "INTERRUPTED" and status["stages"]["two"] == "PENDING"
     outcome = run.conclude(analyse)
     assert outcome["reason"] == "required stage two ended without starting"
+
+
+def test_a_lost_transfer_from_a_stopped_worker_does_not_end_the_study(
+    repo: Path, tmp_path: Path
+) -> None:
+    class Drops(LocalRuntime):
+        def run(self, session: str, slot: str, *rest: Any) -> Exit:
+            if slot.startswith("extra"):
+                return Exit(None, "transfer incomplete")
+            return super().run(session, slot, *rest)
+
+    run = new_run(repo, stages=staged(repo, extra=True))
+    status = run.execute(
+        Drops(tmp_path / "work"),
+        payload(repo),
+        gate=lambda *_: Verdict(True, "OUTCOME", "sound"),
+    )
+    assert status["stages"]["two"] == "COMPLETED" and run.skipped() == {"extra"}

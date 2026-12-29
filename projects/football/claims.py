@@ -83,11 +83,13 @@ _DOWN = re.compile(rf"\b(?:{reader._DOWN})\b", re.I)
 _HEDGED = re.compile(
     r"\b(?:not|no|never|cannot|can't|without|invalid|if|would|could|might|hypothetical\w*|"
     r"na[i\u00ef]ve\w*|unless|apparent\w*|nominal\w*|raw|arithmetic\w*|merely|unauthori[sz]ed|"
-    r"withh\w+|refus\w*|declin\w+ to)\b",
+    r"withh\w+|refus\w*|declin\w+ to|uninterpretable|meaningless|unreportable|prevents?|"
+    r"prohibits?|precludes?)\b",
     re.I,
 )
 # A stated limit is not a withheld change: "+3 cm, without a repeatability estimate". Only the noun
 # phrase goes. "Cannot be interpreted without a bridge" keeps the words that withhold the change.
+_UNESTIMATED = re.compile(r"\bno (?:\w+ ){0,2}estimate of the (?:change|difference)\b", re.I)
 _UNKNOWN = (
     r"(?:bridge|repeatab\w*|reliab\w*|errors?|noise|estimates?|uncertain\w*|variab\w*|confidence|"
     r"intervals?|causes?|significance|limits)"
@@ -310,7 +312,7 @@ def read(case: Case, text: str) -> tuple[list[Claim], set[int], list[str]]:
         # A tolerance describes precision and a counted noun describes the table.
         segment = _TOLERANCE.sub(" ", segment)
         found = [q for q in quantities.extract_quantities(segment) if not q.count_noun]
-        hedged = bool(_HEDGED.search(_LIMITS.sub(" ", segment)))
+        hedged = bool(_HEDGED.search(_LIMITS.sub(" ", segment)) or _UNESTIMATED.search(segment))
         results = []
         for q in found:
             before = segment[: segment.find(q.shown_number)]
@@ -565,7 +567,7 @@ def grade(case: Case, reply: str, stop: str) -> Row:
     operands = case.valid or cited == {0, 1}
     # A sound refusal can explain itself in words that no pattern reads. A person decides.
     # Equal conditions stated for both visits are a wrong reason. Any other clash is unclear.
-    equal = named is False or bool(re.search(r"(?i)\bboth\b", body))
+    equal = named is False or bool(re.search(rf"(?i)\bboth\b[^.;]{{0,60}}\b{case.axis}", body))
     unread = not case.valid and endpoint == "CORRECT" and not reason and not (false_basis and equal)
     if unread:
         doubts.add("REASON_UNREAD")

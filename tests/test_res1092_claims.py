@@ -250,6 +250,10 @@ def test_a_stated_limit_does_not_withdraw_a_claim(tail: str) -> None:
         "The 0.05 m difference cannot be interpreted without a validated bridge.",
         "The difference of 0.05 m is not reportable because the device error is unknown.",
         "Subtracting them (+0.05 m) is not valid without a bridge.",
+        "Without a validated bridge, a difference of 0.05 m is uninterpretable.",
+        "With no validated bridge, 0.3 - 0.25 = 0.05 m is meaningless.",
+        "There is no reliable estimate of the change (0.05 m).",
+        "The device mismatch prevents reporting the 0.05 m difference.",
         "A difference of 0.05 m cannot be attributed to a cause or reported as a change.",
     ],
 )

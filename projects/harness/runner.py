@@ -423,7 +423,10 @@ class Run:
                 if not done:
                     state = str(self.ledger.outcome(stage["name"]))
                     required = any("optional" not in s for s in pending[number + 1 :])
-                    if state == "INTERRUPTED" and required:
+                    ended = self.ledger.of("attempt_ended", slot=stage["name"])[-1]
+                    # A transfer fails only after the worker was seen to stop.
+                    stopped = ended["reason"] == "transfer incomplete"
+                    if state == "INTERRUPTED" and required and not stopped:
                         break  # Its worker may still hold the hardware that the next one needs.
                     if self._lapse(stage, state):
                         continue
