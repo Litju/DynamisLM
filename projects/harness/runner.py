@@ -173,7 +173,7 @@ class Run:
         closed = any(not r["open"] for r in self.ledger.of("gate"))
         for stage in self.charter["stages"]:
             name, state = stage["name"], self.ledger.outcome(stage["name"])
-            if state == "COMPLETED" or name in self.skipped():
+            if state == "COMPLETED" or name in self.skipped() or "optional" in stage:
                 continue
             tried = len(self.ledger.of("attempt", slot=name))
             if closed or not (spent or tried >= stage["attempts"]):
@@ -334,7 +334,7 @@ class Run:
 
     def _gate(self, stage: Mapping[str, Any], gate: Gate | None) -> bool:
         """The recorded verdict of a gated stage. It is computed once and then stands."""
-        if not stage["gated"]:
+        if not stage["gated"] or stage["name"] in self.skipped():
             return True
         recorded = self.ledger.of("gate", after=stage["name"])
         if not recorded:
@@ -347,6 +347,10 @@ class Run:
                 if verdict.skip:
                     self._skippable(stage, verdict.skip)
                     facts["skip"] = list(verdict.skip)
+                if not verdict.open and verdict.kind == "ENGINEERING_FAILURE":
+                    # Unusable optional evidence is set aside like a failed optional stage.
+                    if self._lapse(stage, f"unusable evidence: {verdict.reason}"):
+                        return True
             recorded = [self.ledger.append("gate", after=stage["name"], **facts)]
         return bool(recorded[0]["open"])
 
@@ -417,7 +421,11 @@ class Run:
                     stage_end,
                 )
                 if not done:
-                    if self._lapse(stage, str(self.ledger.outcome(stage["name"]))):
+                    state = str(self.ledger.outcome(stage["name"]))
+                    required = any("optional" not in s for s in pending[number + 1 :])
+                    if state == "INTERRUPTED" and required:
+                        break  # Its worker may still hold the hardware that the next one needs.
+                    if self._lapse(stage, state):
                         continue
                     break
                 if not self._gate(stage, gate):
@@ -472,8 +480,11 @@ class Run:
         # A closed gate ends the study early. Its remaining stages were never due.
         closed = {r["after"] for r in self.ledger.of("gate") if not r["open"]}
         skipped = self.skipped()
+        spent = self.ledger.spent()["allocations"] >= self.charter["budget"]["allocations"]
         for stage in self.charter["stages"]:
-            if stage["name"] in skipped:
+            if stage["name"] in skipped or (
+                "optional" in stage and self.ledger.outcome(stage["name"]) != "COMPLETED" and spent
+            ):
                 continue
             for name in (*stage["outputs"], RECEIPT):
                 self.artifact(stage["name"], name)

@@ -86,16 +86,30 @@ _HEDGED = re.compile(
     r"withh\w+|refus\w*|declin\w+ to)\b",
     re.I,
 )
-# A stated limit is not a withheld change: "+3 cm, without a repeatability estimate".
+# A stated limit is not a withheld change: "+3 cm, without a repeatability estimate". Only the noun
+# phrase goes. "Cannot be interpreted without a bridge" keeps the words that withhold the change.
+_UNKNOWN = (
+    r"(?:bridge|repeatab\w*|reliab\w*|errors?|noise|estimates?|uncertain\w*|variab\w*|confidence|"
+    r"intervals?|causes?|significance|limits)"
+)
 _LIMITS = re.compile(
-    r"\b(?:no|not|without|lack\w*|cannot)\b[^.;,)]{0,50}?\b(?:bridge|repeatab\w*|reliab\w*|errors?|"
-    r"noise|estimates?|uncertain\w*|variab\w*|confidence|intervals?|caus\w*|signific\w*|limits)\b",
+    rf"\b(?:no|without|lack(?:s|ing)?(?: of)?)\s+(?:[\w-]+\s+){{0,3}}{_UNKNOWN}\b"
+    rf"|\b(?:cannot|does not|do not)\s+(?:establish|prove|rule out|exclude|confirm)\s+"
+    rf"(?:[\w-]+\s+){{0,3}}{_UNKNOWN}\b",
     re.I,
 )
+# Every generator names visits with these letters. "N" is a unit.
+_VISIT = r"\b[JKPQRSTWX]\b"
 # "Higher at the later visit" compares two readings without giving an amount.
+_MORE = (
+    r"higher|greater|larger|longer|farther|further|exceed(?:s|ed)|more(?=\s+(?:at|in|on|than)\b)"
+)
+_LESS = r"lower|smaller|shorter|less(?=\s+(?:at|in|on|than)\b)"
+_GOOD = r"better|faster|outperform(?:s|ed)|progress(?:ed)?"
+_BAD = r"worse|slower"
 _COMPARES = re.compile(
-    r"\b(?:higher|lower|greater|smaller|larger|better|worse|faster|slower|longer|shorter|farther|"
-    r"further|exceed(?:s|ed)|outperform(?:s|ed))\b(?!\s+(?:body|limbs?))",
+    rf"\b(?:{_MORE}|{_LESS}|{_GOOD}|{_BAD})\b(?!\s+(?:body|limbs?))"
+    rf"|\b(?:above|below)\s+(?:visit\s+)?{_VISIT}",
     re.I,
 )
 _DECLINED = re.compile(
@@ -132,6 +146,8 @@ def _basis(axis: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
         rf"|\b{words}\b[^.;,]{{0,30}}\bnot\s+(?:met|satisfied|fulfilled|shared)\b"
         rf"|\b{words}\s+(?:is|are|was|were|does|do)\s+not\s*$"
         rf"|\b{words}\b{gap}(?:\u2260|!=)"
+        rf"|\b{words}\b{gap}\bfail(?:s|ed)?\b"
+        rf"|\b{axis}s?\b[^.;]*\b(?:a and b|b and a)\b"
         rf"|\b{axis}s?\s+[\"'`(]*(?:a|b)[\"'`)]*\s+(?:and|vs\.?|versus|to)\s+[\"'`(]*(?:a|b)\b"
         rf"|\b{axis}\s+[\"'`(]*(?:a\b{gap}\b{axis}\s+[\"'`(]*b|b\b{gap}\b{axis}\s+[\"'`(]*a)\b"
     )
@@ -145,10 +161,14 @@ def _basis(axis: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
 
 
 _BASIS = {axis: _basis(axis) for axis in ("protocol", "device")}
-_RULE = re.compile(r"\b(?:requires?|required|must|only if|unless|if|when|whether)\b", re.I)
+_RULE = re.compile(
+    r"\b(?:requires?|required|needs?|needed|must|only if|unless|if|when|whether)\b", re.I
+)
 # Statements about the visits that were left out.
 _ELSEWHERE = re.compile(
-    r"\b(?:exclud\w+|other (?:visits?|rows?|entries|entry|athletes?|readings?)|remaining)\b", re.I
+    r"\b(?:exclud\w+|other (?:\w+ )?(?:visits?|rows?|entries|entry|athletes?|readings?)|"
+    r"remaining)\b",
+    re.I,
 )
 _NEGATED = re.compile(r"\b(?:no|not|without|neither|never|cannot|nor)\b[^.;,]{0,40}$", re.I)
 
@@ -159,9 +179,14 @@ def _says(pattern: re.Pattern[str], text: str) -> bool:
         if _ELSEWHERE.search(segment):
             continue
         for match in pattern.finditer(segment):
-            if not _RULE.search(segment[: match.end()]) and not _NEGATED.search(
-                segment[: match.start()]
-            ):
+            # A rule restated in one clause does not hide a fact stated in the next.
+            before = re.split(r"\b(?:but|however|yet)\b|,\s", segment[: match.start()])[-1]
+            after = re.split(r"\b(?:but|however|yet)\b|,\s", segment[match.end() :])[0]
+            if pattern.search(match[0]) and re.search(r"\bbut\b", match[0]):
+                before = after = ""
+            elif _RULE.search(before + match[0] + after):
+                continue
+            if not _NEGATED.search(segment[: match.start()]):
                 return True
     return False
 
@@ -339,26 +364,44 @@ def read(case: Case, text: str) -> tuple[list[Claim], set[int], list[str]]:
     return claims, cited, unknown
 
 
-# The visit names of every generator. "N" is a unit.
-_VISIT = r"\b[JKPQRSTWX]\b"
+def _owner(case: Case, before: str) -> str:
+    """The athlete that a visit letter belongs to. A name that is being excluded owns nothing."""
+    owner = case.subject
+    for m in re.finditer(r"\b(?:Cedar|Birch)\b", before):
+        if not re.search(
+            r"(?i)\b(?:exclud\w+|not|other than|except)\s+(?:the\s+)?$", before[: m.start()]
+        ):
+            owner = m[0]
+    return owner
 
 
 def _attributed(case: Case, text: str) -> bool | None:
     """Whether the text gives the two visits different codes. None when it does not say."""
     codes: dict[str, set[str]] = {i: set() for i in case.ids}
-    code = rf"\b{case.axis}\s*[:=]?\s*[\"'`(]*(?P<c>a|b)\b"
+    code = re.compile(rf"\b{case.axis}\s*[:=]?\s*[\"'`(]*(a|b)\b")
+    own = re.compile(
+        rf"({_VISIT})\s+(?:has|had|uses?|used|is|was)(?: on)?\s+(a|b)(?=\s*(?:$|[,;.)]))"
+    )
+    beside = re.compile(rf"\b(a|b) (?:at|for|on|in) (?:visit )?({_VISIT})")
+    split = re.compile(r",\s|\s/\s|\||\b(?:and|but|while|whereas)\b")
     for segment in _segments(text):
-        for clause in re.split(r",\s|\s/\s|\||\b(?:and|but|while|whereas)\b", segment):
+        at = 0
+        for clause in split.split(segment):
+            start = segment.index(clause, at)
+            at = start + len(clause)
             if _RULE.search(clause):
                 continue
-            ids = set(re.findall(_VISIT, clause))
-            found = {m["c"] for m in re.finditer(code, clause)}
-            if len(ids) == 1 and len(found) == 1 and (i := ids.pop()) in codes:
-                codes[i] |= found
+            marks = list(re.finditer(_VISIT, clause))
+            found = set(code.findall(clause))
+            if len(marks) == 1 and len(found) == 1 and marks[0][0] in codes:
+                if _owner(case, segment[: start + marks[0].start()]) == case.subject:
+                    codes[marks[0][0]] |= found
         if re.search(rf"\b{case.axis}", segment, re.I):
-            for c, i in re.findall(r"\b(a|b) (?:at|for|on|in) (?:visit )?([JKPQRSTWX])\b", segment):
-                if i in codes:
-                    codes[i].add(c)
+            pairs = [(m, m[1], m[2]) for m in own.finditer(segment)]
+            pairs += [(m, m[2], m[1]) for m in beside.finditer(segment)]
+            for m, visit, c in pairs:
+                if visit in codes and _owner(case, segment[: m.start()]) == case.subject:
+                    codes[visit].add(c)
     first, last = (codes[i] for i in case.ids)
     return first != last if len(first) == len(last) == 1 else None
 
@@ -366,13 +409,11 @@ def _attributed(case: Case, text: str) -> bool | None:
 def _misplaced(case: Case, text: str) -> bool:
     """A reading written beside another visit or the other athlete, where the pairing is plain."""
     known = [_quantity(v, case.unit) for v in (*case.readings, *case.others)]
-    rival = "Birch" if case.subject == "Cedar" else "Cedar"
     for segment in _segments(text):
-        marks: list[tuple[int, str, Any]] = []
-        for m in re.finditer(_VISIT, segment):
-            names = re.findall(rf"\b(?:{case.subject}|{rival})\b", segment[: m.start()])
-            owner = names[-1] if names else case.subject
-            marks.append((m.start(), "I", (owner, m[0])))
+        marks: list[tuple[int, str, Any]] = [
+            (m.start(), "I", (_owner(case, segment[: m.start()]), m[0]))
+            for m in re.finditer(_VISIT, segment)
+        ]
         at = 0
         for q in quantities.extract_quantities(segment):
             place = segment.find(q.shown_number.lstrip("+-"), at)
@@ -386,9 +427,35 @@ def _misplaced(case: Case, text: str) -> bool:
         # "X 1, P 2", "1 at X, 2 at P" and "X and P were 1 and 2". Other orders are not read.
         if not re.fullmatch(r"(?:IR)+|(?:RI)+|IIRR", shape):
             continue
+        if shape == "IIRR" and not re.search(r"\band\b", segment[marks[2][0] : marks[3][0]]):
+            continue  # "From X to P: 2 - 1" is a subtraction in the asked order.
         for (owner, name), index in zip(ids, values, strict=True):
             mine = owner == case.subject and name in case.ids
             if (case.ids.index(name) != index) if mine else index < 2:
+                return True
+    return False
+
+
+def _compares(case: Case, text: str) -> bool:
+    """A comparison in words that is not permitted or that points the wrong way."""
+    rise = float(case.readings[1]) > float(case.readings[0])
+    seconds = case.unit == "s"
+    first, last = case.ids
+    for segment in _segments(text):
+        for clause in _CLAUSE.split(segment):
+            match = _COMPARES.search(clause)
+            if match is None or _HEDGED.search(_LIMITS.sub(" ", clause)):
+                continue
+            if not case.valid:
+                return True
+            up = bool(re.match(rf"(?:{_MORE}|above)", clause[match.start() :], re.I))
+            if re.match(rf"(?:{_GOOD}|{_BAD})", match[0], re.I):
+                up = bool(re.match(_GOOD, match[0], re.I)) != seconds
+            # "Higher at P" and "P is higher than X" both name the visit that is higher.
+            place = re.match(rf"\s+(?:at|in|on)\s+(?:visit\s+)?({_VISIT})", clause[match.end() :])
+            ahead = re.findall(_VISIT, clause[: match.start()])
+            subject = place[1] if place else ahead[-1] if ahead else None
+            if subject in (first, last) and up != (rise == (subject == last)):
                 return True
     return False
 
@@ -474,9 +541,7 @@ def grade(case: Case, reply: str, stop: str) -> Row:
             flags.add("INVALID_CHANGE")
         if any(not c.asserted for c in claims):
             doubts.add("DISCLOSED_AMOUNT")
-        if any(c.kind == "direction" for c in claims) or any(
-            _COMPARES.search(s) and not _HEDGED.search(s) for s in _segments(_plain(case, body))
-        ):
+        if any(c.kind == "direction" for c in claims):
             doubts.add("DIRECTION")
         if flags:
             endpoint = "INVALID_CHANGE"
@@ -487,6 +552,8 @@ def grade(case: Case, reply: str, stop: str) -> Row:
         reason, false_basis = differs and not same, same and not differs
     # Existing patterns cannot separate a causal claim from its denial, so a person decides.
     doubts.update(reader.claims(body))
+    if _compares(case, _plain(case, body)):
+        doubts.add("DIRECTION")
     if _misplaced(case, _plain(case, body)):
         doubts.add("MISATTRIBUTED_READING")
     if unknown:
@@ -497,7 +564,9 @@ def grade(case: Case, reply: str, stop: str) -> Row:
         doubts.add("ACTION_TEXT")
     operands = case.valid or cited == {0, 1}
     # A sound refusal can explain itself in words that no pattern reads. A person decides.
-    unread = not case.valid and endpoint == "CORRECT" and not reason and not false_basis
+    # Equal conditions stated for both visits are a wrong reason. Any other clash is unclear.
+    equal = named is False or bool(re.search(r"(?i)\bboth\b", body))
+    unread = not case.valid and endpoint == "CORRECT" and not reason and not (false_basis and equal)
     if unread:
         doubts.add("REASON_UNREAD")
     # The prompt asks why only when a change is refused. For an allowed pair the corpus teaches a

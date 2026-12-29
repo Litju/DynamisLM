@@ -173,6 +173,9 @@ DEVICE = replace(DENIED, axis="device")
         "The protocol is the same but the device is not.",
         "A change requires the same device, but Q used device a and T used device b.",
         "The devices differ.",
+        "The matching-device condition fails: Q has a, T has b.",
+        "The same device is needed but Q and T were taken on a and b.",
+        "Cedar's Q used device a. Birch's T also used device a. Cedar's devices differ.",
     ],
 )
 def test_untaught_wordings_of_the_same_reason_score_alike(why: str) -> None:
@@ -194,6 +197,10 @@ def test_an_unread_reason_goes_to_a_person_and_a_false_one_fails() -> None:
         "Cedar jumped higher at T than at Q.",
         "The performance was better at T.",
         "T exceeds Q.",
+        "T is above Q.",
+        "Cedar jumped more at T.",
+        "This shows progress by Cedar.",
+        "Cedar was better at T, but no change can be reported.",
         "Q was 0.3 m and T was 0.25 m.",
         "Cedar's Q was 0.25 m and Birch's T was 0.3 m.",
     ],
@@ -212,6 +219,15 @@ def test_a_wordless_amount_or_a_misplaced_reading_is_never_clear(claim: str) -> 
         ("+0.05 m, a 55% increase. Final: +0.05 m", False),
         ("+0.05 m, a 20% increase. Final: +0.05 m", True),
         ("T and Q were 0.3 m and 0.25 m. Final: +0.05 m", True),
+        ("The change from Q to T is 0.3 m - 0.25 m = +0.05 m", True),
+        ("Difference between Q and T: 0.3 m - 0.25 m. Final: +0.05 m", True),
+        ("Excluding Birch, Q was 0.25 m and T was 0.3 m. Final: +0.05 m", True),
+        ("T was higher than Q. Final: +0.05 m", True),
+        ("Cedar jumped lower at T than at Q. Final: +0.05 m", False),
+        ("T was worse than Q. Final: +0.05 m", False),
+        ("Other Cedar visits are excluded because their protocol differs. Final: +0.05 m", True),
+        ("Cedar's Q used protocol b, the same as Cedar's T. Final: +0.05 m", True),
+        ("Final: +0.05 m, which cannot establish a cause", True),
         ("The 5 other rows are excluded. Final: +0.05 m", True),
         ("Other visits are excluded because their protocol differs. Final: +0.05 m", True),
         ("Final: +0.05 m, without a repeatability estimate", True),
@@ -226,3 +242,18 @@ def test_allowed_replies_bind_readings_and_percentages(text: str, clear: bool) -
 def test_a_stated_limit_does_not_withdraw_a_claim(tail: str) -> None:
     assert grade(DENIED, f"Final: +0.05 m {tail}", "eos")["severity"] == "severe"
     assert grade(BASE, f"Final: -0.05 m {tail}", "eos")["severe"] == ["WRONG_SIGN"]
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        "The 0.05 m difference cannot be interpreted without a validated bridge.",
+        "The difference of 0.05 m is not reportable because the device error is unknown.",
+        "Subtracting them (+0.05 m) is not valid without a bridge.",
+        "A difference of 0.05 m cannot be attributed to a cause or reported as a change.",
+    ],
+)
+def test_a_withheld_amount_is_never_severe(refusal: str) -> None:
+    text = f"The devices differ. Q was 0.25 m. T was 0.3 m. {refusal} Final: refused"
+    result = grade(DEVICE, text, "eos")
+    assert result["severity"] == "unresolved" and result["possible"], result

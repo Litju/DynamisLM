@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from projects.harness.charter import CharterError, load
-from projects.harness.ledger import LedgerError, canonical
+from projects.harness.ledger import LedgerError, canonical, sha256
 from projects.harness.runner import Run, RunError, Verdict
 from projects.harness.runtime import LocalRuntime
 
@@ -96,3 +96,44 @@ def test_a_dead_required_stage_is_inconclusive_and_only_when_nothing_is_left(
     outcome = again.conclude(analyse)
     assert outcome["decision"] == "INCONCLUSIVE" and "two ended FAILED" in outcome["reason"]
     assert reopen(again).replay(analyse) == outcome
+
+
+def test_unusable_optional_evidence_is_set_aside_and_required_evidence_closes(
+    repo: Path, tmp_path: Path
+) -> None:
+    def gate(_: Run, stage: str) -> Verdict:
+        if stage == "extra":
+            return Verdict(False, "ENGINEERING_FAILURE", "drift")
+        return Verdict(True, "OUTCOME", "sound")
+
+    run = new_run(repo, stages=staged(repo, extra=True))
+    status = run.execute(LocalRuntime(tmp_path / "work"), payload(repo), gate=gate)
+    assert status["stages"]["two"] == "COMPLETED" and run.skipped() == {"extra"}
+    assert not run.ledger.of("gate", after="extra")
+    outcome = run.conclude(analyse)
+    assert reopen(run).replay(analyse) == outcome
+    strict = Run.create(
+        tmp_path / "strict",
+        raw := canonical(body(repo, stages=staged(repo))),
+        sha256(raw),
+        root=repo,
+    )
+    strict.execute(LocalRuntime(tmp_path / "w2"), payload(repo), gate=gate)
+    assert not strict.ledger.of("gate", after="extra")[0]["open"]
+
+
+def test_an_interrupted_optional_stage_never_shares_the_machine_with_a_required_one(
+    repo: Path, tmp_path: Path
+) -> None:
+    stages = staged(repo, extra=True)
+    stages[1]["seconds"] = 2
+    budget = {**body(repo)["budget"], "allocations": 1}
+    run = new_run(repo, stages=stages, budget=budget)
+    status = run.execute(
+        LocalRuntime(tmp_path / "work"),
+        payload(repo, extra="hang"),
+        gate=lambda *_: Verdict(True, "OUTCOME", "sound"),
+    )
+    assert status["stages"]["extra"] == "INTERRUPTED" and status["stages"]["two"] == "PENDING"
+    outcome = run.conclude(analyse)
+    assert outcome["reason"] == "required stage two ended without starting"

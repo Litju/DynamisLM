@@ -301,6 +301,11 @@ def outcomes(run: Run, stage: str, transcripts: Row | None = None) -> Row:
     return result
 
 
+def usable(run: Run, stage: str) -> bool:
+    """Completed, and not set aside for unusable evidence."""
+    return run.completed(stage) and stage not in run.skipped()
+
+
 def checkpoint(run: Run, index: int) -> tuple[Row, bytes]:
     """The verified report and bytes of one quarter."""
     stage, cfg = f"fit{index}", run.charter["generation"]
@@ -339,7 +344,7 @@ def furthest(run: Run) -> int:
     done = [
         i
         for i in QUARTERS
-        if run.completed(f"fit{i}")
+        if usable(run, f"fit{i}")
         and (r := json.loads(run.artifact(f"fit{i}", "training.json")))["end"] == r["cut"]
     ]
     if not done:
@@ -491,7 +496,7 @@ def screens(run: Run) -> dict[int, Row]:
     base = outcomes(run, "baseline")
     found: dict[int, Row] = {}
     for i in SCREENS:
-        if run.completed(f"screen{i}"):
+        if usable(run, f"screen{i}"):
             report = bench.screen(outcomes(run, f"screen{i}"), base)
             verdict, reason = judge(report, found.get(i - 1))
             found[i] = dict(report, verdict=verdict, reason=reason)
@@ -678,7 +683,7 @@ def analyse(run: Run) -> Row:
     if any(not g["open"] for g in run.ledger.of("gate")):
         return dict(engineering=1, veto=0, review=0, fixture=0, timing=timing)
     found = screens(run)
-    arms = {k: outcomes(run, k) for k in bench.ARMS if run.completed(k)}
+    arms = {k: outcomes(run, k) for k in bench.ARMS if usable(run, k)}
     index = furthest(run)
     result: Row = dict(
         bench.compare(arms),
