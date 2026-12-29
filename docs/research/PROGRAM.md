@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 29 December 2026 for [RES-1089](#res-1089-corrective-comparison). Scheduling authority lives in the Linear project
+Sequencing updated 29 December 2026 for [RES-1089](#res-1089-progressive-campaign). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -50,6 +50,135 @@ targeted learning objective for measurement comparability and refusal consistenc
 Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
+
+### RES-1089 progressive campaign
+
+**Pending authorization.** This supersedes the earlier non-launching
+proposal below. The untouched Qwen3-4B-Instruct-2507 remains the foundation.
+Keep all parent material and historical decisions. Use one fresh rank-8 NF4
+adapter and the integrated recipe, with no continuation from RES-1086.
+Only its retained diagnostic adapter participates in comparison.
+
+#### Audit and admission
+
+The 1,660-row parent allocated 587 of 105,388 supervised tokens to general
+retention. The median direct synthesis used 49 tokens and the median denial
+41. The historical RES-1086 foundation tool final median was 104 under a
+different interface. This descriptive contrast cannot identify compression
+as a cause. The parent taught bare JSON despite the tokenizer requesting
+named function calls. Wording predicted request chronology and a procedure
+count rule reached 75% on balanced non-forced contexts. The revision uses
+native tool envelopes, explains visit binding, crosses request order and
+rotates aliases. Check both full-table and within-subject label counts.
+Only unselected distractors change during count balancing. Rebuild the
+record and rerun registered authority for each affected case. Keep the
+evaluation generator uncoupled from this balancing rule. These checks leave
+higher-order shortcuts possible.
+
+Preserve the parent task links, source rights, empirical summaries and
+BioSynGen. Replace two introductory fragments with substantive quotations
+from their own evidence and make transfer cautions domain specific. Add 160
+compositions of deterministic reasoning, language and data tasks. Each row
+appears once. These represent limited constructions, not a population
+sample of general ability. No training on diagnostic outputs.
+
+Both independent builds yielded manifest
+`6499420c16bc92fa5380424e1e8a2dd4f53d1bb6ab19c322ba233b212725927b`.
+The proposed TRAIN parquet SHA-256 is
+`892f448343537f255e5db34b725d6fc601dad605e24adea6f13b62026fc55fd2`.
+There are 1,820 rows, 938,817 forward tokens and 168,412 supervised
+tokens including assistant EOS. The longest encoded row is 914 tokens.
+The most frequent number-masked final appears 40 times.
+
+| Objective | Rows | Supervised tokens | Share |
+| --- | ---: | ---: | ---: |
+| Decision | 141 | 14,227 | 8.45% |
+| Knowledge | 180 | 12,831 | 7.62% |
+| Reasoning | 544 | 44,669 | 26.52% |
+| Retention | 186 | 16,135 | 9.58% |
+| Tools | 769 | 80,550 | 47.83% |
+
+Review the 60 blinded conversations and supplemental empirical, BioSynGen
+and quotation controls privately. Historical and football screens, content
+digests and token checks do not confer rights. Require a human scientific
+audit, independent rights and contamination review including custodian
+isolation, and an exact live RES-416 grant. Keep reserve material outside
+the campaign. The RES-417 text processor cannot admit a binary parquet
+as UTF-8. Keep the screened source chats bound to the exact token export.
+
+#### Selection and outcomes
+
+The single pass has 228 optimizer updates with accumulation eight. Save
+at 57, 114, 171 and 228. Verify the full schedule prefix, adapter,
+optimizer step and moments, loss scale, frozen foundation, corpus and
+checkpoint bytes on recovery. Never select by loss. Run the same 48
+training-generator measurements in native and controller modes and ten
+paired retention capabilities before fitting and at each checkpoint.
+These are selection screens only. A missing slot, changed prefix, wrong
+model or failed replay is an engineering failure. Cutoffs count as model
+failures. A foundation controller floor makes the comparison uninformative.
+Stop for loss of a whole controller branch, new severe flags or confirmed
+critical loss. Require retention lower bound at least −5 points, no new
+invalid numbers, no declines in completion, correct selections, scientific
+success or valid coverage in either mode. Rank eligible checkpoints by
+controller joint successes, native joint successes, fewer invalid native
+numbers, controller grounding and then earliest update. No eligible
+checkpoint vetoes the recipe.
+
+Reserve the five-visit generator for the three matched development arms.
+The previous 864-world CPU generator remains available. To fit the
+reviewed single-allocation limit, freeze two whole signed contexts per
+family, an anchor and a rotating perturbation, plus one tie quartet.
+The primary comparison uses 192 nonzero cases, equal by family, sign and
+authorization. All arms also receive the same 48 ties, 48 forced receipts,
+20 retention prompts and 40 held decision paths. Report bounded decision
+regret, proposal, denial, scientific synthesis and execution separately.
+Forced replies receive no learned credit. The retained arm is descriptive.
+
+Compare selected minus foundation joint controller success. Resample 12
+whole family lineages 10,000 times with seed 1089. One case is 1/192 of
+the pooled contrast. Shared constructions limit interpretation. Require a
+gain of at least ten points, positive lower 95% bound, preserved controller
+valid coverage, strictly fewer invalid native numerical conclusions, no
+new severe flags, retention noninferiority and independent human grades.
+Unresolved safety precludes a favourable result. Attach human.json through
+the harness before conclusion. Bind reviewer, charter and per-arm grades
+by resume_study.review_key. Disagreement with the scientific instrument
+makes the comparison inconclusive. This cannot qualify a release.
+
+#### Compute and replay
+
+The earlier 20-hour envelope exceeds ColabRuntime's ten-hour maximum.
+One T4, no purchase, at most 36,000 seconds and 15 CU at 1.5 CU/hour.
+The registered stages total 34,600 seconds plus 600 seconds reserved by
+the harness. The RES-1086 continuation measured 5.753, 4.131 and 4.141
+decoder steps/s and under 11 GB reserved. Its 62-update segment used
+183,385 forward tokens in about 1,104 seconds including overhead, derived
+from adjacent windows (8,205.4 + 3,100 + 60 − 10,261). Budget 2,850
+seconds for each quarter, allowing for increased target density, full
+optimizer transfers, loading and collection. No GPU speed guarantee.
+
+Use greedy dynamic refill, widths 16 for native and retention and 12
+for tools and decisions. Preserve full replies and one training row per
+microbatch. At the slowest retained rate, token caps plus a longest-path
+tail per decoder job project 805 seconds per screen and 4,337 seconds per
+full arm before setup and collection. Allow 1,600 seconds for baseline,
+1,350 per checkpoint screen and 5,400 per matched arm. Reproject from
+live screen throughput with 480 seconds of overhead. Record timings,
+peak memory and GPU utilization where available. Stop on time pressure
+without shortening prompts or dropping cases.
+
+Use the pinned decision primitives on PYTHONPATH and fresh private paths.
+
+```bash
+D="$HOME/data/res1089/campaign-prep"
+export PYTHONPATH="$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+uv run --group tokenizer-check --with pyarrow==26.0.1 python -m projects.football.campaign_corpus "$HOME/data/res1089/crossed" "$D/new-build"
+uv run --group tokenizer-check python -m projects.football.campaign preflight "$D/new-build" "$HOME/data/res1086r/campaign"
+uv run python -m projects.football.campaign rehearse "$D/new-rehearsal"
+uv run python -m projects.football.campaign propose "$D/new-draft.json" "$D/new-build"
+uv run python -m projects.harness check "$D/new-draft.json"
+```
 
 ### RES-1089 corrective comparison
 
