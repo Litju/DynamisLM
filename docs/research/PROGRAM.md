@@ -101,10 +101,13 @@ The most frequent number-masked final appears 40 times.
 Review the 60 blinded conversations and supplemental empirical, BioSynGen
 and quotation controls privately. Historical and football screens, content
 digests and token checks do not confer rights. Require a human scientific
-audit, independent rights and contamination review including custodian
-isolation, and an exact live RES-416 grant. Keep reserve material outside
-the campaign. The RES-417 text processor cannot admit a binary parquet
-as UTF-8. Keep the screened source chats bound to the exact token export.
+audit, independent review of reuse rights and in-scope exclusion evidence,
+and an exact live RES-416 grant. The owner approved this single campaign for
+[development only](../operations/TRAINING_ADMISSION.md#res-1091-development-scope).
+Protected reserve isolation is unverified. The campaign and its adapters are
+ineligible for protected benchmark qualification. The RES-417 text processor
+cannot admit a binary parquet as UTF-8. Keep the screened source chats bound to
+the exact token export.
 
 #### Selection and outcomes
 

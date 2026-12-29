@@ -66,6 +66,32 @@ empirical data requires separate explicit training rights and preserved populati
 and qualification restrictions. Engine output does not create input data rights.
 The admission mechanism does not replace scientific or population qualification.
 
+### RES-1091 development scope
+
+The owner approved one private development comparison on the frozen RES-1089
+V2.3 release. This scope applies only to the 1,820-row TRAIN export
+`892f448343537f255e5db34b725d6fc601dad605e24adea6f13b62026fc55fd2`
+in release
+`6499420c16bc92fa5380424e1e8a2dd4f53d1bb6ab19c322ba233b212725927b`.
+Independent review must verify the exact TRAIN bytes, their lineage and reuse
+rights, and the exclusion evidence for the development and historical material
+in scope. Use the existing private SFT grant and the live RES-416 gate.
+
+The protected PSE freeze and exclusion manifest are pending. The existing
+Reason qualification reserve remains unopened and its independent custody
+requirements still apply.
+Protected reserve isolation for this export is **unverified**. This scoped
+admission uses the reviewed development exclusion evidence and leaves protected
+data, custody, and qualification requirements in force. Known protected
+digests remain disqualifying. The campaign and its resulting adapters are
+eligible only for development. Any confirmatory claim requires a fresh,
+prospectively isolated benchmark under independent custody. This grant covers
+only the registered campaign in the owner's authenticated Colab environment.
+The comparison uses the four hash-pinned NeuroTestsBench solver modules
+within that scope. No redistribution is permitted.
+
+### Grant pin and revocation
+
 A pin contains `grant_sha256`, `authority`, `rights_evidence`,
 `independent_review`, and `contamination_review` references. These are public,
 non-secret review references. The exact grant digest is the mechanically verified

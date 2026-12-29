@@ -14,6 +14,13 @@
       "rights_evidence": "RES-1086 release-1.1/L0.json sha256:56deaed2776a6550c31ae3dcaf6b6ed1b126951a318a4c88c24211a5f4158ac9, independent-admission-review.md sha256:7535137d9bb5dba0a8e68f7689422025b84be4909e24677578d7b0f8ffe8c119. Retain article and aggregate attribution. No raw empirical data, athlete qualification or redistribution.",
       "independent_review": "RES-1086 owner-audit.json sha256:133c234943edb203cb31676b7ecaa84fafc8ebd54287cf0bbb817051482b4574. Owner reports passing human sport-science audit of the blind TRAIN sample. Independent scientific review on PR #129.",
       "contamination_review": "RES-1086 release-1.1/screen.json sha256:6a004124ce1faa994337c382a5869962ec05c69fb608a233c14a11ac55853c62, overlap.json sha256:986dc61c9e0fbe2f8745e9138b8e5db168382ca7c443f2face8f790748790b56. Available historical and football exclusions, TRAIN lineage isolation and independent review. Shared decision interface wording. No protected material accessed or reserve verification claimed."
+    },
+    {
+      "grant_sha256": "sha256:158ab9b7a43a3bae810de7d3975ded063821d33e98b2ee6a77562cb6c349a596",
+      "authority": "Repository owner, RES-1091 written development-only scope decision of 29 December 2026. One private registered RES-1089 progressive SFT campaign.",
+      "rights_evidence": "RES-1091 independent-admission-review.md sha256:189def11a75159b5cc7717359da4f648c1ed5dcd0695f8bb4ebbfe6f46ee5fff. Preserve the source and derivative attribution. Aggregate summaries only. No raw empirical data, athlete qualification or redistribution.",
+      "independent_review": "RES-1091 admission packet comment 208cb71c and owner review confirmation comment 0cd568dc. Owner approved all 71 cases. Independent rights and development exclusion review recorded for the exact grant.",
+      "contamination_review": "RES-1091 independent-admission-review.md sha256:189def11a75159b5cc7717359da4f648c1ed5dcd0695f8bb4ebbfe6f46ee5fff. Reviewed TRAIN lineage and available historical and football exclusions. Protected reserve isolation is unverified. Development only. No protected benchmark qualification."
     }
   ],
   "revoked": [
