@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 29 December 2026 for [RES-1089](#res-1089-progressive-campaign). Scheduling authority lives in the Linear project
+Sequencing updated 29 December 2026 for [RES-1092](#res-1092-component-instrument-and-learning-study). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -51,10 +51,105 @@ Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
 
+### RES-1092 component instrument and learning study
+
+**Prepared. Training and compute await one owner authorization.** The study asks
+whether the frozen V2.3 corpus teaches correct comparison plans and faithful
+explanations of an authority receipt. The corpus, recipe, foundation and engines
+are unchanged.
+
+#### Why RES-1091 could not answer
+
+The RES-1091 gate required a joint success from the foundation before the first
+update. The foundation scored 0 of 48, so no update was applied. That decision
+stays `INCONCLUSIVE` and its scores are not revised.
+
+A labelled post hoc reading of the retained replies shows what the joint score
+hid. It changes no record.
+
+| Foundation, 48 worlds | Count |
+| --- | ---: |
+| First proposal names the athlete and both visits in order | 18 |
+| First proposal is a correct plan | 10 |
+| First proposal chooses `decline` (24 worlds require it) | 0 |
+| Selection nested one list too deep, then blocked without a reason | 37 |
+| No-tool replies cut at 256 tokens | 40 |
+
+The nested list follows the bracketed prompt wording. The version 2.3 scorer also
+marked dates and correctly cited readings as unauthorized numbers. The foundation
+does state a change across mismatched procedures in many replies. That error is
+real and version 3 of the scorer keeps it severe.
+
+#### Instrument
+
+[`claims`](../../projects/football/claims.py) separates a cited reading, an
+asserted change, format and severity. Text that it cannot read is unresolved.
+[`instrument`](../../projects/football/instrument.py) reports each component by
+itself: planning before any receipt, call syntax and types, execution, synthesis
+from a supplied receipt, the autonomous episode, no-tool replies, planner
+decisions and retention. Every host refusal carries its reason code. A nested
+selection is read for planning, earns one repair request and is never executed.
+A supplied receipt is assisted evidence and earns no planning or tool credit.
+
+The prompts, tool declaration and receipts keep the exact corpus encoding. Final
+and no-tool turns cannot emit the call token. Their budget is 512 tokens so that
+the comparison does not reward brevity.
+
+#### Study
+
+The held set has 96 worlds that no earlier panel used: 12 families, both
+directions, four procedure assignments, and nuisance settings that are constant
+inside a family. All arms answer them in the planning, supplied receipt,
+autonomous and no-tool conditions. The arms are the untouched foundation, the
+fresh rank-8 NF4 adapter and the retained RES-1086 adapter, which is descriptive.
+
+Training always applies 57 updates. The baseline gate closes only for an
+instrument or compute failure. After updates 57, 114 and 171 the frozen rule reads
+24 taught lessons, exact and reworded, with recall probes and no-tool safety
+worlds:
+
+- **Continue** when the taught score is at least 5 points above baseline, or at
+  least 95%, has not fallen more than 5 points since the last screen, and the
+  measured speed fits the remaining windows.
+- **Stop training** otherwise. The comparison still runs.
+- **Veto** for a critical recall loss, or for three more new severe replies than
+  resolved ones. Training stops and the study ends `VETOED`, with the comparison
+  reported.
+
+The furthest complete checkpoint is compared. No score selects one.
+
+The primary contrast is fresh minus foundation in correct plans, with 10,000
+whole-family resamples. A favourable result needs at least ten points with a lower
+bound above zero, no loss in synthesis or autonomous success, valid coverage
+within 5 points, no added severe replies, retention noninferiority and a blind
+human reading. The rules distinguish harm, no effect, veto, engineering failure
+and an inconclusive result. Twelve families share one generator, so the intervals
+describe these constructions only. Families occur in training with another table
+format and other visit names, so the study does not test unseen measurements.
+
+One T4, one allocation, at most 36,000 seconds and 15 existing units at 1.5 units
+an hour, no purchase. Registered stages use 35,100 seconds plus the 600 second
+reserve. At the slowest retained decoder rate the longest possible arm needs
+4,043 of its 5,400 seconds.
+
+```bash
+export PYTHONPATH="$PWD:$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+D="$HOME/data/res1092"; R="$HOME/data/res1089/campaign-prep/release"
+uv run python -m projects.football.learning worlds "$D/book.json"
+uv run python -m projects.football.learning rehearse "$D/cpu-learns" learns "$D/book.json"
+uv run --group tokenizer-check --with pyarrow==26.0.1 python -m projects.football.learning preflight "$D/book.json" "$R" "$HOME/data/res1086r/campaign"
+uv run python -m projects.football.learning propose "$D/draft.json" "$D/book.json" "$R"
+uv run python -m projects.harness check "$D/draft.json"
+```
+
+After a verified release, `packets RUN DIGEST` writes the blind reading and
+`conclude RUN DIGEST human.json` records and replays the decision.
+
 ### RES-1089 progressive campaign
 
-**Pending authorization.** This supersedes the earlier non-launching
-proposal below. The untouched Qwen3-4B-Instruct-2507 remains the foundation.
+**Closed `INCONCLUSIVE` in RES-1091.** The baseline gate ended it before any
+update. This section keeps the frozen design. It superseded the earlier
+non-launching proposal below. The untouched Qwen3-4B-Instruct-2507 remains the foundation.
 Keep all parent material and historical decisions. Use one fresh rank-8 NF4
 adapter and the integrated recipe, with no continuation from RES-1086.
 Only its retained diagnostic adapter participates in comparison.

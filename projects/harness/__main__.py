@@ -89,11 +89,13 @@ def main(argv: list[str] | None = None) -> int:
             charter = load((args.directory / "charter.json").read_bytes())
             if [r["sha256"] for r in ledger.of("charter")] != [sha256(charter.raw)]:
                 raise LedgerError("the ledger belongs to another charter")
+            released = {n for r in ledger.of("gate") for n in r.get("skip", ())}
             print(
                 json.dumps(
                     {
                         "stages": {
-                            s["name"]: ledger.outcome(s["name"]) or "PENDING"
+                            s["name"]: ledger.outcome(s["name"])
+                            or ("SKIPPED" if s["name"] in released else "PENDING")
                             for s in charter["stages"]
                         },
                         "spent": ledger.spent(),

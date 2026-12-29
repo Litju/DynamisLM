@@ -17,6 +17,8 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 - Report severe scientific errors separately. They do not average out.
 - A judge is an instrument. Calibrate it on fresh planted errors before it grades anything.
 - Disputed grades are bounds. Without human-graded replies, a corrected rate is unavailable.
+- Measure each component by itself: planning before any receipt, call syntax and types, execution, synthesis from a supplied receipt, the autonomous episode, no-tool replies, decisions and retention. A joint score alone cannot say what failed. Credit a supplied receipt to synthesis only.
+- A cited reading is a reference, not a claim of a change. Ask the scorer to pass ordinary paraphrases of a safe refusal and to keep an asserted change severe. Do not require a sentence that the prompt did not request.
 - Severity is clear, unresolved or severe. An unresolved reply is never counted as a severe error or as its absence, in either arm.
 - A favourable result needs human grades of the replies that the charter drew at random. Judges alone give a preliminary gain.
 - An exposed benchmark supports development, not qualification.
@@ -41,9 +43,9 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 
 ## Prospective checks
 
-Test inline and standalone finals, unit conversions, contradictory reasoning and claims made before truncation. A cutoff fails completion. Explicit severe claims survive it and unresolved safety remains unknown. Separate balanced branches, semantic groups, tool legality, receipt binding, forced synthesis and autonomous success. Report policy regret bounds for every planned path and paired reworded retention losses.
+Test inline and standalone finals, unit conversions, contradictory reasoning and claims made before truncation. A cutoff fails completion. Explicit severe claims survive it and unresolved safety remains unknown. Separate balanced branches, semantic groups, tool legality, receipt binding, forced synthesis and autonomous success. Report policy regret bounds for every planned path and paired reworded retention losses. Give every refusal its reason code and read a badly typed plan without executing it. A turn that may not call a tool should not be able to emit the call token.
 
-Run `uv run pytest -q tests/test_res1088.py`.
+Run `uv run pytest -q tests/test_res1088.py tests/test_res1092_claims.py tests/test_res1092_learning.py`.
 
 ## Verify
 

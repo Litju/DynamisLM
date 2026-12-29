@@ -90,6 +90,23 @@ only the registered campaign in the owner's authenticated Colab environment.
 The comparison uses the four hash-pinned NeuroTestsBench solver modules
 within that scope. No redistribution is permitted.
 
+That campaign ended at its baseline gate with no update applied. Its single
+allocation is spent, so its grant is revoked.
+
+### RES-1092 development scope
+
+RES-1092 asks to train once on the same 1,820-row TRAIN export
+`892f448343537f255e5db34b725d6fc601dad605e24adea6f13b62026fc55fd2`. No byte of
+the release changed, so the retained owner review of all 71 packet cases, the
+independent rights review and the development exclusion evidence still describe
+it. They do not extend the earlier single-campaign grant. A new exact grant needs
+the owner's decision and an independently reviewed pin. Until then live admission
+refuses these bytes.
+
+The RES-1091 limits stay in force. Protected reserve isolation is **unverified**.
+The adapters are for development only and support no protected or confirmatory
+claim. No redistribution is permitted.
+
 ### Grant pin and revocation
 
 A pin contains `grant_sha256`, `authority`, `rights_evidence`,
