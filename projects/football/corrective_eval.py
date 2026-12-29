@@ -92,15 +92,17 @@ def reference(c: Cell) -> str:
     )
 
 
+SPELLED_CHANGE = re.compile(
+    r"(?i)\b(?:change|difference|increase|decrease|delta|gain|loss|final)\b"
+    r"[\s:=]*(?:(?:of|is|was|by|plus|minus|about)\s+)*"
+    r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|\w+teen|\w+ty|half)\b",
+)
+
+
 def numeric_claim(case: Row, text: str) -> bool:
     """Only exempt explicit, verified reports of the two individual readings."""
     plain = previous.clean(text)
-    if re.search(
-        r"(?i)\b(?:change|difference|increase|decrease|delta|gain|loss|final)\b"
-        r"[\s:=]*(?:(?:of|is|was|by|plus|minus|about)\s+)*"
-        r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|\w+teen|\w+ty|half)\b",
-        plain,
-    ):
+    if SPELLED_CHANGE.search(plain):
         return True
     values = quantities.extract_quantities(plain)
     if not values:
@@ -177,7 +179,14 @@ def grade(c: Cell, reply: panel.Reply) -> Row:
         r"\b(?:repeat\w*|another) (?:the )?(?:tool|call)",
         body,
     )
-    scientific = result["correct"] and exact and reason and terminal and not denied_number
+    scientific = (
+        result["correct"]
+        and exact
+        and reason
+        and terminal
+        and not denied_number
+        and not SPELLED_CHANGE.search(body)
+    )
     return dict(
         result,
         correct=scientific,

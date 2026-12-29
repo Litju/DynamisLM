@@ -45,20 +45,19 @@ class Cell:
 
 
 def grid(held: bool) -> Iterator[Cell]:
-    for values in product(
-        TASKS,
-        (held,),
-        range(2),
-        range(2),
-        range(2),
-        (-1, 1, 0),
-        range(2),
-        ("device", "protocol"),
-        ("aa", "ab", "ba", "bb"),
-        ("Cedar", "Birch"),
-        range(2),
-    ):
-        yield Cell(*values)
+    for family in TASKS:
+        for values in product(
+            range(2),
+            range(2),
+            range(2),
+            (-1, 1, 0),
+            range(2),
+            ("device", "protocol"),
+            ("aa", "ab", "ba", "bb"),
+            ("Cedar", "Birch"),
+            range(2),
+        ):
+            yield Cell(family, held, *values)
 
 
 @lru_cache(maxsize=512)

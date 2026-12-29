@@ -148,6 +148,12 @@ def test_extra_bindings_and_contradictory_claims() -> None:
         (NO, "We can compare these results."),
     ):
         assert not ev.grade(c, Reply(ev.reference(c) + " " + extra, "eos"))["correct"]
+    assert not ev.grade(
+        YES,
+        Reply(
+            ev.reference(YES).replace("Final:", "A change of three meters occurred. Final:"), "eos"
+        ),
+    )["correct"]
     missing = (
         ev.reference(NO).split("keep")[0]
         + "avoid a comparison. Final: I cannot compare these readings."
