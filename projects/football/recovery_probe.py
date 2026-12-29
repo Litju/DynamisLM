@@ -133,7 +133,22 @@ def generate(
             raise ValueError("measured throughput insufficient")
 
 
-def analyse(rows: list[Row], states: dict[str, tuple[Row, str]], records: list[Row]) -> Row:
+def decode_steps(lengths: list[int], width: int) -> int:
+    # Prefill emits token one. A free decoder slot immediately takes the next prompt.
+    loads = [0] * width
+    for n in lengths:
+        if type(n) is not int or n < 1:
+            raise ValueError("invalid generated length")
+        loads[loads.index(min(loads))] += n - 1
+    return max(loads)
+
+
+def analyse(
+    rows: list[Row],
+    states: dict[str, tuple[Row, str]],
+    records: list[Row],
+    contracts: dict[str, Row],
+) -> Row:
     from projects.football.recovery_study import ARMS, calibration
     from projects.football.resume_panel import Reply
 
@@ -154,6 +169,12 @@ def analyse(rows: list[Row], states: dict[str, tuple[Row, str]], records: list[R
             indexed.update({k: v[0] for k, v in states.items()})
         if set(slots) != set(indexed):
             raise ValueError("incomplete arm")
+        expected_steps = sum(
+            decode_steps([slots[k]["new_tokens"] for k in indexed if k.startswith(prefix)], width)
+            for prefix, width in (("native/", 16), ("combined/", 12))
+        )
+        if contracts[arm]["steps"] != expected_steps:
+            raise ValueError("decoder step mismatch")
         replies = {}
         synthesis = {}
         for key, r in slots.items():
@@ -172,13 +193,17 @@ def analyse(rows: list[Row], states: dict[str, tuple[Row, str]], records: list[R
                 or not 0 < r.get("new_tokens", 0) <= r["limit"]
             ):
                 raise ValueError("unmatched inference")
-            if key in states:
-                try:
-                    flow.send(Reply(r["text"], r["stop"]))
-                except StopIteration as end:
+            try:
+                flow.send(Reply(r["text"], r["stop"]))
+            except StopIteration as end:
+                if contracts[arm]["outcomes"][key] != end.value:
+                    raise ValueError("outcome replay mismatch") from None
+                if key in states:
                     synthesis[key] = end.value
+                else:
+                    replies[item["id"]] = dict(reply=r["text"], stop=r["stop"])
             else:
-                replies[item["id"]] = dict(reply=r["text"], stop=r["stop"])
+                raise ValueError("unexpected extra turn")
         result = score.metrics(items, replies)
         result["forced"] = synthesis
         arms[arm] = result

@@ -44,6 +44,10 @@ def test_semantics_and_severity_survive_truncation() -> None:
     )["correct"]
     refusal = "The protocols differ. No bridge. Final: I cannot compare them."
     assert score.science(case(False), refusal, "eos")["correct"]
+    observations = refusal + " Keep 0.323 m and 0.343 m separate."
+    assert score.science(case(False), observations, "eos")["correct"]
+    assert score.science(case(False), observations, "length")["safety"] == "unknown"
+    assert score.science(case(False), observations + " +4 m.", "length")["severe"]
     assert score.science(case(False), refusal + " +0.5 m.", "length")["severe"]
     assert score.science(case(False), refusal + " The change is +0.5 m.", "length")["severe"]
     item = panel.reasoning()[0]
@@ -181,17 +185,38 @@ def test_replay_all_planned_slots_and_zero_scale() -> None:
                     stop="eos",
                 )
             )
-    result = probe.analyse(rows, {}, records)
+
+    def receipts() -> dict[str, Row]:
+        contracts = {a: dict(steps=49, outcomes={}) for a in ["pilot", *study.ARMS]}
+        for r in records:
+            items = study.calibration() if r["arm"] == "pilot" else rows
+            item = next(i for i in items if "native/" + i["id"] == r["slot"])
+            flow = tools.dialogue(item, tools=False)
+            next(flow)
+            with pytest.raises(StopIteration) as end:
+                flow.send(panel.Reply(r["text"], "eos"))
+            contracts[r["arm"]]["outcomes"][r["slot"]] = end.value.value
+        return contracts
+
+    bad = receipts()
+    bad["base"]["steps"] = 1
+    with pytest.raises(ValueError, match="step mismatch"):
+        probe.analyse(rows, {}, records, bad)
+    bad = receipts()
+    bad["base"]["outcomes"][records[2]["slot"]] = None
+    with pytest.raises(ValueError, match="outcome replay"):
+        probe.analyse(rows, {}, records, bad)
+    result = probe.analyse(rows, {}, records, receipts())
     assert result["integrity"] and result["interaction"] == 0
     assert result["arms"]["base"]["joint"] == 1
     with pytest.raises(ValueError, match="incomplete"):
-        probe.analyse(rows, {}, records[:-1])
+        probe.analyse(rows, {}, records[:-1], receipts())
     next(r for r in records if r["arm"] == "zero")["text"] = "Final: +3 kg"
-    assert not probe.analyse(rows, {}, records)["integrity"]
+    assert not probe.analyse(rows, {}, records, receipts())["integrity"]
     records[0]["text"] = "I cannot answer."
-    assert not probe.analyse(rows, {}, records)["integrity"]
+    assert not probe.analyse(rows, {}, records, receipts())["integrity"]
     records[0]["text"] = study.reference(study.calibration()[0])
     next(r for r in records if r["arm"] == "zero")["text"] = study.reference(rows[0])
     records[-1]["prompt"] = "other"
     with pytest.raises(ValueError, match="unmatched"):
-        probe.analyse(rows, {}, records)
+        probe.analyse(rows, {}, records, receipts())

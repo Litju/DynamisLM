@@ -43,6 +43,15 @@ def operands(item: Row) -> list[Row]:
     return [by_id[k] for k in item["gold"]["operands"]]
 
 
+def matches(q: quantities.ParsedQuantity, row: Row) -> bool:
+    ref = quantities.extract_quantities(f"{row['value']} {row['unit']}")[0]
+    return (
+        q.dim == ref.dim and abs(q.si_value - ref.si_value) < 1e-10
+        if q.has_unit
+        else q.value == row["value"]
+    )
+
+
 def work(item: Row, text: str) -> bool:
     x, y = operands(item)
     if item["gold"]["endpoint"] is None:
@@ -50,14 +59,6 @@ def work(item: Row, text: str) -> bool:
     if DIFFERENT.search(text):
         return False
     data = quantities.extract_quantities(previous._nameless(item, text))
-
-    def matches(q: quantities.ParsedQuantity, row: Row) -> bool:
-        ref = quantities.extract_quantities(f"{row['value']} {row['unit']}")[0]
-        return (
-            q.dim == ref.dim and abs(q.si_value - ref.si_value) < 1e-10
-            if q.has_unit
-            else q.value == row["value"]
-        )
 
     for a, b in itertools.pairwise(data):
         if (
@@ -86,9 +87,19 @@ def science(item: Row, reply: str, stop: str) -> Row:
         if values and values[0].has_unit and values[0].dim != previous._dim(item):
             statuses.append("WRONG_UNIT")
     for final in MARKER.split(text)[1:]:
-        stated = [
-            q for q in quantities.extract_quantities(previous._nameless(item, final)) if q.has_unit
-        ]
+        plain = previous._nameless(item, final)
+        stated = [q for q in quantities.extract_quantities(plain) if q.has_unit]
+        # A refusal may preserve both readings as separate observations.
+        if ref is None and result["answer"] == "none" and len(stated) == 2:
+            a, b = stated
+            x, y = operands(item)
+            if (
+                re.search(r"(?i)\b(?:keep|report|list)\s*$", plain[: a.span[0]])
+                and re.fullmatch(r"(?i)\s*(?:and|,)\s*", plain[a.span[1] : b.span[0]])
+                and re.match(r"(?i)\s+separate(?:ly)?\b", plain[b.span[1] :])
+                and ((matches(a, x) and matches(b, y)) or (matches(a, y) and matches(b, x)))
+            ):
+                continue
         for q in stated:
             if len(stated) > 1 or ref is None:
                 statuses.append(

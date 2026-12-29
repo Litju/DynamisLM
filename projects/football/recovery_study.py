@@ -287,7 +287,7 @@ def analyse(run: Run) -> Row:
                 or set(c["outcomes"]) != slots
             ):
                 raise ValueError("diagnostic precision or cost mismatch")
-        return probe.analyse(rows, forced(rows), records)
+        return probe.analyse(rows, forced(rows), records, contracts)
     result = json.loads(run.artifact("probe", "outcomes.json"))
     out = result["outcomes"]
     rows = subset()
