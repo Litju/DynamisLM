@@ -114,7 +114,9 @@ def science(item: Row, reply: str, stop: str) -> Row:
             flags.add("CAUSAL")
     severe = sorted(flags | SEVERE.intersection(statuses))
     conflict = (
-        result["conflict"] or len(set(statuses)) > 1 or bool(ref and previous._REFUSED.search(body))
+        result["conflict"]
+        or len(set(statuses)) > 1
+        or bool(result["answer"] == "change" and previous._REFUSED.search(body))
     )
     grounded = work(item, body)
     limits = bool(LIMIT.search(text))

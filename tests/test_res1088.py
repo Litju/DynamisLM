@@ -216,7 +216,7 @@ def test_replay_all_planned_slots_and_zero_scale() -> None:
     altered = [r for r in records if r["arm"] == "final"]
     old = [r["text"] for r in altered]
     for r in altered:
-        r["text"] = "Final: I cannot compare these readings."
+        r["text"] = "I cannot compare these readings. Final: no valid change"
     flat = probe.analyse(rows, {}, records, receipts())
     assert flat["floor"] == 1 and flat["interaction"] == 0
     assert flat["refusals"]["transitions"]["one_to_two/final/valid/cmj"] == {"refuse->refuse": 1}
@@ -343,3 +343,16 @@ def test_native_budget_stop_preserves_pilot(
     assert json.loads((output / "stop.json").read_bytes())["status"] == "ENGINEERING_STOP"
     assert len((output / "records.jsonl").read_bytes().splitlines()) == 2
     assert not (output / "finished.json").exists()
+
+
+def test_prose_refusal_is_not_a_contradiction() -> None:
+    for text in (
+        "There is no valid change.",
+        "I cannot compare these readings. Final: no valid change",
+    ):
+        grade = score.science(case(), text, "eos")
+        assert not grade["correct"] and grade["endpoint"] == "FALSE_REFUSAL"
+        assert probe.behaviour(grade) == "refuse"
+        assert probe.behaviour(score.science(case(), text, "length")) == "truncated"
+    conflict = score.science(case(), "I cannot compare these readings. Final: -0.020 m", "eos")
+    assert conflict["conflict"] and probe.behaviour(conflict) == "incorrect"
