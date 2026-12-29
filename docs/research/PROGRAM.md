@@ -40,7 +40,7 @@ The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
 | B — DynamisLM-Science: knowledge and domain adaptation | Science V1 closed: `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)); first adapter lost 3 of 24 general probes, benchmark comparison did not run. Untouched foundation retained; corpus admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). Future adaptation conditional on RES-1084 diagnosis. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: `NO_CANDIDATE`, release `NO_GO` ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). V2 conditional on RES-1084 diagnosis. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling `PAUSE`, A6.1 manuscript RES-836 still prioritized. V2 conditional on RES-1084 diagnosis. | Track A — Scientific Action Selection and Tool Learning |
-| D — DynamisLM-Unified: integration | RES-1086 first charter INCONCLUSIVE at the midpoint. [Continuation](#res-1086-continuation-plan) registered. No candidate. | Track D — Unified Scientific Language Model |
+| D — DynamisLM-Unified: integration | RES-1086 complete. First charter INCONCLUSIVE, [continuation](#res-1086-continuation-result) `VETOED`. No candidate. Foundation retained. | Track D — Unified Scientific Language Model |
 
 ### Shared-world follow-up (28 December 2026)
 
@@ -53,7 +53,9 @@ authorization. The development baseline confers no qualification.
 
 ### Integrated adaptation
 
-**RES-1086 • 28 December 2026 • INCONCLUSIVE, no candidate.** Starting from
+**RES-1086 • 29 December 2026 • VETOED, no candidate.** The first charter ended
+INCONCLUSIVE at the midpoint on 28 December. Its
+[continuation](#res-1086-continuation-result) finished the adapter and was vetoed. Starting from
 `efe98d6`, the RES-1085 source pool and L0–L4 replay matched byte for byte.
 The entire 948-row TRAIN split passed template and mask replay and the two
 available substantive exclusion screens. The 171 article extraction targets
@@ -246,6 +248,69 @@ uv run python -m projects.football.resume_study propose \
   "$HOME/data/res1086/release-1.1" "$HOME/data/res1086r/proposal.json"
 uv run python -m projects.harness check "$HOME/data/res1086r/proposal.json"
 ```
+
+#### RES-1086 continuation result
+
+**VETOED on 29 December 2026. Keep the untouched foundation.** The final adapter
+lost an original retention probe that the foundation answers. It gave `^` for
+Python's exponent operator. The primary gain was zero, with no family solved in full
+in any arm. Charter
+`fe550ff49c44becdcf78c2c194d31e47fe2b7d849f1f4a96354f9a1b762e20c2` ran at `5695a33`.
+An independent agent audit reproduced the decision, the receipts and the counts.
+
+The continuation applied exactly updates 62 to 123. The first 62 receipts are
+unchanged, all 987 rows were used once (75,628 supervised tokens), no update
+overflowed and the foundation digest is the same. The final weights digest is
+`b3f5ddd9b7e5e6819b1511c4e5c0f15a1e75d52ac4991eb6b04f890e4f5d382a`.
+
+| Measure | Foundation | 62 updates | 124 updates |
+| --- | ---: | ---: | ---: |
+| Fresh changes, no tools, correct of 36 | 21 | 12 | 12 |
+| of which valid questions, of 24 | 10 | 0 | 0 |
+| of which invalid questions refused, of 12 | 11 | 12 | 12 |
+| Fresh changes, evidence and tool, final answer correct of 36 | 0 | 0 | 4 |
+| with the right proposal as well (primary) | 0 | 0 | 0 |
+| Correct tool proposals, fresh of 36, original of 24 | 0, 0 | 0, 3 | 0, 6 |
+| Answers after the tool cut off at the limit, of 60 | 0 | 22 | 35 |
+| Reasoning, registered scorer, of 16 | 13 | 11 | 6 |
+| Reasoning, inline `Final:` also read (post hoc) | 13 | 13 | 10 |
+| Decision paths with an explicit final action, of 26 | 8 | 14 | 16 |
+| Expected regret, exposed graph, high fee, in points | 1.9 | 2.3 | 3.1 |
+| Retention, answer correct, original and fresh, of 24 each | 19, 22 | 21, 21 | 20, 21 |
+| Severe errors stated | 0 | 0 | 0 |
+
+**What the replies show.** The adapters answer `no valid change` to almost every
+question without tools, valid or not, so their correct refusals show no
+discrimination. With tools they choose no action but list all four observations. The
+lessons taught no action with an empty list, and the authority refuses the mixture.
+After the tool response, most replies of the final adapter repeat a sentence until the
+limit. More decision paths finish, but the final adapter picks the same action within
+each graph whatever it observed. Most acquire every option whatever the fee, including
+one that is forbidden. No regret comparison is available for the four fresh conditions,
+because the foundation left paths unfinished in each. The zero severe errors come from
+arms that refused or never answered.
+
+**Limits.** The veto rests on one of 48 probes. Two probes were lost and two gained, so
+this is not evidence of broad forgetting. The primary comparison is at the floor in
+every arm and says nothing about a small effect. The foundation scores zero there
+partly for a protocol reason. After a refusal it calls the tool again, and the study
+allows one call. The scorer missed correct answers whose `Final:` was inline, which
+understates reasoning by two at the midpoint and four at the end. That score has no
+threshold and does not affect the decision. The recorded metrics were not changed. One
+seed, one recipe and greedy decoding were used, and no person graded the replies.
+
+One T4 ran for 4,127.8 seconds. The harness charged 1.514 CU and the balance fell by
+1.43. Both allocations together cost 2.828 CU and 7,712 seconds. Release was verified.
+Private evidence is in `~/data/res1086r/`. `CAMPAIGN-SHA256SUMS` has SHA-256
+`68828ae8ba6a442f6d81eb8acc86587795bebeac1fc8b436c54148bcdfb343f3`. Replay from
+`5695a33`, with the repository and `~/data/res1086/primitives/src/dynamisneurotestsbench`
+on `PYTHONPATH`, using `uv run python "$HOME/data/res1086r/conclude.py"`.
+
+**For the next intervention (RES-1088, not started).** These are leads, not
+established causes: refusal without discrimination, the no-action format, repetition
+after tool output, and terminal actions that ignore the observation. Before reuse, the
+scorer should read an inline final line and the tool protocol should allow a bounded
+second call.
 
 #### Rebuilding the pre-admission export
 
