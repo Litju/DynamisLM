@@ -39,6 +39,12 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 7. Give a person `b3_run.human_packets(...)`, and attach the grades and any severity rulings as `human.json`. Never write them yourself.
 8. Estimate with `projects.harness.stats.factorial` or `cluster_bootstrap`.
 
+## Prospective checks
+
+Test inline and standalone finals, unit conversions, contradictory reasoning and claims made before truncation. A cutoff fails completion. Explicit severe claims survive it and unresolved safety remains unknown. Separate balanced branches, semantic groups, tool legality, receipt binding, forced synthesis and autonomous success. Report policy regret bounds for every planned path and paired reworded retention losses.
+
+Run `uv run pytest -q tests/test_res1088.py`.
+
 ## Verify
 
 ```bash

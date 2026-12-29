@@ -36,6 +36,12 @@ uv run python -m projects.harness check draft.json
 
 `check` prints the charter's digest and each blocker with the action that clears it. Science B3 builds its charter with `projects.science.b3_run.charter`.
 
+## Prospective checks
+
+Before adaptation, cross nuisance cues with authority labels, check the foundation on separate calibration cases and stop on an uninformative floor. Freeze matched exposure, independent family precision, critical probes, paired noninferiority margin and severe guardrails. Use retained checkpoints for mechanism tests before registering a corrective package.
+
+Run `uv run pytest -q tests/test_res1088.py`.
+
 ## Verify
 
 Have someone who did not write the design try to explain a favourable result without the hypothesis. Each such explanation needs a control or a stated limit.
