@@ -64,12 +64,24 @@ from this proposal. The two RES-1086 decisions and raw scores remain closed.
 | Tool supervision had 72 executions, 72 abstentions and no refusals. Final evaluation had 54 denials and six executions. All six executions and 29 denials ended at length. | Replay real authority receipts, retry malformed calls once and reserve synthesis. Count explicit severe assertions before cutoff. Keep unresolved outcomes unknown. |
 | One retention veto and constant actions within graphs | Confirm losses with paired rewordings. Keep critical losses and severe failures separate. Compare exact, greedy and no-acquisition expected costs and bound unfinished paths. |
 
-These are associations. The test asks whether a second procedure name reduces
-valid accuracy more at full adapter scale than on the foundation. A gap difference
-below 12.5 percentage points stops that hypothesis. A larger difference is a
-mechanistic lead only. Four families support no cluster interval. Repetition,
-precision and scale are alternative explanations. A failed baseline pilot,
-unmatched precision, scale-zero disagreement or missing slots blocks interpretation.
+The primary difference in differences is the one-name minus two-name valid
+endpoint accuracy gap on the final adapter less that gap on the foundation.
+It measures endpoint success. Track categorical refusals, numeric answers,
+incorrect answers, unresolved replies and cutoffs separately by family, branch
+and naming condition. Pair both wordings of the same evidence within each arm
+and identical prompts across arms. Report the scale trend separately from
+midpoint and forced synthesis. Inspect counts and safety flags, including
+claims made before cutoff, before proposing any corpus change.
+
+The 12.5 percentage point screen represents two net changes in 16 valid
+cases per naming condition. Reaching it is a mechanistic lead only. A smaller
+contrast shows no effect at this resolution. Both arms at zero valid accuracy
+or either arm refusing every valid case makes the contrast inconclusive.
+Four families support no cluster interval. The valid pilot checks only a
+completed, uncontradicted valid endpoint. The invalid pilot is descriptive.
+Neither selects diagnostic items. Verify in-memory tensor digests and active
+logit perturbations at nonzero scales. Require exact zero-scale agreement
+with untouched logits and every paired reply and stop reason.
 
 Run outside Git with a new destination per attempt.
 
@@ -82,11 +94,26 @@ uv run python -m projects.harness check "$D/proposal.json"
 ```
 
 The proposed ceiling is one T4 allocation, 2,400 seconds including setup and
-release, at most 1.5 CU/hour and 1 CU total. No purchase. The retained T4
-contracts recorded at least 4.131 decoder steps/s. At 3.5 steps/s the planned
-5,136 steps take about 1,468 seconds within the 1,800-second worker window.
+release, at most 1.5 CU/hour and 1 CU total. No purchase. The harness holds back 180 seconds
+for release. Its 1,800-second stage minimum can use unused allocation setup
+time within the same 2,400-second limit. The earlier of the host and remote
+deadlines applies. The worker reserves a further 240 seconds for collection.
+Dispatch, upload, installation, model loading and adapter switches consume time.
+
+The prior continuation ledger implies 323.33 seconds outside generation for
+the cold calibration stage (1,658.7 + 3,100 + 60 − 4,372.5 − 122.87)
+and 182.60 seconds for the warm midpoint stage including checkpoint transfer
+(6,791.9 + 2,300 + 60 − 8,205.4 − 763.9). These are combined overheads.
+The old 1,800-second cap left only 92.57 seconds beyond collection and 5,136
+steps at 3.5 steps/s. After the pilot and each arm, project 832 steps per
+remaining arm at the slower of observed throughput and 4.131 steps/s plus
+10 seconds per arm for switching and checks. Recheck after each switch.
+If the projection fails, stop and keep the partial slots as engineering
+evidence. Never drop arms, shorten replies or increase the budget mid-run.
+
 Two separate calibration slots precede six matched passes of 64 native and
-12 forced-state slots each. Greedy decoding allows 144 tokens per native reply and 256 per synthesis. The
+12 forced-state slots each. Greedy decoding allows 144 tokens per native reply
+and 256 per synthesis. The
 foundation, midpoint, final and final scaled to 0, 0.25 and 0.5 share prompts
 and NF4 with FP16 compute. Forced histories earn no autonomous credit.
 

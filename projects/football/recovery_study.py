@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from projects.football import evidence
 from projects.football import recovery as compiler
@@ -89,7 +90,7 @@ def plan(fixture: bool = False) -> bytes:
             arms=list(ARMS),
             conditions=["native", "forced synthesis only"],
             controls=[
-                "Separate calibration before outputs",
+                "Pilot gates valid endpoint only. Invalid pilot is descriptive.",
                 "scale zero equals untouched foundation",
                 "Same greedy prompts and precision",
                 "No autonomous credit for forced receipts",
@@ -119,7 +120,12 @@ def plan(fixture: bool = False) -> bytes:
                 width=dict(native=16, combined=12),
                 slot_ceiling=2 + 6 * (64 + 12),
                 max_batch_steps=144 + 6 * (4 * 144 + 256),
-                minimum_steps_per_second=3.5,
+                arm_steps=4 * 144 + 256,
+                switch_seconds=10,
+                prior_steps_per_second=4.131,
+                closing_seconds=b3_worker.CLOSING_SECONDS,
+                final_weights=probe.FINAL_WEIGHTS,
+                mid_weights=PARENT["weights"],
                 backend="fixture" if fixture else "native",
             ),
             training=None,
@@ -127,7 +133,15 @@ def plan(fixture: bool = False) -> bytes:
                 cluster="test family",
                 primary="interaction",
                 draws=10000,
-                metrics=["interaction", "fixture", "arms", "paired", "integrity"],
+                metrics=[
+                    "interaction",
+                    "fixture",
+                    "arms",
+                    "paired",
+                    "integrity",
+                    "floor",
+                    "refusals",
+                ],
                 seed=1088,
                 minimum_clusters=5,
                 margin=0.125,
@@ -147,13 +161,14 @@ def plan(fixture: bool = False) -> bytes:
                     seconds=1800,
                     gated=False,
                     uses=[] if fixture else ["gpu"],
-                    outputs=OUTPUTS,
+                    outputs=OUTPUTS if fixture else [*OUTPUTS, "runtime.json", "timing.jsonl"],
                 )
             ],
             decisions=[dict(decision="ENGINEERING_READY", when=[["fixture", "==", 1]])]
             if fixture
             else [
                 dict(decision="INCONCLUSIVE", when=[["integrity", "==", 0]]),
+                dict(decision="INCONCLUSIVE", when=[["floor", "==", 1]]),
                 dict(decision="NO_EFFECT_SHOWN", when=[["interaction", "<", 0.125]]),
                 dict(decision="INCONCLUSIVE", when=[["interaction", ">=", 0.125]]),
             ],
@@ -165,7 +180,10 @@ def plan(fixture: bool = False) -> bytes:
 
 
 class Probe(worker.Book):
-    def __init__(self, flows: dict[str, panel.Dialogue], output: Path) -> None:
+    def __init__(
+        self, flows: dict[str, panel.Dialogue], output: Path, arm: str = "fixture"
+    ) -> None:
+        self.arm = arm
         self.output = output
         self.open = flows
         self.limits = dict(native=256, final=256, action=768)
@@ -174,6 +192,9 @@ class Probe(worker.Book):
         self.turns = {k: next(v) for k, v in flows.items()}
         self.outcomes = {}
         self.began = time.monotonic()
+
+    def answer(self, key: str, text: str, stop: str, **facts: Any) -> panel.Turn | None:
+        return super().answer(key, text, stop, arm=self.arm, **facts)
 
 
 def reference(item: Row) -> str:
@@ -192,8 +213,13 @@ def run(directory: Path) -> None:
         if request["generation"]["calibration"] != sha256(canonical(calibration())):
             raise ValueError("calibration drift")
         (directory / "output").mkdir(exist_ok=True)
-        probe.generate(directory, request, rows, states)
-        write_receipt(directory, [*OUTPUTS, "runtime.json"])
+        try:
+            probe.generate(directory, request, rows, states)
+        except Exception as error:
+            stop = dict(status="ENGINEERING_STOP", reason=str(error), kind=type(error).__name__)
+            (directory / "output" / "stop.json").write_bytes(canonical(stop))
+            raise
+        write_receipt(directory, [*OUTPUTS, "runtime.json", "timing.jsonl"])
         return
     if request["backend"] != "fixture":
         raise ValueError("unknown backend")
@@ -226,8 +252,10 @@ def dispatch(
     run: Run, stage: str, first: Path | None = None, continuation: Path | None = None
 ) -> bytes:
     if run.charter["purpose"] != "ENGINEERING_QUALIFICATION":
+        began = time.time()
         if first is None or continuation is None or preflight(run.charter):
             raise PermissionError("diagnostic needs authorized charter and retained checkpoints")
+        window = run.ledger.of("window", slot=stage)[-1]["seconds"]
         body = json.loads(run.charter.raw)
         body["authorization"] = dict(gpu=None, training_grant=None)
         if canonical(body) != plan():
@@ -246,7 +274,9 @@ def dispatch(
                 foundation=body["foundation"],
                 generation=body["generation"],
                 digest=body["data"][0]["sha256"],
-                window=min(1800, run.ledger.of("window", slot=stage)[-1]["seconds"]),
+                window=window,
+                # Allow for ledger rounding and dispatch overhead before this function.
+                expires_at=began + window - 1,
             ),
             {
                 BANK: evidence.SOURCES_JSON.read_bytes(),
@@ -277,6 +307,7 @@ def analyse(run: Run) -> Row:
             "nf4_fp16_layers"
         ]
         for arm, c in contracts.items():
+            probe.verify_activation(arm, c["proof"], contracts["pilot"]["proof"]["logits"])
             adapter = [] if arm in ("pilot", "base") else ["torch.float32"]
             slots = {r["slot"] for r in records if r["arm"] == arm}
             if (
@@ -287,6 +318,10 @@ def analyse(run: Run) -> Row:
                 or set(c["outcomes"]) != slots
             ):
                 raise ValueError("diagnostic precision or cost mismatch")
+        timing = list(map(json.loads, run.artifact("probe", "timing.jsonl").splitlines()))
+        probe.verify_timing(
+            timing, contracts, generation, run.ledger.of("window", slot="probe")[-1]["seconds"]
+        )
         return probe.analyse(rows, forced(rows), records, contracts)
     result = json.loads(run.artifact("probe", "outcomes.json"))
     out = result["outcomes"]

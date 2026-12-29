@@ -1,6 +1,9 @@
 """Synthetic recovery controls. No model, retained data or protected cases."""
 
+import json
+import time
 from copy import deepcopy
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -209,6 +212,20 @@ def test_replay_all_planned_slots_and_zero_scale() -> None:
     result = probe.analyse(rows, {}, records, receipts())
     assert result["integrity"] and result["interaction"] == 0
     assert result["arms"]["base"]["joint"] == 1
+    assert result["floor"] == 0
+    altered = [r for r in records if r["arm"] == "final"]
+    old = [r["text"] for r in altered]
+    for r in altered:
+        r["text"] = "Final: I cannot compare these readings."
+    flat = probe.analyse(rows, {}, records, receipts())
+    assert flat["floor"] == 1 and flat["interaction"] == 0
+    assert flat["refusals"]["transitions"]["one_to_two/final/valid/cmj"] == {"refuse->refuse": 1}
+    altered[0]["text"] = old[0]
+    changed = probe.analyse(rows, {}, records, receipts())["refusals"]
+    assert changed["transitions"]["one_to_two/final/valid/all"] == {"answer->refuse": 1}
+    assert changed["transitions"]["base_to_final/valid/cmj/2"] == {"answer->refuse": 1}
+    for r, text in zip(altered, old, strict=True):
+        r["text"] = text
     with pytest.raises(ValueError, match="incomplete"):
         probe.analyse(rows, {}, records[:-1], receipts())
     next(r for r in records if r["arm"] == "zero")["text"] = "Final: +3 kg"
@@ -220,3 +237,109 @@ def test_replay_all_planned_slots_and_zero_scale() -> None:
     records[-1]["prompt"] = "other"
     with pytest.raises(ValueError, match="unmatched"):
         probe.analyse(rows, {}, records, receipts())
+
+
+def test_remote_clock_charges_upload_and_closure(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(time, "time", lambda: 1000.0)
+    monkeypatch.setattr(time, "monotonic", lambda: 20.0)
+    monkeypatch.setenv("DYNAMISLM_STAGE_STARTED", "950")
+    # 200s spent in transfer and setup, 240s held back for collection.
+    assert probe.deadline(dict(window=2000, expires_at=2800)) == 1580
+    assert probe.deadline(dict(window=2000, expires_at=4000)) == 1730
+    with pytest.raises(TimeoutError):
+        probe.deadline(dict(window=2000, expires_at=1240))
+
+
+def test_remaining_work_at_every_rate() -> None:
+    cfg = dict(arm_steps=832, switch_seconds=10, prior_steps_per_second=4.131, closing_seconds=240)
+    assert not probe.projection(6, 4.5, 1100, cfg)["fits"]
+    assert probe.projection(1, 3, 300, cfg)["fits"]
+    assert probe.projection(1, 3, 300, cfg)["steps"] == 832
+    assert not probe.projection(0, 5, -1, cfg)["fits"]
+    contracts = dict(pilot=dict(steps=80, seconds=20), base=dict(steps=400, seconds=100))
+    log = [
+        dict(boundary=k, **probe.projection(n, 4, a, cfg))
+        for k, n, a in [("after-pilot", 6, 1500), ("before-base", 6, 1480), ("after-base", 5, 1379)]
+    ]
+    probe.verify_timing(log, contracts, cfg, 1800)
+    for field, value in (("steps", 5000), ("available", 1470), ("rate", 10)):
+        bad = deepcopy(log)
+        bad[-1][field] = value
+        with pytest.raises(ValueError):
+            probe.verify_timing(bad, contracts, cfg, 1800)
+
+
+def test_partial_reply_survives_interruption(tmp_path: Path) -> None:
+    flows = {k: tools.dialogue(case(), tools=False) for k in ("first", "second")}
+    book = study.Probe(flows, tmp_path, "quarter")
+    book.answer("first", "Final: -0.020 m", "eos", new_tokens=9)
+    assert list(book.turns) == ["second"]
+    reply = json.loads((tmp_path / "records.jsonl").read_bytes())
+    assert (reply["slot"], reply["arm"], reply["new_tokens"]) == ("first", "quarter", 9)
+    assert not (tmp_path / "finished.json").exists()
+
+
+def test_activation_proofs() -> None:
+    base = "a" * 64
+    zero = dict(weights=probe.FINAL_WEIGHTS, logits=base)
+    probe.verify_activation("zero", zero, base)
+    probe.verify_activation("half", dict(zero, logits="b" * 64), base)
+    bad: list[tuple[str, Row]] = [
+        ("quarter", zero),
+        ("zero", dict(zero, logits="b" * 64)),
+        ("mid", dict(zero, logits="c" * 64)),
+        ("final", dict(zero, weights=None)),
+    ]
+    for arm, proof in bad:
+        with pytest.raises(ValueError, match="activation"):
+            probe.verify_activation(arm, proof, base)
+
+
+def test_native_budget_stop_preserves_pilot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from projects.harness.ledger import canonical, sha256
+    from projects.reason.conversation import recovery_remote
+    from projects.science import b3_worker
+
+    rows = study.calibration()
+    monkeypatch.setattr(study, "subset", lambda: rows)
+    monkeypatch.setattr(study, "forced", lambda _: {})
+    monkeypatch.setattr(recovery_remote, "_verify_runtime", lambda _: None)
+    monkeypatch.setattr(
+        probe, "import_module", lambda n: recovery_remote if "remote" in n else None
+    )
+    monkeypatch.setattr(b3_worker, "_foundation", lambda _: "fixture")
+    monkeypatch.setattr(
+        b3_worker, "_load", lambda _: (SimpleNamespace(chat_template="fixture"), None)
+    )
+    monkeypatch.setattr(study, "TEMPLATE", sha256(b"fixture"))
+    monkeypatch.setattr(probe, "precision", lambda _: {})
+    monkeypatch.setattr(probe, "fingerprint", lambda *_: dict(weights=None, logits="f" * 64))
+    monkeypatch.setattr(probe, "deadline", lambda _: time.monotonic() + 300)
+
+    def pilot(book: study.Probe, *_: object) -> int:
+        assert book.arm == "pilot"
+        for item in rows:
+            book.answer("native/" + item["id"], study.reference(item), "eos", new_tokens=51)
+        return 50
+
+    monkeypatch.setattr("projects.football.resume_worker.generated", pilot)
+    cfg = dict(
+        arm_steps=832,
+        switch_seconds=10,
+        prior_steps_per_second=4.131,
+        limits=dict(native=144, final=256),
+        capacity={},
+        width={},
+        max_batch_steps=5136,
+        calibration=sha256(canonical(rows)),
+    )
+    request = dict(backend="native", generation=cfg, digest=sha256(canonical([rows, {}])))
+    (tmp_path / "dispatch.json").write_bytes(canonical(request))
+    with pytest.raises(TimeoutError, match="after-pilot"):
+        study.run(tmp_path)
+    output = tmp_path / "output"
+    assert json.loads((output / "stop.json").read_bytes())["status"] == "ENGINEERING_STOP"
+    assert len((output / "records.jsonl").read_bytes().splitlines()) == 2
+    assert not (output / "finished.json").exists()
