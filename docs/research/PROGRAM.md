@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 29 December 2026 for [RES-1088](#res-1088-recovery). Scheduling authority lives in the Linear project
+Sequencing updated 29 December 2026 for [RES-1089](#res-1089-corrective-comparison). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -50,6 +50,108 @@ targeted learning objective for measurement comparability and refusal consistenc
 Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
+
+### RES-1089 corrective comparison
+
+**Keep untouched Qwen3-4B-Instruct-2507.** RES-1088 is closed. The refusal
+instrument was inconclusive. The subsequent direction-balanced audit found
+23/64 versus 19/64 exact valid finals and 4/64 versus 20/64 invalid numeric
+finals for foundation versus retained adapter. The registered accuracy result
+was NO_EFFECT_SHOWN. Safety deteriorated descriptively. The order, requested
+pair, wording and distractors were confounded. No causal attribution, model
+promotion, reserve access or rescoring follows.
+
+**CPU evidence.** Two private builds from the pinned integrated 1.1 parent
+produced manifest ec4ab57cddea73333eea49d5a74e940d15e08e7ab4f9dec3b4593b6cbb56bf03.
+The proposed train.parquet digest is
+66b610829f54019e6e93cd8251132de9ef1efa93507284d35964e23dbbaf0a8a.
+Keep parent L0–L2, attribution and rights alongside this derivative. It
+includes five empirical summary lessons from White and Zhao, two distinct
+BioSynGen templates, registered computations and verified source extracts.
+Provider estimates remain derived. The corpus uses 36 quotation-selection
+examples with reversed passage positions and 105 decision trajectories using
+the pinned planner and independent enumeration. Hold out the sixth graph.
+Evaluate by replaying every atom with recovery_decisions.evaluate, including
+regret bounds on unfinished paths. These hypothetical costs imply no clinical
+or sport policy.
+
+| Objective | Rows | Supervised tokens including EOS |
+| --- | ---: | ---: |
+| Knowledge | 180 | 12,865 |
+| Reasoning | 352 | 19,277 |
+| Tools | 433 | 27,654 |
+| Decision | 141 | 14,237 |
+| General retention | 26 | 587 |
+
+All 1,132 rows passed prefix, mask, collation and schedule readback. There
+are 549,420 forward tokens, 74,620 targets, 892 tokens at maximum, 367
+number-masked finals and 40 instances of the most frequent one. Retention
+supply is thin. No oversampling. The public exclusion screen returned no hits.
+Private blind sample, human scientific audit, custodian isolation and final
+RES-417 clearance remain separate from automatic checks.
+
+In all 12 testing families the eight signed TRAIN contexts use pairwise
+orthogonal order, requested pair, wording, direction, distractor, device
+versus protocol and athlete factors. Each has four selected procedure
+assignments. Two tie contexts per family are separate. Unique absolute
+differences identify wrong operands in signed cases. The held generator
+uses five visits, different aliases, pairs, reading patterns and JSON records.
+It changes one factor at a time around an anchor. Changing the requested
+pair can also move the values and procedure assignments. These worlds do
+not identify every interaction. The held-family nuisance lookup gained
+zero over 50% majority in 168 balanced TRAIN quartets. This tests only
+the specified cues. Forced denials are separate synthesis histories.
+Reference checks covered 480 held worlds in each mode. The shared harness
+rehearses synthetic controls and toy checkpoint recovery. Tiny random CPU
+NF4 tests check loss, gradients, resume and adapter reload. No learning claim.
+
+**One proposed development study.** Compare untouched foundation, retained
+RES-1086 final (diagnostic only) and one fresh rank-8 QLoRA from the same
+foundation. Use the integrated recipe, NF4 with FP16 compute, alpha 16,
+dropout 0.05, learning rate 2e-5, six warmup updates, seed 1086, one pass,
+accumulation eight and 142 updates. Apply identical greedy prompts to all
+three in native, controller and forced-receipt modes. Only the controller's
+first correct decision plus a grounded, consistent final earns autonomous
+joint credit. Report endpoint, exact selection, scientific screen, blocked
+proposals, execution and synthesis separately. A denied numeric claim
+survives refusal and truncation. Mechanical screens can miss paraphrases
+and overflag incidental numbers. Unresolved safety needs adjudication.
+Blind human review and calibrated judges are required before favourable
+interpretation. Forced completions confer no model credit.
+
+Primary contrast is fresh minus foundation controller joint accuracy on
+384 signed worlds, grouped into 12 paired family lineages. Report a 95%
+percentile interval from 10,000 whole-family draws, seed 1089. One net
+case moves the pooled contrast by 1/384. Shared generators limit precision.
+Require at least +10 percentage points with lower bound above zero,
+no valid coverage decline, lower native invalid-number risk and no new
+paired severe error. Missing infrastructure or unresolved grades are
+inconclusive. Failed replies remain failures. Use recovery_corpus.PROBES
+at baseline, midpoint and end with both phrasings. Stop for confirmed
+critical loss, severe harm or a paired lower bound below −5 points.
+Stop on calibration failure, floor, repetition collapse or blanket refusal.
+Retain the foundation if the gates fail.
+
+The non-launching charter proposes one existing-credit allocation capped at
+54,000 seconds and 22.5 CU at most 1.5 CU/hour, no purchase. Each arm has
+13,500 seconds. At batch width 12 the three measurement modes allow up
+to 40 × (256 + 2 × 96 + 256 + 256) decoder steps per arm before decision
+and retention probes. Recheck live capacity and time before fitting.
+Throughput, memory and the native V2.3 dispatch path remain unqualified.
+A reviewed execution binding, exact RES-416 grant and explicit budget
+authorization are required before real training. No separate GPU diagnostic.
+
+Run in fresh private destinations, with the pinned RES-1086 solver modules
+on PYTHONPATH for corpus compilation.
+
+```bash
+D="$HOME/data/res1089"
+export PYTHONPATH="$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+uv run --group tokenizer-check --with pyarrow==26.0.1 python -m projects.football.corrective_corpus "$HOME/data/res1086/release-1.1" "$D/rebuild"
+uv run python -m projects.football.corrective_study rehearse "$D/rehearsal"
+uv run python -m projects.football.corrective_study propose "$D/draft.json" "$D/rebuild"
+uv run python -m projects.harness check "$D/draft.json"
+```
 
 ### RES-1088 recovery
 
