@@ -31,6 +31,12 @@ description: Build, verify and admit training supervision from registered operat
 7. Have a human scientist audit a random sample, blind to the source of each row, before asking for a grant.
 8. Request the RES-416 grant for the exact bytes. Installing it changes the registry and its commitment, and needs no test edit.
 
+## Prospective checks
+
+Run the CPU shortcut audit on rendered conversations before export. Recompute labels through the registered dispatcher. Cross names, aliases, visit positions, distractors, order and wording within family. Reject missing cells, joint shortcuts, duplicates and split ancestry leakage. Compare a held-family nuisance classifier with majority and report uncertainty, number-masked concentration and structural breadth. Verify each receipt, mask failed actions and supervise only authorized corrections and synthesis.
+
+Run `uv run pytest -q tests/test_res1088.py`.
+
 ## Verify
 
 ```bash

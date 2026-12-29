@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 28 December 2026 for [RES-1086](#integrated-adaptation). Scheduling authority lives in the Linear project
+Sequencing updated 29 December 2026 for [RES-1088](#res-1088-recovery). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -50,6 +50,57 @@ targeted learning objective for measurement comparability and refusal consistenc
 Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
+
+### RES-1088 recovery
+
+The untouched foundation remains in use. Both adapters are diagnostic only.
+No protected evaluation, release, training, purchase or GPU authorization follows
+from this proposal. The two RES-1086 decisions and raw scores remain closed.
+
+| Reproduced from the private audit archive (89 checksums) | Prospective test |
+| --- | --- |
+| One named procedure predicted all 160 changes and two predicted all 160 refusals in TRAIN. Native refusal phrases occurred in 46, 59 and 60 of 60 replies. | Cross naming with actual compatibility and flip the selected pair. Count valid answers and invalid refusals separately. A constant refusal gets half the balanced branch score and cannot solve a group. |
+| Masking numbers leaves 290 final templates in 987 rows, seven in 320 bulk retention examples and one in 72 propulsion lessons. | Report template frequencies alongside independent source, graph, subject and generator ancestry. Replace scalar repetition with distinct operations. |
+| Tool supervision had 72 executions, 72 abstentions and no refusals. Final evaluation had 54 denials and six executions. All six executions and 29 denials ended at length. | Replay real authority receipts, retry malformed calls once and reserve synthesis. Count explicit severe assertions before cutoff. Keep unresolved outcomes unknown. |
+| One retention veto and constant actions within graphs | Confirm losses with paired rewordings. Keep critical losses and severe failures separate. Compare exact, greedy and no-acquisition expected costs and bound unfinished paths. |
+
+These are associations. The test asks whether a second procedure name reduces
+valid accuracy more at full adapter scale than on the foundation. A gap difference
+below 12.5 percentage points stops that hypothesis. A larger difference is a
+mechanistic lead only. Four families support no cluster interval. Repetition,
+precision and scale are alternative explanations. A failed baseline pilot,
+unmatched precision, scale-zero disagreement or missing slots blocks interpretation.
+
+Run outside Git with a new destination per attempt.
+
+```bash
+D="$HOME/data/res1088"
+uv run python -m projects.football.recovery_study audit "$HOME/data/res1086-audit/res1086-full-audit"
+uv run python -m projects.football.recovery_study rehearse "$D/controls"
+uv run python -m projects.football.recovery_study propose "$D/proposal.json"
+uv run python -m projects.harness check "$D/proposal.json"
+```
+
+The proposed ceiling is one T4 allocation, 2,400 seconds including setup and
+release, at most 1.5 CU/hour and 1 CU total. No purchase. The retained T4
+contracts recorded at least 4.131 decoder steps/s. At 3.5 steps/s the planned
+4,864 steps take about 1,390 seconds within the 1,800-second worker window.
+Two separate calibration slots precede six matched passes of 32 native and
+12 forced-state slots each. Greedy decoding uses 256 tokens per reply. The
+foundation, midpoint, final and final scaled to 0, 0.25 and 0.5 share prompts
+and NF4 with FP16 compute. Forced histories earn no autonomous credit.
+
+Only after measured diagnosis warrants a release, use the pinned five layers
+and preserve White CMJ, GymAware, BioSynGen and literature scope. Require
+new screening, independent scientific verification, blind human audit and
+exact-byte admission. The sole proposed comparison changes the data package
+on Qwen3-4B-Instruct-2507 at rank 8, alpha 16, learning rate 2e-5, same seed,
+initialization and schedule. Match 124 updates only if exposure permits.
+Report forward and supervised tokens, mixture, length and exposure differences.
+Compare untouched base and retained original against one new adapter with
+the same interface. Before registration freeze adequate independent families,
+precision, safety and retention margins. Do not attribute a bundle effect to
+one component. No comparison is registered at this stage.
 
 ### Integrated adaptation
 
@@ -308,7 +359,7 @@ Private evidence is in `~/data/res1086r/`. `CAMPAIGN-SHA256SUMS` has SHA-256
 `5695a33`, with the repository and `~/data/res1086/primitives/src/dynamisneurotestsbench`
 on `PYTHONPATH`, using `uv run python "$HOME/data/res1086r/conclude.py"`.
 
-**For the next intervention (RES-1088, not started).** These are leads, not
+**Leads recorded at RES-1086 closeout.** These are leads, not
 established causes: refusal without discrimination, the no-action format, repetition
 after tool output, and terminal actions that ignore the observation. Before reuse, the
 scorer should read an inline final line and the tool protocol should allow a bounded

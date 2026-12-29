@@ -31,6 +31,12 @@ This skill authorizes nothing. Training needs an owner-authorized charter and a 
 6. To resume, verify the complete checkpoint first: adapter, optimizer state, step counts, loss scale, receipts, schedule and corpus digest. An exported adapter alone cannot resume. Restore it and pass the receipts. The digest of the restored adapter must match the last receipt.
 7. Screen the checkpoint with `checkpoint_screen.verdict` before any larger evaluation. The screen can veto and cannot approve.
 
+## Prospective checks
+
+Require replay of the prospective compiler audit and native target masks before fitting. A malformed or denied tool call in the history receives no positive target. Screen checkpoints on completion, discrimination, repetition, retention and severe assertions. Retire a consumed exact-byte grant before starting a new comparison.
+
+Run `uv run pytest -q tests/test_res1088.py`.
+
 ## Verify
 
 ```bash
