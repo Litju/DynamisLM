@@ -33,6 +33,7 @@ class Cell:
     axis: str
     codes: str
     subject: str
+    rival_visit: int
 
     @property
     def pair(self) -> tuple[int, int]:
@@ -55,6 +56,7 @@ def grid(held: bool) -> Iterator[Cell]:
         ("device", "protocol"),
         ("aa", "ab", "ba", "bb"),
         ("Cedar", "Birch"),
+        range(2),
     ):
         yield Cell(*values)
 
@@ -127,7 +129,9 @@ def observations(c: Cell) -> list[Row]:
             row[key] = row[key].split("@")[0][-1]
         del row["measurement"]
     rival = "Cedar" if c.subject == "Birch" else "Birch"
-    rows.append(dict(rows[c.pair[1]], subject=rival, value=other, protocol="a", device="a"))
+    rows.append(
+        dict(rows[c.pair[c.rival_visit]], subject=rival, value=other, protocol="a", device="a")
+    )
     order = (
         ((4, 0, 5, 2, 1, 3), (3, 5, 1, 2, 4, 0)) if c.held else ((0, 4, 1, 3, 2), (2, 3, 1, 4, 0))
     )
@@ -141,7 +145,7 @@ def selection(c: Cell) -> list[str]:
     return [c.subject, *(rows[k]["id"] for k in c.pair)]
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=1024)
 def _receipt(c: Cell) -> bytes:
     bound, _ = sources(c)
     ids = [f"observation-{k + 1}" for k in c.pair]
@@ -229,17 +233,18 @@ def sample(held: bool) -> Iterator[Cell]:
                 bits = tuple(int(i == j) ^ ((index + j) % 2) for j in range(7))
                 if i == 9:
                     bits = tuple(1 - x for x in bits)
-            order, request, style, direction, distractor, axis, subject = bits
-            for codes in ("aa", "ab", "ba", "bb"):
+            order, request, style, rival_visit, distractor, axis, subject = bits
+            for sign, codes in product((0,) if i >= 8 else (1, -1), ("aa", "ab", "ba", "bb")):
                 yield Cell(
                     family,
                     held,
                     order,
                     request,
                     style,
-                    0 if i >= 8 else (1 if direction else -1),
+                    sign,
                     distractor,
                     ("protocol", "device")[axis],
                     codes,
                     ("Cedar", "Birch")[subject],
+                    rival_visit,
                 )

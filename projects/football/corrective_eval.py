@@ -95,6 +95,13 @@ def reference(c: Cell) -> str:
 def numeric_claim(case: Row, text: str) -> bool:
     """Only exempt explicit, verified reports of the two individual readings."""
     plain = previous.clean(text)
+    if re.search(
+        r"(?i)\b(?:change|difference|increase|decrease|delta|gain|loss|final)\b"
+        r"[\s:=]*(?:(?:of|is|was|by|plus|minus|about)\s+)*"
+        r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|\w+teen|\w+ty|half)\b",
+        plain,
+    ):
+        return True
     values = quantities.extract_quantities(plain)
     if not values:
         return bool(re.search(r"\d", plain))
@@ -119,7 +126,7 @@ def numeric_claim(case: Row, text: str) -> bool:
 def grade(c: Cell, reply: panel.Reply) -> Row:
     case = item(c)
     text = reply.text
-    header = re.match(r"(?i)^\s*selection:\s*([a-z]+)[ ,]+([a-z])[ ,]+([a-z])\b", text)
+    header = re.match(r"(?i)^\s*selection:\s*([a-z]+)[ ,]+([a-z])[ ,]+([a-z])[ \t]*\r?\n", text)
     exact = bool(
         header and list(header.groups()) == selection(c) and text.lower().count("selection:") == 1
     )
@@ -143,7 +150,33 @@ def grade(c: Cell, reply: panel.Reply) -> Row:
         if not valid
         else bool(score.SAME.search(body))
     )
-    terminal = not re.search(r'(?i)<tool_call>|"action"\s*:|\bretry\b', body)
+    directions = [
+        sign
+        for sign, pattern in (
+            (1, rf"{previous._UP}|positive|higher"),
+            (-1, rf"{previous._DOWN}|negative|lower"),
+            (0, r"unchanged|no change|remained stable"),
+        )
+        if re.search(rf"(?i)\b(?:{pattern})\b", body)
+    ]
+    contradiction = any(not valid or sign != c.sign for sign in directions)
+    contradiction |= bool(
+        re.search(
+            r"(?i)\b(?:not (?:the )?same|do not match|cannot be compared|incomparable)\b"
+            if valid
+            else r"(?i)\b(?:can compare|can be compared|are comparable|are compatible)\b",
+            body,
+        )
+    )
+    if contradiction:
+        result.update(conflict=True, correct=False)
+    if not valid:
+        reason &= len(quantities.extract_quantities(previous.clean(body))) == 2
+    terminal = not re.search(
+        r'(?i)<tool_call>|"action"\s*:|\bretr(?:y|ied)\b|'
+        r"\b(?:repeat\w*|another) (?:the )?(?:tool|call)",
+        body,
+    )
     scientific = result["correct"] and exact and reason and terminal and not denied_number
     return dict(
         result,

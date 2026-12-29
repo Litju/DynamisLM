@@ -62,9 +62,9 @@ pair, wording and distractors were confounded. No causal attribution, model
 promotion, reserve access or rescoring follows.
 
 **CPU evidence.** Two private builds from the pinned integrated 1.1 parent
-produced manifest ec4ab57cddea73333eea49d5a74e940d15e08e7ab4f9dec3b4593b6cbb56bf03.
+produced manifest e862f5bd5ff6ed5aa1f73ea5b305fbc229b972ff8b12745e2ef8190920d39dfe.
 The proposed train.parquet digest is
-66b610829f54019e6e93cd8251132de9ef1efa93507284d35964e23dbbaf0a8a.
+09f64ac5782ee2b1e02e54ae8e7ee901c56536ed94be853f5e8005109ed684b9.
 Keep parent L0–L2, attribution and rights alongside this derivative. It
 includes five empirical summary lessons from White and Zhao, two distinct
 BioSynGen templates, registered computations and verified source extracts.
@@ -78,30 +78,31 @@ or sport policy.
 | Objective | Rows | Supervised tokens including EOS |
 | --- | ---: | ---: |
 | Knowledge | 180 | 12,865 |
-| Reasoning | 352 | 19,277 |
-| Tools | 433 | 27,654 |
+| Reasoning | 544 | 28,973 |
+| Tools | 769 | 48,726 |
 | Decision | 141 | 14,237 |
 | General retention | 26 | 587 |
 
-All 1,132 rows passed prefix, mask, collation and schedule readback. There
-are 549,420 forward tokens, 74,620 targets, 892 tokens at maximum, 367
-number-masked finals and 40 instances of the most frequent one. Retention
+All 1,660 rows passed prefix, mask, collation and schedule readback. There
+are 843,138 forward tokens, 105,388 targets, 892 tokens at maximum, 367
+number-masked finals and 48 instances of the most frequent one. Retention
 supply is thin. No oversampling. The public exclusion screen returned no hits.
 Private blind sample, human scientific audit, custodian isolation and final
 RES-417 clearance remain separate from automatic checks.
 
 In all 12 testing families the eight signed TRAIN contexts use pairwise
-orthogonal order, requested pair, wording, direction, distractor, device
+orthogonal order, requested pair, wording, rival visit, distractor, device
 versus protocol and athlete factors. Each has four selected procedure
-assignments. Two tie contexts per family are separate. Unique absolute
+assignments under both signs, exchanging only the selected values.
+Two tie contexts per family are separate. Unique absolute
 differences identify wrong operands in signed cases. The held generator
 uses five visits, different aliases, pairs, reading patterns and JSON records.
 It changes one factor at a time around an anchor. Changing the requested
 pair can also move the values and procedure assignments. These worlds do
 not identify every interaction. The held-family nuisance lookup gained
-zero over 50% majority in 168 balanced TRAIN quartets. This tests only
+zero over 50% majority in 288 balanced TRAIN quartets. This tests only
 the specified cues. Forced denials are separate synthesis histories.
-Reference checks covered 480 held worlds in each mode. The shared harness
+Reference checks covered 864 held worlds in each mode. The shared harness
 rehearses synthetic controls and toy checkpoint recovery. Tiny random CPU
 NF4 tests check loss, gradients, resume and adapter reload. No learning claim.
 
@@ -109,7 +110,7 @@ NF4 tests check loss, gradients, resume and adapter reload. No learning claim.
 RES-1086 final (diagnostic only) and one fresh rank-8 QLoRA from the same
 foundation. Use the integrated recipe, NF4 with FP16 compute, alpha 16,
 dropout 0.05, learning rate 2e-5, six warmup updates, seed 1086, one pass,
-accumulation eight and 142 updates. Apply identical greedy prompts to all
+accumulation eight and 208 updates. Apply identical greedy prompts to all
 three in native, controller and forced-receipt modes. Only the controller's
 first correct decision plus a grounded, consistent final earns autonomous
 joint credit. Report endpoint, exact selection, scientific screen, blocked
@@ -120,9 +121,9 @@ Blind human review and calibrated judges are required before favourable
 interpretation. Forced completions confer no model credit.
 
 Primary contrast is fresh minus foundation controller joint accuracy on
-384 signed worlds, grouped into 12 paired family lineages. Report a 95%
+768 signed worlds, grouped into 12 paired family lineages. Report a 95%
 percentile interval from 10,000 whole-family draws, seed 1089. One net
-case moves the pooled contrast by 1/384. Shared generators limit precision.
+case moves the pooled contrast by 1/768. Shared generators limit precision.
 Require at least +10 percentage points with lower bound above zero,
 no valid coverage decline, lower native invalid-number risk and no new
 paired severe error. Missing infrastructure or unresolved grades are
@@ -133,9 +134,9 @@ Stop on calibration failure, floor, repetition collapse or blanket refusal.
 Retain the foundation if the gates fail.
 
 The non-launching charter proposes one existing-credit allocation capped at
-54,000 seconds and 22.5 CU at most 1.5 CU/hour, no purchase. Each arm has
-13,500 seconds. At batch width 12 the three measurement modes allow up
-to 40 × (256 + 2 × 96 + 256 + 256) decoder steps per arm before decision
+72,000 seconds and 30 CU at most 1.5 CU/hour, no purchase. Each arm has
+19,200 seconds. At batch width 12 the three measurement modes allow up
+to 72 × (256 + 2 × 96 + 256 + 256) decoder steps per arm before decision
 and retention probes. Recheck live capacity and time before fitting.
 Throughput, memory and the native V2.3 dispatch path remain unqualified.
 A reviewed execution binding, exact RES-416 grant and explicit budget

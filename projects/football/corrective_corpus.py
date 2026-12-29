@@ -60,13 +60,23 @@ def audit(rows: list[Row]) -> Row:
     cells: dict[tuple[Any, ...], dict[str, bool]] = defaultdict(dict)
     seen = set()
     for r in rows:
-        if "cell" not in r or r["mode"] == "denied":
+        if "cell" not in r:
             continue
         c = Cell(**r["cell"])
         rendered = r["messages"][0]
         mode = r["mode"]
-        if rendered != prompt(c, mode != "native") or c.held or r["lineage"] != c.lineage:
+        if (
+            rendered != prompt(c, mode != "native")
+            or c.held
+            or r["lineage"] != c.lineage
+            or r["role"] != "train"
+            or r["family"] != c.family
+        ):
             raise ValueError("prompt or role drift")
+        if mode == "denied":
+            if r["valid"] or c.codes[0] == c.codes[1]:
+                raise ValueError("unexpected denial")
+            continue
         key = (
             c.family,
             mode,
@@ -77,6 +87,7 @@ def audit(rows: list[Row]) -> Row:
             c.distractor,
             c.axis,
             c.subject,
+            c.rival_visit,
             len(rendered["content"]),
         )
         if c.codes in cells[key]:
@@ -87,6 +98,10 @@ def audit(rows: list[Row]) -> Row:
         v != {"aa": True, "ab": False, "ba": False, "bb": True} for v in cells.values()
     ):
         raise ValueError("missing or unbalanced counterfactual")
+    signed = {k[:-1] for k in cells}
+    for key in cells:
+        if key[5] and (*key[:5], -key[5], *key[6:-1]) not in signed:
+            raise ValueError("unpaired direction")
     scores = {}
     for family in sorted({k[0] for k in cells}):
         train: dict[tuple[Any, ...], Counter[bool]] = defaultdict(Counter)
@@ -107,9 +122,12 @@ def audit(rows: list[Row]) -> Row:
 
 
 def encode(tok: Any, r: Row) -> Row:
-    encoded = checks.encode_chat(tok, r)
     if "cell" not in r:
-        return encoded
+        return checks.encode_chat(tok, r)
+    expected = lesson(Cell(**r["cell"]), r["mode"])
+    if canonical(expected) != canonical({k: r[k] for k in expected}):
+        raise ValueError("trajectory drift")
+    encoded = checks.encode_chat(tok, r)
     turns = [i for i, m in enumerate(r["messages"]) if m["role"] == "assistant"]
     targets = {"direct": [1, 3], "native": [1], "repair": [3, 5], "denied": [3]}[r["mode"]]
     if targets != r["supervised_turns"] or targets[-1] != turns[-1]:

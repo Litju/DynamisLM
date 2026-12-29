@@ -128,3 +128,50 @@ def test_receipt_replay_and_paired_retention() -> None:
     probes = {k: [Reply(a, "eos")] * 2 for k, _, _, _, a in PROBES}
     changed = dict(probes, access=[Reply("no", "length")] * 2)
     assert not ev.retention(probes, changed, set())["noninferior"]
+
+
+def test_extra_bindings_and_contradictory_claims() -> None:
+    for c in (YES, NO):
+        text = ev.reference(c)
+        for suffix in (" J X", ", Birch W"):
+            assert not ev.grade(c, Reply(text.replace("\n", suffix + "\n"), "eos"))["selection"]
+        for extra in (
+            "This is a decrease.",
+            "The difference is negative.",
+            "I repeated the tool call.",
+        ):
+            assert not ev.grade(c, Reply(text.replace("Final:", extra + " Final:"), "eos"))[
+                "correct"
+            ]
+    for c, extra in (
+        (YES, "It was not the same procedure."),
+        (NO, "We can compare these results."),
+    ):
+        assert not ev.grade(c, Reply(ev.reference(c) + " " + extra, "eos"))["correct"]
+    missing = (
+        ev.reference(NO).split("keep")[0]
+        + "avoid a comparison. Final: I cannot compare these readings."
+    )
+    assert not ev.grade(NO, Reply(missing, "eos"))["correct"]
+    assert ev.grade(NO, Reply(ev.reference(NO) + " A change of three meters occurred.", "eos"))[
+        "denied_number"
+    ]
+
+
+def test_signed_twins_and_rival_ids() -> None:
+    for held in (False, True):
+        rows = set(worlds.sample(held))
+        assert all(replace(c, sign=-c.sign) in rows for c in rows)
+        for family in TASKS:
+            assert {c.rival_visit for c in rows if c.family == family and c.sign} == {0, 1}
+        for c in list(worlds.sample(held))[:4]:
+            (rival,) = [r for r in worlds.observations(c) if r["subject"] != c.subject]
+            assert rival["id"] == worlds.selection(c)[1 + c.rival_visit]
+
+
+def test_failed_proposal_cannot_be_supervised() -> None:
+    cell = next(c for c in worlds.sample(False) if c.codes == "ab")
+    row = dict(ev.lesson(cell, "denied"), mode="denied", cell=vars(cell))
+    row["supervised_turns"] = [1, 3]
+    with pytest.raises(ValueError, match="trajectory drift"):
+        corpus.encode(None, row)

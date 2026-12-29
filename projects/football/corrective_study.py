@@ -22,8 +22,9 @@ from projects.football.corpus import Row
 from projects.football.corpus_export import REVISION
 from projects.football.corpus_sources import digest
 from projects.football.corrective import Cell, intent, sample
-from projects.football.corrective_eval import dialogue, reference, replay
+from projects.football.corrective_eval import dialogue, reference, replay, retention
 from projects.football.integrated_decisions import PINS
+from projects.football.resume_panel import Reply
 from projects.harness import payload
 from projects.harness.charter import SCHEMA, bind
 from projects.harness.ledger import canonical, publish, sha256
@@ -33,7 +34,7 @@ from projects.harness.stats import cluster_bootstrap
 from projects.science.b3_fixture import ToyTokenizer
 
 MODULE = "projects.football.corrective_study"
-RELEASE = "ec4ab57cddea73333eea49d5a74e940d15e08e7ab4f9dec3b4593b6cbb56bf03"
+RELEASE = "e862f5bd5ff6ed5aa1f73ea5b305fbc229b972ff8b12745e2ef8190920d39dfe"
 ARMS = ["foundation", "retained", "corrective"]
 MODES = ["native", "controller", "oracle"]
 
@@ -49,8 +50,6 @@ def paired(arms: dict[str, dict[str, dict[Cell, Row]]]) -> Row:
         for mode, rows in data.items():
             if set(rows) != set(panel) or any(rows[c]["mode"] != mode for c in panel):
                 raise ValueError("unpaired worlds")
-            for c, row in rows.items():
-                replay(c, mode, row)
             report[name][mode] = dict(
                 valid=sum(r["grade"]["applicable"] for r in rows.values()),
                 valid_joint=sum(r["learned"] and r["grade"]["applicable"] for r in rows.values()),
@@ -74,6 +73,9 @@ def paired(arms: dict[str, dict[str, dict[Cell, Row]]]) -> Row:
     coverage = []
     risk = []
     for c in panel:
+        for data in arms.values():
+            for mode in MODES:
+                replay(c, mode, data[mode][c])
         for mode in ("native", "controller"):
             old, new = before[mode][c], after[mode][c]
             a, b = old["grade"], new["grade"]
@@ -156,12 +158,12 @@ def plan(root: Path | None) -> bytes:
     stages = []
     for name, seconds in dict(
         calibrate=600,
-        foundation=13500,
-        retained=13500,
-        half=3500,
+        foundation=19200,
+        retained=19200,
+        half=4900,
         mid=900,
-        finish=3500,
-        corrective=13500,
+        finish=4900,
+        corrective=19200,
     ).items():
         train = name in ("half", "finish")
         stages.append(
@@ -174,7 +176,7 @@ def plan(root: Path | None) -> bytes:
                 uses=[] if fixture else ["gpu", "training"] if train else ["gpu"],
                 outputs=["training.json", "receipts.json", "adapter.json"]
                 if train
-                else recovery_study.OUTPUTS,
+                else [*recovery_study.OUTPUTS, "retention.json"],
             )
         )
     rules = [
@@ -236,8 +238,8 @@ def plan(root: Path | None) -> bytes:
                 margin=0.1,
             ),
             budget=dict(
-                units=0 if fixture else 22.5,
-                seconds=1200 if fixture else 54000,
+                units=0 if fixture else 30.0,
+                seconds=1200 if fixture else 72000,
                 allocations=1,
                 max_rate=0 if fixture else 1.5,
                 purchase=False,
@@ -283,13 +285,27 @@ def controls(directory: Path) -> None:
         )
         for k in scripts
     }
+    probes = {
+        key: [dict(text=answer, stop="eos") for _ in (a, b)]
+        for key, _, a, b, answer in recovery_corpus.PROBES
+    }
+    publish(directory / "output" / "retention.json", canonical(probes))
     book = recovery_study.Probe(flows, directory / "output")
     resume_worker.scripted(book, scripts, ToyTokenizer())
     book.close()
-    write_receipt(directory, recovery_study.OUTPUTS)
+    write_receipt(directory, [*recovery_study.OUTPUTS, "retention.json"])
 
 
 def check(run: Run, stage: str) -> bool:
+    def probes(slot: str) -> dict[str, list[Reply]]:
+        raw = json.loads(run.artifact(slot, "retention.json"))
+        return {k: [Reply(**r) for r in pair] for k, pair in raw.items()}
+
+    if (
+        stage in ("mid", "corrective")
+        and not retention(probes("foundation"), probes(stage), set())["noninferior"]
+    ):
+        return False
     result = json.loads(run.artifact(stage, "outcomes.json"))
     rows = result["outcomes"]
     return bool(
