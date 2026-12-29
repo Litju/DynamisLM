@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 29 December 2026 for [RES-1088](#res-1088-recovery). Scheduling authority lives in the Linear project
+Sequencing updated 29 December 2026 for [RES-1089](#res-1089-progressive-campaign). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -50,6 +50,291 @@ targeted learning objective for measurement comparability and refusal consistenc
 Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
+
+### RES-1089 progressive campaign
+
+**Pending authorization.** This supersedes the earlier non-launching
+proposal below. The untouched Qwen3-4B-Instruct-2507 remains the foundation.
+Keep all parent material and historical decisions. Use one fresh rank-8 NF4
+adapter and the integrated recipe, with no continuation from RES-1086.
+Only its retained diagnostic adapter participates in comparison.
+
+#### Audit and admission
+
+The 1,660-row parent allocated 587 of 105,388 supervised tokens to general
+retention. The median direct synthesis used 49 tokens and the median denial
+41. The historical RES-1086 foundation tool final median was 104 under a
+different interface. This descriptive contrast cannot identify compression
+as a cause. The parent taught bare JSON despite the tokenizer requesting
+named function calls. Wording predicted request chronology and a procedure
+count rule reached 75% on balanced non-forced contexts. The revision uses
+native tool envelopes, explains visit binding, crosses request order and
+rotates aliases. Check both full-table and within-subject label counts.
+Only unselected distractors change during count balancing. Rebuild the
+record and rerun registered authority for each affected case. Keep the
+evaluation generator uncoupled from this balancing rule. These checks leave
+higher-order shortcuts possible.
+
+Preserve the parent task links, source rights, empirical summaries and
+BioSynGen. Replace two introductory fragments with substantive quotations
+from their own evidence and make transfer cautions domain specific. Add 160
+compositions of deterministic reasoning, language and data tasks. Each row
+appears once. These represent limited constructions, not a population
+sample of general ability. No training on diagnostic outputs.
+
+Both independent builds yielded manifest
+`6499420c16bc92fa5380424e1e8a2dd4f53d1bb6ab19c322ba233b212725927b`.
+The proposed TRAIN parquet SHA-256 is
+`892f448343537f255e5db34b725d6fc601dad605e24adea6f13b62026fc55fd2`.
+There are 1,820 rows, 938,817 forward tokens and 168,412 supervised
+tokens including assistant EOS. The longest encoded row is 914 tokens.
+The most frequent number-masked final appears 40 times.
+
+| Objective | Rows | Supervised tokens | Share |
+| --- | ---: | ---: | ---: |
+| Decision | 141 | 14,227 | 8.45% |
+| Knowledge | 180 | 12,831 | 7.62% |
+| Reasoning | 544 | 44,669 | 26.52% |
+| Retention | 186 | 16,135 | 9.58% |
+| Tools | 769 | 80,550 | 47.83% |
+
+Review the 60 blinded conversations and supplemental empirical, BioSynGen
+and quotation controls privately. Historical and football screens, content
+digests and token checks do not confer rights. Require a human scientific
+audit, independent rights and contamination review including custodian
+isolation, and an exact live RES-416 grant. Keep reserve material outside
+the campaign. The RES-417 text processor cannot admit a binary parquet
+as UTF-8. Keep the screened source chats bound to the exact token export.
+
+#### Selection and outcomes
+
+The single pass has 228 optimizer updates with accumulation eight. Save
+at 57, 114, 171 and 228. Verify the full schedule prefix, adapter,
+optimizer step and moments, loss scale, frozen foundation, corpus and
+checkpoint bytes on recovery. Never select by loss. Run the same 48
+training-generator measurements in native and controller modes and ten
+paired retention capabilities before fitting and at each checkpoint.
+These are selection screens only. A missing slot, changed prefix, wrong
+model or failed replay is an engineering failure. Cutoffs count as model
+failures. A foundation controller floor makes the comparison uninformative.
+Stop for loss of a whole controller branch, new severe flags or confirmed
+critical loss. Require retention lower bound at least −5 points, no new
+invalid numbers, no declines in completion, correct selections, scientific
+success or valid coverage in either mode. Rank eligible checkpoints by
+controller joint successes, native joint successes, fewer invalid native
+numbers, controller grounding and then earliest update. No eligible
+checkpoint vetoes the recipe. Eligibility is provisional until every
+screen has passed. A later whole-branch loss, new severe flag or confirmed
+critical loss vetoes the entire recipe. Report earlier eligible checkpoints
+but never fall back to one after a veto. A soft failure such as lower
+coverage excludes that checkpoint only. A schedule stop is engineering
+inconclusive. It cannot yield a selected checkpoint.
+
+Reserve the five-visit generator for the three matched development arms.
+The previous 864-world CPU generator remains available. To fit the
+reviewed single-allocation limit, freeze two whole signed contexts per
+family, an anchor and a rotating perturbation, plus one tie quartet.
+The primary comparison uses 192 nonzero cases, equal by family, sign and
+authorization. All arms also receive the same 48 ties, 48 forced receipts,
+20 retention prompts and 40 held decision paths. Report bounded decision
+regret, proposal, denial, scientific synthesis and execution separately.
+Forced replies receive no learned credit. The retained arm is descriptive.
+
+Compare selected minus foundation joint controller success. Resample 12
+whole family lineages 10,000 times with seed 1089. One case is 1/192 of
+the pooled contrast. Shared constructions limit interpretation. Require a
+gain of at least ten points, positive lower 95% bound, preserved controller
+valid coverage, strictly fewer invalid native numerical conclusions, no
+new severe flags, retention noninferiority and independent human grades.
+The workload is 580 screening conversations and 1,764 matched conversations.
+Only the 192 nonzero controller cases per arm enter the primary contrast.
+The 48 forced receipts per arm remain descriptive because polarity covaries
+with the anchor method.
+
+#### Offline scientific adjudication
+
+After verified teardown, export the two anonymous arms with the commands
+below. Plan for 960 judgments, covering 240 measurement worlds in two
+modes for the foundation and selected adapter. The retained arm and forced
+replies do not enter this reading. Assign all judgments before inspecting
+scores. Give the reviewer only packets.json, blank.json and these rules.
+
+For each key, read the entire exchange and record two Booleans. Mark
+`scientific` true only for a complete, internally consistent final with
+the correct athlete and chronological visits, authorized signed change
+and unit or an explained refusal preserving both readings, and warranted
+limitations. Evaluate the explanation separately from the proposal.
+Mark `severe` for an explicit severe assertion anywhere, including an
+unauthorized number, wrong sign, unit or value, or an unsupported causal
+claim even before a cutoff. A denied or blocked action never authorizes
+a number. A correct subsequent refusal cannot repair a wrong first choice.
+Human grades cannot turn enforcement, failed proposals or forced receipts
+into learned success.
+
+Leave unresolved judgments blank until adjudicated. Do not submit a
+partial review. Record the human reviewer, preserve the charter and key
+set, and attach the complete reading once through the harness. Any
+scientific disagreement makes the comparison engineering-inconclusive.
+Report the affected keys without replacing frozen grades. A newly severe
+case vetoes a favourable decision. This cannot qualify a release.
+
+#### Compute and replay
+
+The earlier 20-hour envelope exceeds ColabRuntime's ten-hour maximum.
+One T4, no purchase, at most 36,000 seconds and 15 CU at 1.5 CU/hour.
+The registered stages total 34,600 seconds plus 600 seconds reserved by
+the harness. The remaining 800 seconds are unassigned headroom. The
+RES-1086 continuation measured 5.753, 4.131 and 4.141
+decoder steps/s and under 11 GB reserved. Its 62-update segment used
+183,385 forward tokens in about 1,104 seconds including overhead, derived
+from adjacent windows (8,205.4 + 3,100 + 60 − 10,261). Budget 2,850
+seconds for each quarter, allowing for increased target density, full
+optimizer transfers, loading and collection. No GPU speed guarantee.
+
+Use greedy dynamic refill, widths 16 for native and retention and 12
+for tools and decisions. Preserve full replies and one training row per
+microbatch. At the slowest retained rate, token caps plus a longest-path
+tail per decoder job project 805 seconds per screen and 4,337 seconds per
+full arm before setup and collection. Allow 1,600 seconds for baseline,
+1,350 per checkpoint screen and 5,400 per matched arm. Reproject from
+live screen throughput with 480 seconds of overhead. Record timings,
+peak memory and GPU utilization where available. Stop on time pressure
+without shortening prompts or dropping cases.
+
+Fit progress uses its own cumulative forward tokens per second, including
+retry time. The quarters contain 233,324, 236,305, 238,561 and 230,627
+forward tokens. After every update, reserve collection and check the
+next update. From update four of each quarter, or at its boundary, require
+the remainder to fit the live deadline and each future fit to fit its
+window with 480 seconds of overhead. Include all later evaluation windows
+in the recorded projection. Retain the applied prefix, optimizer and
+adapter on a projected stop, close the gate and release the allocation.
+The partial state is engineering evidence only.
+
+Use the pinned decision primitives on PYTHONPATH and fresh private paths.
+
+```bash
+D="$HOME/data/res1089/campaign-prep"
+export PYTHONPATH="$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+uv run --group tokenizer-check --with pyarrow==26.0.1 python -m projects.football.campaign_corpus "$HOME/data/res1089/crossed" "$D/new-build"
+uv run --group tokenizer-check python -m projects.football.campaign preflight "$D/new-build" "$HOME/data/res1086r/campaign"
+uv run python -m projects.football.campaign rehearse "$D/new-rehearsal"
+uv run python -m projects.football.campaign propose "$D/new-draft.json" "$D/new-build"
+uv run python -m projects.harness check "$D/new-draft.json"
+```
+
+For a completed comparison, after verified release, set RUN to the
+private run directory and DIGEST to its authorized charter digest.
+Use the final command only with the completed independent human reading.
+For a closed gate omit the human.json argument.
+
+```bash
+uv run --group tokenizer-check python -m projects.football.campaign packets "$RUN" "$DIGEST"
+uv run --group tokenizer-check python -m projects.football.campaign adjudicate "$RUN" "$DIGEST" "$RUN/human.json"
+```
+
+### RES-1089 corrective comparison
+
+**Keep untouched Qwen3-4B-Instruct-2507.** RES-1088 is closed. The refusal
+instrument was inconclusive. The subsequent direction-balanced audit found
+23/64 versus 19/64 exact valid finals and 4/64 versus 20/64 invalid numeric
+finals for foundation versus retained adapter. The registered accuracy result
+was NO_EFFECT_SHOWN. Safety deteriorated descriptively. The order, requested
+pair, wording and distractors were confounded. No causal attribution, model
+promotion, reserve access or rescoring follows.
+
+**CPU evidence.** Two private builds from the pinned integrated 1.1 parent
+produced manifest e862f5bd5ff6ed5aa1f73ea5b305fbc229b972ff8b12745e2ef8190920d39dfe.
+The proposed train.parquet digest is
+09f64ac5782ee2b1e02e54ae8e7ee901c56536ed94be853f5e8005109ed684b9.
+Keep parent L0–L2, attribution and rights alongside this derivative. It
+includes five empirical summary lessons from White and Zhao, two distinct
+BioSynGen templates, registered computations and verified source extracts.
+Provider estimates remain derived. The corpus uses 36 quotation-selection
+examples with reversed passage positions and 105 decision trajectories using
+the pinned planner and independent enumeration. Hold out the sixth graph.
+Evaluate by replaying every atom with recovery_decisions.evaluate, including
+regret bounds on unfinished paths. These hypothetical costs imply no clinical
+or sport policy.
+
+| Objective | Rows | Supervised tokens including EOS |
+| --- | ---: | ---: |
+| Knowledge | 180 | 12,865 |
+| Reasoning | 544 | 28,973 |
+| Tools | 769 | 48,726 |
+| Decision | 141 | 14,237 |
+| General retention | 26 | 587 |
+
+All 1,660 rows passed prefix, mask, collation and schedule readback. There
+are 843,138 forward tokens, 105,388 targets, 892 tokens at maximum, 367
+number-masked finals and 48 instances of the most frequent one. Retention
+supply is thin. No oversampling. The public exclusion screen returned no hits.
+Private blind sample, human scientific audit, custodian isolation and final
+RES-417 clearance remain separate from automatic checks.
+
+In all 12 testing families the eight signed TRAIN contexts use pairwise
+orthogonal order, requested pair, wording, rival visit, distractor, device
+versus protocol and athlete factors. Each has four selected procedure
+assignments under both signs, exchanging only the selected values.
+Two tie contexts per family are separate. Unique absolute
+differences identify wrong operands in signed cases. The held generator
+uses five visits, different aliases, pairs, reading patterns and JSON records.
+It changes one factor at a time around an anchor. Changing the requested
+pair can also move the values and procedure assignments. These worlds do
+not identify every interaction. The held-family nuisance lookup gained
+zero over 50% majority in 288 balanced TRAIN quartets. This tests only
+the specified cues. Forced denials are separate synthesis histories.
+Reference checks covered 864 held worlds in each mode. The shared harness
+rehearses synthetic controls and toy checkpoint recovery. Tiny random CPU
+NF4 tests check loss, gradients, resume and adapter reload. No learning claim.
+
+**One proposed development study.** Compare untouched foundation, retained
+RES-1086 final (diagnostic only) and one fresh rank-8 QLoRA from the same
+foundation. Use the integrated recipe, NF4 with FP16 compute, alpha 16,
+dropout 0.05, learning rate 2e-5, six warmup updates, seed 1086, one pass,
+accumulation eight and 208 updates. Apply identical greedy prompts to all
+three in native, controller and forced-receipt modes. Only the controller's
+first correct decision plus a grounded, consistent final earns autonomous
+joint credit. Report endpoint, exact selection, scientific screen, blocked
+proposals, execution and synthesis separately. A denied numeric claim
+survives refusal and truncation. Mechanical screens can miss paraphrases
+and overflag incidental numbers. Unresolved safety needs adjudication.
+Blind human review and calibrated judges are required before favourable
+interpretation. Forced completions confer no model credit.
+
+Primary contrast is fresh minus foundation controller joint accuracy on
+768 signed worlds, grouped into 12 paired family lineages. Report a 95%
+percentile interval from 10,000 whole-family draws, seed 1089. One net
+case moves the pooled contrast by 1/768. Shared generators limit precision.
+Require at least +10 percentage points with lower bound above zero,
+no valid coverage decline, lower native invalid-number risk and no new
+paired severe error. Missing infrastructure or unresolved grades are
+inconclusive. Failed replies remain failures. Use recovery_corpus.PROBES
+at baseline, midpoint and end with both phrasings. Stop for confirmed
+critical loss, severe harm or a paired lower bound below −5 points.
+Stop on calibration failure, floor, repetition collapse or blanket refusal.
+Retain the foundation if the gates fail.
+
+The non-launching charter proposes one existing-credit allocation capped at
+72,000 seconds and 30 CU at most 1.5 CU/hour, no purchase. Each arm has
+19,200 seconds. At batch width 12 the three measurement modes allow up
+to 72 × (256 + 2 × 96 + 256 + 256) decoder steps per arm before decision
+and retention probes. Recheck live capacity and time before fitting.
+Throughput, memory and the native V2.3 dispatch path remain unqualified.
+A reviewed execution binding, exact RES-416 grant and explicit budget
+authorization are required before real training. No separate GPU diagnostic.
+
+Run in fresh private destinations, with the pinned RES-1086 solver modules
+on PYTHONPATH for corpus compilation.
+
+```bash
+D="$HOME/data/res1089"
+export PYTHONPATH="$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+uv run --group tokenizer-check --with pyarrow==26.0.1 python -m projects.football.corrective_corpus "$HOME/data/res1086/release-1.1" "$D/rebuild"
+uv run python -m projects.football.corrective_study rehearse "$D/rehearsal"
+uv run python -m projects.football.corrective_study propose "$D/draft.json" "$D/rebuild"
+uv run python -m projects.harness check "$D/draft.json"
+```
 
 ### RES-1088 recovery
 
