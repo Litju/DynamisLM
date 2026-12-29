@@ -254,3 +254,98 @@ def test_retention_is_compositional_and_disjoint() -> None:
     assert len(questions) == len(rows)
     assert not questions.intersection(q for q, _ in panel.probes().values())
     assert all("\n\n" in r["messages"][1]["content"] for r in rows)
+
+
+def test_live_fit_projection_and_partial_checkpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from projects.science.b3_fixture import ToyEngine
+
+    # A full first quarter can fit while a much longer second quarter cannot.
+    tokens = [10] * 8 + [5000] * 24
+    cuts = [8, 16, 24, 32]
+    slow = worker.forecast(tokens, cuts, 1, [1, 2, 3, 4], 100, 900)
+    assert slow["stop"] and slow["quarter_eta"] == 4
+    assert slow["remaining_eta"] > slow["remaining_window"]
+    assert not worker.forecast([10] * 32, cuts, 1, [1, 2, 3, 4], 100, 900)["stop"]
+    with pytest.raises(ValueError):
+        worker.forecast(tokens, cuts, 1, [1, 2, math.nan], 100, 900)
+
+    recipe = replace(RECIPE, accumulation=1)
+    rows = [sw.Example(str(i), (1, 2, 3), (-100, 2, 3)) for i in range(32)]
+    request = dict(quarter=1, cuts=cuts, later=900, recipe=asdict(recipe), train_digest="synthetic")
+    output = tmp_path / "output"
+    output.mkdir()
+    clock = iter(range(20))
+    monkeypatch.setattr(worker, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    engine = ToyEngine(recipe)
+    worker.segment(tmp_path, request, engine, rows, 6.5)
+    report = json.loads((output / "training.json").read_bytes())
+    assert report["projection"]["stop"] and report["end"] == 4
+    assert report["projection"]["tokens_per_second"] == 3
+    assert report["tokens"] == 12
+    raw = sw.join_parts(
+        (output / "adapter.json").read_bytes(), lambda name: (output / name).read_bytes()
+    )
+    assert sha256(raw) == report["checkpoint"]
+    assert json.loads(raw) == engine.weights
+    receipts = (output / "receipts.json").read_bytes()
+    assert sha256(receipts) == report["receipts"]
+    worker.verify_receipts(json.loads(receipts), rows, recipe, 4)
+
+
+def test_closed_screen_vetoes_prior_eligible_checkpoint(tmp_path: Path) -> None:
+    from projects.football import campaign
+    from projects.harness.ledger import Ledger
+
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    ledger.append("allocation", session="fixture")
+    run: Any = type("Run", (), dict(directory=tmp_path, ledger=ledger))()
+    with pytest.raises(ValueError, match="release"):
+        campaign.packets(run)
+    ledger.append("released", session="fixture", verified=True)
+    campaign.released(run)
+    ledger.append("gate", after="screen1", open=True)
+    ledger.append("gate", after="screen2", open=False, basis="OUTCOME")
+    assert campaign.selection(run) == 0
+
+
+def test_blind_review_denominator_and_no_rescue(tmp_path: Path) -> None:
+    from projects.football import campaign
+    from projects.harness.ledger import canonical
+    from projects.harness.runner import Run
+
+    draft = json.loads(campaign.plan(None))
+    draft["generation"]["backend"] = "native"
+    raw = canonical(draft)
+    run = Run.create(tmp_path / "synthetic", raw, sha256(raw))
+    slots = campaign.review_slots(run)
+    assert len(slots) == 960
+    assert all("oracle" not in key for _, key in slots.values())
+    grades: dict[str, Any] = {k: dict(scientific=True, severe=False) for k in slots}
+    document = dict(charter=run.charter.digest, reviewer="synthetic fixture", grades=grades)
+    with pytest.raises(ValueError):
+        campaign.validate_review(run, canonical(dict(document, grades={})))
+    first = next(iter(slots))
+    grades[first]["severe"] = None
+    with pytest.raises(ValueError):
+        campaign.validate_review(run, canonical(document))
+    grades[first]["severe"] = False
+    assert campaign.validate_review(run, canonical(document)) == grades
+    arms: dict[str, Any] = {"foundation": {}, "selected": {}}
+    for arm, key in slots.values():
+        arms[arm][key] = dict(
+            mode="native" if key.startswith("native") else "controller",
+            grade=dict(correct=True, severe=[]),
+            learned=False,
+        )
+    run.attach("human.json", canonical(document))
+    result: dict[str, Any] = dict(new_severe=0, engineering=0)
+    campaign.human_review(run, arms, result)
+    assert result["review"] == 1
+    assert not arms["selected"]["combined/0"]["learned"]
+    arms["selected"]["combined/0"]["grade"]["correct"] = False
+    campaign.human_review(run, arms, result)
+    assert result["engineering"] == 1 and result["review"] == 0

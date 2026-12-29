@@ -27,6 +27,61 @@ MODULE = "projects.football.campaign_worker"
 TRAIN = ["training.json", "receipts.json", "adapter.json"]
 
 
+FIT_SECONDS = 2850
+FIT_OVERHEAD = 480
+
+
+def workload(lengths: list[int], recipe: sw.Recipe) -> list[int]:
+    return [sum(lengths[i] for i in batch) for _, batch in sw.schedule(len(lengths), recipe)]
+
+
+def forecast(
+    tokens: list[int], cuts: list[int], quarter: int, times: list[float], room: float, later: int
+) -> Row:
+    """The worker deadline already excludes collection. Leave all later evaluations intact."""
+    start = 0 if quarter == 1 else cuts[quarter - 2]
+    end = cuts[quarter - 1]
+    at = start + len(times)
+    if (
+        not times
+        or at > end
+        or not math.isfinite(room)
+        or room <= 0
+        or any(
+            not math.isfinite(t) or t <= last
+            for last, t in zip([0.0, *times[:-1]], times, strict=True)
+        )
+    ):
+        raise ValueError("invalid fit timing")
+    elapsed = times[-1]
+    rate = sum(tokens[start:at]) / elapsed
+    eta = sum(tokens[at:end]) / rate
+    remaining = room - elapsed
+    future = [
+        sum(tokens[a:b]) / rate + FIT_OVERHEAD
+        for a, b in zip(cuts[quarter - 1 : -1], cuts[quarter:], strict=True)
+    ]
+    # Include the current collection and all subsequent screen/comparison windows.
+    reserve = b3_worker.CLOSING_SECONDS + later
+    stop = (
+        remaining <= 0
+        or (at < end and tokens[at] / rate >= remaining)
+        or (
+            (len(times) >= 4 or at == end)
+            and (eta > remaining or any(s > FIT_SECONDS for s in future))
+        )
+    )
+    return dict(
+        update=at,
+        tokens_per_second=rate,
+        quarter_eta=eta,
+        quarter_left=remaining,
+        remaining_eta=eta + sum(future) + reserve,
+        remaining_window=remaining + len(future) * FIT_SECONDS + reserve,
+        stop=stop,
+    )
+
+
 def boundaries(count: int, recipe: sw.Recipe) -> list[int]:
     n = len(sw.schedule(count, recipe))
     if n < 4:
@@ -101,16 +156,25 @@ def segment(
             ):
                 raise ValueError("optimizer state drift")
 
+    tokens = workload([len(e.tokens) for e in examples], recipe)
+    if tokens != request.get("tokens_by_update", tokens):
+        raise ValueError("training workload differs from charter")
+    times: list[float] = []
+    progress: Row = {}
+
     class BoundaryError(Exception):
         pass
 
     def applied(receipt: Row) -> None:
         done.append(receipt)
-        print("Applied", len(done), flush=True)
-        if len(done) == cuts[index] and index < 3:
+        times.append(time.monotonic() - began)
+        if math.isfinite(until):
+            progress.update(
+                forecast(tokens, cuts, index + 1, times, until - began, request["later"])
+            )
+        print("Applied", len(done), progress, flush=True)
+        if len(done) < cuts[-1] and (len(done) == cuts[index] or progress.get("stop")):
             raise BoundaryError
-        if time.monotonic() >= until:
-            raise TimeoutError("training window exhausted")
 
     began = time.monotonic()
     if began >= until:
@@ -119,7 +183,7 @@ def segment(
         sw.fit(engine, examples, recipe, receipts=done, on_update=applied)
     except BoundaryError:
         pass
-    verify_receipts(done, examples, recipe, cuts[index])
+    verify_receipts(done, examples, recipe, len(done))
     if engine.frozen_digest() != frozen or engine.digest() != done[-1]["weights"]:
         raise ValueError("weights changed outside updates")
     if isinstance(engine, ToyEngine):
@@ -129,11 +193,10 @@ def segment(
         checkpoint = (directory / "state.pt").read_bytes()
     start = cuts[index - 1] if index else 0
     metrics = dict(
-        tokens=sum(
-            len(examples[i].tokens)
-            for _, batch in sw.schedule(len(examples), recipe)[start : cuts[index]]
-            for i in batch
-        ),
+        tokens=sum(tokens[start : len(done)]),
+        elapsed=times,
+        room=until - began if math.isfinite(until) else None,
+        projection=progress,
         targets=sum(r["supervised_tokens"] for r in done[start:]),
         peak_bytes=0 if isinstance(engine, ToyEngine) else engine.torch.cuda.max_memory_reserved(),
         frozen=frozen,

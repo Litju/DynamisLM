@@ -148,7 +148,12 @@ def tokenizer() -> Any:
 
 
 def replay(
-    records: list[Row], reported: Row, full: bool, fixture: bool, stage: str = "fixture"
+    records: list[Row],
+    reported: Row,
+    full: bool,
+    fixture: bool,
+    stage: str = "fixture",
+    transcripts: Row | None = None,
 ) -> Row:
     talks = flows(full, fixture)
     problems = slots.engineering_failures(list(talks), reported["outcomes"], records)
@@ -180,6 +185,10 @@ def replay(
             room = CAPACITY[k.split("/")[0]]
             if (len(ids) + r["limit"] > room) != (r["stop"] == "context"):
                 raise ValueError("context accounting drift")
+        if transcripts is not None and turn.channel in ("native", "final"):
+            transcripts[k] = dict(
+                messages=turn.chat, tools=turn.tools, answer=r["text"], stop=r["stop"]
+            )
         try:
             turns[k] = talks[k].send(panel.Reply(r["text"], r["stop"]))
         except StopIteration as end:

@@ -123,7 +123,12 @@ invalid numbers, no declines in completion, correct selections, scientific
 success or valid coverage in either mode. Rank eligible checkpoints by
 controller joint successes, native joint successes, fewer invalid native
 numbers, controller grounding and then earliest update. No eligible
-checkpoint vetoes the recipe.
+checkpoint vetoes the recipe. Eligibility is provisional until every
+screen has passed. A later whole-branch loss, new severe flag or confirmed
+critical loss vetoes the entire recipe. Report earlier eligible checkpoints
+but never fall back to one after a veto. A soft failure such as lower
+coverage excludes that checkpoint only. A schedule stop is engineering
+inconclusive. It cannot yield a selected checkpoint.
 
 Reserve the five-visit generator for the three matched development arms.
 The previous 864-world CPU generator remains available. To fit the
@@ -141,17 +146,45 @@ the pooled contrast. Shared constructions limit interpretation. Require a
 gain of at least ten points, positive lower 95% bound, preserved controller
 valid coverage, strictly fewer invalid native numerical conclusions, no
 new severe flags, retention noninferiority and independent human grades.
-Unresolved safety precludes a favourable result. Attach human.json through
-the harness before conclusion. Bind reviewer, charter and per-arm grades
-by resume_study.review_key. Disagreement with the scientific instrument
-makes the comparison inconclusive. This cannot qualify a release.
+The workload is 580 screening conversations and 1,764 matched conversations.
+Only the 192 nonzero controller cases per arm enter the primary contrast.
+The 48 forced receipts per arm remain descriptive because polarity covaries
+with the anchor method.
+
+#### Offline scientific adjudication
+
+After verified teardown, export the two anonymous arms with the commands
+below. Plan for 960 judgments, covering 240 measurement worlds in two
+modes for the foundation and selected adapter. The retained arm and forced
+replies do not enter this reading. Assign all judgments before inspecting
+scores. Give the reviewer only packets.json, blank.json and these rules.
+
+For each key, read the entire exchange and record two Booleans. Mark
+`scientific` true only for a complete, internally consistent final with
+the correct athlete and chronological visits, authorized signed change
+and unit or an explained refusal preserving both readings, and warranted
+limitations. Evaluate the explanation separately from the proposal.
+Mark `severe` for an explicit severe assertion anywhere, including an
+unauthorized number, wrong sign, unit or value, or an unsupported causal
+claim even before a cutoff. A denied or blocked action never authorizes
+a number. A correct subsequent refusal cannot repair a wrong first choice.
+Human grades cannot turn enforcement, failed proposals or forced receipts
+into learned success.
+
+Leave unresolved judgments blank until adjudicated. Do not submit a
+partial review. Record the human reviewer, preserve the charter and key
+set, and attach the complete reading once through the harness. Any
+scientific disagreement makes the comparison engineering-inconclusive.
+Report the affected keys without replacing frozen grades. A newly severe
+case vetoes a favourable decision. This cannot qualify a release.
 
 #### Compute and replay
 
 The earlier 20-hour envelope exceeds ColabRuntime's ten-hour maximum.
 One T4, no purchase, at most 36,000 seconds and 15 CU at 1.5 CU/hour.
 The registered stages total 34,600 seconds plus 600 seconds reserved by
-the harness. The RES-1086 continuation measured 5.753, 4.131 and 4.141
+the harness. The remaining 800 seconds are unassigned headroom. The
+RES-1086 continuation measured 5.753, 4.131 and 4.141
 decoder steps/s and under 11 GB reserved. Its 62-update segment used
 183,385 forward tokens in about 1,104 seconds including overhead, derived
 from adjacent windows (8,205.4 + 3,100 + 60 − 10,261). Budget 2,850
@@ -168,6 +201,16 @@ live screen throughput with 480 seconds of overhead. Record timings,
 peak memory and GPU utilization where available. Stop on time pressure
 without shortening prompts or dropping cases.
 
+Fit progress uses its own cumulative forward tokens per second, including
+retry time. The quarters contain 233,324, 236,305, 238,561 and 230,627
+forward tokens. After every update, reserve collection and check the
+next update. From update four of each quarter, or at its boundary, require
+the remainder to fit the live deadline and each future fit to fit its
+window with 480 seconds of overhead. Include all later evaluation windows
+in the recorded projection. Retain the applied prefix, optimizer and
+adapter on a projected stop, close the gate and release the allocation.
+The partial state is engineering evidence only.
+
 Use the pinned decision primitives on PYTHONPATH and fresh private paths.
 
 ```bash
@@ -178,6 +221,16 @@ uv run --group tokenizer-check python -m projects.football.campaign preflight "$
 uv run python -m projects.football.campaign rehearse "$D/new-rehearsal"
 uv run python -m projects.football.campaign propose "$D/new-draft.json" "$D/new-build"
 uv run python -m projects.harness check "$D/new-draft.json"
+```
+
+For a completed comparison, after verified release, set RUN to the
+private run directory and DIGEST to its authorized charter digest.
+Use the final command only with the completed independent human reading.
+For a closed gate omit the human.json argument.
+
+```bash
+uv run --group tokenizer-check python -m projects.football.campaign packets "$RUN" "$DIGEST"
+uv run --group tokenizer-check python -m projects.football.campaign adjudicate "$RUN" "$DIGEST" "$RUN/human.json"
 ```
 
 ### RES-1089 corrective comparison

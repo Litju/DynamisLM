@@ -35,6 +35,7 @@ from projects.harness.colab import ColabRuntime
 from projects.harness.ledger import Ledger, canonical, publish, sha256
 from projects.harness.runner import Run, Verdict, outside_repositories
 from projects.harness.runtime import LocalRuntime
+from projects.science import b3_worker
 from projects.science import student_worker as sw
 
 MODULE = "projects.football.campaign"
@@ -59,10 +60,17 @@ def plan(root: Path | None) -> bytes:
         lineages=sorted({c.lineage for c in cells}),
     )
     count = 32
+    lengths = [3] * count
     if root is not None:
         integrated_audit.verify(root, RELEASE)
         report = json.loads((root / "L4/export.json").read_bytes())
         count = report["rows"]
+        lengths = [
+            json.loads(line)["tokens"]
+            for line in (root / "L4/train.metadata.jsonl").read_bytes().splitlines()
+        ]
+        if len(lengths) != count or sum(lengths) != report["tokens"]:
+            raise ValueError("wrong schedule inputs")
         if (
             report["parent"] != corrective_study.RELEASE
             or report["template"] != recovery_study.TEMPLATE
@@ -81,6 +89,9 @@ def plan(root: Path | None) -> bytes:
         backend="fixture" if fixture else "native",
         release=None if fixture else RELEASE,
         cuts=worker.boundaries(count, RECIPE),
+        tokens_by_update=worker.workload(lengths, RECIPE),
+        fit_overhead=worker.FIT_OVERHEAD,
+        fit_projection_after=4,
         limits=panel.LIMITS,
         capacity=panel.CAPACITY,
         width=panel.WIDTH,
@@ -91,11 +102,13 @@ def plan(root: Path | None) -> bytes:
     base["controls"] += [
         "Same training-generator screen at 0/25/50/75/100 percent",
         "Independent held registry after selection",
+        "A closed screen vetoes the entire recipe, including earlier eligible checkpoints",
+        "Blind offline scientific review after verified release. No rescue of blocked proposals",
         "Paired retention and severe controls",
     ]
     stages = {"baseline": 1600}
     for i in QUARTERS:
-        stages[f"fit{i}"] = 2850
+        stages[f"fit{i}"] = worker.FIT_SECONDS
         stages[f"screen{i}"] = 1350
     stages.update(dict.fromkeys(panel.ARMS, 5400))
     base["stages"] = []
@@ -125,6 +138,7 @@ def plan(root: Path | None) -> bytes:
         "veto",
         "timing",
         "decisions",
+        "disagreements",
     ]
     if not fixture:
         base["decisions"] = [
@@ -169,7 +183,7 @@ def historical(directory: Path) -> bytes:
     return raw
 
 
-def outcomes(run: Run, stage: str) -> Row:
+def outcomes(run: Run, stage: str, transcripts: Row | None = None) -> Row:
     records = list(map(json.loads, run.artifact(stage, "records.jsonl").splitlines()))
     claimed = json.loads(run.artifact(stage, "outcomes.json"))
     return panel.replay(
@@ -178,10 +192,18 @@ def outcomes(run: Run, stage: str) -> Row:
         stage in panel.ARMS,
         run.charter["generation"]["backend"] == "fixture",
         stage,
+        transcripts,
     )
 
 
 def selection(run: Run) -> int:
+    if any(not g["open"] and g["after"] not in panel.ARMS for g in run.ledger.of("gate")):
+        return 0
+    return best_eligible(run)
+
+
+def best_eligible(run: Run) -> int:
+    """Rank the four screens independently of the recorded gate being replayed."""
     baseline = outcomes(run, "baseline")
     ranked = []
     for i in QUARTERS:
@@ -191,14 +213,51 @@ def selection(run: Run) -> int:
     return -max(ranked)[1] if ranked else 0
 
 
+def later_windows(run: Run, index: int) -> int:
+    stages = run.charter["stages"]
+    names = [s["name"] for s in stages]
+    return sum(
+        s["seconds"]
+        for s in stages[names.index(f"fit{index}") + 1 :]
+        if not s["name"].startswith("fit")
+    )
+
+
 def checkpoint(run: Run, index: int) -> tuple[Row, bytes]:
     stage = f"fit{index}"
     report = json.loads(run.artifact(stage, "training.json"))
     raw = sw.join_parts(run.artifact(stage, "adapter.json"), lambda name: run.artifact(stage, name))
+    cfg = run.charter["generation"]
+    cuts = cfg["cuts"]
+    start = cuts[index - 2] if index > 1 else 0
+    end = report["end"]
+    times = report["elapsed"]
+    tokens = cfg["tokens_by_update"]
+    if (
+        len(times) != end - start
+        or not start < end <= cuts[index - 1]
+        or sum(tokens[start:end]) != report["tokens"]
+    ):
+        raise ValueError("wrong progress")
+    if report["room"] is None:
+        if cfg["backend"] != "fixture" or report["projection"]:
+            raise ValueError("missing live timing")
+    else:
+        room = report["room"]
+        window = run.ledger.of("window", slot=stage)[-1]["seconds"]
+        if room > window - b3_worker.CLOSING_SECONDS:
+            raise ValueError("unreserved collection")
+        later = later_windows(run, index)
+        for n in range(1, len(times) + 1):
+            projected = worker.forecast(tokens, cuts, index, times[:n], room, later)
+            if projected["stop"] and n < len(times):
+                raise ValueError("continued past schedule stop")
+        if projected != report["projection"]:
+            raise ValueError("fit projection drift")
     if (
         report["checkpoint"] != sha256(raw)
         or report["cuts"] != run.charter["generation"]["cuts"]
-        or report["end"] != report["cuts"][index - 1]
+        or (end != cuts[index - 1] and not report["projection"].get("stop"))
         or report["receipts"] != sha256(run.artifact(stage, "receipts.json"))
         or (
             run.charter["generation"]["backend"] == "native"
@@ -253,6 +312,8 @@ def dispatch(
     prior = 0
     if stage.startswith("fit"):
         req["quarter"] = int(stage[-1])
+        req["tokens_by_update"] = cfg["tokens_by_update"]
+        req["later"] = later_windows(run, req["quarter"])
         prior = req["quarter"] - 1
         req["train_digest"] = sha256(b"synthetic")
         if root is not None and grant is not None and not fixture:
@@ -273,6 +334,8 @@ def dispatch(
         req.update(weights=cfg["retained_weights"], checkpoint=cfg["retained"])
     if prior:
         report, files["checkpoint"] = checkpoint(run, prior)
+        if report["projection"].get("stop"):
+            raise ValueError("schedule-stop evidence cannot be served or resumed")
         req.update({k: report[k] for k in ("weights", "checkpoint", "receipts", "frozen")})
         if "quarter" in req and report["train_digest"] != req["train_digest"]:
             raise ValueError("another corpus")
@@ -310,7 +373,13 @@ def projection(steps: int, seconds: float, full: bool) -> float:
 def gate(run: Run, stage: str) -> Verdict:
     try:
         if stage.startswith("fit"):
-            checkpoint(run, int(stage[-1]))
+            report, _ = checkpoint(run, int(stage[-1]))
+            if report["projection"].get("stop"):
+                return Verdict(
+                    False,
+                    "ENGINEERING_FAILURE",
+                    "fit projection exceeded window, checkpoint retained",
+                )
         else:
             cfg = run.charter["generation"]
             fixture = cfg["backend"] == "fixture"
@@ -354,41 +423,106 @@ def gate(run: Run, stage: str) -> Verdict:
                     report[m]["new_severe"] for m in ("controller", "native")
                 ):
                     return Verdict(False, "OUTCOME", "new severe error or critical retention loss")
-                if stage == "screen4" and not selection(run):
+                if stage == "screen4" and not best_eligible(run):
                     return Verdict(False, "OUTCOME", "no eligible checkpoint")
     except (KeyError, ValueError, TypeError, RuntimeError, IndexError) as exc:
         return Verdict(False, "ENGINEERING_FAILURE", str(exc) or "unreadable evidence")
     return Verdict(True, "OUTCOME", "verified stage")
 
 
+def released(run: Run) -> None:
+    ledger = Ledger(run.directory / "ledger.jsonl")
+    if not ledger.of("allocation") or ledger.unreleased():
+        raise ValueError("verify release before offline review or conclusion")
+
+
+def review_slots(run: Run) -> dict[str, tuple[str, str]]:
+    fixture = run.charter["generation"]["backend"] == "fixture"
+    return {
+        review_key(run.charter.digest, arm, key): (arm, key)
+        for arm in ("foundation", "selected")
+        for i in range(len(panel.cases(True, fixture)))
+        for key in (f"native/{i}", f"combined/{i}")
+    }
+
+
+def packets(run: Run) -> Row:
+    """Shuffle by blind key. Never show the reviewer arm identity or computed grades."""
+    released(run)
+    if any(
+        not run.completed(k) or not run.ledger.of("gate", after=k, open=True) for k in panel.ARMS
+    ) or any(not g["open"] for g in run.ledger.of("gate")):
+        raise ValueError("no complete comparison to review")
+    slots = review_slots(run)
+    reviews: Row = {}
+    for arm in ("foundation", "selected"):
+        transcripts: Row = {}
+        outcomes(run, arm, transcripts)
+        for blind, (source, key) in slots.items():
+            if source == arm:
+                reviews[blind] = transcripts[key]
+    ordered = dict(sorted(reviews.items()))
+    return dict(
+        charter=run.charter.digest,
+        packets=ordered,
+        form=dict(
+            reviewer="",
+            charter=run.charter.digest,
+            grades={k: dict(scientific=None, severe=None) for k in ordered},
+        ),
+    )
+
+
+def validate_review(run: Run, raw: bytes) -> Row:
+    document = json.loads(raw, object_pairs_hook=integrated_decisions.unique)
+    if (
+        not isinstance(document, dict)
+        or document.get("charter") != run.charter.digest
+        or not isinstance(document.get("reviewer"), str)
+        or not document["reviewer"].strip()
+        or not isinstance(document.get("grades"), dict)
+        or document["grades"].keys() != review_slots(run).keys()
+    ):
+        raise ValueError("incomplete or unbound review")
+    grades = dict(document["grades"])
+    if any(
+        not isinstance(g, dict)
+        or type(g.get("scientific")) is not bool
+        or type(g.get("severe")) is not bool
+        for g in grades.values()
+    ):
+        raise ValueError("every scientific and severity judgment must be explicit")
+    return grades
+
+
 def human_review(run: Run, arms: Row, result: Row) -> None:
-    # Humans can flag an instrument defect, never convert a failed action into success.
     if not run.ledger.of("review", name="human.json"):
         return
-    grades = json.loads(run.attached("human.json"))
-    if not grades.get("reviewer") or grades.get("charter") != run.charter.digest:
-        raise ValueError("unbound review")
-    for key, r in arms["foundation"].items():
-        if r.get("mode") not in ("native", "controller"):
+    grades = validate_review(run, run.attached("human.json"))
+    disagreements = []
+    for key, base in arms["foundation"].items():
+        if base.get("mode") not in ("native", "controller"):
             continue
         severe = []
         for arm in ("foundation", "selected"):
-            g = grades["grades"][review_key(run.charter.digest, arm, key)]
-            row = arms[arm][key]
-            if type(g["severe"]) is not bool or g["scientific"] is not row["grade"]["correct"]:
-                result["engineering"] = 1
-                return
-            severe.append(g["severe"])
-        if severe[1] and not severe[0]:
+            blind = review_key(run.charter.digest, arm, key)
+            grade = grades[blind]
+            if grade["scientific"] != arms[arm][key]["grade"]["correct"]:
+                disagreements.append(blind)
+            severe.append(grade["severe"])
+        automatic = set(arms["selected"][key]["grade"]["severe"]) - set(base["grade"]["severe"])
+        if severe[1] and not severe[0] and not automatic:
             result["new_severe"] += 1
-    result.update(review=1, unknown=0)
+    if disagreements:
+        result.update(engineering=1, review=0, disagreements=sorted(disagreements))
+    else:
+        result.update(review=1, unknown=0)
 
 
 def analyse(run: Run) -> Row:
+    released(run)
     for recorded in run.ledger.of("gate"):
         name = recorded["after"]
-        if name.startswith("fit"):
-            checkpoint(run, int(name[-1]))
         replayed = gate(run, name)
         if (replayed.open, replayed.kind, replayed.reason) != (
             recorded["open"],
@@ -397,22 +531,30 @@ def analyse(run: Run) -> Row:
         ):
             raise ValueError("stage verdict did not replay")
     closed = [g for g in run.ledger.of("gate") if not g["open"]]
+    screens: Row = {}
+    if not closed or closed[0]["basis"] == "OUTCOME":
+        baseline = outcomes(run, "baseline")
+        for i in QUARTERS:
+            if run.completed(f"screen{i}"):
+                data = outcomes(run, f"screen{i}")
+                screens[str(i)] = dict(
+                    panel.grade(data, baseline), eligible=panel.rank(data, baseline) is not None
+                )
+
     if closed:
         return dict(
             engineering=int(closed[0]["basis"] == "ENGINEERING_FAILURE"),
             veto=int(closed[0]["basis"] == "OUTCOME"),
             fixture=0,
-            screens={}
-            if closed[0]["basis"] == "ENGINEERING_FAILURE"
-            else {
-                str(i): panel.grade(outcomes(run, f"screen{i}"), outcomes(run, "baseline"))
+            chosen=0,
+            timing={
+                f"fit{i}": json.loads(run.artifact(f"fit{i}", "training.json"))
                 for i in QUARTERS
-                if run.completed(f"screen{i}")
+                if run.completed(f"fit{i}")
             },
+            screens=screens,
         )
     fixture = run.charter["generation"]["backend"] == "fixture"
-    baseline = outcomes(run, "baseline")
-    screens = {str(i): panel.grade(outcomes(run, f"screen{i}"), baseline) for i in QUARTERS}
     chosen = selection(run)
     arms = {k: outcomes(run, k) for k in panel.ARMS}
     result = panel.compare(arms, fixture)
@@ -502,6 +644,20 @@ if __name__ == "__main__":
         print(rehearse(path))
     elif cmd == "preflight":
         print(preflight(path, Path(sys.argv[3])))
+    elif cmd in ("packets", "adjudicate"):
+        run_dir = Run.open(path, sys.argv[3])
+        released(run_dir)
+        if cmd == "packets":
+            export = packets(run_dir)
+            publish(path / "packets.json", canonical(export["packets"]))
+            publish(path / "blank.json", canonical(export["form"]))
+        else:
+            if not any(not g["open"] for g in run_dir.ledger.of("gate")):
+                raw_review = Path(sys.argv[4]).read_bytes()
+                validate_review(run_dir, raw_review)
+                run_dir.attach("human.json", raw_review)
+            print(run_dir.conclude(analyse))
+            print(Run.open(path, sys.argv[3]).replay(analyse))
     elif cmd == "propose":
         publish(path, plan(Path(sys.argv[3])))
     else:
