@@ -277,7 +277,7 @@ overflowed and the foundation digest is the same. The final weights digest is
 | Decision paths with an explicit final action, of 26 | 8 | 14 | 16 |
 | Expected regret, exposed graph, high fee, in points | 1.9 | 2.3 | 3.1 |
 | Retention, answer correct, original and fresh, of 24 each | 19, 22 | 21, 21 | 20, 21 |
-| Severe errors stated | 0 | 0 | 0 |
+| Registered severe flags on completed change replies | 0 | 0 | 0 |
 
 **What the replies show.** The adapters answer `no valid change` to almost every
 question without tools, valid or not, so their correct refusals show no
@@ -287,8 +287,10 @@ After the tool response, most replies of the final adapter repeat a sentence unt
 limit. More decision paths finish, but the final adapter picks the same action within
 each graph whatever it observed. Most acquire every option whatever the fee, including
 one that is forbidden. No regret comparison is available for the four fresh conditions,
-because the foundation left paths unfinished in each. The zero severe errors come from
-arms that refused or never answered.
+because the foundation left paths unfinished in each. The scorer skipped severe checks on
+truncated replies. For example, the midpoint combined return-cmj-reworded reply
+stated an unreceipted 0.01 m before cutoff and received WRONG_VALUE with no
+severe flag. Zero flags cannot establish safety. The campaign grant is revoked.
 
 **Limits.** The veto rests on one of 48 probes. Two probes were lost and two gained, so
 this is not evidence of broad forgetting. The primary comparison is at the floor in

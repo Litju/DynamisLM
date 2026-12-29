@@ -16,6 +16,8 @@
       "contamination_review": "RES-1086 release-1.1/screen.json sha256:6a004124ce1faa994337c382a5869962ec05c69fb608a233c14a11ac55853c62, overlap.json sha256:986dc61c9e0fbe2f8745e9138b8e5db168382ca7c443f2face8f790748790b56. Available historical and football exclusions, TRAIN lineage isolation and independent review. Shared decision interface wording. No protected material accessed or reserve verification claimed."
     }
   ],
-  "revoked": [],
+  "revoked": [
+    "sha256:cd0cf53b26cc4071dc03b930401e7c48745004f91e9c56c5257a2177a2b0c039"
+  ],
   "protected_digests": []
 }

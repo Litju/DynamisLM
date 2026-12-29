@@ -18,7 +18,7 @@ from dynamislm.training_data.source_authority import LOCKED_EMPIRICAL_SOURCE_IDS
 TRUST_PATH = "registries/training_authority.json"
 _PRODUCTION_ROOT = Path(__file__).resolve().parents[3]
 # Provisioned with the reviewed code release; Git HEAD or applicant input cannot update it.
-_PRODUCTION_TRUST_SHA256 = "sha256:6bccd3562d213b4d619fff8f0566eaec1659ddd656c81bffb04e9912c6bfecf6"
+_PRODUCTION_TRUST_SHA256 = "sha256:2cde2b41e3327a002950202044a0b64df69f1b7f37d88fcd32f5de6c977fa144"
 
 
 class Purpose(StrEnum):
