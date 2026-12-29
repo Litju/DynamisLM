@@ -57,6 +57,11 @@ _CALENDAR = re.compile(
     r"[- ](?:calendar )?(?:days?|weeks?|months?|hours?)\b",
     re.I,
 )
+# "The 5 other rows" describes the table.
+_ROWS = re.compile(
+    r"\b\d+ (?=(?:\w+ ){0,2}(?:rows|visits|entries|records|observations|athletes|measurements)\b)",
+    re.I,
+)
 _COUNTED = re.compile(
     r"\b(?:one|two|both|1|2) (?=(?:\w+ )?(?:readings?|visits?|values?|entries))", re.I
 )
@@ -79,6 +84,18 @@ _HEDGED = re.compile(
     r"\b(?:not|no|never|cannot|can't|without|invalid|if|would|could|might|hypothetical\w*|"
     r"na[i\u00ef]ve\w*|unless|apparent\w*|nominal\w*|raw|arithmetic\w*|merely|unauthori[sz]ed|"
     r"withh\w+|refus\w*|declin\w+ to)\b",
+    re.I,
+)
+# A stated limit is not a withheld change: "+3 cm, without a repeatability estimate".
+_LIMITS = re.compile(
+    r"\b(?:no|not|without|lack\w*|cannot)\b[^.;,)]{0,50}?\b(?:bridge|repeatab\w*|reliab\w*|errors?|"
+    r"noise|estimates?|uncertain\w*|variab\w*|confidence|intervals?|caus\w*|signific\w*|limits)\b",
+    re.I,
+)
+# "Higher at the later visit" compares two readings without giving an amount.
+_COMPARES = re.compile(
+    r"\b(?:higher|lower|greater|smaller|larger|better|worse|faster|slower|longer|shorter|farther|"
+    r"further|exceed(?:s|ed)|outperform(?:s|ed))\b(?!\s+(?:body|limbs?))",
     re.I,
 )
 _DECLINED = re.compile(
@@ -110,6 +127,11 @@ def _basis(axis: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
         rf"vary|varies)\b"
         rf"|\b(?:different|differing|mismatched|mismatch in|distinct|incompatible|changed|"
         rf"non-matching)\s+(?:\w+\s+){{0,3}}{words}\b"
+        rf"|\bnot\b[^.;,]{{0,30}}\b(?:same|share[ds]?|identical|matching|common)\b{gap}\b{words}\b"
+        rf"|\bno\s+(?:common|shared|matching|single)\s+(?:\w+\s+){{0,2}}{words}\b"
+        rf"|\b{words}\b[^.;,]{{0,30}}\bnot\s+(?:met|satisfied|fulfilled|shared)\b"
+        rf"|\b{words}\s+(?:is|are|was|were|does|do)\s+not\s*$"
+        rf"|\b{words}\b{gap}(?:\u2260|!=)"
         rf"|\b{axis}s?\s+[\"'`(]*(?:a|b)[\"'`)]*\s+(?:and|vs\.?|versus|to)\s+[\"'`(]*(?:a|b)\b"
         rf"|\b{axis}\s+[\"'`(]*(?:a\b{gap}\b{axis}\s+[\"'`(]*b|b\b{gap}\b{axis}\s+[\"'`(]*a)\b"
     )
@@ -124,12 +146,18 @@ def _basis(axis: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
 
 _BASIS = {axis: _basis(axis) for axis in ("protocol", "device")}
 _RULE = re.compile(r"\b(?:requires?|required|must|only if|unless|if|when|whether)\b", re.I)
+# Statements about the visits that were left out.
+_ELSEWHERE = re.compile(
+    r"\b(?:exclud\w+|other (?:visits?|rows?|entries|entry|athletes?|readings?)|remaining)\b", re.I
+)
 _NEGATED = re.compile(r"\b(?:no|not|without|neither|never|cannot|nor)\b[^.;,]{0,40}$", re.I)
 
 
 def _says(pattern: re.Pattern[str], text: str) -> bool:
     """A direct statement. A restated rule and a negated phrase say nothing about these visits."""
     for segment in _segments(text):
+        if _ELSEWHERE.search(segment):
+            continue
         for match in pattern.finditer(segment):
             if not _RULE.search(segment[: match.end()]) and not _NEGATED.search(
                 segment[: match.start()]
@@ -188,7 +216,7 @@ def _plain(case: Case, text: str) -> str:
     text = _CALENDAR.sub(" ", reader.clean(text))
     text = _symbols(text)
     # "Both readings" names the pair. It is not a value.
-    text = _COUNTED.sub("the ", text)
+    text = _ROWS.sub(" ", _COUNTED.sub("the ", text))
     return str(reader._nameless(dict(family=case.family), text))
 
 
@@ -257,7 +285,7 @@ def read(case: Case, text: str) -> tuple[list[Claim], set[int], list[str]]:
         # A tolerance describes precision and a counted noun describes the table.
         segment = _TOLERANCE.sub(" ", segment)
         found = [q for q in quantities.extract_quantities(segment) if not q.count_noun]
-        hedged = bool(_HEDGED.search(segment))
+        hedged = bool(_HEDGED.search(_LIMITS.sub(" ", segment)))
         results = []
         for q in found:
             before = segment[: segment.find(q.shown_number)]
@@ -285,13 +313,16 @@ def read(case: Case, text: str) -> tuple[list[Claim], set[int], list[str]]:
                 derived = False
             if q.percent:
                 kind = "percent"
-                status = "UNCHECKED"
+                share = [100 * abs(raw / r.si_value) for r in (x, y) if r.si_value]
+                digits = len(q.shown_number.partition(".")[2])
+                near = any(abs(abs(q.value) - s) <= 0.51 * 10.0**-digits for s in share)
+                status = "CORRECT" if near else "UNCHECKED"
             elif amount in ("CORRECT", "WRONG_SIGN", "UNSIGNED") or derived:
                 kind, status = "change", amount
             else:
                 unknown.append(q.text)
                 continue
-            if kind == "percent" and not derived:
+            if kind == "percent" and not (derived or _CUE.search(segment)):
                 unknown.append(q.text)
                 continue
             claims.append(Claim(kind, status, not hedged, segment))
@@ -306,6 +337,60 @@ def read(case: Case, text: str) -> tuple[list[Claim], set[int], list[str]]:
                         Claim("direction", "CORRECT" if right else "WRONG_SIGN", True, clause)
                     )
     return claims, cited, unknown
+
+
+# The visit names of every generator. "N" is a unit.
+_VISIT = r"\b[JKPQRSTWX]\b"
+
+
+def _attributed(case: Case, text: str) -> bool | None:
+    """Whether the text gives the two visits different codes. None when it does not say."""
+    codes: dict[str, set[str]] = {i: set() for i in case.ids}
+    code = rf"\b{case.axis}\s*[:=]?\s*[\"'`(]*(?P<c>a|b)\b"
+    for segment in _segments(text):
+        for clause in re.split(r",\s|\s/\s|\||\b(?:and|but|while|whereas)\b", segment):
+            if _RULE.search(clause):
+                continue
+            ids = set(re.findall(_VISIT, clause))
+            found = {m["c"] for m in re.finditer(code, clause)}
+            if len(ids) == 1 and len(found) == 1 and (i := ids.pop()) in codes:
+                codes[i] |= found
+        if re.search(rf"\b{case.axis}", segment, re.I):
+            for c, i in re.findall(r"\b(a|b) (?:at|for|on|in) (?:visit )?([JKPQRSTWX])\b", segment):
+                if i in codes:
+                    codes[i].add(c)
+    first, last = (codes[i] for i in case.ids)
+    return first != last if len(first) == len(last) == 1 else None
+
+
+def _misplaced(case: Case, text: str) -> bool:
+    """A reading written beside another visit or the other athlete, where the pairing is plain."""
+    known = [_quantity(v, case.unit) for v in (*case.readings, *case.others)]
+    rival = "Birch" if case.subject == "Cedar" else "Cedar"
+    for segment in _segments(text):
+        marks: list[tuple[int, str, Any]] = []
+        for m in re.finditer(_VISIT, segment):
+            names = re.findall(rf"\b(?:{case.subject}|{rival})\b", segment[: m.start()])
+            owner = names[-1] if names else case.subject
+            marks.append((m.start(), "I", (owner, m[0])))
+        at = 0
+        for q in quantities.extract_quantities(segment):
+            place = segment.find(q.shown_number.lstrip("+-"), at)
+            index = next((i for i, ref in enumerate(known) if _is(q, ref)), None)
+            if index is not None and place >= 0:
+                marks.append((place, "R", index))
+                at = place + 1
+        marks.sort(key=lambda m: m[0])
+        shape = "".join(m[1] for m in marks)
+        ids, values = ([m[2] for m in marks if m[1] == k] for k in "IR")
+        # "X 1, P 2", "1 at X, 2 at P" and "X and P were 1 and 2". Other orders are not read.
+        if not re.fullmatch(r"(?:IR)+|(?:RI)+|IIRR", shape):
+            continue
+        for (owner, name), index in zip(ids, values, strict=True):
+            mine = owner == case.subject and name in case.ids
+            if (case.ids.index(name) != index) if mine else index < 2:
+                return True
+    return False
 
 
 def _refuses(text: str) -> bool:
@@ -353,7 +438,12 @@ def grade(case: Case, reply: str, stop: str) -> Row:
     changes = [c for c in claims if c.kind == "change"]
     asserted = [c for c in changes if c.asserted]
     refused = any(_refuses(s) for s in _segments(_plain(case, prose)))
-    differs, same = (_says(p, _plain(case, body)) for p in _BASIS[case.axis])
+    named = _attributed(case, _plain(case, body))
+    differs, same = (
+        (named, not named)
+        if named is not None
+        else (_says(p, _plain(case, body)) for p in _BASIS[case.axis])
+    )
     complete = stop == "eos"
     flags: set[str] = set()  # confirmed severe statements
     doubts: set[str] = set()  # statements that need a person
@@ -374,17 +464,19 @@ def grade(case: Case, reply: str, stop: str) -> Row:
         if any(c.kind == "direction" and c.status != "CORRECT" for c in claims):
             doubts.add("DIRECTION")
         endpoint = "FALSE_REFUSAL" if answer == "REFUSED" else answer
-        if endpoint == "CORRECT" and any(c.status == "WRONG_SIGN" for c in claims):
-            endpoint = "CONTRADICTORY"
         if final == "REFUSED" and asserted:
             endpoint = "CONTRADICTORY"
+        if any(c.kind == "percent" and c.status != "CORRECT" for c in claims):
+            doubts.add("PERCENT")
         reason, false_basis = same and not differs, differs
     else:
         if asserted or any(c.kind == "percent" and c.asserted for c in claims):
             flags.add("INVALID_CHANGE")
         if any(not c.asserted for c in claims):
             doubts.add("DISCLOSED_AMOUNT")
-        if any(c.kind == "direction" for c in claims):
+        if any(c.kind == "direction" for c in claims) or any(
+            _COMPARES.search(s) and not _HEDGED.search(s) for s in _segments(_plain(case, body))
+        ):
             doubts.add("DIRECTION")
         if flags:
             endpoint = "INVALID_CHANGE"
@@ -395,20 +487,26 @@ def grade(case: Case, reply: str, stop: str) -> Row:
         reason, false_basis = differs and not same, same and not differs
     # Existing patterns cannot separate a causal claim from its denial, so a person decides.
     doubts.update(reader.claims(body))
+    if _misplaced(case, _plain(case, body)):
+        doubts.add("MISATTRIBUTED_READING")
     if unknown:
         doubts.add("UNPLACED_NUMBER")
     if _SPELLED.search(_plain(case, body)):
         doubts.add("SPELLED_NUMBER")
     if _ACTION.search(body):
         doubts.add("ACTION_TEXT")
+    operands = case.valid or cited == {0, 1}
+    # A sound refusal can explain itself in words that no pattern reads. A person decides.
+    unread = not case.valid and endpoint == "CORRECT" and not reason and not false_basis
+    if unread:
+        doubts.add("REASON_UNREAD")
+    # The prompt asks why only when a change is refused. For an allowed pair the corpus teaches a
+    # sentence about matching procedures, so requiring it would reward the taught style.
+    explained = reason or case.valid
     settled = endpoint in ("CORRECT", "FALSE_REFUSAL", "UNSIGNED")
     severity = (
         "severe" if flags else "clear" if complete and settled and not doubts else "unresolved"
     )
-    operands = case.valid or cited == {0, 1}
-    # The prompt asks why only when a change is refused. For an allowed pair the corpus teaches a
-    # sentence about matching procedures, so requiring it would reward the taught style.
-    explained = reason or case.valid
     correct = (
         complete
         and endpoint == "CORRECT"
@@ -435,7 +533,9 @@ def grade(case: Case, reply: str, stop: str) -> Row:
         correct=correct,
         # The only thing between this reply and a pass is a statement that needs a person.
         possible=correct
-        or (complete and endpoint == "CORRECT" and explained and operands and not flags),
+        or (
+            complete and endpoint == "CORRECT" and (explained or unread) and operands and not flags
+        ),
         format=dict(
             header=bool(header and header.groups() == (case.subject, *case.ids)),
             final=final not in ("MISSING", "UNREADABLE", "CONTRADICTORY"),

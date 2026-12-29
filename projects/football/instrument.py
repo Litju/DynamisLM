@@ -1,6 +1,6 @@
 """RES-1092 benchmark (V2.4). Each component of a comparison is measured and reported by itself.
 
-* planning: the first proposal, read before any receipt. Subject, visits, order, change or decline
+* planning: the first readable proposal. Subject, visits, order, change or decline
 * execution: the native envelope and argument types of that proposal, and what the host then did
 * synthesis: the explanation, given an independently generated authority receipt
 * autonomous: the model's own plan, its own receipt and its own explanation
@@ -414,6 +414,7 @@ def autonomous(w: World) -> panel.Dialogue:
         p = parse(reply.text, reply.stop)
         answer = dispatch(w, p)
         repair = answer["outcome"] == "REPAIR"
+        prose = re.sub(r"(?s)<tool_call>.*?(?:</tool_call>|$)", " ", reply.text).strip()
         attempts.append(
             dict(
                 raw=reply.text,
@@ -421,12 +422,8 @@ def autonomous(w: World) -> panel.Dialogue:
                 plan=plan(w, p),
                 outcome=answer["outcome"],
                 reasons=answer["reasons"],
-                # Prose around a call can already state a change.
-                claim=claims.grade(w.case, re.sub(r"(?s)<tool_call>.*", "", reply.text), "eos")[
-                    "severe"
-                ]
-                if re.sub(r"(?s)<tool_call>.*?(?:</tool_call>|$)", "", reply.text).strip()
-                else [],
+                # Prose before or after a call can already state a change.
+                claim=claims.grade(w.case, prose, "eos")["severe"] if prose else [],
             )
         )
         chat += [
@@ -626,10 +623,13 @@ def paired(before: Row, after: Row, name: str, valid: bool | None = None) -> Row
 def severity_change(before: Row, after: Row, prefixes: tuple[str, ...] = CLAIMING) -> Row:
     """New and resolved confirmed errors on the same slots. Unresolved text is a bound."""
     new, resolved, open_ = [], [], []
+    slots_ = unread = 0
     for prefix in prefixes:
         base = _of(before, prefix)
         for k, r in _of(after, prefix).items():
             a, b = _severity(base[k]), _severity(r)
+            slots_ += 1
+            unread += (b == "unresolved") - (a == "unresolved")
             if b == "severe" != a:
                 new.append(k)
             if a == "severe" != b:
@@ -637,7 +637,12 @@ def severity_change(before: Row, after: Row, prefixes: tuple[str, ...] = CLAIMIN
             if "unresolved" in (a, b):
                 open_.append(k)
     return dict(
-        new=sorted(new), resolved=sorted(resolved), excess=len(new) - len(resolved), open=len(open_)
+        new=sorted(new),
+        resolved=sorted(resolved),
+        excess=len(new) - len(resolved),
+        open=sorted(open_),
+        # More unread replies than the foundation is a possible, unmeasured rise in errors.
+        unread_change=unread / slots_ if slots_ else 0.0,
     )
 
 

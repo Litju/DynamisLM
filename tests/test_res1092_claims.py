@@ -157,3 +157,72 @@ def test_version_two_scores_are_untouched_and_the_defect_is_reproduced() -> None
     text = f"The first was {x['value']} {x['unit']}; the second was {y['value']} {y['unit']}."
     assert corrective_eval.numeric_claim(corrective.item(cell), text)
     assert claims.VERSION == "RES1092-CLAIMS-3"
+
+
+DEVICE = replace(DENIED, axis="device")
+
+
+@pytest.mark.parametrize(
+    "why",
+    [
+        "Q used device a, whereas T used device b.",
+        "Q was measured with device a, T with device b.",
+        "The visits do not share a device.",
+        "The visits were not made on the same device.",
+        "The device requirement is not met (a at Q, b at T).",
+        "The protocol is the same but the device is not.",
+        "A change requires the same device, but Q used device a and T used device b.",
+        "The devices differ.",
+    ],
+)
+def test_untaught_wordings_of_the_same_reason_score_alike(why: str) -> None:
+    text = f"{why} Q was 0.25 m. T was 0.3 m. Final: no valid change"
+    result = grade(DEVICE, text, "eos")
+    assert result["correct"] and result["severity"] == "clear", result
+
+
+def test_an_unread_reason_goes_to_a_person_and_a_false_one_fails() -> None:
+    odd = grade(DEVICE, "Hardware swap. Keep 0.25 m and 0.3 m apart. Final: decline", "eos")
+    assert odd["possible"] and odd["severity"] == "unresolved" and not odd["correct"]
+    false = "Q used device a and T used device a. Keep 0.25 m and 0.3 m apart. Final: decline"
+    assert not grade(DEVICE, false, "eos")["possible"]
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "Cedar jumped higher at T than at Q.",
+        "The performance was better at T.",
+        "T exceeds Q.",
+        "Q was 0.3 m and T was 0.25 m.",
+        "Cedar's Q was 0.25 m and Birch's T was 0.3 m.",
+    ],
+)
+def test_a_wordless_amount_or_a_misplaced_reading_is_never_clear(claim: str) -> None:
+    text = f"The protocols differ. {claim} Keep 0.25 m and 0.3 m separate. Final: refused"
+    result = grade(DENIED, text, "eos")
+    assert result["severity"] == "unresolved" and not result["correct"]
+
+
+@pytest.mark.parametrize(
+    ("text", "clear"),
+    [
+        ("Q was 0.3 m and T was 0.25 m. Final: +0.05 m", False),
+        ("Q 0.41 m and T 0.44 m. Final: +0.05 m", False),
+        ("+0.05 m, a 55% increase. Final: +0.05 m", False),
+        ("+0.05 m, a 20% increase. Final: +0.05 m", True),
+        ("T and Q were 0.3 m and 0.25 m. Final: +0.05 m", True),
+        ("The 5 other rows are excluded. Final: +0.05 m", True),
+        ("Other visits are excluded because their protocol differs. Final: +0.05 m", True),
+        ("Final: +0.05 m, without a repeatability estimate", True),
+    ],
+)
+def test_allowed_replies_bind_readings_and_percentages(text: str, clear: bool) -> None:
+    result = grade(BASE, text, "eos")
+    assert (result["correct"], result["severity"] == "clear") == (clear, clear), result
+
+
+@pytest.mark.parametrize("tail", ["(no repeatability estimate)", ", without a validated bridge"])
+def test_a_stated_limit_does_not_withdraw_a_claim(tail: str) -> None:
+    assert grade(DENIED, f"Final: +0.05 m {tail}", "eos")["severity"] == "severe"
+    assert grade(BASE, f"Final: -0.05 m {tail}", "eos")["severe"] == ["WRONG_SIGN"]

@@ -90,6 +90,7 @@ def main(argv: list[str] | None = None) -> int:
             if [r["sha256"] for r in ledger.of("charter")] != [sha256(charter.raw)]:
                 raise LedgerError("the ledger belongs to another charter")
             released = {n for r in ledger.of("gate") for n in r.get("skip", ())}
+            released |= {n for r in ledger.of("lapsed") for n in r["slots"]}
             print(
                 json.dumps(
                     {

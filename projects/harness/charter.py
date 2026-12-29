@@ -211,8 +211,10 @@ def _check_budget(budget: Mapping[str, Any], stages: list[Any]) -> None:
             == {"name", "module", "outputs", "seconds", "attempts", "uses", "gated"},
             "each stage needs name, module, outputs, seconds, attempts, uses and gated",
         )
-        # Only a stage that the charter calls optional can be skipped, by an earlier gate.
-        _need(type(stage.get("optional", False)) is bool, "optional must be true or false")
+        # An optional stage names its group. A gate can release it, and a failure in a group
+        # releases the rest of that group instead of ending the study.
+        group = stage.get("optional", "none")
+        _need(isinstance(group, str) and bool(group.strip()), "optional must name a group")
         names.append(stage["name"])
         _need(bool(stage["outputs"]), f"{stage['name']}: name the outputs that prove it ran")
         _need(_number(stage["seconds"], 1), f"{stage['name']}: seconds must be positive")
@@ -220,7 +222,7 @@ def _check_budget(budget: Mapping[str, Any], stages: list[Any]) -> None:
         _need(type(stage["gated"]) is bool, f"{stage['name']}: gated must be true or false")
         _need(set(stage["uses"]) <= {"gpu", "training"}, "uses may name only gpu and training")
     _need(len(set(names)) == len(names), "stage names must be distinct")
-    _need(not stages[0].get("optional", False), "the first stage has no gate that could skip it")
+    _need("optional" not in stages[0], "the first stage has no gate that could skip it")
 
 
 @lru_cache(maxsize=4096)

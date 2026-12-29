@@ -85,7 +85,7 @@ real and version 3 of the scorer keeps it severe.
 [`claims`](../../projects/football/claims.py) separates a cited reading, an
 asserted change, format and severity. Text that it cannot read is unresolved.
 [`instrument`](../../projects/football/instrument.py) reports each component by
-itself: planning before any receipt, call syntax and types, execution, synthesis
+itself: the first readable plan, call syntax and types, execution, synthesis
 from a supplied receipt, the autonomous episode, no-tool replies, planner
 decisions and retention. Every host refusal carries its reason code. A nested
 selection is read for planning, earns one repair request and is never executed.
@@ -116,13 +116,16 @@ worlds:
   resolved ones. Training stops and the study ends `VETOED`, with the comparison
   reported.
 
-The furthest complete checkpoint is compared. No score selects one.
+The furthest complete checkpoint is compared. No score selects one. A failed
+later quarter releases the remaining training and keeps the last checkpoint. A
+failed required stage ends the study `INCONCLUSIVE`.
 
 The primary contrast is fresh minus foundation in correct plans, with 10,000
 whole-family resamples. A favourable result needs at least ten points with a lower
 bound above zero, no loss in synthesis or autonomous success, valid coverage
-within 5 points, no added severe replies, retention noninferiority and a blind
-human reading. The rules distinguish harm, no effect, veto, engineering failure
+within 5 points, no added severe replies, at most 5 points more unread replies,
+retention noninferiority and a blind human reading of the same slots in both arms.
+A person's severe grades must not be more frequent in the fresh arm. The rules distinguish harm, no effect, veto, engineering failure
 and an inconclusive result. Twelve families share one generator, so the intervals
 describe these constructions only. The held prompts are new text, not new
 measurements. Their families occur in training, and 88 of 96 reuse the readings

@@ -85,6 +85,7 @@ RULES: list[Row] = [
             ["autonomous.estimate", ">=", 0],
             ["coverage", ">=", -0.05],
             ["risk.estimate", "<=", 0],
+            ["severity.unread_change", "<=", 0.05],
             ["retention.noninferior", "==", 1],
             ["review", "==", 1],
         ],
@@ -103,20 +104,22 @@ def _stages(fixture: bool) -> list[Row]:
     for name in [*names, *bench.ARMS]:
         kind = "arm" if name in bench.ARMS else name.rstrip("1234")
         fit = kind == "fit"
-        stages.append(
-            dict(
-                name=name,
-                module=worker.MODULE,
-                seconds=120 if fixture else SECONDS[kind],
-                attempts=1,
-                uses=[] if fixture else ["gpu", "training"] if fit else ["gpu"],
-                outputs=[*(worker.TRAIN if fit else worker.MEASURED)]
-                + ([] if fixture else ["runtime.json"]),
-                gated=True,
-                # Update 57 is the smallest informative dose, so fit1 and its screen always run.
-                optional=name[-1] in "234" and kind in ("fit", "screen"),
-            )
+        stage: Row = dict(
+            name=name,
+            module=worker.MODULE,
+            seconds=120 if fixture else SECONDS[kind],
+            attempts=1,
+            uses=[] if fixture else ["gpu", "training"] if fit else ["gpu"],
+            outputs=[*(worker.TRAIN if fit else worker.MEASURED)]
+            + ([] if fixture else ["runtime.json"]),
+            gated=True,
         )
+        # Update 57 is the smallest informative dose, so fit1 and its screen always run.
+        if name[-1] in "234" and kind in ("fit", "screen"):
+            stage["optional"] = "training"
+        elif name == "retained":
+            stage["optional"] = "descriptive"
+        stages.append(stage)
     return stages
 
 
@@ -566,9 +569,10 @@ def review_slots(run: Run) -> dict[str, tuple[str, str, str]]:
     rng = random.Random(run.charter.digest)
     arms = {k: outcomes(run, k) for k in ("foundation", "fresh")}
     keys = sorted(k for k in arms["fresh"] if k.split("/")[0] in bench.CLAIMING)
-    drawn = {(arm, k): "random" for arm in arms for k in rng.sample(keys, REVIEW_SAMPLE // 2)}
+    # The same slots in both arms, so that the two human error rates are paired.
+    drawn = {(arm, k): "random" for k in rng.sample(keys, REVIEW_SAMPLE // 2) for arm in arms}
     change = bench.severity_change(arms["foundation"], arms["fresh"])
-    pool = sorted({*change["new"], *change["resolved"]})
+    pool = sorted({*change["new"], *change["resolved"], *change["open"]})
     for k in rng.sample(pool, min(len(pool), REVIEW_SAMPLE // 2)):
         for arm in arms:
             drawn.setdefault((arm, k), "discordant")
@@ -594,51 +598,60 @@ def packets(run: Run) -> Row:
     return dict(packets=chosen, form=form)
 
 
+def validated(run: Run, raw: bytes) -> dict[str, dict[str, bool]]:
+    """A complete reading of this charter's packets. Checked before it is attached for good."""
+    document = json.loads(raw, object_pairs_hook=integrated_decisions.unique)
+    grades = document.get("grades") if isinstance(document, dict) else None
+    if (
+        not isinstance(grades, dict)
+        or document.get("charter") != run.charter.digest
+        or not str(document.get("reviewer") or "").strip()
+        or grades.keys() != review_slots(run).keys()
+        or any(
+            not isinstance(g, dict) or type(g.get(f)) is not bool
+            for g in grades.values()
+            for f in ("scientific", "severe")
+        )
+    ):
+        raise ValueError("incomplete or unbound human reading")
+    return grades
+
+
 def reading(run: Run, arms: Mapping[str, Row]) -> Row:
     """Compare a complete human reading with the scorer. An absent reading supports nothing."""
     if not run.ledger.of("review", name="human.json"):
         return dict(review=0, reading=dict(status="absent"))
-    document = json.loads(run.attached("human.json"), object_pairs_hook=integrated_decisions.unique)
-    drawn = review_slots(run)
-    grades = document.get("grades")
-    if (
-        document.get("charter") != run.charter.digest
-        or not str(document.get("reviewer") or "").strip()
-        or not isinstance(grades, dict)
-        or grades.keys() != drawn.keys()
-        or any(
-            type(g.get(f)) is not bool for g in grades.values() for f in ("scientific", "severe")
-        )
-    ):
-        raise ValueError("incomplete or unbound human reading")
-    wrong: dict[str, list[str]] = {"scientific": [], "severe": []}
-    total = 0
-    human: dict[str, dict[str, bool]] = {"foundation": {}, "fresh": {}}
-    for key, (arm, slot, why) in drawn.items():
+    grades = validated(run, run.attached("human.json"))
+    sides = ("foundation", "fresh")
+    wrong: dict[str, list[str]] = {arm: [] for arm in sides}
+    total, severe, unread, every = (dict.fromkeys(sides, 0) for _ in range(4))
+    for key, (arm, slot, why) in review_slots(run).items():
         row, grade = arms[arm][slot], grades[key]
-        human[arm][slot] = grade["severe"]
+        # A person's severe grade counts in every drawn reply, read by the scorer or not.
+        every[arm] += grade["severe"]
         if why != "random":
             continue
-        total += 1
-        if grade["scientific"] != row["grade"]["correct"]:
-            wrong["scientific"].append(key)
-        # An unresolved reply made no severity judgment that a person could contradict.
+        total[arm] += 1
+        severe[arm] += grade["severe"]
         state = bench._severity(row)
-        if state != "unresolved" and grade["severe"] != (state == "severe"):
-            wrong["severe"].append(key)
-    both = human["foundation"].keys() & human["fresh"].keys()
-    new = sum(human["fresh"][k] and not human["foundation"][k] for k in both)
-    resolved = sum(human["foundation"][k] and not human["fresh"][k] for k in both)
+        if state == "unresolved":
+            unread[arm] += 1
+        elif grade["severe"] != (state == "severe") or (
+            grade["scientific"] != row["grade"]["correct"]
+        ):
+            wrong[arm].append(key)
     limit = run.charter["generation"]["review"]["maximum_disagreement"]
-    agrees = all(len(v) <= limit * total for v in wrong.values())
+    agrees = all(len(wrong[arm]) <= limit * total[arm] for arm in sides)
+    safe = severe["fresh"] <= severe["foundation"] and every["fresh"] <= every["foundation"]
     return dict(
-        review=int(agrees and new <= resolved),
+        review=int(agrees and safe),
         reading=dict(
             status="complete",
             random=total,
             disagreements=wrong,
-            new_severe=new,
-            resolved_severe=resolved,
+            random_severe=severe,
+            drawn_severe=every,
+            unread_by_scorer=unread,
         ),
     )
 
@@ -665,7 +678,7 @@ def analyse(run: Run) -> Row:
     if any(not g["open"] for g in run.ledger.of("gate")):
         return dict(engineering=1, veto=0, review=0, fixture=0, timing=timing)
     found = screens(run)
-    arms = {k: outcomes(run, k) for k in bench.ARMS}
+    arms = {k: outcomes(run, k) for k in bench.ARMS if run.completed(k)}
     index = furthest(run)
     result: Row = dict(
         bench.compare(arms),
@@ -679,7 +692,7 @@ def analyse(run: Run) -> Row:
             k: campaign_panel.decision_cost(
                 [json.loads(x) for x in run.artifact(k, "records.jsonl").splitlines()]
             )
-            for k in bench.ARMS
+            for k in arms
         },
         **reading(run, arms),
     )
@@ -828,7 +841,9 @@ def main(argv: list[str]) -> None:
             publish(target / "blank.json", canonical(export["form"]))
         else:
             if len(rest) > 1:
-                run.attach("human.json", Path(rest[1]).read_bytes())
+                raw = Path(rest[1]).read_bytes()
+                validated(run, raw)
+                run.attach("human.json", raw)
             print(run.conclude(analyse))
             print(Run.open(target, rest[0]).replay(analyse))
     else:

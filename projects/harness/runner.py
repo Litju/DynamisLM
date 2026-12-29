@@ -150,8 +150,36 @@ class Run:
         return self.ledger.outcome(slot) == "COMPLETED"
 
     def skipped(self) -> set[str]:
-        """Optional stages that a recorded gate released."""
-        return {name for r in self.ledger.of("gate") for name in r.get("skip", ())}
+        """Optional stages that a recorded gate or a failure in their group released."""
+        lapsed = {name for r in self.ledger.of("lapsed") for name in r["slots"]}
+        return lapsed | {name for r in self.ledger.of("gate") for name in r.get("skip", ())}
+
+    def _lapse(self, stage: Mapping[str, Any], reason: str) -> bool:
+        """Release a failed optional stage and the untried rest of its group."""
+        group = stage.get("optional")
+        if group is None:
+            return False
+        stages = self.charter["stages"]
+        at = [s["name"] for s in stages].index(stage["name"])
+        slots = [s["name"] for s in stages[at:] if s.get("optional") == group]
+        self.ledger.append("lapsed", after=stage["name"], slots=slots, reason=reason)
+        return True
+
+    def _dead_end(self) -> str | None:
+        """A required stage that failed and can never run again."""
+        if self.ledger.unreleased():
+            return None
+        spent = self.ledger.spent()["allocations"] >= self.charter["budget"]["allocations"]
+        closed = any(not r["open"] for r in self.ledger.of("gate"))
+        for stage in self.charter["stages"]:
+            name, state = stage["name"], self.ledger.outcome(stage["name"])
+            if state == "COMPLETED" or name in self.skipped():
+                continue
+            tried = len(self.ledger.of("attempt", slot=name))
+            if closed or not (spent or tried >= stage["attempts"]):
+                return None
+            return f"required stage {name} ended {state or 'without starting'}"
+        return None
 
     def status(self) -> dict[str, Any]:
         skipped = self.skipped()
@@ -326,7 +354,7 @@ class Run:
         """Only later, untried stages that the charter calls optional may be released."""
         stages = self.charter["stages"]
         at = [s["name"] for s in stages].index(stage["name"])
-        optional = {s["name"] for s in stages[at + 1 :] if s.get("optional", False)}
+        optional = {s["name"] for s in stages[at + 1 :] if "optional" in s}
         if not set(names) <= optional or any(self.ledger.outcome(n) for n in names):
             raise RunError(f"{stage['name']} cannot skip {sorted(names)}")
 
@@ -361,6 +389,8 @@ class Run:
                     continue
                 if deadline - time.monotonic() < stage["seconds"]:
                     self.ledger.append("not_started", slot=stage["name"], reason="too little time")
+                    if self._lapse(stage, "too little time"):
+                        continue
                     break
                 stage_end = time.monotonic() + stage["seconds"]
                 if rate:
@@ -387,6 +417,8 @@ class Run:
                     stage_end,
                 )
                 if not done:
+                    if self._lapse(stage, str(self.ledger.outcome(stage["name"]))):
+                        continue
                     break
                 if not self._gate(stage, gate):
                     break
@@ -434,6 +466,9 @@ class Run:
                 f"{changed[0].problem} is not the reviewed version; compute results from the "
                 "commit that the charter binds"
             )
+        if ended := self._dead_end():
+            # The evidence stays in the ledger. No comparison exists, so none is computed.
+            return canonical({}), {"decision": "INCONCLUSIVE", "rule": None, "reason": ended}
         # A closed gate ends the study early. Its remaining stages were never due.
         closed = {r["after"] for r in self.ledger.of("gate") if not r["open"]}
         skipped = self.skipped()
@@ -488,6 +523,11 @@ class Run:
             f"| {name} |  | SKIPPED | gate after {r['after']}: {r['reason']} |"
             for r in self.ledger.of("gate")
             for name in r.get("skip", ())
+        ]
+        attempts += [
+            f"| {name} |  | RELEASED | {r['after']}: {r['reason']} |"
+            for r in self.ledger.of("lapsed")
+            for name in r["slots"]
         ]
         qualification = {
             "ENGINEERING_QUALIFICATION": "Software mechanics only. No model learned anything here.",

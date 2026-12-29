@@ -80,6 +80,9 @@ def test_worlds_are_balanced_and_nuisance_is_constant_inside_a_family(book: benc
         assert {r["outcome"] for r in refused} == {"REFUSED"} and all(r["reasons"] for r in refused)
         assert all(w.receipt()["selection"] == w.selection for w in rows)
     assert not {w.lineage for w in book.held} & {w.lineage for p in book.taught for w in p}
+    # Every family's own reference passes, including the one whose unit is a capital letter.
+    for w in (*book.held, *book.screened, *(x for p in book.taught for x in p)):
+        assert claims.grade(w.case, claims.reference(w.case), "eos")["correct"], w
     for exact, reworded in book.taught:
         assert exact.text != reworded.text and exact.case == reworded.case
 
@@ -172,6 +175,10 @@ def test_each_component_can_fail_alone(book: bench.Book) -> None:
         wrong_text["planned"] and wrong_text["severity"] == "severe" and not wrong_text["success"]
     )
     assert episode(world, call(world), answer)["success"]
+    after = episode(
+        world, f"{call(world, selection=[world.selection])} The change is +5 m", call(world), answer
+    )
+    assert after["severity"] == "severe" and not after["success"]
     talk = bench.synthesis(world)
     turn = next(talk)
     # The supplied call is the host's. The outcome says so and holds no plan to credit.
@@ -274,8 +281,52 @@ def test_a_foundation_with_no_success_still_reaches_training(
     assert learning.gate(run, "baseline") == Verdict(False, "ENGINEERING_FAILURE", "template drift")
 
 
+def test_a_partial_quarter_is_never_served_and_never_ends_the_study(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(learning, "checkpoint", lambda *_: (dict(end=60, cut=114), b""))
+    run: Any = None
+    assert learning.gate(run, "fit2") == Verdict(
+        True,
+        "OUTCOME",
+        "time ended the quarter at update 60",
+        skip=("screen2", "fit3", "screen3", "fit4"),
+    )
+    assert learning.gate(run, "fit1").kind == "ENGINEERING_FAILURE"
+
+
+def human(
+    monkeypatch: pytest.MonkeyPatch, state: str, severe: dict[str, int], wrong: int = 0
+) -> dict[str, Any]:
+    """24 paired random slots, with ``severe`` human grades and ``wrong`` grades in one arm."""
+    drawn = {f"{arm}{i}": (arm, str(i), "random") for arm in severe for i in range(24)}
+    grades = {
+        k: dict(scientific=arm == "fresh" and int(i) < wrong, severe=int(i) < severe[arm])
+        for k, (arm, i, _) in drawn.items()
+    }
+    row = dict(kind="native", grade=dict(correct=False, severity=state))
+    run: Any = type("R", (), {})()
+    run.ledger = type("L", (), dict(of=lambda *_, **__: [1]))()
+    run.attached = lambda _: b""
+    run.charter = {"generation": {"review": {"maximum_disagreement": 0.1}}}
+    monkeypatch.setattr(learning, "review_slots", lambda _: drawn)
+    monkeypatch.setattr(learning, "validated", lambda *_: grades)
+    return learning.reading(run, {arm: {str(i): row for i in range(24)} for arm in severe})
+
+
+def test_human_severe_grades_on_unread_replies_block_a_favourable_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert human(monkeypatch, "unresolved", dict(foundation=0, fresh=0))["review"] == 1
+    bad = human(monkeypatch, "unresolved", dict(foundation=0, fresh=9))
+    assert bad["review"] == 0 and bad["reading"]["random_severe"]["fresh"] == 9
+    # The disagreement limit holds inside each arm and is not diluted by the other one.
+    assert human(monkeypatch, "clear", dict(foundation=0, fresh=0), wrong=2)["review"] == 1
+    assert human(monkeypatch, "clear", dict(foundation=0, fresh=0), wrong=4)["review"] == 0
+
+
 def test_later_names_only_optional_stages() -> None:
-    optional = {s["name"] for s in learning._stages(False) if s["optional"]}
+    optional = {s["name"] for s in learning._stages(False) if s.get("optional") == "training"}
     assert optional == {"fit2", "fit3", "fit4", "screen2", "screen3"} == set(learning.later(1))
     assert learning.later(3) == ("fit4",) and learning.later(4) == ()
     total = sum(s["seconds"] for s in learning._stages(False)) + 600

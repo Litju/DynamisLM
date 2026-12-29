@@ -23,7 +23,7 @@ The question, what is already known (including negative results), the available 
 5. Choose the primary metric, the smallest effect that matters, and the severe-error rule.
 6. State how each kind of missing evidence is handled before any output exists: a model failure stays in the denominator, an engineering failure is inconclusive. A baseline that was already wrong cannot veto an adapter. Prove the instrument with scripted good and bad replies, not with the foundation's score.
 7. Write ordered decision rules: vetoes, judge failure, harm, favourable, no effect. A missing metric must end as inconclusive. A loss can never support a favourable decision.
-8. Set the budget and the stages. Put the cheapest stage that can stop the study first. Name the minimum dose that runs whatever the baseline scores, and mark later training stages `optional` so that a rule can end training and still evaluate the checkpoint.
+8. Set the budget and the stages. Put the cheapest stage that can stop the study first. Name the minimum dose that runs whatever the baseline scores, and give later training stages an `optional` group so that a rule can end training and still evaluate the checkpoint.
 9. Fill in the charter and clear its blockers.
 
 ## Commands

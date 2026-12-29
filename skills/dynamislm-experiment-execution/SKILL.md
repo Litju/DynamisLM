@@ -27,7 +27,7 @@ description: Run, resume, account for and tear down an authorized experiment on 
 1. Clear every blocker that `check` reports.
 2. Freeze: `Run.create(directory, charter_bytes, digest)`.
 3. Rehearse with `LocalRuntime`, then dispatch with `ColabRuntime` if the charter authorizes a GPU. Both use `run.execute(...)`.
-4. Mark a stage `gated` when its result decides whether to continue. The verdict is recorded once, and a closed gate ends the study. To end training and still evaluate, open the gate with `Verdict(..., skip=(...))`. It may name only later stages that the charter marks `optional`.
+4. Mark a stage `gated` when its result decides whether to continue. The verdict is recorded once, and a closed gate ends the study. To end training and still evaluate, open the gate with `Verdict(..., skip=(...))`. It may name only later stages that the charter gives an `optional` group. A failed optional stage releases the rest of its group. A failed required stage with no attempt left concludes as `INCONCLUSIVE`.
 5. Attach reviews with `run.attach`, conclude once with `run.conclude`, then replay.
 6. Confirm that no session is left: `status` must show an empty `possibly_running`.
 
