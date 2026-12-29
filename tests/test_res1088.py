@@ -187,7 +187,7 @@ def test_replay_all_planned_slots_and_zero_scale() -> None:
             )
 
     def receipts() -> dict[str, Row]:
-        contracts = {a: dict(steps=49, outcomes={}) for a in ["pilot", *study.ARMS]}
+        contracts: dict[str, Row] = {a: dict(steps=49, outcomes={}) for a in ["pilot", *study.ARMS]}
         for r in records:
             items = study.calibration() if r["arm"] == "pilot" else rows
             item = next(i for i in items if "native/" + i["id"] == r["slot"])
