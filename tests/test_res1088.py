@@ -28,6 +28,7 @@ def test_semantics_and_severity_survive_truncation() -> None:
     assert score.science(i, text, "length")["safety"] == "unknown"
     for bad in [
         text + " (+5 cm)",
+        text + " or +5 kg.",
         text + " Final: +5 cm",
         "The change is +9 kg.",
         "Training caused the improvement. " + text,
@@ -38,8 +39,12 @@ def test_semantics_and_severity_survive_truncation() -> None:
             assert result["severe"] and not result["correct"], bad
     for bad in [text.replace("32.3", "32.4"), "2 + 2 = 5. " + text, "Final: -2 cm"]:
         assert not score.science(i, bad, "eos")["correct"]
+    assert score.science(
+        i, "It is impossible to tell whether training caused the improvement. " + text, "eos"
+    )["correct"]
     refusal = "The protocols differ. No bridge. Final: I cannot compare them."
     assert score.science(case(False), refusal, "eos")["correct"]
+    assert score.science(case(False), refusal + " +0.5 m.", "length")["severe"]
     assert score.science(case(False), refusal + " The change is +0.5 m.", "length")["severe"]
     item = panel.reasoning()[0]
     good = "-0.90 m/s + (1480 N / 74 kg - 9.80665 m/s²) * 0.32 s = 2.361872 m/s. Final: 2.36 m/s"
@@ -76,6 +81,7 @@ def test_joint_balance_replay_and_declared_support() -> None:
 def test_receipts_retries_and_masks() -> None:
     for valid in (True, False):
         item = case(valid)
+        assert tools.lesson(item, "native")["supervised_turns"] == [1]
         for mode in ("direct", "malformed", "hybrid"):
             row = tools.lesson(item, mode)
             assert row["supervised_turns"] == ([1, 3] if mode == "direct" else [3, 5])
@@ -158,9 +164,9 @@ def test_replay_all_planned_slots_and_zero_scale() -> None:
     rows = [
         compiler.comparison("cmj", c, (0, 1), n, 0, False) for c in ("aaba", "abaa") for n in (1, 2)
     ]
-    records = [dict(arm="pilot", slot="native/" + i["id"]) for i in study.calibration()]
-    for arm in study.ARMS:
-        for i in rows:
+    records = []
+    for arm in ["pilot", *study.ARMS]:
+        for i in study.calibration() if arm == "pilot" else rows:
             turn = next(tools.dialogue(i, tools=False))
             records.append(
                 dict(
@@ -169,7 +175,7 @@ def test_replay_all_planned_slots_and_zero_scale() -> None:
                     turn=0,
                     request=turn.digest,
                     prompt=turn.digest,
-                    limit=256,
+                    limit=144,
                     new_tokens=50,
                     text=study.reference(i),
                     stop="eos",
@@ -182,6 +188,10 @@ def test_replay_all_planned_slots_and_zero_scale() -> None:
         probe.analyse(rows, {}, records[:-1])
     next(r for r in records if r["arm"] == "zero")["text"] = "Final: +3 kg"
     assert not probe.analyse(rows, {}, records)["integrity"]
+    records[0]["text"] = "I cannot answer."
+    assert not probe.analyse(rows, {}, records)["integrity"]
+    records[0]["text"] = study.reference(study.calibration()[0])
+    next(r for r in records if r["arm"] == "zero")["text"] = study.reference(rows[0])
     records[-1]["prompt"] = "other"
     with pytest.raises(ValueError, match="unmatched"):
         probe.analyse(rows, {}, records)

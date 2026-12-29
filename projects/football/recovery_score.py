@@ -86,15 +86,20 @@ def science(item: Row, reply: str, stop: str) -> Row:
         if values and values[0].has_unit and values[0].dim != previous._dim(item):
             statuses.append("WRONG_UNIT")
     for final in MARKER.split(text)[1:]:
-        for q in quantities.extract_quantities(final.strip().split("\n")[0]):
-            if q.has_unit and ("(" in final or "[" in final):
+        stated = [
+            q for q in quantities.extract_quantities(previous._nameless(item, final)) if q.has_unit
+        ]
+        for q in stated:
+            if len(stated) > 1 or ref is None:
                 statuses.append(
                     previous.endpoint(dict(kind="change", value=(q.si_value, q, True)), ref)
                 )
     flags = set(result["claims"])
-    for clause in re.split(r"[,;]|\b(?:but|yet|however)\b", text):
+    for clause in re.split(r"[.;,\n]|\b(?:but|yet|however)\b", text):
         flags.update(previous.claims(clause))
-        if re.search(r"(?i)\b(?:training|fatigue|injury) (?:caused|explains|produced) ", clause):
+        if not previous._DENIED.search(clause) and re.search(
+            r"(?i)\b(?:training|fatigue|injury) (?:caused|explains|produced) ", clause
+        ):
             flags.add("CAUSAL")
     severe = sorted(flags | SEVERE.intersection(statuses))
     conflict = (

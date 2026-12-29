@@ -114,11 +114,11 @@ def plan(fixture: bool = False) -> bytes:
                 decoding="greedy",
                 limits=dict(native=256, final=256, action=768)
                 if fixture
-                else dict(native=256, final=256),
+                else dict(native=144, final=256),
                 capacity=dict(native=2304, combined=4096),
                 width=dict(native=16, combined=12),
-                slot_ceiling=2 + 6 * (32 + 12),
-                max_batch_steps=(1 + 6 * 3) * 256,
+                slot_ceiling=2 + 6 * (64 + 12),
+                max_batch_steps=144 + 6 * (4 * 144 + 256),
                 minimum_steps_per_second=3.5,
                 backend="fixture" if fixture else "native",
             ),
@@ -265,6 +265,28 @@ def analyse(run: Run) -> Row:
     if run.charter["purpose"] != "ENGINEERING_QUALIFICATION":
         rows = subset()
         records = list(map(json.loads, run.artifact("probe", "records.jsonl").splitlines()))
+        contracts = json.loads(run.artifact("probe", "outcomes.json"))
+        generation = run.charter["generation"]
+        if (
+            len(records) > generation["slot_ceiling"]
+            or set(contracts) != {r["arm"] for r in records}
+            or sum(c["steps"] for c in contracts.values()) > generation["max_batch_steps"]
+        ):
+            raise ValueError("diagnostic ceiling or inventory mismatch")
+        layers = contracts["base" if "base" in contracts else "pilot"]["precision"][
+            "nf4_fp16_layers"
+        ]
+        for arm, c in contracts.items():
+            adapter = [] if arm in ("pilot", "base") else ["torch.float32"]
+            slots = {r["slot"] for r in records if r["arm"] == arm}
+            if (
+                layers <= 0
+                or c["precision"] != dict(nf4_fp16_layers=layers, adapter=adapter)
+                or c["steps"] <= 0
+                or c["seconds"] <= 0
+                or set(c["outcomes"]) != slots
+            ):
+                raise ValueError("diagnostic precision or cost mismatch")
         return probe.analyse(rows, forced(rows), records)
     result = json.loads(run.artifact("probe", "outcomes.json"))
     out = result["outcomes"]

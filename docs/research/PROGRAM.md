@@ -84,9 +84,9 @@ uv run python -m projects.harness check "$D/proposal.json"
 The proposed ceiling is one T4 allocation, 2,400 seconds including setup and
 release, at most 1.5 CU/hour and 1 CU total. No purchase. The retained T4
 contracts recorded at least 4.131 decoder steps/s. At 3.5 steps/s the planned
-4,864 steps take about 1,390 seconds within the 1,800-second worker window.
-Two separate calibration slots precede six matched passes of 32 native and
-12 forced-state slots each. Greedy decoding uses 256 tokens per reply. The
+5,136 steps take about 1,468 seconds within the 1,800-second worker window.
+Two separate calibration slots precede six matched passes of 64 native and
+12 forced-state slots each. Greedy decoding allows 144 tokens per native reply and 256 per synthesis. The
 foundation, midpoint, final and final scaled to 0, 0.25 and 0.5 share prompts
 and NF4 with FP16 compute. Forced histories earn no autonomous credit.
 

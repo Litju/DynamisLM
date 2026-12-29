@@ -154,16 +154,51 @@ def compile_cases(families: tuple[str, ...] = FAMILIES, *, diagnostic: bool = Tr
     rows = []
     for family in families:
         for n in [4] if diagnostic else range(2, 7):
-            for style, names, flip in product(range(2), (1, 2), range(2)):
-                # Swapping the two later procedures changes compatibility, keeping sizes fixed.
-                codes = ("aababa", "abaaba")[flip][:n]
-                if style:
-                    codes = codes.translate(str.maketrans("ab", "ba"))
+            for style, names, first, later in product(range(2), (1, 2), "ab", "ab"):
+                # Cross both selected procedures independently with identical unselected rows.
                 for last in [1, 2] if n >= 3 else [1]:
+                    codes = list("ababba"[:n])
+                    codes[0], codes[last] = first, later
                     for reverse in [bool(style)] if diagnostic else [True, False]:
-                        rows.append(comparison(family, codes, (0, last), names, style, reverse))
+                        rows.append(
+                            comparison(family, "".join(codes), (0, last), names, style, reverse)
+                        )
     audit(rows)
     return rows
+
+
+def render(item: Row) -> str:
+    # Factor repeated identifiers out of the visible table without dropping any evidence.
+    request = item["request"]
+    columns = list(request["observations"][0])
+    aliases: dict[str, str] = {}
+    rows = []
+    for obs in request["observations"]:
+        row = []
+        for col in columns:
+            value = obs[col]
+            if col in ("device", "protocol", "measurement"):
+                label = col if col == "measurement" else col + "-" + value.split("@")[0][-1]
+                if label in aliases.values() and aliases.get(value) != label:
+                    raise ValueError("ambiguous identity")
+                aliases[value] = label
+                value = label
+            row.append(value)
+        rows.append(row)
+    for identifier, label in list(aliases.items()):
+        if label.endswith(("-a", "-b")):
+            other = "b" if label.endswith("-a") else "a"
+            aliases[identifier.replace("-" + label[-1] + "@", "-" + other + "@")] = (
+                label[:-1] + other
+            )
+    return canonical(
+        dict(
+            request,
+            observations=rows,
+            columns=columns,
+            identifiers={v: k for k, v in aliases.items()},
+        )
+    ).decode()
 
 
 def audit_item(row: Row) -> None:
@@ -186,6 +221,7 @@ def audit_item(row: Row) -> None:
 def audit(rows: list[Row]) -> Row:
     cells: dict[tuple[object, ...], Counter[bool]] = defaultdict(Counter)
     seen = set()
+    support: dict[tuple[object, ...], set[tuple[str, ...]]] = defaultdict(set)
     for row in rows:
         f, r = row["family"], row["request"]
         if row["id"] in seen or sha256(canonical(r)) != row["id"]:
@@ -202,11 +238,15 @@ def audit(rows: list[Row]) -> Row:
             tuple(order.index(k) for k in ids),
             row["style"],
             row["reverse"],
-            len(canonical(r)),
+            tuple(o["protocol"] for o in r["observations"] if o["id"] not in ids),
+            len(render(row)),
         )
+        support[key].add(tuple(row["codes"][int(k.split("-")[1]) - 1] for k in ids))
         cells[key][row["gold"]["endpoint"] is not None] += 1
     if not cells or any(c[True] != c[False] for c in cells.values()):
         raise ValueError("joint nuisance imbalance")
+    if any(v != set(product("ab", repeat=2)) for v in support.values()):
+        raise ValueError("incomplete procedure cross")
     families = {str(k[0]) for k in cells}
     for family in families:
         if {(k[1], k[4]) for k in cells if k[0] == family} != set(product((1, 2), range(2))):

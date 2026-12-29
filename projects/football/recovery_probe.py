@@ -123,9 +123,9 @@ def generate(
             and o["grade"]["answer"] == "change"
             for o in book.outcomes.values()
         ):
-            raise ValueError("foundation calibration at floor")
+            return
         if arm == "zero" and records["base"]["outcomes"] != book.outcomes:
-            raise ValueError("zero differs from foundation")
+            return
         if (
             count / elapsed < cfg["minimum_steps_per_second"]
             and time.monotonic() + (cfg["max_batch_steps"] - steps) * elapsed / count > until
@@ -135,59 +135,62 @@ def generate(
 
 def analyse(rows: list[Row], states: dict[str, tuple[Row, str]], records: list[Row]) -> Row:
     from projects.football.recovery_study import ARMS, calibration
+    from projects.football.resume_panel import Reply
 
-    expected = {"native/" + i["id"] for i in rows} | set(states)
-    seen: dict[str, dict[str, Row]] = {arm: {} for arm in ARMS}
-    pilot = [r for r in records if r["arm"] == "pilot"]
     controls = calibration()
-    if len(pilot) != len(controls) or {r["slot"] for r in pilot} != {
-        "native/" + i["id"] for i in controls
-    }:
-        raise ValueError("missing calibration")
+    seen: dict[str, dict[str, Row]] = {arm: {} for arm in ["pilot", *ARMS]}
     for r in records:
-        if r["arm"] == "pilot":
-            continue
         arm, key = r["arm"], r["slot"]
-        if key not in expected or key in seen[arm] or r["turn"] != 0:
+        if arm not in seen or key in seen[arm]:
             raise ValueError("unexpected slot")
         seen[arm][key] = r
-    if any(set(s) != expected for s in seen.values()):
-        raise ValueError("incomplete arm")
     arms = {}
     gaps = {}
     for arm, slots in seen.items():
+        pilot = arm == "pilot"
+        items = controls if pilot else rows
+        indexed = {"native/" + i["id"]: i for i in items}
+        if not pilot:
+            indexed.update({k: v[0] for k, v in states.items()})
+        if set(slots) != set(indexed):
+            raise ValueError("incomplete arm")
         replies = {}
         synthesis = {}
         for key, r in slots.items():
-            item = (
-                states[key][0]
-                if key in states
-                else next(i for i in rows if "native/" + i["id"] == key)
-            )
+            item = indexed[key]
             flow = tools.dialogue(
                 item, tools=key in states, forced=states[key][1] if key in states else None
             )
             turn = next(flow)
             if (
-                turn.digest != r["request"]
-                or r["prompt"] != seen["base"][key]["prompt"]
-                or r["limit"] != 256
-                or r["stop"] not in ("eos", "length")
-                or not 0 < r["new_tokens"] <= 256
+                turn.digest != r.get("request")
+                or r.get("turn") != 0
+                or not r.get("prompt")
+                or (not pilot and r["prompt"] != seen["base"][key]["prompt"])
+                or r.get("limit") != (256 if key in states else 144)
+                or r.get("stop") not in ("eos", "length")
+                or not 0 < r.get("new_tokens", 0) <= r["limit"]
             ):
                 raise ValueError("unmatched inference")
             if key in states:
-                from projects.football.resume_panel import Reply
-
                 try:
                     flow.send(Reply(r["text"], r["stop"]))
                 except StopIteration as end:
-                    synthesis[key] = end.value["synthesis"]
+                    synthesis[key] = end.value
             else:
                 replies[item["id"]] = dict(reply=r["text"], stop=r["stop"])
-        result = score.metrics(rows, replies)
+        result = score.metrics(items, replies)
         result["forced"] = synthesis
         arms[arm] = result
+        if pilot:
+            if not result["valid"]:
+                return dict(arms=arms, integrity=0)
+            continue
+        if arm == "zero" and any(
+            (r["text"], r["stop"]) != (seen["base"][k]["text"], seen["base"][k]["stop"])
+            for k, r in slots.items()
+        ):
+            return dict(arms=arms, integrity=0)
 
         def accuracy(names: int, atlas: list[Row] = result["atlas"]) -> float:
             return mean(
@@ -198,15 +201,10 @@ def analyse(rows: list[Row], states: dict[str, tuple[Row, str]], records: list[R
             )
 
         gaps[arm] = accuracy(1) - accuracy(2)
-        result["naming_gap"] = gaps[arm]
-    integrity = all(
-        (seen["zero"][k]["text"], seen["zero"][k]["stop"])
-        == (seen["base"][k]["text"], seen["base"][k]["stop"])
-        for k in expected
-    )
+        result["valid_endpoint_naming_gap"] = gaps[arm]
     return dict(
         arms=arms,
-        integrity=int(integrity),
+        integrity=1,
         interaction=gaps["final"] - gaps["base"],
         paired=score.paired(rows, arms["base"], arms["final"]),
     )

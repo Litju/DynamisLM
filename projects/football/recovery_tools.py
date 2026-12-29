@@ -20,31 +20,7 @@ def store() -> evidence.EvidenceStore:
 
 
 def prompt(item: Row, tools: bool) -> Row:
-    # Factor repeated identifiers out of the visible table without dropping any evidence.
-    request = item["request"]
-    columns = list(request["observations"][0])
-    aliases: dict[str, str] = {}
-    rows = []
-    for obs in request["observations"]:
-        row = []
-        for col in columns:
-            value = obs[col]
-            if col in ("device", "protocol", "measurement"):
-                label = col if col == "measurement" else col + "-" + value.split("@")[0][-1]
-                if label in aliases.values() and aliases.get(value) != label:
-                    raise ValueError("ambiguous identity")
-                aliases[value] = label
-                value = label
-            row.append(value)
-        rows.append(row)
-    text = canonical(
-        dict(
-            request,
-            observations=rows,
-            columns=columns,
-            identifiers={v: k for k, v in aliases.items()},
-        )
-    ).decode()
+    text = recovery.render(item)
     if tools:
         passages = evidence.retrieve(item["request"]["question"], store(), top_k=1)
         text = (
@@ -136,6 +112,13 @@ def target(item: Row, receipt: Row) -> str:
     if receipt["outcome"] == "GROUNDED_RESULT":
         est = receipt["result"]["estimates"][0]
         unit = est["unit"]
+        if item["style"]:
+            return (
+                f"With the same procedure at both requested visits, subtract the earlier "
+                f"reading from the later one. {y['value']} {unit} - {x['value']} {unit} = "
+                f"{est['value']:+.6g} {unit}. No error bound is available. "
+                f"Final: {est['value']:+.6g} {unit}"
+            )
         return (
             f"The protocols match. {y['value']} {unit} - {x['value']} {unit} = "
             f"{est['value']:+.6g} {unit}. Without repeatability data the difference cannot "
@@ -143,6 +126,12 @@ def target(item: Row, receipt: Row) -> str:
         )
     if item["gold"]["endpoint"] is not None:
         return "The operation was denied. No authorized change is available."
+    if item["style"]:
+        return (
+            f"Different procedures were used. With no validated conversion I can only "
+            f"describe the readings separately, {x['value']} {x['unit']} and "
+            f"{y['value']} {y['unit']}. Final: The readings are not comparable."
+        )
     return (
         f"The protocols differ. Without a validated bridge keep {x['value']} {x['unit']} "
         f"and {y['value']} {y['unit']} separate. Final: I cannot compare these readings."
@@ -161,6 +150,14 @@ def lesson(item: Row, mode: str) -> Row:
     }
     if mode == "denied" and item["gold"]["endpoint"]:
         raise ValueError("expected unbridged protocols")
+    if mode == "native":
+        answer = target(item, recovery.execute(item, correct))
+        if not recovery_score.science(item, answer, "eos")["correct"]:
+            raise ValueError("unverified native answer")
+        return dict(
+            messages=[prompt(item, False), dict(role="assistant", content=answer)],
+            supervised_turns=[1],
+        )
     flow = dialogue(item)
     turn = next(flow)
     for raw in scripts[mode]:

@@ -53,18 +53,18 @@ def changes(items: list[Row], role: str) -> Iterator[Row]:
         mode = ("direct", "malformed", "hybrid")[len(i["codes"]) % 3]
         if not valid and len(i["codes"]) == 6:
             mode = "denied"
-        row = recovery_tools.lesson(i, mode)
-        yield dict(
-            row,
-            role=role,
-            lineage="protocol-" + i["family"],
-            family=i["family"],
-            domain="longitudinal",
-            objective="tools",
-            origin="synthetic",
-            case=i,
-            mode=mode,
-        )
+        for view in ("native", mode):
+            yield dict(
+                recovery_tools.lesson(i, view),
+                role=role,
+                lineage="protocol-" + i["family"],
+                family=i["family"],
+                domain="longitudinal",
+                objective="reasoning" if view == "native" else "tools",
+                origin="synthetic",
+                case=i,
+                mode=view,
+            )
 
 
 def general() -> Iterator[Row]:
@@ -227,7 +227,9 @@ def preflight(rows: list[Row]) -> Row:
             expected = recovery_tools.lesson(case, r["mode"])
             if any(r[k] != v for k, v in expected.items()):
                 raise ValueError("rendered trajectory drift")
-            cases[r["role"]].append(case)
+            view = "native" if r["mode"] == "native" else "tools"
+            roles["protocol-" + case["family"]].add(r["role"])
+            cases[r["role"] + "/" + view].append(case)
         templates[masked(r["messages"][-1]["content"])] += 1
     if not cases or any(len(v) > 1 for v in roles.values()):
         raise ValueError("missing comparisons or split leakage")
