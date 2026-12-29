@@ -232,7 +232,7 @@ def test_campaign_masks_and_quote_integrity() -> None:
     with pytest.raises(ValueError, match="unexpected targets"):
         corpus.encode(None, row)
     quote = "The term “reliability” here refers to relative ordering"
-    source = dict(
+    source: dict[str, Any] = dict(
         role="train",
         origin="literature",
         domain="measurement",
