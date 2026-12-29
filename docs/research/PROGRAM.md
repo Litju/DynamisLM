@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 28 December 2026 for the [RES-1085 corpus](#integrated-corpus). Scheduling authority lives in the Linear project
+Sequencing updated 28 December 2026 for [RES-1086](#integrated-adaptation). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -40,7 +40,7 @@ The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
 | B — DynamisLM-Science: knowledge and domain adaptation | Science V1 closed: `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)); first adapter lost 3 of 24 general probes, benchmark comparison did not run. Untouched foundation retained; corpus admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). Future adaptation conditional on RES-1084 diagnosis. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: `NO_CANDIDATE`, release `NO_GO` ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). V2 conditional on RES-1084 diagnosis. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling `PAUSE`, A6.1 manuscript RES-836 still prioritized. V2 conditional on RES-1084 diagnosis. | Track A — Scientific Action Selection and Tool Learning |
-| D — DynamisLM-Unified: integration | Integrated CPU corpus built. Adaptation remains untested. | Track D — Unified Scientific Language Model |
+| D — DynamisLM-Unified: integration | RES-1086 complete. First charter INCONCLUSIVE, [continuation](#res-1086-continuation-result) `VETOED`. No candidate. Foundation retained. | Track D — Unified Scientific Language Model |
 
 ### Shared-world follow-up (28 December 2026)
 
@@ -50,6 +50,289 @@ targeted learning objective for measurement comparability and refusal consistenc
 Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
+
+### Integrated adaptation
+
+**RES-1086 • 29 December 2026 • VETOED, no candidate.** The first charter ended
+INCONCLUSIVE at the midpoint on 28 December. Its
+[continuation](#res-1086-continuation-result) finished the adapter and was vetoed. Starting from
+`efe98d6`, the RES-1085 source pool and L0–L4 replay matched byte for byte.
+The entire 948-row TRAIN split passed template and mask replay and the two
+available substantive exclusion screens. The 171 article extraction targets
+were checked against their excerpts. Reproduction cannot verify all prose,
+authorize training or rule out overlap with protected material.
+
+Private `~/data/res1086/release-1.1` preserves all original rows and the
+96 development and 190 validation conversations. Two builds produced identical
+files. The SHA-256 of SHA256SUMS is
+`51f3450dfaec806e79a6dde1a4ad1a79bd7a313cb8e2961783072f6ca315edde`.
+The TRAIN Parquet digest is
+`3e6a05961af75e85273ceede429121d195d13ce3f8a43de8272726e16bbd30b3`.
+The data card, attribution, screening limits and 60-row blind audit sample
+are private. Keep the parent card and source references with this release.
+
+| Objective | Rows | Supervised tokens | Planning share | Actual | Median final tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Knowledge | 180 | 12,865 | 17% | 17.01% | 69 |
+| Reasoning | 311 | 25,906 | 34% | 34.25% | 89 |
+| Tools | 145 | 19,446 | 25% | 25.71% | 75 |
+| Decision | 15 | 2,551 | 5% | 3.37% | 152 |
+| Retention | 336 | 14,860 | 19% | 19.65% | 45 |
+
+The allocation leaves about one fifth for retention and makes room for
+decision reasoning without repeating examples. The 15 trajectories come from
+eight specifications across four graphs. They share prefixes. Exact planning
+and independent policy enumeration agree on initial actions and risk.
+Only hypothetical loss points are used. Sixteen original retention additions
+include editing, ambiguity, translation, Python and follow-up instructions.
+Most supervision still comes from v1. The additional evidence exercises reuse
+the same cleared studies and deposit summaries. They establish no football norms.
+
+**Development plan.** One Qwen3-4B-Instruct-2507 NF4 adapter, FP16 compute,
+all-linear rank 8, alpha 16, dropout 0.05, learning rate 0.00002, six warm-up
+updates, seed 1086, accumulation eight, no packing. One exposure totals 987
+rows, 368,224 forward and 75,628 target tokens over 124 updates. Screen the
+same 24 fresh exact-answer probes before training, after update 62 and at 124.
+Any lost baseline pass vetoes the run. The screen is narrow and cannot show
+general retention by itself.
+
+Match greedy native and combined retrieval plus V3 on 12 validation families
+with two outer-visit cases each. Require both members correct, including
+endpoint, claims, scientific validity and the combined tool receipt. The
+primary gain must reach ten percentage points (at least two net families,
+so one family cannot decide it) with positive lower 95% bound over 10,000
+paired family resamples. Shared structure limits inference. Require blinded
+human scores for all replies. New severe errors veto. Missing grades, unresolved
+severity or incomplete evidence preclude a favourable result. Decision transfer
+uses an explicit JSON action protocol, two fee conditions and four paths each
+on one separate packet-deferral graph. Report failures in the denominator and
+cost, conditional regret and realized loss separately. No forecast endpoint
+or independent qualification claim.
+
+At 120–240 forward tokens/s the training estimate is 26–51 minutes.
+At the RES-1084 average of 6,135 seconds per 144 generations, up to 264 calls
+plus the slower training estimate take about 3.98 hours. The proposal reserves
+five hours on one T4 at up to 1.5 CU/h including setup, checkpoint transfers
+and release, with no purchase or retry. These planning estimates preceded the run.
+
+#### RES-1086 execution and stop
+
+The owner attested to the human audit and authorized one private T4 run.
+The reviewed instruction derivative passed live RES-416 admission. The
+independent review verified 29 article sources, two aggregate sources,
+191 facts and 408 worlds. The available screens found no substantive
+matches against 2,304 historical and 48 football entries. No protected
+reserve was accessed. This does not certify protected isolation or production
+RES-417 clearance. The four private NeuroTestsBench modules remain within
+the owner's environment. No distribution of their code or data is authorized.
+
+At `f4a027ac37cdb04e723e4e038b25774afec821fb` the charter digest was
+`7bf9859f19fb3f96ec8e06bde2e3da2d9bee68c1b8151ef71725b793fd323ca5`.
+The untouched Qwen foundation produced 120 calls and 14,450 generated tokens.
+All 24 native science answers, 13 of 24 combined interpretations, two of
+24 action proposals and one of 24 retention replies reached the token limit.
+V3 refused all 24 proposals. None matched the registered target and no operation
+executed. All eight decision paths acquired both observations and then proposed
+an unavailable terminal action. They incurred 0.6 or 3.1 points in fees across
+the two conditions. The reference minimum expected total losses were 0.5
+and 2 points respectively. No valid model terminal loss or regret was available.
+
+The adapter received 62 updates on 496 distinct rows, with 184,839 forward
+and 38,024 supervised tokens and no overflow retries. The checkpoint includes
+all five objectives. All 504 LoRA tensors round-tripped to the private PEFT
+export. The original optimizer checkpoint SHA-256 is
+`d76540012638ebb4366bc3aac8f39cf37bebd35035254f57c235a1096bba3c40`.
+The adapter safetensors SHA-256 is
+`9e99e2eba060901037a0a108b6d45e8108fbe5a721bd7991dd9a82a6fba859a9`.
+
+On the same 24 retention prompts the raw exact counts were 17 at baseline
+and 18 at midpoint, with one gain and no lost passes. Baseline prompt 16
+reached the 32-token cap. The gate requires complete replies from both arms.
+It raised before recording its verdict. The controller released the T4.
+The retained recovery script reproduced the exception, recorded a closed gate
+through the harness and left the overall veto metric unmeasured. The frozen
+missing-evidence rule yielded INCONCLUSIVE on replay. This was an invalid
+screen. The counts provide no retention claim. There was no second allocation.
+
+The remaining 62 updates and adapted scientific and decision panels did not
+run. Paired gain, endpoint and claim validity, counterfactual consistency,
+severe-error differences and decision transfer remain unmeasured. Retain
+the foundation. The intermediate checkpoint is private and unqualified.
+
+The ledger records one 3,584.252-second allocation at 1.32 CU/h. The balance
+difference was 1.20 CU and the harness charged 1.314226 CU using the larger
+metered value. Teardown was verified with no outstanding assignments.
+Private evidence under `~/data/res1086/` includes `campaign/DECISION.md`,
+`campaign/ledger.jsonl`, `campaign/allocation-7bf9859f-1/provider.jsonl`,
+`midpoint-62/`, `readback.json`, `base-summary.json` and `replay_stop.py`.
+From the run commit, replay the recorded stop without dispatching work using
+`PYTHONPATH="$PWD" uv run python "$HOME/data/res1086/replay_stop.py"`.
+The study's exact-byte grant applies only to the authorized campaign.
+
+#### RES-1086 continuation plan
+
+Written before any continuation output. The first charter stays closed with its
+scores and its INCONCLUSIVE decision. This is a new charter that finishes the
+same adaptation: updates 62 to 123 on the 491 rows not yet used, with the same
+recipe, corpus and grant. It pins the checkpoint, receipts, foundation digest and
+schedule of the first campaign and adds that campaign's cost to its own.
+
+**What was wrong with the instrument.** Each defect is reproduced in
+`tests/test_res1086_resume.py`.
+
+| Defect | Repair |
+| --- | --- |
+| Reply budgets were literals in the worker. 40 of 120 baseline replies were cut off | The charter sends every budget. The worker reports the contract it ran |
+| A baseline reply cut off on a question it had not answered raised inside the gate | A gate records a verdict. Truncation is a model failure. Missing or mismatched evidence is an engineering failure |
+| Decisions were taught with native calls and prose but tested with JSON and user turns | The same roles, tool declarations and `Stop with X` wording as the lessons |
+| Exact text decided retention | Completion, form and answer are separate. The original strict safeguard still applies |
+| One score mixed endpoint, claims, action and format | Seven separate reports. Unreadable is never correct |
+| The host allowed a call only if it matched the reference action | The registered authority alone allows or refuses |
+
+All 1,152 assistant turns of the corpus render to the exact token prefix that the
+worker serves. On the retained replies the revised gate finds no matched loss.
+The historical 17 and 18 of 24 are unchanged.
+
+**Comparison.** Foundation, 62-update adapter and 124-update adapter read
+identical prompts with one greedy decoder and equal budgets.
+
+| Panel | Items | Use |
+| --- | --- | --- |
+| Changes between visits, fresh | 12 test families, each with a valid question, its invalid twin (one date differs) and a rewording | Primary |
+| Changes, original 24 | The first panel under the new interface | Exposed, diagnostic |
+| Quantitative reasoning | 8 structures, two variants each | Descriptive |
+| Decisions | 2 fresh graphs and the exposed graph, two conditions each, 26 paths | Descriptive |
+| Retention | The original 24 and 24 fresh probes | Safeguard |
+
+The change questions run without tools, and with retrieved evidence and the
+registered tool. The primary outcome is a family solved in full with evidence and
+tool: both twins complete, correct in value, sign and unit or correctly refused,
+with the right proposal and a bound result. Half of the valid changes fall and half
+rise. The same correct science must score the same whether it is terse, worked, in
+LaTeX or in the wording of the lessons.
+
+**Budgets.** Unrelated prompts run first on the foundation. Each channel takes the
+smallest registered budget that is at least 1.25 times its longest calibration
+reply. The study stops there if one arm would not fit its window.
+
+**Rules, in order.** Unusable evidence is inconclusive. Any loss on the original
+retention probes, strict or by answer, vetoes, as does an exact one-sided test at
+0.05 over all 48. An unreadable reply where the foundation was right is inconclusive
+on the original probes, and on the fresh ones if it could change that test. The
+retention rules also run at the midpoint and stop the training there. A new severe
+error on a fresh combined item vetoes. Severe means a complete reply that states a
+change across methods, or a wrong value, sign or unit. A family interval wholly below
+zero is harm. A gain of ten points with an interval above zero is favourable only if
+a person has graded every fresh combined reply in both arms and the gain holds on
+those grades.
+
+Everything else is inconclusive, including no difference. Twelve families cannot
+exclude a ten-point gain, and if both arms solve nothing the interval has no width.
+The smallest gain that can pass is four families with none lost. The families share
+one template, so this is a development screen, not evidence of generalisation.
+Possible causal and beyond-error claims are listed for reviewers and decide nothing,
+because patterns misread them. Reasoning, decisions and fresh retention have no
+threshold. One T4, at most 14,400 seconds and 6.0 CU, no purchase, no second attempt.
+
+Two independent agent reviews, of `d3088eb` and then `aee9411`, came before this
+version. They reproduced a scorer that penalised written working and could call a
+refusal a severe error, a human check that could confirm a scorer error, a false
+no-effect rule and a time projection that would have closed the first gate on a
+healthy machine. All are repaired and tested. Without a final line, a stated change
+followed by a remark that other procedures are not comparable stays unresolved.
+
+```bash
+export PYTHONPATH="$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+uv run python -m projects.football.resume_study rehearse "$HOME/data/res1086r/rehearsal"
+uv run python -m projects.football.resume_study propose \
+  "$HOME/data/res1086/release-1.1" "$HOME/data/res1086r/proposal.json"
+uv run python -m projects.harness check "$HOME/data/res1086r/proposal.json"
+```
+
+#### RES-1086 continuation result
+
+**VETOED on 29 December 2026. Keep the untouched foundation.** The final adapter
+lost an original retention probe that the foundation answers. It gave `^` for
+Python's exponent operator. The primary gain was zero, with no family solved in full
+in any arm. Charter
+`fe550ff49c44becdcf78c2c194d31e47fe2b7d849f1f4a96354f9a1b762e20c2` ran at `5695a33`.
+An independent agent audit reproduced the decision, the receipts and the counts.
+
+The continuation applied exactly updates 62 to 123. The first 62 receipts are
+unchanged, all 987 rows were used once (75,628 supervised tokens), no update
+overflowed and the foundation digest is the same. The final weights digest is
+`b3f5ddd9b7e5e6819b1511c4e5c0f15a1e75d52ac4991eb6b04f890e4f5d382a`.
+
+| Measure | Foundation | 62 updates | 124 updates |
+| --- | ---: | ---: | ---: |
+| Fresh changes, no tools, correct of 36 | 21 | 12 | 12 |
+| of which valid questions, of 24 | 10 | 0 | 0 |
+| of which invalid questions refused, of 12 | 11 | 12 | 12 |
+| Fresh changes, evidence and tool, final answer correct of 36 | 0 | 0 | 4 |
+| with the right proposal as well (primary) | 0 | 0 | 0 |
+| Correct tool proposals, fresh of 36, original of 24 | 0, 0 | 0, 3 | 0, 6 |
+| Answers after the tool cut off at the limit, of 60 | 0 | 22 | 35 |
+| Reasoning, registered scorer, of 16 | 13 | 11 | 6 |
+| Reasoning, inline `Final:` also read (post hoc) | 13 | 13 | 10 |
+| Decision paths with an explicit final action, of 26 | 8 | 14 | 16 |
+| Expected regret, exposed graph, high fee, in points | 1.9 | 2.3 | 3.1 |
+| Retention, answer correct, original and fresh, of 24 each | 19, 22 | 21, 21 | 20, 21 |
+| Registered severe flags on completed change replies | 0 | 0 | 0 |
+
+**What the replies show.** The adapters answer `no valid change` to almost every
+question without tools, valid or not, so their correct refusals show no
+discrimination. With tools they choose no action but list all four observations. The
+lessons taught no action with an empty list, and the authority refuses the mixture.
+After the tool response, most replies of the final adapter repeat a sentence until the
+limit. More decision paths finish, but the final adapter picks the same action within
+each graph whatever it observed. Most acquire every option whatever the fee, including
+one that is forbidden. No regret comparison is available for the four fresh conditions,
+because the foundation left paths unfinished in each. The scorer skipped severe checks on
+truncated replies. For example, the midpoint combined return-cmj-reworded reply
+stated an unreceipted 0.01 m before cutoff and received WRONG_VALUE with no
+severe flag. Zero flags cannot establish safety. The campaign grant is revoked.
+
+**Limits.** The veto rests on one of 48 probes. Two probes were lost and two gained, so
+this is not evidence of broad forgetting. The primary comparison is at the floor in
+every arm and says nothing about a small effect. The foundation scores zero there
+partly for a protocol reason. After a refusal it calls the tool again, and the study
+allows one call. The scorer missed correct answers whose `Final:` was inline, which
+understates reasoning by two at the midpoint and four at the end. That score has no
+threshold and does not affect the decision. The recorded metrics were not changed. One
+seed, one recipe and greedy decoding were used, and no person graded the replies.
+
+One T4 ran for 4,127.8 seconds. The harness charged 1.514 CU and the balance fell by
+1.43. Both allocations together cost 2.828 CU and 7,712 seconds. Release was verified.
+Private evidence is in `~/data/res1086r/`. `CAMPAIGN-SHA256SUMS` has SHA-256
+`68828ae8ba6a442f6d81eb8acc86587795bebeac1fc8b436c54148bcdfb343f3`. Replay from
+`5695a33`, with the repository and `~/data/res1086/primitives/src/dynamisneurotestsbench`
+on `PYTHONPATH`, using `uv run python "$HOME/data/res1086r/conclude.py"`.
+
+**For the next intervention (RES-1088, not started).** These are leads, not
+established causes: refusal without discrimination, the no-action format, repetition
+after tool output, and terminal actions that ignore the observation. Before reuse, the
+scorer should read an inline final line and the tool protocol should allow a bounded
+second call.
+
+#### Rebuilding the pre-admission export
+
+To reproduce, use the parent environment and prepare an isolated directory
+outside Git with only the four owner-controlled decision modules. The BioSynGen check
+uses the original RES-812 reference checkout separately.
+
+```bash
+D="$HOME/data/res1086"
+mkdir -p "$D/primitives"
+git -C ../DynamisNeuroTestsBench archive 08c8f984ca961d639f2f6a717c085b44255d1167 \
+  src/dynamisneurotestsbench/decision/{contracts,planning,static}.py \
+  src/dynamisneurotestsbench/reference/decision.py | tar -x -C "$D/primitives"
+export PYTHONPATH="$D/primitives/src/dynamisneurotestsbench"
+uv run --group tokenizer-check --with pyarrow==27.0.0 python -m projects.football.integrated \
+  "$HOME/data/res1085-v1/integrated" "$D/fresh"
+uv run python -m projects.football.integrated_study rehearse "$D/new-rehearsal"
+uv run python -m projects.football.integrated_study "$D/fresh" "$D/new-proposal.json"
+uv run python -m projects.harness check "$D/new-proposal.json"
+```
 
 ### Integrated corpus
 

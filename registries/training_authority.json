@@ -7,8 +7,17 @@
       "rights_evidence": "release-3.2/rights.json sha256:b7271bb214ab480ac4e9911b0521e73a1a392b1fbb3c45dc409133baf2db0e4f; licence and bytes of 29 articles checked against the stored XML",
       "independent_review": "release-3.2/audit-review.json sha256:4948db7558fac5d50bebcc06a9844dc0428a2783fb5c314a6f165cdb5bbbe46f; human audit by Julio Rodriguez, 48 of 48 accurate, 0 severe",
       "contamination_review": "PR #123: exclusion screen, HELD_OUT_VARIANTS and an independent AI content review of the exact training text; 32 rows removed; overlap in problem type with B02, F03 and F04 is disclosed"
+    },
+    {
+      "grant_sha256": "sha256:cd0cf53b26cc4071dc03b930401e7c48745004f91e9c56c5257a2177a2b0c039",
+      "authority": "Repository owner, RES-1086 written instructions of 28 December 2026. One private integrated SFT campaign only.",
+      "rights_evidence": "RES-1086 release-1.1/L0.json sha256:56deaed2776a6550c31ae3dcaf6b6ed1b126951a318a4c88c24211a5f4158ac9, independent-admission-review.md sha256:7535137d9bb5dba0a8e68f7689422025b84be4909e24677578d7b0f8ffe8c119. Retain article and aggregate attribution. No raw empirical data, athlete qualification or redistribution.",
+      "independent_review": "RES-1086 owner-audit.json sha256:133c234943edb203cb31676b7ecaa84fafc8ebd54287cf0bbb817051482b4574. Owner reports passing human sport-science audit of the blind TRAIN sample. Independent scientific review on PR #129.",
+      "contamination_review": "RES-1086 release-1.1/screen.json sha256:6a004124ce1faa994337c382a5869962ec05c69fb608a233c14a11ac55853c62, overlap.json sha256:986dc61c9e0fbe2f8745e9138b8e5db168382ca7c443f2face8f790748790b56. Available historical and football exclusions, TRAIN lineage isolation and independent review. Shared decision interface wording. No protected material accessed or reserve verification claimed."
     }
   ],
-  "revoked": [],
+  "revoked": [
+    "sha256:cd0cf53b26cc4071dc03b930401e7c48745004f91e9c56c5257a2177a2b0c039"
+  ],
   "protected_digests": []
 }
