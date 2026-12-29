@@ -97,11 +97,13 @@ allocation is spent, so its grant is revoked.
 
 RES-1092 asks to train once on the same 1,820-row TRAIN export
 `892f448343537f255e5db34b725d6fc601dad605e24adea6f13b62026fc55fd2`. No byte of
-the release changed, so the retained owner review of all 71 packet cases, the
-independent rights review and the development exclusion evidence still describe
-it. They do not extend the earlier single-campaign grant. A new exact grant needs
+the release changed, so the retained evidence still describes it: the owner's
+recorded self-report of reviewing the 71-case packet, an independent AI review of
+rights, and the development exclusion screens. The self-report holds no per-case
+results. None of this extends the earlier single-campaign grant. A new exact grant needs
 the owner's decision and an independently reviewed pin. Until then live admission
-refuses these bytes.
+refuses these bytes. The code does not count campaigns, so revoke the grant once
+its allocation is spent.
 
 The RES-1091 limits stay in force. Protected reserve isolation is **unverified**.
 The adapters are for development only and support no protected or confirmatory

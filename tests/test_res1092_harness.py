@@ -10,7 +10,8 @@ from projects.harness.charter import CharterError, load
 from projects.harness.ledger import canonical
 from projects.harness.runner import Run, RunError, Verdict
 from projects.harness.runtime import LocalRuntime
-from tests.test_res1048_harness import analyse, body, new_run, payload, reopen, repo
+
+from test_res1048_harness import analyse, body, new_run, payload, reopen, repo
 
 __all__ = ["repo"]
 

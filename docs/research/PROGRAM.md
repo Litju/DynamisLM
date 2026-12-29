@@ -124,8 +124,11 @@ bound above zero, no loss in synthesis or autonomous success, valid coverage
 within 5 points, no added severe replies, retention noninferiority and a blind
 human reading. The rules distinguish harm, no effect, veto, engineering failure
 and an inconclusive result. Twelve families share one generator, so the intervals
-describe these constructions only. Families occur in training with another table
-format and other visit names, so the study does not test unseen measurements.
+describe these constructions only. The held prompts are new text, not new
+measurements. Their families occur in training, and 88 of 96 reuse the readings
+of some training prompt in another table format with other visit names. The study
+tests transfer of the comparison rule and not of content. The older exclusion
+screen predates these worlds. They were checked for exact text overlap only.
 
 One T4, one allocation, at most 36,000 seconds and 15 existing units at 1.5 units
 an hour, no purchase. Registered stages use 35,100 seconds plus the 600 second
