@@ -162,6 +162,23 @@ why the plan panel is larger.
 adapter was trained on an NF4 base, so FP16 is not its training condition. Sampling uses one draw
 for each prompt.
 
+### Proposed compute
+
+One T4 allocation, inference only, no purchase and no retry. The draft charter has the SHA-256
+`f572ea611a86d42160f67982c59d0e034fc4daaeb734e897d79fe3ff972e31bb`. Its only blocker is the GPU
+authorization.
+
+| | Time | Units |
+| --- | ---: | ---: |
+| Expected, from the measured RES-1092 speeds at 1.32 units/h | about 4.5 h | about 6 |
+| Requested ceiling, at up to 1.5 units/h | 9.67 h (34,800 s) | 14.6 |
+
+RES-1092 decoded its explanation jobs at 4.8 to 5.9 steps/s and spent about 0.8 s to read each new
+turn, all in NF4. No FP16 speed or memory use has been measured on a T4. The estimate assumes the
+same speed. By calculation the FP16 weights and the largest cache need about 14.2 of 15.6 GB. The two
+qualification stages measure both first, and stop the study at about 0.5 to 1 unit if either
+does not fit.
+
 ### Reproduction
 
 Keep the panel, charter and evidence outside every worktree.
