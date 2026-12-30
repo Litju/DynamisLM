@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 29 December 2026 for [RES-1092](#res-1092-component-instrument-and-learning-study). Scheduling authority lives in the Linear project
+Sequencing updated 30 December 2026 for [RES-1092](#res-1092-component-instrument-and-learning-study). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -40,7 +40,7 @@ The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
 | B — DynamisLM-Science: knowledge and domain adaptation | Science V1 closed: `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)); first adapter lost 3 of 24 general probes, benchmark comparison did not run. Untouched foundation retained; corpus admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). Future adaptation conditional on RES-1084 diagnosis. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: `NO_CANDIDATE`, release `NO_GO` ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). V2 conditional on RES-1084 diagnosis. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling `PAUSE`, A6.1 manuscript RES-836 still prioritized. V2 conditional on RES-1084 diagnosis. | Track A — Scientific Action Selection and Tool Learning |
-| D — DynamisLM-Unified: integration | RES-1086 complete. First charter INCONCLUSIVE, [continuation](#res-1086-continuation-result) `VETOED`. No candidate. Foundation retained. | Track D — Unified Scientific Language Model |
+| D — DynamisLM-Unified: integration | RES-1086 complete. First charter INCONCLUSIVE, [continuation](#res-1086-continuation-result) `VETOED`. [RES-1092](#res-1092-result) closed `HARM` after 57 updates. No candidate. Foundation retained. | Track D — Unified Scientific Language Model |
 
 ### Shared-world follow-up (28 December 2026)
 
@@ -159,7 +159,11 @@ The owner authorized one campaign. It ran from commit `1a0c82b` under charter
 seconds and 2.20 units. All 57 minimum updates were applied and verified. The
 taught score then changed by -0.031 against a required +0.05, so the frozen rule
 stopped training. Updates 58 to 228 were not run. The decision follows the rule
-`synthesis.high < 0`. It replays, and a separate agent audit reproduced it.
+`synthesis.high < 0`. A separate agent audit reproduced it (private
+`independent-result-audit.md`, SHA-256
+`09c326d4c08d0b9175c483ec8b9389ed558189432047c545666a81a3e49cb58c`). Replay it from
+a checkout of `1a0c82b`. Later commits refuse, because revoking the grant changes
+a file that the charter binds.
 
 | 96 held worlds | Foundation | 57 updates | Difference, 95% interval |
 | --- | ---: | ---: | --- |
@@ -172,21 +176,26 @@ stopped training. Updates 58 to 228 were not run. The decision follows the rule
 | Autonomous episode | 0 | 5 | +0.052, 0.000 to 0.125 |
 | No tool | 23 | 3 | -0.208, -0.281 to -0.125 |
 
-Recall did not change. The retained adapter, descriptive only, planned 17
-correctly and explained 46. Planner episodes rarely completed in any arm.
+The recall score did not change. The retained adapter, descriptive only, planned
+17 correctly and explained 46. The refused-pair interval comes from the audit.
 
 **What failed.** The adapter left 116 of 288 explanations unfinished, all of them
 repetition loops. On allowed pairs its lost explanations were loops, wrong values
-and false refusals.
+and false refusals. Of 40 planner episodes, 37 also ended in loops and none
+completed. The foundation completed 2 and had 2 cut, with most of the rest
+malformed.
 
 **What the numbers do not show.**
 
 - The plan gain is mostly a move from always choosing `change` to mostly choosing
   `decline`. The audit found no reliable discrimination between allowed and refused
   pairs.
-- The 96-token action limit cut 26 foundation replies that explained before
-  calling the tool. Without those worlds the plan difference is +0.029, with an
-  interval across zero. This limit was a design error.
+- The 96-token action limit cut 26 foundation first replies that were still
+  explaining and never reached a call. Without those worlds the plan difference is
+  +0.029, with an interval across zero. This limit was a design error.
+- The autonomous zero of the foundation is partly an interface effect. It nested
+  the selection and its repair turn was then often cut. Some turn was cut in 86 of
+  its 96 episodes.
 - The `HARM` label depends on requiring both readings in a refusal, which the
   prompt requests. Without that requirement synthesis is even and the study would
   be inconclusive. The loss on allowed pairs remains.
