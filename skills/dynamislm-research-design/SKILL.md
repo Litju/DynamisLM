@@ -7,7 +7,7 @@ description: Turn a research question into a frozen, falsifiable experiment char
 
 ## Authority
 
-- [PROGRAM.md](../../docs/research/PROGRAM.md) for sequence and closed results
+- [PROGRAM.md](../../docs/research/PROGRAM.md) for the roadmap, the evidence stages and closed results
 - [RESEARCH-METHODOLOGY.md](../../docs/research/RES-1048/RESEARCH-METHODOLOGY.md) for the reasoning behind these rules
 
 ## Inputs
@@ -16,6 +16,7 @@ The question, what is already known (including negative results), the available 
 
 ## Procedure
 
+0. Name the evidence stage: exploratory, candidate selection or qualification. Name which of Science, Reason, Action and Decision the study measures, and report each by itself. Development is for one integrated model, so do not design a separate track or checkpoint for one capability.
 1. Write one hypothesis that the primary metric can contradict. Write what an unfavourable result would mean and what it would stop. If both outcomes lead to the same next step, do not run it.
 2. Choose arms that isolate one change. For adaptation, use the matched two-by-two: base or adapted, closed book or with evidence.
 3. Add a control that shows the recipe can learn at all, such as taught problems in new wording, and one that shows harm, such as retention prompts.

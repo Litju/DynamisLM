@@ -15,6 +15,13 @@ DynamisLM studies how compact language models learn scientific reasoning in foot
 
 V1 architecture and P1 documents are history. If two sources disagree, follow the one in this table and report the conflict.
 
+## Program
+
+- Develop one integrated model. Science, Reason, Action and Decision are capabilities that it learns jointly and that are evaluated separately. Do not start a separate checkpoint program for one of them, and do not make one a prerequisite for another.
+- The former Action, Science, Reason and Unified tracks are history. Keep their results, data and code. Do not take next steps from their documents.
+- The untouched `Qwen/Qwen3-4B-Instruct-2507` is the foundation and control until the owner accepts another.
+- Keep exploratory development, candidate selection and independent qualification apart, as [PROGRAM.md](docs/research/PROGRAM.md#three-stages-of-evidence) defines them.
+
 ## Mission isolation
 
 - Work only on the active Linear mission.
@@ -49,7 +56,7 @@ V1 architecture and P1 documents are history. If two sources disagree, follow th
 
 ## Research workflow
 
-Each study has three records: one charter, one ledger and one decision. [`projects/harness`](projects/harness) provides them for every track.
+Each study has three records: one charter, one ledger and one decision. [`projects/harness`](projects/harness) provides them for every study.
 
 1. **Charter.** Freeze the hypothesis, arms, controls, data and rights, code digests, budget and decision rules before any result exists.
 2. **Rehearsal.** Run the whole study on a CPU with synthetic inputs.

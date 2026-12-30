@@ -1,20 +1,20 @@
 # DynamisLM research program
 
-Sequencing updated 30 December 2026 for [RES-1094](#res-1094-forensic-audit). Scheduling authority lives in the Linear project
-DynamisLM (team Research). This file records the program and the A0 historical
-study in Git. It changes no historical result, threshold, hash or fixture.
-
-DynamisLM develops and empirically studies specialized scientific language
-models. Infrastructure is built only when an experiment needs it.
+Updated 30 December 2026 by the [program consolidation](#program-consolidation-30-december-2026).
+The Linear project DynamisLM (team Research) schedules the work. This file records the
+program and its closed results. It changes no historical result, threshold, hash or fixture.
 
 **Research question.** How can compact language models acquire domain-specific
 scientific knowledge, develop mathematical and scientific reasoning, interact
 with deterministic computational instruments, and generalize to unseen
 scientific problems?
 
-**Initial domain.** Football performance science, with transferable
-biomechanics, exercise physiology, measurement science, statistics, signal
-processing and computational modelling.
+**Domain.** Football performance science, with transferable biomechanics, exercise
+physiology, measurement science, statistics, signal processing and computational
+modelling. The sealed [V2 constitution](../architecture/SCIENTIFIC_CONSTITUTION_V2.md)
+sets the scope: elite men's senior first-team football in a top domestic division. A
+[prospective V2.1 note](../architecture/SCIENTIFIC_CONSTITUTION_V2_1_PROSPECTIVE.md)
+describes a wider knowledge domain and does not change V2.
 
 The program keeps four things apart:
 
@@ -23,7 +23,130 @@ The program keeps four things apart:
 3. External evidence retrieval.
 4. Scientific validity and empirical applicability.
 
-## Tracks
+## One integrated model
+
+DynamisLM develops one specialist scientific language model. It learns four capabilities
+jointly. Each is evaluated and reported by itself. None is a separate checkpoint
+program, and none must finish before another starts.
+
+| Capability | What is measured |
+| --- | --- |
+| Science | Domain knowledge, measurement identity and evidence use |
+| Reason | Derivation, assumptions, uncertainty and multistep explanation |
+| Action | Choosing, calling and declining registered tools |
+| Decision | Choosing under uncertainty, cost and stopping rules |
+
+The program builds on existing assets:
+
+| Asset | Role |
+| --- | --- |
+| `Qwen/Qwen3-4B-Instruct-2507`, untouched | Current foundation and experimental control |
+| Five-layer corpus pipeline, L0–L4 (`projects/football`) | Sources, authority and supervision, with lineage |
+| BioSynGen scenarios and qualified empirical datasets | Synthetic worlds and measured summaries, each within its verified rights |
+| Registered engines in `src/dynamislm` | Sole authority for numbers, units and comparability |
+| Decision models from DynamisNeuroTestsBench (RES-958) | Exact expected-loss, robust and stopping references |
+| [`projects/harness`](../../projects/harness) and [`skills/`](../../skills/README.md) | Charter, ledger, decision and task procedures |
+
+## Roadmap
+
+| Milestone | State | What finishes it |
+| --- | --- | --- |
+| M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
+| M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is the one active campaign | Qualified decoder and scorer, and measured precision and decoding effects |
+| M3: Integrated learned capabilities | Conditional on V2.5 | A favourable development result that the owner accepts as a candidate |
+| M4: Independent scientific qualification | Conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO` | A confirmatory study and an independent human review |
+| M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
+
+**Critical path.** RES-1095 → decision on V2.6 → accepted candidate → independent
+qualification → release. No candidate exists.
+
+**V2.5 (RES-1095), inference only.** It follows the [RES-1094 audit](#res-1094-forensic-audit).
+First it builds exposure-aware checkpoint screens, corrected scoring with receipt
+grounding, and a qualified reference decoder, on a CPU. Then it compares the foundation
+with the retained step-57 adapter, FP16 with NF4, and greedy with sampled decoding, on
+fresh balanced twins. Capability, completion, repetition, retention and safety are
+separate metrics. The comparison needs its own charter and compute authorization.
+
+**V2.6, integrated adaptation.** Conditional on V2.5, not registered and not authorized.
+It would need a new charter, an admitted corpus with a human audit, a live grant for the
+exact bytes and separate compute authorization.
+
+## Three stages of evidence
+
+| Stage | Purpose | Allowed claim | Protected data |
+| --- | --- | --- | --- |
+| Exploratory development | Find and explain effects on exposed synthetic panels | What happened in this study | Never |
+| Candidate selection | Apply frozen rules to a favourable result, then ask the owner | A candidate worth confirming | Never |
+| Independent qualification | Test one frozen candidate once, under custody | The qualified scope only | Opened once, under a protocol registered first |
+
+A stage never borrows evidence from the one before it. A development score, green CI
+or an AI review cannot qualify a model.
+
+M4 uses one integrated protocol for the four capabilities. It keeps the item floors, strata,
+custody and one-shot rules written for Action (RES-835) and Reason (RES-946, RES-949),
+or replaces them prospectively with independent human review. These reserves stay sealed:
+the PSE held-out split, the RES-946 Reason reserve and the Action DEV-OOD split.
+
+## Outstanding issues
+
+There were 37 outstanding issues before the consolidation. Nine are now Canceled and
+one was created, which leaves 29.
+
+| Class | Count | Issues |
+| --- | ---: | --- |
+| Active | 1 | RES-1095 |
+| Conditional, M1 | 2 | RES-418, RES-426 |
+| Conditional, M2 | 1 | RES-421 |
+| Conditional, M3 | 1 | RES-429 |
+| Conditional, M4 | 18 | RES-21, 115, 398, 399, 407, 409–415, 420, 431–433, 746, 946 |
+| Conditional, M5 | 2 | RES-434, RES-435 |
+| Dissemination, M5 | 3 | RES-836 (in progress), RES-837, RES-959 |
+| Historical, archival only, M1 | 1 | RES-948 |
+| Superseded, Canceled | 8 | RES-400, 404, 423, 424, 425, 427, 835, 838 |
+| Historical, Canceled | 1 | RES-949 |
+
+Canceled means that the work was **not performed** and has no result. RES-418 took over
+every requirement of RES-400 and RES-424. M4 took over the qualification rules of RES-835
+and RES-949.
+
+## Genuine blockers
+
+- **V2.5 comparison:** a frozen charter and compute authorization. Its CPU work is not blocked.
+- **V2.6:** the V2.5 decision, then corpus admission, a human audit, a live grant and compute.
+- **PSE V1:** independent scientific authoring capacity, or an owner decision on a separate
+  benchmark version (RES-407). Human review, protected stores and the freeze follow.
+- **Formal corpus and training gates:** the PSE V1 freeze (RES-412), then RES-418, RES-420 and RES-421.
+- **Real-athlete pilot:** data-use authorization (RES-431).
+- **Release:** a qualified candidate and an owner publication decision.
+
+## Research method
+
+RES-1048 repaired supervision, training mechanics, judging and execution, on a CPU only. It
+changes no earlier result. These rules apply to every new study:
+
+- One charter, one ledger and one decision per study, through `projects/harness`.
+- Supervision starts from registered computations or exact quotations. Teacher-invented questions
+  and answers are retired after two failed pilots in RES-1029.
+- Adaptation is compared with and without evidence, on identical prompts and random streams.
+- A screen or a loss can stop a checkpoint. Neither can recommend one.
+- Judges pass fresh planted-error controls before they grade. A corrected rate needs human grades.
+
+# Historical record
+
+Everything below is history, including text that says "next", "current" or "conditional".
+Results and decisions stand as recorded. Sequencing in these sections is superseded by the
+roadmap above.
+
+### Program consolidation (30 December 2026)
+
+The owner replaced the separate Action, Science, Reason and Unified tracks with one
+integrated model and four independently evaluated capabilities. The tracks are retired as
+execution programs. Their findings, datasets, code and decisions are preserved. The
+previous Linear roadmap is attached to
+[RES-839](https://linear.app/alignerr-cmj/issue/RES-839), and the old milestones remain
+there, marked as retired. No study was run and no result changed.
+
+### Retired tracks
 
 The program returns to the sealed [V2 scientific constitution](../architecture/SCIENTIFIC_CONSTITUTION_V2.md):
 elite men's senior first-team top-division professional association football
@@ -965,17 +1088,7 @@ covers a 24-case matched panel per model, not all 190 validation conversations.
 Measure long-context memory and time and cost the extra probes before freezing
 a runnable harness charter. No budget is granted here.
 
-### Research method (26 December 2026)
-
-RES-1048 repaired supervision, training mechanics, judging and execution, on a CPU only. It
-changes no earlier result. These rules apply to new studies in every track:
-
-- One charter, one ledger and one decision per study, through `projects/harness`.
-- Supervision starts from registered computations or exact quotations. Teacher-invented questions
-  and answers are retired after two failed pilots in RES-1029.
-- Adaptation is compared with and without evidence, on identical prompts and random streams.
-- A screen or a loss can stop a checkpoint. Neither can recommend one.
-- Judges pass fresh planted-error controls before they grade. A corrected rate needs human grades.
+### Reason V1 status note (26 December 2026)
 
 Reason V1 stays closed. RES-946, RES-948 and RES-949 are paused by the owner and are not open
 work. Unmerged RES-948 reports exist only on the local branch `work/res-948-public-inference` at
@@ -1014,7 +1127,7 @@ The tracks are capability programs. They do not assume separate architectures
 or permanently separate checkpoints. Experiments, datasets, checkpoints and
 releases are separated by track, and shared code is reused.
 
-## Track A
+## Track A — DynamisLM-Action
 
 ### Hypotheses
 
@@ -1321,7 +1434,9 @@ isolated causal effect is claimed.
 - The formal PSE V1 `SCIENTIFIC_NO_GO` and the RES-746 program remain
   separate historical decisions.
 
-## Release requirements
+## Track A release requirements
+
+RES-838 is superseded. RES-836 and RES-837 continue as dissemination.
 
 1. **A6.1 manuscript (RES-836).** Working title: *When Valid Tool Calls Are
    Scientifically Wrong*. Consolidate A0, A1, A2 and the A3 feasibility pilot

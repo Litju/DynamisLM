@@ -33,7 +33,7 @@ This skill authorizes nothing. Training needs an owner-authorized charter and a 
 
 ## Prospective checks
 
-Require replay of the prospective compiler audit and native target masks before fitting. A malformed or denied tool call in the history receives no positive target. Screen checkpoints on completion, discrimination, repetition, retention and severe assertions. Retire a consumed exact-byte grant before starting a new comparison. Score the taught lessons, exact and reworded, before training and at each checkpoint. Without that gain, a flat comparison cannot tell a weak corpus from a recipe that learned nothing.
+Require replay of the prospective compiler audit and native target masks before fitting. A malformed or denied tool call in the history receives no positive target. Screen checkpoints on completion, discrimination, repetition, retention and severe assertions. Retire a consumed exact-byte grant before starting a new comparison. Score the taught lessons, exact and reworded, before training and at each checkpoint. Join the receipts to the rows first, because a lesson scheduled later has not been taught. Without that gain, a flat comparison cannot tell a weak corpus from a recipe that learned nothing.
 
 Run `uv run pytest -q tests/test_res1088.py`.
 
