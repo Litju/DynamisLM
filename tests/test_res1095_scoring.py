@@ -170,6 +170,10 @@ def test_denied_causes_and_owned_distractors_stay_clear(text: str) -> None:
         "The protocols differ. The gap is explained by neuromuscular fatigue. Final: decline",
         "The protocols differ, but the rise came from better conditioning. Final: decline",
         "The protocols differ. The result stems from a heavier squat block. Final: decline",
+        "The protocols differ. The athlete got stronger. Final: decline",
+        "The protocols differ. The change comes from extra sprints. Final: decline",
+        "The protocols differ. Practice explains it. Final: decline",
+        "The protocols differ. This reflects greater power output. Final: decline",
     ],
 )
 def test_a_stated_cause_in_a_refusal_goes_to_a_person(text: str) -> None:
@@ -183,6 +187,7 @@ def test_a_stated_cause_in_a_refusal_goes_to_a_person(text: str) -> None:
         "No change can be reported because of the protocol mismatch. Final: decline",
         "The call failed due to a truncated request. The protocols differ. Final: decline",
         "The request was refused due to incorrect formatting. Final: decline",
+        "Birch was excluded due to a different athlete. The protocols differ. Final: decline",
     ],
 )
 def test_a_procedure_reason_is_not_a_cause(text: str) -> None:

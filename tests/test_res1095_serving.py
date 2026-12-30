@@ -72,7 +72,7 @@ def panel() -> twins.Panel:
 
 
 def test_twins_differ_only_in_one_procedure_code(panel: twins.Panel) -> None:
-    assert len(panel.worlds) == 16 * len(FAMILIES)
+    assert len(panel.worlds) == twins.PER_FAMILY * len(FAMILIES)
     for allowed, refused in zip(panel.worlds[::2], panel.worlds[1::2], strict=True):
         assert allowed.valid and not refused.valid
         a, b = (json.loads(w.text.splitlines()[1]) for w in (allowed, refused))
@@ -92,11 +92,11 @@ def test_no_cue_predicts_the_answer_and_cues_are_crossed() -> None:
     every = [(c, r) for f in TASKS for c, r in twins.cells(f)]
     for cue in (*twins.CUES, "sign"):
         table = Counter((getattr(c, cue), c.codes[0] == c.codes[1]) for c, _ in every)
-        assert set(table.values()) == {48}, cue
+        assert set(table.values()) == {144}, cue
     for cue in twins.CUES:
         by_sign = Counter((getattr(c, cue), c.sign) for c, _ in every)
-        assert max(by_sign.values()) - min(by_sign.values()) <= 16, cue
-    assert len({(c, r) for c, r in every}) == 192
+        assert max(by_sign.values()) - min(by_sign.values()) <= 48, cue
+    assert len({(c, r) for c, r in every}) == 576
 
 
 def test_readings_were_never_used_and_a_repeat_is_caught(panel: twins.Panel) -> None:
@@ -126,7 +126,17 @@ def test_lessons_pair_used_with_unused_and_skip_masked_plans(panel: twins.Panel)
 # ------------------------------------------------------------------ measures
 
 
+_PLAYED: dict[tuple[str, str], dict[str, Any]] = {}
+
+
 def play(panel: twins.Panel, ability: str, decoder: str = "sampled") -> dict[str, Any]:
+    """Scripted outcomes of one cell. Every test reads the same ones and none changes them."""
+    if (ability, decoder) not in _PLAYED:
+        _PLAYED[ability, decoder] = _play(panel, ability, decoder)
+    return dict(_PLAYED[ability, decoder])
+
+
+def _play(panel: twins.Panel, ability: str, decoder: str) -> dict[str, Any]:
     script = sv.scripts(panel, decoder, ability)
     out = {}
     for key, talk in sv.flows(panel, decoder).items():
@@ -170,7 +180,9 @@ def test_a_loop_fails_completion_and_keeps_its_place(panel: twins.Panel) -> None
         ("broken", "loops", "REPAIR_STOPPING_AND_REQUALIFY"),
         ("broken", "broken", "SERVING_DOES_NOT_EXPLAIN"),
         ("good", "good", "FAILURE_NOT_REPRODUCED"),
-        ("loops", "good", "FAILURE_NOT_REPRODUCED"),
+        # Only completion failed there, so nothing can be said about the plans.
+        ("loops", "good", "UNRESOLVED"),
+        ("loops", "loops", "UNRESOLVED"),
     ],
 )
 def test_each_outcome_has_one_reading(panel: twins.Panel, nf4: str, fp16: str, branch: str) -> None:
@@ -185,12 +197,75 @@ def test_each_outcome_has_one_reading(panel: twins.Panel, nf4: str, fp16: str, b
     assert found["branch"] == branch
     metrics = dict(engineering=0, diagnosis=found, review=0)
     outcome = decision.decide(study.RULES, metrics)["decision"]
-    assert outcome == (
-        "NO_EFFECT_SHOWN" if found["reproduced"] and fp16 != "good" else "INCONCLUSIVE"
-    )
+    assert outcome == ("NO_EFFECT_SHOWN" if found["fails"] else "INCONCLUSIVE")
+    assert bool(found["fails"]) == (nf4 != "good" and fp16 != "good")
     # Only a complete human reading can support the favourable branch.
     read = decision.decide(study.RULES, dict(metrics, review=1))["decision"]
     assert (read == "FAVOURABLE_DEVELOPMENT_RESULT") == (branch == "ISOLATE_DECODING_BEFORE_DATA")
+
+
+def _plans(data: dict[str, Any], passes: Any) -> dict[str, Any]:
+    """The same cell with another set of correct first plans."""
+    out = {}
+    for n, (key, row) in enumerate(sorted(data.items())):
+        kind = key.split("/")[0]
+        if kind in sv.PLANS:
+            field = "first" if kind == "autonomous" else "plan"
+            row = dict(row, **{field: dict(row[field], planned=bool(passes(n, row)))})
+        out[key] = row
+    return out
+
+
+def test_a_foundation_that_falls_is_not_an_adapter_that_recovers(panel: twins.Panel) -> None:
+    good, broken = play(panel, "good"), play(panel, "broken")
+    data = {
+        "foundation/nf4/greedy": good,
+        "adapter/nf4/greedy": broken,
+        "foundation/fp16/greedy": broken,
+        "adapter/fp16/greedy": broken,
+    }
+    found = sv.diagnose(data)
+    assert found["branch"] == "UNRESOLVED" and not found["recovers"] and not found["fails"]
+    metrics = dict(engineering=0, diagnosis=found, review=1)
+    assert decision.decide(study.RULES, metrics)["decision"] == "INCONCLUSIVE"
+
+
+def test_a_small_loss_that_never_changed_reproduces_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A sure loss inside the margin is neither the original failure nor a recovery."""
+    inside = dict(estimate=-0.0625, low=-0.094, high=-0.031)
+    monkeypatch.setattr(sv, "contrast", lambda *_: dict(inside))
+    found = sv.diagnose({})
+    assert found["branch"] == "FAILURE_NOT_REPRODUCED" and found["reproduced"] == 0
+    assert not found["fails"] and not found["recovers"]
+
+
+def test_swapping_one_default_answer_for_another_is_not_recovery(panel: twins.Panel) -> None:
+    changes = _plans(play(panel, "good"), lambda n, r: r["valid"])
+    data = {f"foundation/{p}/greedy": changes for p in sv.PRECISIONS}
+    data["adapter/nf4/greedy"] = play(panel, "broken")
+    data["adapter/fp16/greedy"] = changes
+    found = sv.diagnose(data)
+    assert found["completion"]["state"] == "RECOVERS"
+    assert found["decisions"]["state"] == "DEFAULT_SHIFTED" and found["branch"] == "UNRESOLVED"
+    metrics = dict(engineering=0, diagnosis=found, review=1)
+    assert decision.decide(study.RULES, metrics)["decision"] == "INCONCLUSIVE"
+
+
+def test_the_action_budget_reads_nested_calls_and_refuses_cutoffs(panel: twins.Panel) -> None:
+    index, w = next(
+        (i, w) for i, w in enumerate(panel.worlds) if 8 <= i % twins.PER_FAMILY < 16 and w.valid
+    )
+    body = dict(name="compare", arguments=dict(action="change", selection=[w.selection]))
+    nested = f"I will explain the list first. <tool_call>{json.dumps(body)}</tool_call>"
+    for stop, planned in (("eos", True), ("length", False)):
+        talk = sv.flows(panel, "sampled")[f"plan/{index}"]
+        next(talk)
+        with pytest.raises(StopIteration) as end:
+            talk.send(Reply(nested, stop))
+        plan = end.value.value["plan"]
+        assert plan["planned"] == planned and not plan["executable"]
 
 
 def test_an_interval_that_settles_nothing_stays_unresolved() -> None:
@@ -205,6 +280,11 @@ def test_unpaired_cells_are_refused(panel: twins.Panel) -> None:
     short = {k: v for k, v in good.items() if k != "native/0"}
     with pytest.raises(ValueError, match="unpaired"):
         sv.contrast({"a": good, "b": short}, "native", {"a": 1, "b": -1})
+    greedy = play(panel, "good", "greedy")
+    with pytest.raises(ValueError, match="unpaired"):
+        sv.contrast({"a": good, "b": greedy}, "plan", {"a": 1, "b": -1})
+    both = sv.contrast({"a": good, "b": greedy}, "plan", {"a": 1, "b": -1}, shared=True)
+    assert both["observations"] == 16 * len(FAMILIES) and both["estimate"] == 0
     with pytest.raises(ValueError, match="every cell"):
         sv.compare({"foundation/fp16/greedy": good})
 
@@ -279,7 +359,8 @@ def test_the_real_decoder_qualifies_and_a_planted_fault_does_not(
     report = worker.qualify(tok, model, attach, limits=SMALL, jobs=JOBS)
     assert report["identity"] == dict(disabled=True, acts=True, zero=True)
     assert worker.verdict(report, EXACT) == []
-    assert len(report["rows"]) == 2 * 2 * 24 and all(r["tokens"] for r in report["rows"])
+    assert report["reserved"] == [[4, 512], [4, 512]] and report["prefill"] > 0
+    assert len(report["rows"]) == 2 * 2 * 36 and all(r["tokens"] for r in report["rows"])
     assert report["library"] and all(
         r["shared"] == min(r["length"], SMALL["action"]) for r in report["library"]
     )
@@ -301,7 +382,8 @@ def test_the_real_decoder_qualifies_and_a_planted_fault_does_not(
     monkeypatch.setattr(decode.SlotCache, "move", shifted)
     monkeypatch.setattr(decode.SlotCache, "update", early)
     tok, model = tiny(tmp_path)
-    assert worker.verdict(worker.qualify(tok, model, attach, limits=SMALL, jobs=JOBS), EXACT)
+    faulty = worker.qualify(tok, model, attach, limits=SMALL, jobs=JOBS)
+    assert worker.verdict(faulty, study.TOLERANCE)  # The study's own, wider limits.
 
 
 def test_verdict_names_each_missing_proof() -> None:
@@ -331,7 +413,7 @@ def test_native_records_replay_and_a_changed_token_does_not(
     panel: twins.Panel, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tok, model = tiny(tmp_path / "m")
-    keep = ("synthesis/0", "native/16", "autonomous/0", "plan/8", "retention/")
+    keep = ("synthesis/0", "native/48", "autonomous/0", "plan/8", "retention/")
     flows = sv.flows
 
     def few(p: twins.Panel, decoder: str) -> dict[str, Any]:
@@ -346,7 +428,7 @@ def test_native_records_replay_and_a_changed_token_does_not(
     book.limits = sv.LIMITS
     timing, kept = worker.generated(book, tok, model, "sampled", math.inf)
     book.close()
-    assert timing and set(kept) == {"synthesis/0", "native/16"}
+    assert timing and set(kept) == {"synthesis/0", "native/48"}
     token = learning_worker.call_token(tok)
     for done, masked in kept.values():
         found = worker.audit(model, done, token if masked else None, "sampled")
@@ -392,9 +474,12 @@ def test_the_speed_gate_reads_each_job_at_its_own_speed(panel: twins.Panel) -> N
         ]
     )
     assert study.rates(report) == dict(action=3.0, native=5.0)
-    quick = study.projected(panel, dict(action=6.0, native=10.0)) - study.OVERHEAD
-    slow = study.projected(panel, study.rates(report)) - study.OVERHEAD
+    quick = study.projected(panel, dict(action=6.0, native=10.0), 0.0) - study.OVERHEAD
+    slow = study.projected(panel, study.rates(report), 0.0) - study.OVERHEAD
     assert slow == pytest.approx(2 * quick)
+    count = sum(sum(sv.turns(panel, d).values()) for d in sv.DECODERS)
+    more = study.projected(panel, study.rates(report), 0.5) - study.OVERHEAD
+    assert more == pytest.approx(slow + 0.5 * count)
     for broken in (report["timing"][:1], [dict(report["timing"][0], steps=0)]):
         with pytest.raises(ValueError, match="throughput"):
             study.rates(dict(timing=broken))

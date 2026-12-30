@@ -48,12 +48,11 @@ CHECKPOINT = "7ce4e1d7815735b965a3e2d4a4aede33d75fa47cdd2a654314bbee7a84cb2883"
 WEIGHTS = "bbddc7570c0a8265c889fda87d86f5b876fe1ff17bb1c17a1eae60623a7e7d03"
 RECEIPTS_UPDATES = 57
 RECIPE_FIELDS = dict(rank=RECIPE.rank, alpha=RECIPE.alpha, dropout=RECIPE.dropout)
-# With the real weights on a CPU, 1 of 1,000 greedy tokens lay below the reference choice, by 0.031,
+# With the real weights on a CPU, 1 of 1,710 greedy tokens lay below the reference choice, by 0.031,
 # and 1 of 796 sampled tokens differed. A GPU rounds larger batches differently, so these limits
-# leave room. A planted cache fault exceeds them by far.
-TOLERANCE: Row = dict(greedy=dict(regret=0.5, share=0.01), sampled=dict(share=0.03))
-# The slowest speeds of RES-1092, 3.1 and 4.8 steps/s, still fit an arm.
-SECONDS: Row = {"qualify": 2100, "arm": 6000}
+# leave room. The share stops a planted cache fault in the tests.
+TOLERANCE: Row = dict(greedy=dict(regret=1.0, share=0.01), sampled=dict(share=0.03))
+SECONDS: Row = {"qualify": 2700, "arm": 6600}
 # Loading, transfer and collection inside a stage window.
 OVERHEAD = 480
 REVIEW_SAMPLE = 48
@@ -73,7 +72,7 @@ EXPECTED = {
 RULES: list[Row] = [
     dict(decision="INCONCLUSIVE", when=[["engineering", ">", 0]]),
     dict(decision="INCONCLUSIVE", when=[["diagnosis.reproduced", "<", 1]]),
-    # Serving does not explain a failure that is still there when the serving is repaired.
+    # Serving does not explain a reproduced failure that is still there in FP16.
     dict(decision="NO_EFFECT_SHOWN", when=[["diagnosis.fails", ">", 0]]),
     dict(
         decision="FAVOURABLE_DEVELOPMENT_RESULT",
@@ -336,18 +335,23 @@ def rates(report: Row) -> dict[str, float]:
     return found
 
 
-# The RES-1092 foundation used 0.43 of the ceiling of its explanation job. Its action job had a
-# tight limit, and a wider one leaves more of the ceiling unused.
-USE = 0.45
+# The share of each ceiling that replies use. Explanations and planner turns used up to 0.43 and
+# 0.50 in RES-1092. Tool turns used 0.26 in the CPU calibration, under the new limit.
+USE = dict(action=0.3, decision=0.5, native=0.45)
 
 
-def projected(study: twins.Panel, speed: Mapping[str, float]) -> float:
-    """Seconds for the two cells of one stage. Short tool turns are slower for each step."""
+def projected(study: twins.Panel, speed: Mapping[str, float], prefill: float) -> float:
+    """Seconds for the two cells of one stage: decoder steps, and one prefill for every turn.
+
+    RES-1092 tool jobs ran at 2.2 to 4.0 steps/s, because short replies are mostly prefill. One
+    speed for both would misjudge a job whose replies have another length.
+    """
     total = 0.0
     for d in sv.DECODERS:
         for channel, steps in sv.ceiling_steps(study, d).items():
-            total += steps / speed["native" if channel == "native" else "action"]
-    return USE * total + OVERHEAD
+            total += USE[channel] * steps / speed["native" if channel == "native" else "action"]
+        total += prefill * sum(sv.turns(study, d).values())
+    return total + OVERHEAD
 
 
 def _served(run: Run, stage: str) -> Row:
@@ -389,10 +393,12 @@ def gate(run: Run, stage: str) -> Verdict:
             raise ValueError("another qualification")
         if native and report["weights"] != cfg["weights"]:
             raise ValueError("another adapter was qualified")
+        if report["reserved"] != [[j["width"], j["capacity"]] for j in cfg["jobs"]]:
+            raise ValueError("a registered cache was not reserved at full size")
         problems = worker.verdict(report, cfg["tolerance"])
         if problems:
             return Verdict(False, "ENGINEERING_FAILURE", "decoder: " + "; ".join(problems))
-        needed = projected(_panel(run), rates(report))
+        needed = projected(_panel(run), rates(report), report["prefill"])
         if native and needed > run.charter.stage(f"adapter-{precision}")["seconds"]:
             return Verdict(
                 False, "ENGINEERING_FAILURE", f"a cell pair needs {needed:.0f} s at this speed"

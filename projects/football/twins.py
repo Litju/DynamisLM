@@ -2,8 +2,8 @@
 
 In the RES-1092 panel 88 of 96 worlds repeated a reading of the training lessons, and the visit
 wording was constant inside a family. Here every reading comes from marks that no earlier generator
-used. Twins share every cue and differ in one procedure code. Eight twin pairs in each family cross
-direction, first code and reading set, and rotate seven further cues, so no single cue predicts
+used. Twins share every cue and differ in one procedure code. The 24 twin pairs of each family cross
+direction, first code and six reading sets, and rotate seven further cues, so no single cue predicts
 whether a comparison is allowed.
 """
 
@@ -35,7 +35,16 @@ from projects.harness.ledger import canonical, sha256
 # Marks of the training and validation generators. Their readings are never used again.
 USED = frozenset({0, 1, 4, 9, 10, 11, 12, 17})
 # Six visits in table order, the last for the other athlete. All pair differences are distinct.
-RULERS = ((16, 6, 5, 22, 13, 18), (19, 8, 7, 21, 24, 15))
+RULERS = (
+    (16, 6, 5, 22, 13, 18),
+    (19, 8, 7, 21, 24, 15),
+    (2, -2, -1, 13, 8, 15),
+    (14, 6, 7, 20, 18, 23),
+    (2, -3, -2, 14, 5, 16),
+    (6, 2, 3, 19, 13, 21),
+)
+# Worlds of one family, in order: four twin pairs for each reading set.
+PER_FAMILY = 8 * len(RULERS)
 CUES = ("permutation", "request", "wording", "rival_visit", "distractor", "axis", "subject")
 
 
@@ -44,12 +53,16 @@ def cells(family: str) -> list[tuple[worlds.Cell, int]]:
     n = list(TASKS).index(family)
     found = []
     settings = [
-        (ruler, sign, first) for ruler in (0, 1) for sign in (1, -1) for first in ("a", "b")
+        (ruler, sign, first)
+        for ruler in range(len(RULERS))
+        for sign in (1, -1)
+        for first in ("a", "b")
     ]
     for pair, (ruler, sign, first) in enumerate(settings):
         p, q, r = pair & 1, pair >> 1 & 1, pair >> 2 & 1
         columns = (p, q, r, p ^ q, p ^ r, q ^ r, p ^ q ^ r)
-        bits = [columns[(j + n) % 7] ^ (n >> (j % 3) & 1) for j in range(7)]
+        # Every two reading sets are one block. The aliasing of cue and factor moves with it.
+        bits = [columns[(j + n + pair // 8) % 7] ^ (n >> (j % 3) & 1) for j in range(7)]
         cue = dict(zip(CUES, bits, strict=True))
         for second in (first, "ab"[first == "a"]):
             cell = worlds.Cell(

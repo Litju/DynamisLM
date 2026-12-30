@@ -41,7 +41,7 @@ QUALIFIED = ["qualification.json"]
 MEASURED = [f"{d}.{name}" for d in sv.DECODERS for name in ("records.jsonl", "outcomes.json")] + [
     "contract.json"
 ]
-AUDITED = ("synthesis/0", "synthesis/1", "native/16", "native/17", "autonomous/32", "autonomous/33")
+AUDITED = ("synthesis/0", "synthesis/1", "native/48", "native/49", "autonomous/96", "autonomous/97")
 
 # ------------------------------------------------------------------ calibration prompts
 
@@ -341,14 +341,16 @@ def qualify(
     *,
     limits: Row = sv.LIMITS,
     jobs: Sequence[Row] = sv.JOBS,
-    copies: int = 2,
+    copies: int = 3,
 ) -> Row:
     """Prove the serving path on unrelated prompts for the foundation and for the adapter.
 
-    ``attach`` returns the model with the registered adapter. Two copies of each prompt fill the
-    width of the study, so refills, compaction and unequal lengths are all exercised.
+    ``attach`` returns the model with the registered adapter. Three copies of each prompt overfill
+    the width of the study, so refills, compaction and unequal lengths are all exercised. Every
+    registered cache is then reserved at its full size, so a memory failure appears here.
     """
     torch = import_module("torch")
+    decode = import_module("projects.reason.conversation.recovery_decode")
     token = learning_worker.call_token(tokenizer)
     turns = calibration()
     ids = {
@@ -426,6 +428,18 @@ def qualify(
     with model.disable_adapter():
         measure("foundation")
     measure("adapter")
+    for job in jobs:
+        with full_width(decode, job["width"]):
+            decode._reserve(model, job["width"], job["capacity"])
+    # A study prompt is several times longer than these prompts, so its prefill is timed apart.
+    room = min(1024, *(j["capacity"] for j in jobs))
+    long = (probe * (room // len(probe) + 1))[:room]
+    samples = []
+    for _ in range(3):
+        began = time.monotonic()
+        float(identity(model, long)[0, -1, 0])
+        samples.append(time.monotonic() - began)
+    report.update(prefill=sorted(samples)[1], reserved=[[j["width"], j["capacity"]] for j in jobs])
     return report
 
 
@@ -593,6 +607,8 @@ def fixture_report(ability: str) -> Row:
         rows=rows,
         replies={},
         library=[],
+        prefill=0.01,
+        reserved=[[j["width"], j["capacity"]] for j in sv.JOBS],
         timing=[dict(channel=c, steps=1000, seconds=1.0, width=16) for c in ("action", "native")],
         peak_bytes=0,
     )

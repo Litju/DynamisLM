@@ -28,7 +28,7 @@ VERSION = "RES1095-CLAIMS-4"
 _MECHANISM = re.compile(
     r"\b(?:potentiat\w*|fatigue\w*|adapt(?:ation|ed|ing)\w*|supercompensat\w*|hypertroph\w*|"
     r"neuromuscular|neural\w*|motor units?|stiffness|elastic\w*|(?:over|de)train\w*|"
-    r"training (?:effects?|responses?|loads?|stimul\w+|blocks?|program\w*|gains?|phases?)|"
+    r"training|practi[cs](?:e|ing)|gym|stronger|fitter|more powerful|power output|"
     r"readiness|recover(?:y|ed|ing)|injur\w*|fitness|conditioning|strength gains?|"
     r"warm-?ups?|sleep|motivation\w*|taper\w*|rehabilitat\w*)\b",
     re.I,
@@ -37,7 +37,8 @@ _MECHANISM = re.compile(
 _CAUSE = re.compile(
     r"\b(?:due to|because of|owing to|thanks to|caused by|attribut\w+ to|driven by|explained by|"
     r"as a (?:result|consequence) of|result(?:s|ed|ing)? from|stem(?:s|med|ming)? from|"
-    r"brought about by|produced by)\b(?P<object>[^.;\n]{0,80})",
+    r"brought about by|produced by|c[oa]mes? from|comes down to|ar(?:ises?|ose) from)\b"
+    r"(?P<object>[^.;\n]{0,80})",
     re.I,
 )
 _BASIS = re.compile(
@@ -45,7 +46,7 @@ _BASIS = re.compile(
     r"tools?|receipts?|missing|lack|absen\w+|repeatab\w*|reliab\w*|uncertain\w*|errors?|noise|"
     r"mismatch\w*|rules?|requirements?|dates?|timestamps?|records?|incompatib\w+|subtract\w*|"
     r"calculat\w*|sessions? order|calls?|format\w*|schemas?|requests?|selections?|instructions?|"
-    r"constraints?|truncat\w*|malformed)\b",
+    r"constraints?|truncat\w*|malformed|athletes?|subjects?|visits?|readings?)\b",
     re.I,
 )
 _VALUED = re.compile(

@@ -128,20 +128,21 @@ def recalled(item: twins.Lesson) -> panel.Dialogue:
 def flows(study: twins.Panel, decoder: str) -> dict[str, panel.Dialogue]:
     """Every registered conversation of one cell.
 
-    The first reading set of each family is asked in full. The second is asked for a plan only,
-    which doubles the discrimination evidence at a small cost. Lessons and the planner are
-    deterministic diagnostics, so they run once, with greedy decoding.
+    The first reading set of each family is asked in full. The others are asked for a plan only,
+    because allowed plans decide the study and vary most between families. Sampled cells use one
+    of those sets. Lessons and the planner are diagnostics, so they run once, with greedy decoding.
     """
     out: dict[str, panel.Dialogue] = {
         k: panel.recall(dict(question=q)) for k, (q, _) in campaign_panel.probes().items()
     }
-    half = 8
+    planned = twins.PER_FAMILY if decoder == "greedy" else 16
     for i, w in enumerate(study.worlds):
-        if i % 16 < half:
+        place = i % twins.PER_FAMILY
+        if place < 8:
             out[f"autonomous/{i}"] = reread(w, old.autonomous(w))
             out[f"synthesis/{i}"] = reread(w, old.synthesis(w))
             out[f"native/{i}"] = reread(w, old.native(w))
-        else:
+        elif place < planned:
             out[f"plan/{i}"] = old.proposing(w)
     if decoder == "greedy":
         for i, pair in enumerate(study.lessons):
@@ -268,10 +269,16 @@ def select(data: Row, name: str) -> dict[str, tuple[str, int]]:
     }
 
 
-def contrast(cells: dict[str, Row], name: str, weights: dict[str, int]) -> Row:
-    """A weighted difference of cells on the same worlds, resampled by whole family."""
+def contrast(
+    cells: dict[str, Row], name: str, weights: dict[str, int], shared: bool = False
+) -> Row:
+    """A weighted difference of cells on the same worlds, resampled by whole family.
+
+    ``shared`` keeps the worlds that both decoders were asked. Otherwise every cell must match."""
     parts = {c: select(cells[c], name) for c in weights}
     keys = {frozenset(p) for p in parts.values()}
+    if shared:
+        keys = {frozenset.intersection(*keys)}
     if len(keys) != 1 or not (slots_ := sorted(next(iter(keys)))):
         raise ValueError("unpaired worlds")
     groups: dict[str, list[float]] = defaultdict(list)
@@ -316,7 +323,7 @@ def report(data: Row) -> Row:
         out[name + "_severity"] = dict(Counter(map(old._severity, rows)))
     own = [r for k, r in data.items() if k.startswith("autonomous/")]
     out["unauthorized"] = sum(r["unauthorized"] for r in own)
-    turns = [t for r in data.values() for t in r["turns"]]
+    every = [t for r in data.values() for t in r["turns"]]
     out["turns"] = {
         channel: dict(
             total=len(ended),
@@ -326,7 +333,7 @@ def report(data: Row) -> Row:
             period=sorted(c["period"] for c in loops)[len(loops) // 2] if loops else None,
         )
         for channel in LIMITS
-        if (ended := [t for t in turns if t["channel"] == channel])
+        if (ended := [t for t in every if t["channel"] == channel])
     }
     lessons: Row = {}
     for k, r in data.items():
@@ -348,7 +355,8 @@ MARGIN = 0.1
 
 
 def recovery(difference: Row) -> str:
-    """Whether the adapter is within the margin of the foundation, below it, or neither shown."""
+    """Within the margin, below it, or neither shown. A small sure loss inside the margin is
+    within it, so the two definite answers cannot both hold."""
     if difference["low"] is None:
         return "UNRESOLVED"
     if difference["low"] >= -MARGIN:
@@ -364,31 +372,46 @@ BRANCHES = {
 }
 
 
+def _state(cells: dict[str, Row], name: str) -> Row:
+    """One measure: did it fail in NF4, and what happened to it in FP16? Both greedy.
+
+    Closeness to the foundation is not enough. The foundation could have fallen, so the adapter's
+    own gain must be above zero. A plan gain that costs the refused twins is another default
+    answer and not a recovery.
+    """
+    original, now = (gap(cells, name, p, "greedy") for p in ("nf4", "fp16"))
+    change = {"adapter/fp16/greedy": 1, "adapter/nf4/greedy": -1}
+    gain = contrast(cells, name, change)
+    found: Row = dict(now, original=original, gain=gain)
+    if recovery(original) != "FAILS":
+        return dict(found, state="NOT_REPRODUCED")
+    state = recovery(now)
+    if state == "RECOVERS" and not (gain["low"] is not None and gain["low"] > 0):
+        state = "UNRESOLVED"
+    if state == "RECOVERS" and name == "plan_allowed":
+        found["refused"] = contrast(cells, "plan_refused", change)
+        if recovery(found["refused"]) != "RECOVERS":
+            state = "DEFAULT_SHIFTED"
+    return dict(found, state=state)
+
+
 def diagnose(cells: dict[str, Row]) -> Row:
     """The registered question, in one registered mode: FP16 weights with greedy decoding.
 
-    The NF4 greedy mode is the one that failed in RES-1092. If the failure is not there on fresh
-    worlds, its recovery cannot be tested. The other modes are reported and decide nothing.
+    NF4 with greedy decoding is the mode that failed in RES-1092. A measure that does not fail
+    there on fresh worlds cannot be said to recover. The other modes are reported and decide
+    nothing.
     """
-    failed = {
-        "completion": gap(cells, "complete", "nf4", "greedy"),
-        "decisions": gap(cells, "plan_allowed", "nf4", "greedy"),
-    }
-    now = {
-        "completion": gap(cells, "complete", "fp16", "greedy"),
-        "decisions": gap(cells, "plan_allowed", "fp16", "greedy"),
-    }
-    states = {k: recovery(v) for k, v in now.items()}
-    reproduced = all(v["high"] is not None and v["high"] < 0 for v in failed.values())
-    pair = (states["completion"], states["decisions"])
+    completion, decisions = _state(cells, "complete"), _state(cells, "plan_allowed")
+    states = (completion["state"], decisions["state"])
+    reproduced = sum(s != "NOT_REPRODUCED" for s in states)
     return dict(
-        reproduced=int(reproduced),
-        original=failed,
-        completion=dict(now["completion"], state=states["completion"]),
-        decisions=dict(now["decisions"], state=states["decisions"]),
-        fails=sum(s == "FAILS" for s in states.values()),
-        recovers=sum(s == "RECOVERS" for s in states.values()),
-        branch=BRANCHES.get(pair, "UNRESOLVED") if reproduced else "FAILURE_NOT_REPRODUCED",
+        reproduced=reproduced,
+        completion=completion,
+        decisions=decisions,
+        fails=states.count("FAILS"),
+        recovers=states.count("RECOVERS"),
+        branch=BRANCHES.get(states, "UNRESOLVED") if reproduced else "FAILURE_NOT_REPRODUCED",
     )
 
 
@@ -405,7 +428,9 @@ def compare(cells: dict[str, Row]) -> Row:
                 for w in WEIGHTS
             },
             decoding={
-                f"{w}/{p}": contrast(cells, name, {f"{w}/{p}/sampled": 1, f"{w}/{p}/greedy": -1})
+                f"{w}/{p}": contrast(
+                    cells, name, {f"{w}/{p}/sampled": 1, f"{w}/{p}/greedy": -1}, shared=True
+                )
                 for w in WEIGHTS
                 for p in PRECISIONS
             },
@@ -476,22 +501,26 @@ def scripts(study: twins.Panel, decoder: str, ability: str) -> dict[str, list[st
 LOOP = "The readings are kept separate. "
 
 
-def ceiling_steps(study: twins.Panel, decoder: str) -> dict[str, float]:
-    """Decoder steps of each job if every reply used its whole budget and every episode were
-    repaired, by the last channel of the job."""
-    turns: Counter[str] = Counter()
+def turns(study: twins.Panel, decoder: str) -> Counter[str]:
+    """The most turns each channel can take, with every episode repaired."""
+    found: Counter[str] = Counter()
     channels = dict(plan="action", lesson_plan="action", synthesis="final", lesson="final")
     for key in flows(study, decoder):
         kind = key.split("/")[0]
         if kind == "autonomous":
-            turns.update(action=2, final=1)
+            found.update(action=2, final=1)
         elif kind == "decision":
-            turns.update(decision=3)
+            found.update(decision=3)
         else:
-            turns[channels.get(kind, kind)] += 1
-    found = {}
+            found[channels.get(kind, kind)] += 1
+    return found
+
+
+def ceiling_steps(study: twins.Panel, decoder: str) -> dict[str, float]:
+    """Decoder steps of each job if every reply used its whole budget."""
+    count, found = turns(study, decoder), {}
     for job in JOBS:
-        tokens = [LIMITS[c] * turns[c] for c in job["channels"]]
+        tokens = [LIMITS[c] * count[c] for c in job["channels"]]
         name = "native" if "native" in job["channels"] else job["channels"][0]
         # Slots refill, so one longest conversation can remain after the others.
         longest = max(LIMITS[c] for c in job["channels"])
