@@ -95,14 +95,15 @@ allocation is spent, so its grant is revoked.
 
 ### RES-1092 development scope
 
-RES-1092 asks to train once on the same 1,820-row TRAIN export
+RES-1092 trains once on the same 1,820-row TRAIN export
 `892f448343537f255e5db34b725d6fc601dad605e24adea6f13b62026fc55fd2`. No byte of
 the release changed, so the retained evidence still describes it: the owner's
 recorded self-report of reviewing the 71-case packet, an independent AI review of
 rights, and the development exclusion screens. The self-report holds no per-case
-results. None of this extends the earlier single-campaign grant. A new exact grant needs
-the owner's decision and an independently reviewed pin. Until then live admission
-refuses these bytes. The code does not count campaigns, so revoke the grant once
+results. None of this extends the earlier single-campaign grant.
+
+The owner authorized one campaign under a new exact grant on 30 December 2026.
+The registry pins it. The code does not count campaigns, so revoke the grant once
 its allocation is spent.
 
 The RES-1091 limits stay in force. Protected reserve isolation is **unverified**.

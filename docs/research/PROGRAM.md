@@ -53,7 +53,7 @@ authorization. The development baseline confers no qualification.
 
 ### RES-1092 component instrument and learning study
 
-**Prepared. Training and compute await one owner authorization.** The study asks
+**Authorized on 30 December 2026 for one development campaign. No result yet.** The study asks
 whether the frozen V2.3 corpus teaches correct comparison plans and faithful
 explanations of an authority receipt. The corpus, recipe, foundation and engines
 are unchanged.
