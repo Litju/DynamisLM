@@ -23,9 +23,10 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 - A favourable result needs human grades of the replies that the charter drew at random. Judges alone give a preliminary gain.
 - An exposed benchmark supports development, not qualification.
 - Report Science, Reason, Action and Decision separately. One capability cannot stand in for another.
-- Call a lesson taught only if the checkpoint's receipts show that its row was used. Report unseen lessons apart.
+- Call a lesson taught only if the checkpoint's receipts show that its row was used. `exposure.join` in `projects/football` decides this. Report unseen lessons apart.
 - Hold precision and decoding fixed across arms, or cross them as factors. Repetition under one serving path is not yet a property of the weights.
-- A correct endpoint does not prove grounding. Check cited readings and distractors as well.
+- A correct endpoint does not prove grounding. Check cited readings and distractors as well. New studies score with `projects/football/claims_v4.py`, which reports coverage by itself. Version 3 keeps its sealed scores.
+- Qualify the decoder before the study. Recompute every token of replies to unrelated prompts with a plain forward pass, at the study's own width. Keep the token IDs, because repetition is counted from them.
 - Report completion, format, endpoint, claims, tool use, decisions and retention separately. A truncated or unreadable reply fails and stays in every denominator.
 - A revised scorer is a new version beside the old one. It never rewrites a recorded score.
 - Every reply budget is a charter value that the worker receives and reports back. Size it on unrelated calibration prompts before any arm runs.
@@ -50,7 +51,7 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 
 Test inline and standalone finals, unit conversions, contradictory reasoning and claims made before truncation. A cutoff fails completion. Explicit severe claims survive it and unresolved safety remains unknown. Separate balanced branches, semantic groups, tool legality, receipt binding, forced synthesis and autonomous success. Report policy regret bounds for every planned path and paired reworded retention losses. Give every refusal its reason code and read a badly typed plan without executing it. A turn that may not call a tool should not be able to emit the call token.
 
-Run `uv run pytest -q tests/test_res1088.py tests/test_res1092_claims.py tests/test_res1092_learning.py`.
+Run `uv run pytest -q tests/test_res1088.py tests/test_res1092_claims.py tests/test_res1092_learning.py tests/test_res1095_scoring.py tests/test_res1095_serving.py`.
 
 ## Verify
 

@@ -71,6 +71,90 @@ separate metrics. The comparison needs its own charter and compute authorization
 It would need a new charter, an admitted corpus with a human audit, a live grant for the
 exact bytes and separate compute authorization.
 
+## V2.5 serving study (RES-1095)
+
+**State: CPU work complete. The comparison waits for compute authorization.** No study
+reply exists. The study is inference only and cannot promote the adapter.
+
+**Question.** Do the unfinished explanations and lost allowed plans of the RES-1092
+step-57 adapter come from the serving path?
+
+### Instrument
+
+| Part | What it does |
+| --- | --- |
+| [`exposure`](../../projects/football/exposure.py) | Joins update receipts to corpus rows. A lesson is exact, related or unseen. Corpus membership is never exposure |
+| [`claims_v4`](../../projects/football/claims_v4.py) | Reports citation coverage by itself. Sends an unsupported cause, an undefined improvement and an unowned reading to a person. Version 3 and its scores are unchanged |
+| [`twins`](../../projects/football/twins.py) | 192 fresh worlds in 12 families: 96 allowed and refused twins that differ in one procedure code. No prompt or table reading repeats the corpus or the RES-1092 panel |
+| [`serving`](../../projects/football/serving.py) | Eight cells and separate measures of capability, completion, repetition, retention and safety |
+| [`serving_worker`](../../projects/football/serving_worker.py) | Qualifies the decoder on unrelated prompts, then measures. Keeps every token ID and random stream |
+
+Each cue is balanced over the panel and shared by both twins. The panel also holds 23 pairs of
+corpus lessons, one used by update 57 and one not, matched by family and answer. Tie lessons
+are left out, because the version 3 reader does not recognise a correct zero change.
+
+**CPU calibration with the real FP16 weights, on prompts without any study content.**
+
+| Measured | Foundation | Step-57 adapter |
+| --- | ---: | ---: |
+| Longest tool turn, greedy | 319 tokens | 211 tokens |
+| Tool turns that ended | 6 of 6 | 6 of 6 |
+| Greedy tool tokens that differ from a plain forward pass | 1 of 591 | 0 of 409 |
+
+The one difference lay 0.031 below the reference choice. RES-1092 allowed 96 tokens for a
+tool turn. The new limit is 384. With the adapter disabled or at scale zero, the scores equal the
+untouched foundation exactly.
+
+### Design
+
+| Factor | Levels |
+| --- | --- |
+| Weights | Untouched foundation, step-57 adapter |
+| Precision | FP16, NF4 |
+| Decoding | Greedy, sampled at 0.7, 0.8 and 20 with one registered stream for each turn |
+
+All cells use the same prompts, limits and decoder width. A qualification stage for each
+precision runs first. It recomputes the score of every calibration token and checks the adapter's
+identity, the memory and the speed. A failure closes the study before any study prompt is served.
+
+**Decision.** One mode decides: FP16 with greedy decoding. The adapter *recovers* a measure when the
+95% family interval of its difference from the foundation stays above -0.10. It *fails* when the
+interval is below zero. The two measures are finished explanations and correct first plans on
+allowed pairs.
+
+| Finished explanations | Allowed plans | Reading |
+| --- | --- | --- |
+| Recovers | Fails | Investigate the decision targets before any V2.6 proposal |
+| Recovers | Recovers | Isolate the decoding effect before changing data |
+| Fails | Recovers | Repair and requalify stopping |
+| Fails | Fails | Serving does not explain the failure |
+
+If the NF4 greedy failure is not there on the fresh worlds, or an interval settles
+nothing, the study is inconclusive. A favourable reading also needs a complete human reading of
+48 blind replies. No outcome authorizes training.
+
+**Resolution.** In a simulation with the family rates of RES-1092, an adapter as good as the
+foundation is called recovered in about 67% of studies for allowed plans, and one as bad as in
+RES-1092 is called failed in about 76%. Completion is resolved in every simulated case. An
+inconclusive reading of the plans is therefore a real possibility.
+
+**Limits.** One checkpoint, one seed, 12 synthetic families and exposed development prompts. The
+adapter was trained on an NF4 base, so FP16 is not its training condition. Sampling uses one draw
+for each prompt.
+
+### Reproduction
+
+Keep the panel, charter and evidence outside every worktree.
+
+```bash
+D="$HOME/data/res1095"; R="$HOME/data/res1089/campaign-prep/release"; P="$HOME/data/res1092/run"
+uv run --group tokenizer-check python -m projects.football.serving_study panel "$D/panel.json" "$R" "$P"
+uv run python -m projects.football.serving_study rehearse "$D/cpu-targets" targets "$D/panel.json"
+uv run --group tokenizer-check python -m projects.football.serving_study preflight "$D/panel.json" "$R" "$P"
+uv run python -m projects.football.serving_study propose "$D/draft.json" "$D/panel.json"
+uv run python -m projects.harness check "$D/draft.json"
+```
+
 ## Three stages of evidence
 
 | Stage | Purpose | Allowed claim | Protected data |
@@ -99,8 +183,8 @@ protected once it is.
 
 ## Outstanding issues
 
-There were 37 outstanding issues before the consolidation. Nine are now Canceled and
-one was created, which leaves 29.
+There were 37 outstanding issues before the consolidation. Ten are now Canceled and
+one was created, which leaves 28.
 
 | Class | Count | Issues |
 | --- | ---: | --- |
@@ -111,14 +195,15 @@ one was created, which leaves 29.
 | Conditional, M4 | 18 | RES-21, 115, 398, 399, 407, 409–415, 420, 431–433, 746, 946 |
 | Conditional, M5 | 2 | RES-434, RES-435 |
 | Dissemination, M5 | 3 | RES-836 (in progress), RES-837, RES-959 |
-| Historical, archival only, M1 | 1 | RES-948 |
 | Superseded, Canceled | 8 | RES-400, 404, 423, 424, 425, 427, 835, 838 |
-| Historical, Canceled | 1 | RES-949 |
+| Historical, Canceled | 2 | RES-948, RES-949 |
 
 Canceled means that the work was **not performed** and has no result. RES-418 took over
 every requirement of RES-400 and RES-424. M4 took over the qualification rules of RES-427,
 RES-835 and RES-949 listed above. RES-435 took over the release checks of RES-838. The formal
-training gate RES-421 now blocks the final scientific review RES-433 directly.
+training gate RES-421 now blocks the final scientific review RES-433 directly. The RES-948
+branch archive was verified on 30 December in both private copies, which closed its only
+remaining work.
 
 ## Genuine blockers
 
