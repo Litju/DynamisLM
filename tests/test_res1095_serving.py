@@ -140,6 +140,8 @@ def _play(panel: twins.Panel, ability: str, decoder: str) -> dict[str, Any]:
     script = sv.scripts(panel, decoder, ability)
     out = {}
     for key, talk in sv.flows(panel, decoder).items():
+        if key.startswith("decision/"):
+            continue  # The planner is a private pinned module. The rehearsal covers it.
         next(talk)
         looped = ability in ("loops", "broken") and script[key][-1] == sv.LOOP
         turns = []
