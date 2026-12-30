@@ -49,7 +49,7 @@ WEIGHTS = "bbddc7570c0a8265c889fda87d86f5b876fe1ff17bb1c17a1eae60623a7e7d03"
 RECEIPTS_UPDATES = 57
 RECIPE_FIELDS = dict(rank=RECIPE.rank, alpha=RECIPE.alpha, dropout=RECIPE.dropout)
 # With the real weights on a CPU, 1 of 1,710 greedy tokens lay below the reference choice, by 0.031,
-# and 1 of 796 sampled tokens differed. A GPU rounds larger batches differently, so these limits
+# and 3 of 1,807 sampled tokens differed. A GPU rounds larger batches differently, so these limits
 # leave room. The share stops a planted cache fault in the tests.
 TOLERANCE: Row = dict(greedy=dict(regret=1.0, share=0.01), sampled=dict(share=0.03))
 SECONDS: Row = {"qualify": 2700, "arm": 6600}

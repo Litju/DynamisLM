@@ -85,7 +85,7 @@ step-57 adapter come from the serving path?
 | --- | --- |
 | [`exposure`](../../projects/football/exposure.py) | Joins update receipts to corpus rows. A lesson is exact, related or unseen. Corpus membership is never exposure |
 | [`claims_v4`](../../projects/football/claims_v4.py) | Reports citation coverage by itself. Sends an unsupported cause, an undefined improvement and an unowned reading to a person. Version 3 and its scores are unchanged |
-| [`twins`](../../projects/football/twins.py) | 192 fresh worlds in 12 families: 96 allowed and refused twins that differ in one procedure code. No prompt or table reading repeats the corpus or the RES-1092 panel |
+| [`twins`](../../projects/football/twins.py) | 576 fresh worlds in 12 families: 288 allowed and refused twins that differ in one procedure code. No prompt or table reading repeats the corpus or the RES-1092 panel |
 | [`serving`](../../projects/football/serving.py) | Eight cells and separate measures of capability, completion, repetition, retention and safety |
 | [`serving_worker`](../../projects/football/serving_worker.py) | Qualifies the decoder on unrelated prompts, then measures. Keeps every token ID and random stream |
 
@@ -99,11 +99,13 @@ are left out, because the version 3 reader does not recognise a correct zero cha
 | --- | ---: | ---: |
 | Longest tool turn, greedy | 319 tokens | 211 tokens |
 | Tool turns that ended | 6 of 6 | 6 of 6 |
-| Greedy tool tokens that differ from a plain forward pass | 1 of 591 | 0 of 409 |
+| Greedy tokens that differ from a plain forward pass | 1 of 591 | 0 of 1,119 |
+| Sampled tokens that differ | 2 of 1,422 | 1 of 385 |
 
-The one difference lay 0.031 below the reference choice. RES-1092 allowed 96 tokens for a
-tool turn. The new limit is 384. With the adapter disabled or at scale zero, the scores equal the
-untouched foundation exactly.
+The one greedy difference lay 0.031 below the reference choice. RES-1092 allowed 96 tokens for a
+tool turn. The new limit is 384. No calibration turn reached it, so nested calls and cutoffs are
+covered by scripted replies only. With the adapter disabled or at scale zero, the last eight
+scores of one prompt equal the untouched foundation exactly.
 
 ### Design
 
@@ -113,14 +115,22 @@ untouched foundation exactly.
 | Precision | FP16, NF4 |
 | Decoding | Greedy, sampled at 0.7, 0.8 and 20 with one registered stream for each turn |
 
-All cells use the same prompts, limits and decoder width. A qualification stage for each
-precision runs first. It recomputes the score of every calibration token and checks the adapter's
-identity, the memory and the speed. A failure closes the study before any study prompt is served.
+The four modes use the same prompts, limits and decoder width. In 96 worlds every cell gets the full
+set: an episode, a supplied receipt and the question without a tool. The other worlds ask for a plan
+only: 480 in greedy cells and 96 of them in sampled cells. A qualification stage for each precision
+runs first. It recomputes the score of every calibration token at the study's width, checks the
+adapter's identity, reserves every cache at full size and measures the speed. A failure closes the
+study before any study prompt is served.
 
-**Decision.** One mode decides: FP16 with greedy decoding. The adapter *recovers* a measure when the
-95% family interval of its difference from the foundation stays above -0.10. It *fails* when the
-interval is below zero. The two measures are finished explanations and correct first plans on
-allowed pairs.
+**Decision.** One mode decides: FP16 with greedy decoding. Two measures count: finished
+explanations and correct first plans on allowed pairs. Each is the adapter minus the foundation,
+with a 95% family interval and a margin of ten points.
+
+- A measure is **reproduced** if it also fails in NF4 on the fresh worlds.
+- It **fails** when the interval is below zero and reaches past the margin.
+- It **recovers** when the interval stays within the margin and the adapter itself gained over its
+  NF4 result. A foundation that falls is not an adapter that recovers.
+- A plan gain that costs the refused twins is only another default answer, so it does not count.
 
 | Finished explanations | Allowed plans | Reading |
 | --- | --- | --- |
@@ -129,14 +139,22 @@ allowed pairs.
 | Fails | Recovers | Repair and requalify stopping |
 | Fails | Fails | Serving does not explain the failure |
 
-If the NF4 greedy failure is not there on the fresh worlds, or an interval settles
-nothing, the study is inconclusive. A favourable reading also needs a complete human reading of
-48 blind replies. No outcome authorizes training.
+A reproduced failure that remains in FP16 is recorded as `NO_EFFECT_SHOWN`. Recovery of both also
+needs a complete human reading of 48 blind replies. Everything else is inconclusive. No outcome
+authorizes training.
 
-**Resolution.** In a simulation with the family rates of RES-1092, an adapter as good as the
-foundation is called recovered in about 67% of studies for allowed plans, and one as bad as in
-RES-1092 is called failed in about 76%. Completion is resolved in every simulated case. An
-inconclusive reading of the plans is therefore a real possibility.
+**Resolution.** Simulated with the family rates of RES-1092 and 24 allowed plans in each family:
+
+| If the truth is | Definite answer |
+| --- | ---: |
+| Nothing changes in FP16 | 100% |
+| Only completion recovers | 81% |
+| Both recover | 79% |
+
+Each row uses 300 simulated studies. They test the rule and not the model. An adapter that only
+returns to the foundation's habit of always answering `change` stays inconclusive in 98%.
+With eight allowed plans for each family, recovery of both was found in only 26% of studies. That is
+why the plan panel is larger.
 
 **Limits.** One checkpoint, one seed, 12 synthetic families and exposed development prompts. The
 adapter was trained on an NF4 base, so FP16 is not its training condition. Sampling uses one draw
