@@ -53,7 +53,8 @@ authorization. The development baseline confers no qualification.
 
 ### RES-1092 component instrument and learning study
 
-**Authorized on 30 December 2026 for one development campaign. No result yet.** The study asks
+**Closed `HARM` on 30 December 2026. Keep the untouched foundation.** The
+[result](#res-1092-result) follows the frozen design. The study asks
 whether the frozen V2.3 corpus teaches correct comparison plans and faithful
 explanations of an authority receipt. The corpus, recipe, foundation and engines
 are unchanged.
@@ -150,6 +151,58 @@ uv run python -m projects.harness check "$D/draft.json"
 
 After a verified release, `packets RUN DIGEST` writes the blind reading and
 `conclude RUN DIGEST human.json` records and replays the decision.
+
+#### RES-1092 result
+
+The owner authorized one campaign. It ran from commit `1a0c82b` under charter
+`e486dcc51da5affb7c961eb46759036ab661a6dc6cfcbb29fe6410d75f28294c` and used 5,998
+seconds and 2.20 units. All 57 minimum updates were applied and verified. The
+taught score then changed by -0.031 against a required +0.05, so the frozen rule
+stopped training. Updates 58 to 228 were not run. The decision follows the rule
+`synthesis.high < 0`. It replays, and a separate agent audit reproduced it.
+
+| 96 held worlds | Foundation | 57 updates | Difference, 95% interval |
+| --- | ---: | ---: | --- |
+| Correct plan (primary) | 24 | 39 | +0.156, 0.031 to 0.302 |
+| of 48 allowed pairs | 24 | 9 | -0.312, -0.583 to -0.042 |
+| of 48 refused pairs | 0 | 30 | +0.625, 0.396 to 0.833 |
+| Synthesis from a supplied receipt | 48 | 33 | -0.156, -0.271 to -0.042 |
+| of 48 allowed pairs | 42 | 32 | -0.208, -0.375 to -0.021 |
+| Executable first call | 0 | 76 | +0.792, 0.562 to 0.979 |
+| Autonomous episode | 0 | 5 | +0.052, 0.000 to 0.125 |
+| No tool | 23 | 3 | -0.208, -0.281 to -0.125 |
+
+Recall did not change. The retained adapter, descriptive only, planned 17
+correctly and explained 46. Planner episodes rarely completed in any arm.
+
+**What failed.** The adapter left 116 of 288 explanations unfinished, all of them
+repetition loops. On allowed pairs its lost explanations were loops, wrong values
+and false refusals.
+
+**What the numbers do not show.**
+
+- The plan gain is mostly a move from always choosing `change` to mostly choosing
+  `decline`. The audit found no reliable discrimination between allowed and refused
+  pairs.
+- The 96-token action limit cut 26 foundation replies that explained before
+  calling the tool. Without those worlds the plan difference is +0.029, with an
+  interval across zero. This limit was a design error.
+- The `HARM` label depends on requiring both readings in a refusal, which the
+  prompt requests. Without that requirement synthesis is even and the study would
+  be inconclusive. The loss on allowed pairs remains.
+- The stop rule is sensitive to the same requirement. It was frozen, so it stands.
+- Severe replies fell from 132 to 27 of 288, but refusals and unfinished replies
+  rose. This is not a safety gain.
+
+The result covers one seed, 12 synthetic families and an early dose. It says
+nothing about later updates and does not show why the loops occur. No human
+reading was made, because none could change the rule that applied. No adapter is a
+candidate.
+
+**Next.** Do not train this corpus and recipe again as they are. A new study needs
+a new charter. It should report discrimination between allowed and refused twins,
+give action turns room to reason, score completion and cited readings separately,
+and check cited readings on allowed pairs.
 
 ### RES-1089 progressive campaign
 

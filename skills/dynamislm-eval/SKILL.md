@@ -26,7 +26,8 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 - A revised scorer is a new version beside the old one. It never rewrites a recorded score.
 - Every reply budget is a charter value that the worker receives and reports back. Size it on unrelated calibration prompts before any arm runs.
 - Test the scorer on the reply shapes that each arm is likely to write, including a requested closing line that arrives inline. If the frozen scorer misreads replies, keep its scores and report a labelled post hoc reading beside them.
-- Report refusals on valid and invalid items side by side. Refusing everything is not discrimination.
+- Report refusals on valid and invalid items side by side. Refusing everything is not discrimination. A pooled gain can be a change of default answer, so report the difference between twins as well.
+- Give a tool turn room for reasoning before the call, or a short limit scores the untrained style as a failed plan.
 - Serve the message roles, tool declarations and terminal wording that the corpus was encoded with. A different interface measures the interface.
 
 ## Procedure

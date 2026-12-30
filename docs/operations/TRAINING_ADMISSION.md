@@ -103,8 +103,8 @@ rights, and the development exclusion screens. The self-report holds no per-case
 results. None of this extends the earlier single-campaign grant.
 
 The owner authorized one campaign under a new exact grant on 30 December 2026.
-The registry pins it. The code does not count campaigns, so revoke the grant once
-its allocation is spent.
+That campaign has run and its allocation is spent, so the grant is revoked. The
+code does not count campaigns, which makes this step necessary.
 
 The RES-1091 limits stay in force. Protected reserve isolation is **unverified**.
 The adapters are for development only and support no protected or confirmatory
