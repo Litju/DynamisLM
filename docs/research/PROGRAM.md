@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 30 December 2026 for [RES-1092](#res-1092-component-instrument-and-learning-study). Scheduling authority lives in the Linear project
+Sequencing updated 30 December 2026 for [RES-1094](#res-1094-forensic-audit). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -50,6 +50,21 @@ targeted learning objective for measurement comparability and refusal consistenc
 Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
+
+### RES-1094 forensic audit
+
+**Keep the untouched foundation.** The [audit](RES-1094-FORENSIC-AUDIT.md)
+reproduced the closed HARM decision. Only eight of 24 taught controls had
+their direct row in the first 57 updates. Even those eight regressed in
+aggregate. Waiving both-reading citation on refusals erased the overall
+synthesis gap, while applicable synthesis still fell from 42 to 32 of 48.
+
+On two selected historical loops, HF greedy decoding reached EOS with FP16
+weights and reproduced the repeating text prefixes after NF4 quantization.
+This identifies a serving sensitivity on CPU. It does not assign a cause to
+all T4 failures. Compare precision and decoding on balanced development
+twins before considering another fit. This audit used 0 GPU and 0 CU.
+No new study or promotion is authorized.
 
 ### RES-1092 component instrument and learning study
 

@@ -276,4 +276,5 @@ projects/science/b2/row-templates.json	authority	87c2a4a56ae259463006c9ac4ddeb0f
 docs/research/RES-1029-FACT-CORPUS.md	documentation	-	RES-1029 record of the fact-record corpus: rejected release 1, superseded release 2 and release 3
 docs/research/RES-1030-SCIENCE-B3.md	documentation	-	RES-1030 record of the first Science adapter: decision VETOED at the checkpoint screen, limits and compute
 docs/research/RES-1084-SHARED-WORLD-BASELINE.md	documentation	-	RES-1084 shared elite-football development environment, V2 coverage matrix, CPU rehearsal/replay evidence and measured Colab T4 inference proposal
+docs/research/RES-1094-FORENSIC-AUDIT.md	documentation	-	RES-1094 checkpoint, exposure, decoder and scoring audit of the closed RES-1092 development study
 docs/architecture/SCIENTIFIC_CONSTITUTION_V2_1_PROSPECTIVE.md	authority	859f35f2eb45d5288fd9922717515cc25e4306cf6451a1f46fc99eb1a585d639	RES-1085 prospective human performance knowledge scope without changing V2 authority
