@@ -50,9 +50,10 @@ RECEIPTS_UPDATES = 57
 RECIPE_FIELDS = dict(rank=RECIPE.rank, alpha=RECIPE.alpha, dropout=RECIPE.dropout)
 # With the real weights on a CPU, 1 of 1,710 greedy tokens lay below the reference choice, by 0.031,
 # and 3 of 1,807 sampled tokens differed. A GPU rounds larger batches differently, so these limits
-# leave room. The share stops a planted cache fault in the tests.
+# leave room. The share stops a planted cache fault in the tests. The regret of 1.0 is a choice: a
+# token that lies further below the reference is a fault and not a near tie.
 TOLERANCE: Row = dict(greedy=dict(regret=1.0, share=0.01), sampled=dict(share=0.03))
-SECONDS: Row = {"qualify": 2700, "arm": 6600}
+SECONDS: Row = {"qualify": 2700, "arm": 7200}
 # Loading, transfer and collection inside a stage window.
 OVERHEAD = 480
 REVIEW_SAMPLE = 48
@@ -66,7 +67,7 @@ SCENARIOS: dict[str, Row] = {
 EXPECTED = {
     "serving": ("ISOLATE_DECODING_BEFORE_DATA", "FAVOURABLE_DEVELOPMENT_RESULT"),
     "targets": ("INVESTIGATE_DECISION_TARGETS", "NO_EFFECT_SHOWN"),
-    "neither": ("SERVING_DOES_NOT_EXPLAIN", "NO_EFFECT_SHOWN"),
+    "neither": ("SERVING_DOES_NOT_FULLY_EXPLAIN", "NO_EFFECT_SHOWN"),
     "healthy": ("FAILURE_NOT_REPRODUCED", "INCONCLUSIVE"),
 }
 RULES: list[Row] = [

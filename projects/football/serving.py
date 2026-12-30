@@ -368,7 +368,7 @@ BRANCHES = {
     ("RECOVERS", "FAILS"): "INVESTIGATE_DECISION_TARGETS",
     ("RECOVERS", "RECOVERS"): "ISOLATE_DECODING_BEFORE_DATA",
     ("FAILS", "RECOVERS"): "REPAIR_STOPPING_AND_REQUALIFY",
-    ("FAILS", "FAILS"): "SERVING_DOES_NOT_EXPLAIN",
+    ("FAILS", "FAILS"): "SERVING_DOES_NOT_FULLY_EXPLAIN",
 }
 
 
@@ -376,8 +376,9 @@ def _state(cells: dict[str, Row], name: str) -> Row:
     """One measure: did it fail in NF4, and what happened to it in FP16? Both greedy.
 
     Closeness to the foundation is not enough. The foundation could have fallen, so the adapter's
-    own gain must be above zero. A plan gain that costs the refused twins is another default
-    answer and not a recovery.
+    own gain must be above zero. A plan gain with the refused twins behind the adapter's NF4 result
+    or behind the foundation is another default answer and not a recovery. ``partial`` marks a
+    measure that improved and still fails.
     """
     original, now = (gap(cells, name, p, "greedy") for p in ("nf4", "fp16"))
     change = {"adapter/fp16/greedy": 1, "adapter/nf4/greedy": -1}
@@ -386,11 +387,16 @@ def _state(cells: dict[str, Row], name: str) -> Row:
     if recovery(original) != "FAILS":
         return dict(found, state="NOT_REPRODUCED")
     state = recovery(now)
-    if state == "RECOVERS" and not (gain["low"] is not None and gain["low"] > 0):
+    gained = gain["low"] is not None and gain["low"] > 0
+    found["partial"] = int(state == "FAILS" and gained)
+    if state == "RECOVERS" and not gained:
         state = "UNRESOLVED"
     if state == "RECOVERS" and name == "plan_allowed":
-        found["refused"] = contrast(cells, "plan_refused", change)
-        if recovery(found["refused"]) != "RECOVERS":
+        found["refused"] = dict(
+            change=contrast(cells, "plan_refused", change),
+            gap=gap(cells, "plan_refused", "fp16", "greedy"),
+        )
+        if any(recovery(x) != "RECOVERS" for x in found["refused"].values()):
             state = "DEFAULT_SHIFTED"
     return dict(found, state=state)
 

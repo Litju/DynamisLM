@@ -178,7 +178,7 @@ def test_a_loop_fails_completion_and_keeps_its_place(panel: twins.Panel) -> None
         ("broken", "good", "ISOLATE_DECODING_BEFORE_DATA"),
         ("broken", "declines", "INVESTIGATE_DECISION_TARGETS"),
         ("broken", "loops", "REPAIR_STOPPING_AND_REQUALIFY"),
-        ("broken", "broken", "SERVING_DOES_NOT_EXPLAIN"),
+        ("broken", "broken", "SERVING_DOES_NOT_FULLY_EXPLAIN"),
         ("good", "good", "FAILURE_NOT_REPRODUCED"),
         # Only completion failed there, so nothing can be said about the plans.
         ("loops", "good", "UNRESOLVED"),
@@ -251,6 +251,30 @@ def test_swapping_one_default_answer_for_another_is_not_recovery(panel: twins.Pa
     assert found["decisions"]["state"] == "DEFAULT_SHIFTED" and found["branch"] == "UNRESOLVED"
     metrics = dict(engineering=0, diagnosis=found, review=1)
     assert decision.decide(study.RULES, metrics)["decision"] == "INCONCLUSIVE"
+
+
+def test_an_always_change_adapter_cannot_pass_beside_a_foundation_that_discriminates(
+    panel: twins.Panel,
+) -> None:
+    """The NF4 adapter had no refused plan right, so its own NF4 result cannot show the loss."""
+    good, broken = play(panel, "good"), play(panel, "broken")
+    data = {f"foundation/{p}/greedy": good for p in sv.PRECISIONS}
+    data["adapter/nf4/greedy"] = _plans(broken, lambda *_: False)
+    data["adapter/fp16/greedy"] = _plans(good, lambda n, r: r["valid"])
+    found = sv.diagnose(data)
+    assert found["decisions"]["state"] == "DEFAULT_SHIFTED" and found["branch"] == "UNRESOLVED"
+
+
+def test_a_partial_gain_that_still_fails_is_named(panel: twins.Panel) -> None:
+    good, broken = play(panel, "good"), play(panel, "broken")
+    data = {f"foundation/{p}/greedy": good for p in sv.PRECISIONS}
+    data["adapter/nf4/greedy"] = broken
+    data["adapter/fp16/greedy"] = _plans(good, lambda n, r: n % 3 == 0)
+    found = sv.diagnose(data)
+    assert found["decisions"]["state"] == "FAILS" and found["decisions"]["partial"] == 1
+    assert found["branch"] == "INVESTIGATE_DECISION_TARGETS"
+    data["adapter/fp16/greedy"] = broken
+    assert sv.diagnose(data)["decisions"]["partial"] == 0
 
 
 def test_the_action_budget_reads_nested_calls_and_refuses_cutoffs(panel: twins.Panel) -> None:

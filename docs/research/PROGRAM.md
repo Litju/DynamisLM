@@ -130,16 +130,18 @@ with a 95% family interval and a margin of ten points.
 - It **fails** when the interval is below zero and reaches past the margin.
 - It **recovers** when the interval stays within the margin and the adapter itself gained over its
   NF4 result. A foundation that falls is not an adapter that recovers.
-- A plan gain that costs the refused twins is only another default answer, so it does not count.
+- A plan gain counts only if refused twins stay within the margin of both the adapter's NF4 result
+  and the foundation. Otherwise it is another default answer.
 
 | Finished explanations | Allowed plans | Reading |
 | --- | --- | --- |
 | Recovers | Fails | Investigate the decision targets before any V2.6 proposal |
 | Recovers | Recovers | Isolate the decoding effect before changing data |
 | Fails | Recovers | Repair and requalify stopping |
-| Fails | Fails | Serving does not explain the failure |
+| Fails | Fails | Serving does not fully explain the failure |
 
-A reproduced failure that remains in FP16 is recorded as `NO_EFFECT_SHOWN`. Recovery of both also
+A reproduced failure that remains in FP16 is recorded as `NO_EFFECT_SHOWN`. The report also says
+whether the adapter improved in part. Recovery of both also
 needs a complete human reading of 48 blind replies. Everything else is inconclusive. No outcome
 authorizes training.
 
