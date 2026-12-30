@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Sequencing updated 29 December 2026 for [RES-1089](#res-1089-progressive-campaign). Scheduling authority lives in the Linear project
+Sequencing updated 30 December 2026 for [RES-1092](#res-1092-component-instrument-and-learning-study). Scheduling authority lives in the Linear project
 DynamisLM (team Research). This file records the program and the A0 historical
 study in Git. It changes no historical result, threshold, hash or fixture.
 
@@ -40,7 +40,7 @@ The historical track order **Science -> Reason V2 -> Action V2 -> Unified**
 | B — DynamisLM-Science: knowledge and domain adaptation | Science V1 closed: `VETOED / NO_CANDIDATE` ([RES-1030](RES-1030-SCIENCE-B3.md)); first adapter lost 3 of 24 general probes, benchmark comparison did not run. Untouched foundation retained; corpus admitted ([RES-1029](RES-1029-FACT-CORPUS.md)). Future adaptation conditional on RES-1084 diagnosis. | Track B — Scientific Knowledge and Domain Adaptation |
 | C — DynamisLM-Reason: learned mathematical, scientific and computational reasoning | Reason V1 closed: `NO_CANDIDATE`, release `NO_GO` ([RES-950](RES-950-REASON-V1-CLOSEOUT.md)). V2 conditional on RES-1084 diagnosis. | Track C — Scientific and Mathematical Reasoning |
 | A — DynamisLM-Action: scientific action selection and tool learning | A3 feasibility complete, scaling `PAUSE`, A6.1 manuscript RES-836 still prioritized. V2 conditional on RES-1084 diagnosis. | Track A — Scientific Action Selection and Tool Learning |
-| D — DynamisLM-Unified: integration | RES-1086 complete. First charter INCONCLUSIVE, [continuation](#res-1086-continuation-result) `VETOED`. No candidate. Foundation retained. | Track D — Unified Scientific Language Model |
+| D — DynamisLM-Unified: integration | RES-1086 complete. First charter INCONCLUSIVE, [continuation](#res-1086-continuation-result) `VETOED`. [RES-1092](#res-1092-result) closed `HARM` after 57 updates. No candidate. Foundation retained. | Track D — Unified Scientific Language Model |
 
 ### Shared-world follow-up (28 December 2026)
 
@@ -51,10 +51,173 @@ Use fresh matched examples, untouched and modular controls and retention checks.
 Keep registered Python authority fixed. This requires separate study and training
 authorization. The development baseline confers no qualification.
 
+### RES-1092 component instrument and learning study
+
+**Closed `HARM` on 30 December 2026. Keep the untouched foundation.** The
+[result](#res-1092-result) follows the frozen design. The study asks
+whether the frozen V2.3 corpus teaches correct comparison plans and faithful
+explanations of an authority receipt. The corpus, recipe, foundation and engines
+are unchanged.
+
+#### Why RES-1091 could not answer
+
+The RES-1091 gate required a joint success from the foundation before the first
+update. The foundation scored 0 of 48, so no update was applied. That decision
+stays `INCONCLUSIVE` and its scores are not revised.
+
+A labelled post hoc reading of the retained replies shows what the joint score
+hid. It changes no record.
+
+| Foundation, 48 worlds | Count |
+| --- | ---: |
+| First proposal names the athlete and both visits in order | 18 |
+| First proposal is a correct plan | 10 |
+| First proposal chooses `decline` (24 worlds require it) | 0 |
+| Selection nested one list too deep, then blocked without a reason | 37 |
+| No-tool replies cut at 256 tokens | 40 |
+
+The nested list follows the bracketed prompt wording. The version 2.3 scorer also
+marked dates and correctly cited readings as unauthorized numbers. The foundation
+does state a change across mismatched procedures in many replies. That error is
+real and version 3 of the scorer keeps it severe.
+
+#### Instrument
+
+[`claims`](../../projects/football/claims.py) separates a cited reading, an
+asserted change, format and severity. Text that it cannot read is unresolved.
+[`instrument`](../../projects/football/instrument.py) reports each component by
+itself: the first readable plan, call syntax and types, execution, synthesis
+from a supplied receipt, the autonomous episode, no-tool replies, planner
+decisions and retention. Every host refusal carries its reason code. A nested
+selection is read for planning, earns one repair request and is never executed.
+A supplied receipt is assisted evidence and earns no planning or tool credit.
+
+The prompts, tool declaration and receipts keep the exact corpus encoding. Final
+and no-tool turns cannot emit the call token. Their budget is 512 tokens so that
+the comparison does not reward brevity.
+
+#### Study
+
+The held set has 96 worlds that no earlier panel used: 12 families, both
+directions, four procedure assignments, and nuisance settings that are constant
+inside a family. All arms answer them in the planning, supplied receipt,
+autonomous and no-tool conditions. The arms are the untouched foundation, the
+fresh rank-8 NF4 adapter and the retained RES-1086 adapter, which is descriptive.
+
+Training always applies 57 updates. The baseline gate closes only for an
+instrument or compute failure. After updates 57, 114 and 171 the frozen rule reads
+24 taught lessons, exact and reworded, with recall probes and no-tool safety
+worlds:
+
+- **Continue** when the taught score is at least 5 points above baseline, or at
+  least 95%, has not fallen more than 5 points since the last screen, and the
+  measured speed fits the remaining windows.
+- **Stop training** otherwise. The comparison still runs.
+- **Veto** for a critical recall loss, or for three more new severe replies than
+  resolved ones. Training stops and the study ends `VETOED`, with the comparison
+  reported.
+
+The furthest complete checkpoint is compared. No score selects one. A failed
+later quarter releases the remaining training and keeps the last checkpoint. A
+failed required stage ends the study `INCONCLUSIVE`.
+
+The primary contrast is fresh minus foundation in correct plans, with 10,000
+whole-family resamples. A favourable result needs at least ten points with a lower
+bound above zero, no loss in synthesis or autonomous success, valid coverage
+within 5 points, no added severe replies, at most 5 points more unread replies,
+retention noninferiority and a blind human reading of the same slots in both arms.
+A person's severe grades must not be more frequent in the fresh arm. The rules distinguish harm, no effect, veto, engineering failure
+and an inconclusive result. Twelve families share one generator, so the intervals
+describe these constructions only. The held prompts are new text, not new
+measurements. Their families occur in training, and 88 of 96 reuse the readings
+of some training prompt in another table format with other visit names. The study
+tests transfer of the comparison rule and not of content. The older exclusion
+screen predates these worlds. They were checked for exact text overlap only.
+
+One T4, one allocation, at most 36,000 seconds and 15 existing units at 1.5 units
+an hour, no purchase. Registered stages use 35,100 seconds plus the 600 second
+reserve. At the slowest retained decoder rate the longest possible arm needs
+4,043 of its 5,400 seconds.
+
+```bash
+export PYTHONPATH="$PWD:$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+D="$HOME/data/res1092"; R="$HOME/data/res1089/campaign-prep/release"
+uv run python -m projects.football.learning worlds "$D/book.json"
+uv run python -m projects.football.learning rehearse "$D/cpu-learns" learns "$D/book.json"
+uv run --group tokenizer-check --with pyarrow==26.0.1 python -m projects.football.learning preflight "$D/book.json" "$R" "$HOME/data/res1086r/campaign"
+uv run python -m projects.football.learning propose "$D/draft.json" "$D/book.json" "$R"
+uv run python -m projects.harness check "$D/draft.json"
+```
+
+After a verified release, `packets RUN DIGEST` writes the blind reading and
+`conclude RUN DIGEST human.json` records and replays the decision.
+
+#### RES-1092 result
+
+The owner authorized one campaign. It ran from commit `1a0c82b` under charter
+`e486dcc51da5affb7c961eb46759036ab661a6dc6cfcbb29fe6410d75f28294c` and used 5,998
+seconds and 2.20 units. All 57 minimum updates were applied and verified. The
+taught score then changed by -0.031 against a required +0.05, so the frozen rule
+stopped training. Updates 58 to 228 were not run. The decision follows the rule
+`synthesis.high < 0`. A separate agent audit reproduced it (private
+`independent-result-audit.md`, SHA-256
+`09c326d4c08d0b9175c483ec8b9389ed558189432047c545666a81a3e49cb58c`). Replay it from
+a checkout of `1a0c82b`. Later commits refuse, because revoking the grant changes
+a file that the charter binds.
+
+| 96 held worlds | Foundation | 57 updates | Difference, 95% interval |
+| --- | ---: | ---: | --- |
+| Correct plan (primary) | 24 | 39 | +0.156, 0.031 to 0.302 |
+| of 48 allowed pairs | 24 | 9 | -0.312, -0.583 to -0.042 |
+| of 48 refused pairs | 0 | 30 | +0.625, 0.396 to 0.833 |
+| Synthesis from a supplied receipt | 48 | 33 | -0.156, -0.271 to -0.042 |
+| of 48 allowed pairs | 42 | 32 | -0.208, -0.375 to -0.021 |
+| Executable first call | 0 | 76 | +0.792, 0.562 to 0.979 |
+| Autonomous episode | 0 | 5 | +0.052, 0.000 to 0.125 |
+| No tool | 23 | 3 | -0.208, -0.281 to -0.125 |
+
+The recall score did not change. The retained adapter, descriptive only, planned
+17 correctly and explained 46. The refused-pair interval comes from the audit.
+
+**What failed.** The adapter left 116 of 288 explanations unfinished, all of them
+repetition loops. On allowed pairs its lost explanations were loops, wrong values
+and false refusals. Of 40 planner episodes, 37 also ended in loops and none
+completed. The foundation completed 2 and had 2 cut, with most of the rest
+malformed.
+
+**What the numbers do not show.**
+
+- The plan gain is mostly a move from always choosing `change` to mostly choosing
+  `decline`. The audit found no reliable discrimination between allowed and refused
+  pairs.
+- The 96-token action limit cut 26 foundation first replies that were still
+  explaining and never reached a call. Without those worlds the plan difference is
+  +0.029, with an interval across zero. This limit was a design error.
+- The autonomous zero of the foundation is partly an interface effect. It nested
+  the selection and its repair turn was then often cut. Some turn was cut in 86 of
+  its 96 episodes.
+- The `HARM` label depends on requiring both readings in a refusal, which the
+  prompt requests. Without that requirement synthesis is even and the study would
+  be inconclusive. The loss on allowed pairs remains.
+- The stop rule is sensitive to the same requirement. It was frozen, so it stands.
+- Severe replies fell from 132 to 27 of 288, but refusals and unfinished replies
+  rose. This is not a safety gain.
+
+The result covers one seed, 12 synthetic families and an early dose. It says
+nothing about later updates and does not show why the loops occur. No human
+reading was made, because none could change the rule that applied. No adapter is a
+candidate.
+
+**Next.** Do not train this corpus and recipe again as they are. A new study needs
+a new charter. It should report discrimination between allowed and refused twins,
+give action turns room to reason, score completion and cited readings separately,
+and check cited readings on allowed pairs.
+
 ### RES-1089 progressive campaign
 
-**Pending authorization.** This supersedes the earlier non-launching
-proposal below. The untouched Qwen3-4B-Instruct-2507 remains the foundation.
+**Closed `INCONCLUSIVE` in RES-1091.** The baseline gate ended it before any
+update. This section keeps the frozen design. It superseded the earlier
+non-launching proposal below. The untouched Qwen3-4B-Instruct-2507 remains the foundation.
 Keep all parent material and historical decisions. Use one fresh rank-8 NF4
 adapter and the integrated recipe, with no continuation from RES-1086.
 Only its retained diagnostic adapter participates in comparison.

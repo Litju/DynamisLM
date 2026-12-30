@@ -58,17 +58,23 @@ class Verdict:
 
     ``ENGINEERING_FAILURE`` means that the evidence cannot be interpreted. ``OUTCOME`` means that
     the evidence is sound and met a registered rule. A study must never report one as the other.
+
+    ``skip`` names later stages that the charter marks optional and that are no longer due. The
+    study continues without them, so a rule can end training and still evaluate the checkpoint.
     """
 
     open: bool
     kind: str
     reason: str
+    skip: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.kind not in ("OUTCOME", "ENGINEERING_FAILURE") or not self.reason.strip():
             raise ValueError("a verdict needs a known kind and a reason")
         if self.open and self.kind == "ENGINEERING_FAILURE":
             raise ValueError("an engineering failure cannot open a gate")
+        if self.skip and not self.open:
+            raise ValueError("a closed gate already ends the study")
 
 
 def outside_repositories(path: Path, root: Path = ROOT) -> None:
@@ -143,17 +149,51 @@ class Run:
     def completed(self, slot: str) -> bool:
         return self.ledger.outcome(slot) == "COMPLETED"
 
+    def skipped(self) -> set[str]:
+        """Optional stages that a recorded gate or a failure in their group released."""
+        lapsed = {name for r in self.ledger.of("lapsed") for name in r["slots"]}
+        return lapsed | {name for r in self.ledger.of("gate") for name in r.get("skip", ())}
+
+    def _lapse(self, stage: Mapping[str, Any], reason: str) -> bool:
+        """Release a failed optional stage and the untried rest of its group."""
+        group = stage.get("optional")
+        if group is None:
+            return False
+        stages = self.charter["stages"]
+        at = [s["name"] for s in stages].index(stage["name"])
+        slots = [s["name"] for s in stages[at:] if s.get("optional") == group]
+        self.ledger.append("lapsed", after=stage["name"], slots=slots, reason=reason)
+        return True
+
+    def _dead_end(self) -> str | None:
+        """A required stage that failed and can never run again."""
+        if self.ledger.unreleased():
+            return None
+        spent = self.ledger.spent()["allocations"] >= self.charter["budget"]["allocations"]
+        closed = any(not r["open"] for r in self.ledger.of("gate"))
+        for stage in self.charter["stages"]:
+            name, state = stage["name"], self.ledger.outcome(stage["name"])
+            if state == "COMPLETED" or name in self.skipped() or "optional" in stage:
+                continue
+            tried = len(self.ledger.of("attempt", slot=name))
+            if closed or not (spent or tried >= stage["attempts"]):
+                return None
+            return f"required stage {name} ended {state or 'without starting'}"
+        return None
+
     def status(self) -> dict[str, Any]:
+        skipped = self.skipped()
         return {
             "charter": self.charter.digest,
             "stages": {
-                s["name"]: self.ledger.outcome(s["name"]) or "PENDING"
+                s["name"]: self.ledger.outcome(s["name"])
+                or ("SKIPPED" if s["name"] in skipped else "PENDING")
                 for s in self.charter["stages"]
             },
             "spent": self.ledger.spent(),
             "possibly_running": self.ledger.unreleased(),
             "gates": {
-                r["after"]: {k: r[k] for k in ("open", "basis", "reason") if k in r}
+                r["after"]: {k: r[k] for k in ("open", "basis", "reason", "skip") if k in r}
                 for r in self.ledger.of("gate")
             },
             "decision": (self.ledger.of("decision") or [{}])[-1].get("decision"),
@@ -255,8 +295,11 @@ class Run:
                     raise RunError(f"the gate after {stage['name']} closed this charter")
             if self.ledger.of("decision"):
                 raise RunError("this charter is decided; further work needs a new charter")
+            skipped = self.skipped()
             pending = [
-                s for s in self.charter["stages"] if self.ledger.outcome(s["name"]) != "COMPLETED"
+                s
+                for s in self.charter["stages"]
+                if self.ledger.outcome(s["name"]) != "COMPLETED" and s["name"] not in skipped
             ]
             if not pending:
                 return self.status()
@@ -291,7 +334,7 @@ class Run:
 
     def _gate(self, stage: Mapping[str, Any], gate: Gate | None) -> bool:
         """The recorded verdict of a gated stage. It is computed once and then stands."""
-        if not stage["gated"]:
+        if not stage["gated"] or stage["name"] in self.skipped():
             return True
         recorded = self.ledger.of("gate", after=stage["name"])
         if not recorded:
@@ -301,8 +344,23 @@ class Run:
             facts: dict[str, Any] = {"open": bool(verdict)}
             if isinstance(verdict, Verdict):
                 facts = {"open": verdict.open, "basis": verdict.kind, "reason": verdict.reason}
+                if verdict.skip:
+                    self._skippable(stage, verdict.skip)
+                    facts["skip"] = list(verdict.skip)
+                if not verdict.open and verdict.kind == "ENGINEERING_FAILURE":
+                    # Unusable optional evidence is set aside like a failed optional stage.
+                    if self._lapse(stage, f"unusable evidence: {verdict.reason}"):
+                        return True
             recorded = [self.ledger.append("gate", after=stage["name"], **facts)]
         return bool(recorded[0]["open"])
+
+    def _skippable(self, stage: Mapping[str, Any], names: tuple[str, ...]) -> None:
+        """Only later, untried stages that the charter calls optional may be released."""
+        stages = self.charter["stages"]
+        at = [s["name"] for s in stages].index(stage["name"])
+        optional = {s["name"] for s in stages[at + 1 :] if "optional" in s}
+        if not set(names) <= optional or any(self.ledger.outcome(n) for n in names):
+            raise RunError(f"{stage['name']} cannot skip {sorted(names)}")
 
     def _allocate(
         self,
@@ -330,14 +388,23 @@ class Run:
                 raise RunError(f"the provider charges {rate}, above {budget['max_rate']}")
             deadline = start + hold - (RELEASE_SECONDS if rate else 0.0)
             for number, stage in enumerate(pending):
+                skipped = self.skipped()
+                if stage["name"] in skipped:
+                    continue
                 if deadline - time.monotonic() < stage["seconds"]:
                     self.ledger.append("not_started", slot=stage["name"], reason="too little time")
+                    if self._lapse(stage, "too little time"):
+                        continue
                     break
                 stage_end = time.monotonic() + stage["seconds"]
                 if rate:
                     # Paid time that an earlier stage did not use goes to this one. What the later
                     # stages were promised stays reserved for them.
-                    later = sum(s["seconds"] + HANDOVER_SECONDS for s in pending[number + 1 :])
+                    later = sum(
+                        s["seconds"] + HANDOVER_SECONDS
+                        for s in pending[number + 1 :]
+                        if s["name"] not in skipped
+                    )
                     stage_end = max(stage_end, deadline - later)
                 stage_end = min(deadline, stage_end)
                 self.ledger.append(
@@ -354,6 +421,15 @@ class Run:
                     stage_end,
                 )
                 if not done:
+                    state = str(self.ledger.outcome(stage["name"]))
+                    required = any("optional" not in s for s in pending[number + 1 :])
+                    ended = self.ledger.of("attempt_ended", slot=stage["name"])[-1]
+                    # A transfer fails only after the worker was seen to stop.
+                    stopped = ended["reason"] == "transfer incomplete"
+                    if state == "INTERRUPTED" and required and not stopped:
+                        break  # Its worker may still hold the hardware that the next one needs.
+                    if self._lapse(stage, state):
+                        continue
                     break
                 if not self._gate(stage, gate):
                     break
@@ -401,9 +477,18 @@ class Run:
                 f"{changed[0].problem} is not the reviewed version; compute results from the "
                 "commit that the charter binds"
             )
+        if ended := self._dead_end():
+            # The evidence stays in the ledger. No comparison exists, so none is computed.
+            return canonical({}), {"decision": "INCONCLUSIVE", "rule": None, "reason": ended}
         # A closed gate ends the study early. Its remaining stages were never due.
         closed = {r["after"] for r in self.ledger.of("gate") if not r["open"]}
+        skipped = self.skipped()
+        spent = self.ledger.spent()["allocations"] >= self.charter["budget"]["allocations"]
         for stage in self.charter["stages"]:
+            if stage["name"] in skipped or (
+                "optional" in stage and self.ledger.outcome(stage["name"]) != "COMPLETED" and spent
+            ):
+                continue
             for name in (*stage["outputs"], RECEIPT):
                 self.artifact(stage["name"], name)
             if stage["gated"] and not self.ledger.of("gate", after=stage["name"]):
@@ -447,6 +532,16 @@ class Run:
         attempts = [
             f"| {a['slot']} | {a['attempt']} | {a['outcome']} | {a.get('reason', '')} |"
             for a in self.ledger.of("attempt_ended")
+        ]
+        attempts += [
+            f"| {name} |  | SKIPPED | gate after {r['after']}: {r['reason']} |"
+            for r in self.ledger.of("gate")
+            for name in r.get("skip", ())
+        ]
+        attempts += [
+            f"| {name} |  | RELEASED | {r['after']}: {r['reason']} |"
+            for r in self.ledger.of("lapsed")
+            for name in r["slots"]
         ]
         qualification = {
             "ENGINEERING_QUALIFICATION": "Software mechanics only. No model learned anything here.",

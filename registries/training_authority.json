@@ -21,10 +21,19 @@
       "rights_evidence": "RES-1091 independent-admission-review.md sha256:189def11a75159b5cc7717359da4f648c1ed5dcd0695f8bb4ebbfe6f46ee5fff. Preserve the source and derivative attribution. Aggregate summaries only. No raw empirical data, athlete qualification or redistribution.",
       "independent_review": "RES-1091 admission packet comment 208cb71c and owner review confirmation comment 0cd568dc. Owner approved all 71 cases. Independent rights and development exclusion review recorded for the exact grant.",
       "contamination_review": "RES-1091 independent-admission-review.md sha256:189def11a75159b5cc7717359da4f648c1ed5dcd0695f8bb4ebbfe6f46ee5fff. Reviewed TRAIN lineage and available historical and football exclusions. Protected reserve isolation is unverified. Development only. No protected benchmark qualification."
+    },
+    {
+      "grant_sha256": "sha256:b1f460cb572bc08853ece661b9bd0c547218ddd42a570220b0e25ebcfd855652",
+      "authority": "Repository owner, RES-1092 authorization of 30 December 2026, recorded on the Linear issue. One private development-only RES-1092 SFT campaign.",
+      "rights_evidence": "RES-1091 independent-admission-review.md sha256:189def11a75159b5cc7717359da4f648c1ed5dcd0695f8bb4ebbfe6f46ee5fff, an AI review of the identical bytes. Preserve source and derivative attribution. Aggregate summaries only. No raw empirical data, athlete qualification or redistribution.",
+      "independent_review": "RES-1092 independent-admission-review.md sha256:fa6f6800097a779ee685992affa3c0b7a4e015d30782f7fc162c4196ceabbf3b, an AI review. Owner's recorded self-report of reviewing the 71-case packet, RES-1091 comment 0cd568dc. No per-case human results are held.",
+      "contamination_review": "The two reviews above. TRAIN lineage, available historical and football exclusions, and exact-text separation from the RES-1092 worlds. Protected reserve isolation is unverified. Development only. No protected benchmark qualification."
     }
   ],
   "revoked": [
-    "sha256:cd0cf53b26cc4071dc03b930401e7c48745004f91e9c56c5257a2177a2b0c039"
+    "sha256:cd0cf53b26cc4071dc03b930401e7c48745004f91e9c56c5257a2177a2b0c039",
+    "sha256:158ab9b7a43a3bae810de7d3975ded063821d33e98b2ee6a77562cb6c349a596",
+    "sha256:b1f460cb572bc08853ece661b9bd0c547218ddd42a570220b0e25ebcfd855652"
   ],
   "protected_digests": []
 }

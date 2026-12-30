@@ -21,9 +21,9 @@ The question, what is already known (including negative results), the available 
 3. Add a control that shows the recipe can learn at all, such as taught problems in new wording, and one that shows harm, such as retention prompts.
 4. Count independent clusters. Derive counts from verified supply and do not assume them. Fewer than five clusters give no interval.
 5. Choose the primary metric, the smallest effect that matters, and the severe-error rule.
-6. State how each kind of missing evidence is handled before any output exists: a model failure stays in the denominator, an engineering failure is inconclusive. A baseline that was already wrong cannot veto an adapter.
+6. State how each kind of missing evidence is handled before any output exists: a model failure stays in the denominator, an engineering failure is inconclusive. A baseline that was already wrong cannot veto an adapter. Prove the instrument with scripted good and bad replies, not with the foundation's score.
 7. Write ordered decision rules: vetoes, judge failure, harm, favourable, no effect. A missing metric must end as inconclusive. A loss can never support a favourable decision.
-8. Set the budget and the stages. Put the cheapest stage that can stop the study first.
+8. Set the budget and the stages. Put the cheapest stage that can stop the study first. Name the minimum dose that runs whatever the baseline scores, and give later training stages an `optional` group so that a rule can end training and still evaluate the checkpoint.
 9. Fill in the charter and clear its blockers.
 
 ## Commands
@@ -38,9 +38,9 @@ uv run python -m projects.harness check draft.json
 
 ## Prospective checks
 
-Before adaptation, cross nuisance cues with authority labels, check the foundation on separate calibration cases and stop on an uninformative floor. Freeze matched exposure, independent family precision, critical probes, paired noninferiority margin and severe guardrails. Use retained checkpoints for mechanism tests before registering a corrective package.
+Before adaptation, cross nuisance cues with authority labels. A floor in the foundation limits what a comparison can show, so report it. It closes a gate only when the instrument itself failed. Freeze matched exposure, independent family precision, critical probes, paired noninferiority margin and severe guardrails. Use retained checkpoints for mechanism tests before registering a corrective package. Decide continuation on taught and reworded lessons, never on the held comparison. Compare the furthest checkpoint, so that no score selects one.
 
-Run `uv run pytest -q tests/test_res1088.py`.
+Run `uv run pytest -q tests/test_res1088.py tests/test_res1092_learning.py`.
 
 ## Verify
 
@@ -53,3 +53,5 @@ If supply, budget or judges cannot support the comparison, say so and stop. A sm
 ## Example
 
 "Does a higher rank help?" changes one recipe value, so it is an ablation on taught problems. It is not a reason to repeat the whole comparison.
+
+RES-1091 required a joint success from the foundation before the first update. The foundation scored 0 of 48, so nothing was trained and the study could not answer its question.
