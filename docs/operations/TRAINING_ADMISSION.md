@@ -348,7 +348,8 @@ from 0 through 1,000,000; the catalogue has exactly 39 indexed examples with
 canonical digest ordering. All athletes, clubs, sessions, inputs and provenance
 are explicitly fictional/original. No empirical adapter, textbook or protected
 PSE case supplies content. This is a bounded developer-authored constructor,
-not a generic importer or the formal RES-424 frozen dataset.
+not a generic importer or the formal frozen dataset (RES-424, whose requirements
+RES-418 now carries).
 
 Versioned registered dataclasses describe tasks, scalar arguments, tool calls,
 tool responses, examples and development sets. `validate_example` reconstructs

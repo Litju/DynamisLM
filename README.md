@@ -2,11 +2,11 @@
 
 DynamisLM studies compact language models for human performance and neuromuscular assessment. The [prospective V2.1 clarification](docs/architecture/SCIENTIFIC_CONSTITUTION_V2_1_PROSPECTIVE.md) describes the wider knowledge domain. The first integrated development and qualification profile remains elite men's first-team football under sealed V2.
 
-[RES-1086](docs/research/PROGRAM.md#res-1086-continuation-result) ended INCONCLUSIVE at midpoint. Its continuation completed 124 updates and was VETOED. The grant is retired. Keep the untouched foundation. [RES-1088](docs/research/PROGRAM.md#res-1088-recovery) prepares a CPU-tested diagnostic using retained adapters only. No new training is authorized.
+DynamisLM develops **one integrated model** that learns four capabilities together: Science, Reason, Action and Decision. Each is evaluated by itself. The untouched `Qwen/Qwen3-4B-Instruct-2507` is the current foundation and control. No trained adapter is a candidate.
 
-[RES-1085](docs/research/PROGRAM.md#integrated-corpus) builds private Science, Reason and Action examples with registered computation and matched refusal cases. The dataset requires separate admission before training.
+The current milestone is M2, reliable training and inference. The one active campaign is V2.5 (RES-1095), which qualifies the decoder and scorer and then compares the foundation with a retained adapter. It is inference only. No new training is authorized. The [program](docs/research/PROGRAM.md) holds the five-milestone roadmap, the open blockers and every closed result.
 
- [RES-1084](docs/research/RES-1084-SHARED-WORLD-BASELINE.md) (`projects/football/`) returns active development to the sealed V2 constitution (elite men's senior first-team top-division professional association football) with one reproducible synthetic football world, 24 fresh counterfactual development cases, and a completed, inconclusive 2×2 untouched `Qwen3-4B-Instruct-2507` inference baseline. [DynamisLM-Action](projects/action/README.md) studies scientific action selection and tool use; [DynamisLM-Reason](projects/reason/README.md) studies mathematical and multistep scientific reasoning. Science V1 closed `VETOED / NO_CANDIDATE` ([RES-1030](docs/research/RES-1030-SCIENCE-B3.md)), Reason V1 closed `NO_CANDIDATE / NO_GO` ([RES-950](docs/research/RES-950-REASON-V1-CLOSEOUT.md)), and Action A3 retains `PAUSE`. The [program roadmap](docs/research/PROGRAM.md) records current sequencing and historical decisions. The [migration map](projects/MIGRATION.md) records project ownership and preserved historical paths.
+Earlier work ran as separate tracks, which are now retired as programs. Their results stand: Science V1 closed `VETOED / NO_CANDIDATE` ([RES-1030](docs/research/RES-1030-SCIENCE-B3.md)), Reason V1 closed `NO_CANDIDATE / NO_GO` ([RES-950](docs/research/RES-950-REASON-V1-CLOSEOUT.md)), Action A3 keeps `PAUSE`, and the integrated studies ended without a candidate ([RES-1086](docs/research/PROGRAM.md#res-1086-continuation-result), [RES-1092](docs/research/PROGRAM.md#res-1092-result)). The code stays in use under [Action](projects/action/README.md), [Reason](projects/reason/README.md), `projects/science/` and `projects/football/`. The [migration map](projects/MIGRATION.md) records project ownership and preserved historical paths.
 
 The shared scientific package is `src/dynamislm/`. Python retains authority for registered numerical operations, scientific identity, comparability and claims. Lean is an optional formal workspace with a separately stated proof and correspondence boundary. Research experiments and their evidence have their own gates; the A3 feasibility decision is PAUSE and full A3 qualification has not been evaluated.
 
@@ -175,8 +175,7 @@ locally. See [contribution policy](CONTRIBUTING.md).
 
 ## Licensing and artifacts
 
-The source code is `AGPL-3.0-only`. No model weights or adapters are distributed. RES-419 selected pinned SmolLM3-3B, an instruction/reasoning-post-trained
-research candidate and tokenizer, not the distinct base checkpoint for continued pretraining; that decision does not license a trained DynamisLM release. Datasets and corpora remain licensed by their individual sources and provenance. Project name, logo, and branding rights are separate from software copyright. See [NOTICE.md](NOTICE.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md).
+The source code is `AGPL-3.0-only`. No model weights or adapters are distributed. The RES-419 selection of SmolLM3-3B is historical. The current foundation is `Qwen/Qwen3-4B-Instruct-2507`. Neither choice licenses a trained DynamisLM release. Datasets and corpora remain licensed by their individual sources and provenance. Project name, logo, and branding rights are separate from software copyright. See [NOTICE.md](NOTICE.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
@@ -190,17 +189,11 @@ RES-59–71 established V2 scientific, population, football-world, longitudinal,
 ingestion and bounded deterministic engine authority. Project control remains
 in Linear; this repository records executable code and curated authority documents.
 
-`main` at the audit baseline `6d6892c95134f83ffdb224e11e6e3603296fc5ed`
-contains the qualified scientific engine and RES-419 CPU model/tokenizer decision.
-Experimental [RES-541 PR #46](https://github.com/Litju/DynamisLM/pull/46) is a
-separate draft branch; its A0/A0.1 inference code and evidence are not on `main`.
-A0.1 remains `SCIENTIFIC_NO_GO`. RES-541 is parked while
-[RES-556](https://linear.app/alignerr-cmj/issue/RES-556/unified-repository-hygiene-and-governance-hardening)
-delivers this unified repository hygiene/governance mission.
+Current work follows the five milestones in the [program](docs/research/PROGRAM.md#roadmap).
 
-RES-71 PASS does not authorize model training, A1, formal M0, protected PSE
-access or release. RES-407 scientific qualification remains parked and unresolved;
-RES-420 M0 and subsequent model work retain their separate gates.
+RES-71 PASS does not authorize model training, protected PSE access or release. PSE V1
+stays `SCIENTIFIC_NO_GO` until RES-407 is resolved. The formal baseline (RES-420) and
+training gate (RES-421) keep their own requirements.
 
 ## Current limitations
 

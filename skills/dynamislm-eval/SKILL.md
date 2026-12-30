@@ -22,6 +22,10 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 - Severity is clear, unresolved or severe. An unresolved reply is never counted as a severe error or as its absence, in either arm.
 - A favourable result needs human grades of the replies that the charter drew at random. Judges alone give a preliminary gain.
 - An exposed benchmark supports development, not qualification.
+- Report Science, Reason, Action and Decision separately. One capability cannot stand in for another.
+- Call a lesson taught only if the checkpoint's receipts show that its row was used. Report unseen lessons apart.
+- Hold precision and decoding fixed across arms, or cross them as factors. Repetition under one serving path is not yet a property of the weights.
+- A correct endpoint does not prove grounding. Check cited readings and distractors as well.
 - Report completion, format, endpoint, claims, tool use, decisions and retention separately. A truncated or unreadable reply fails and stays in every denominator.
 - A revised scorer is a new version beside the old one. It never rewrites a recorded score.
 - Every reply budget is a charter value that the worker receives and reports back. Size it on unrelated calibration prompts before any arm runs.
