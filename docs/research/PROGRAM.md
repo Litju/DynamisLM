@@ -54,7 +54,7 @@ The program builds on existing assets:
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
 | M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is the one active campaign | Qualified decoder and scorer, and measured precision and decoding effects |
 | M3: Integrated learned capabilities | Conditional on V2.5 | A favourable development result that the owner accepts as a candidate |
-| M4: Independent scientific qualification | Conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO` | A confirmatory study and an independent human review |
+| M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
 **Critical path.** RES-1095 → decision on V2.6 → accepted candidate → independent
@@ -77,15 +77,25 @@ exact bytes and separate compute authorization.
 | --- | --- | --- | --- |
 | Exploratory development | Find and explain effects on exposed synthetic panels | What happened in this study | Never |
 | Candidate selection | Apply frozen rules to a favourable result, then ask the owner | A candidate worth confirming | Never |
-| Independent qualification | Test one frozen candidate once, under custody | The qualified scope only | Opened once, under a protocol registered first |
+| Independent qualification | Test one frozen candidate once, under custody | The qualified scope only | Opened once, under a protocol sealed before confirmatory candidate development |
 
 A stage never borrows evidence from the one before it. A development score, green CI
 or an AI review cannot qualify a model.
 
-M4 uses one integrated protocol for the four capabilities. It keeps the item floors, strata,
-custody and one-shot rules written for Action (RES-835) and Reason (RES-946, RES-949),
-or replaces them prospectively with independent human review. These reserves stay sealed:
-the PSE held-out split, the RES-946 Reason reserve and the Action DEV-OOD split.
+M4 uses one integrated protocol for the four capabilities. The protocol and seal come
+before confirmatory candidate development, not only before a reserve is opened. It carries
+these rules forward, or replaces them prospectively with independent human review:
+
+- **From RES-835:** the cohort size, per-tool and per-stratum floors, independent authorship,
+  performance targets, 95% lower bound of at least 0.70 on core endpoints, and a gain of more
+  than 0.10 over the best untouched arm with a lower bound above zero.
+- **From RES-427:** multi-tool evidence before any multi-tool claim.
+- **From RES-946 and RES-949:** frozen comparator selection, custody, precision, claim coverage,
+  retention, transfer, cluster uncertainty and one-shot scoring.
+
+The Action DEV-OOD split stays sealed. The RES-946 Reason reserve stays unopened, and its
+qualification seal was never completed. The PSE held-out split is not allocated yet and is
+protected once it is.
 
 ## Outstanding issues
 
@@ -106,8 +116,9 @@ one was created, which leaves 29.
 | Historical, Canceled | 1 | RES-949 |
 
 Canceled means that the work was **not performed** and has no result. RES-418 took over
-every requirement of RES-400 and RES-424. M4 took over the qualification rules of RES-835
-and RES-949.
+every requirement of RES-400 and RES-424. M4 took over the qualification rules of RES-427,
+RES-835 and RES-949 listed above. RES-435 took over the release checks of RES-838. The formal
+training gate RES-421 now blocks the final scientific review RES-433 directly.
 
 ## Genuine blockers
 
@@ -1433,6 +1444,7 @@ isolated causal effect is claimed.
 - The checkpoint is historical evidence, not a qualified release.
 - The formal PSE V1 `SCIENTIFIC_NO_GO` and the RES-746 program remain
   separate historical decisions.
+- The earlier A0.1 study (RES-541) also remains `SCIENTIFIC_NO_GO`.
 
 ## Track A release requirements
 
