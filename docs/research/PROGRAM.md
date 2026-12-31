@@ -161,12 +161,17 @@ The rules apply in this order:
    both halves. The shortcuts that the review tried reach at most 51% in one half. It also needs every
    guard inside its margin and a blind human reading of 48 replies.
 
-| Adapters that pass the gain and the runnable gain | Reading |
+An adapter **passes** with the gain, the runnable gain and the floor of rule 6. It **fails** if its
+gain is surely below 25 points or its share is surely at most one half. Anything else is unresolved.
+
+| Adapters | Reading |
 | --- | --- |
-| Both | Balance and format were enough |
-| Only `before` | The decision needs its evidence written first |
-| Only `after` | The hypothesis is wrong. The control may be studied under a new charter |
-| Neither | Stop supervised adaptation of this model for this decision |
+| Both pass | Balance and format were enough |
+| `before` passes and is surely ahead of `after` | The decision needs its evidence written first |
+| `before` passes, `after` is unclear | The place of the check is unresolved |
+| Only `after` passes | The hypothesis is wrong. The control may be studied under a new charter |
+| Both fail | Stop supervised adaptation of this model for this decision |
+| Otherwise | Unresolved. It is not a reason to stop or to continue |
 
 The rule was simulated with 60 studies for each case, by the adapter's true share of correct twins
 against an untouched model at zero:
@@ -177,6 +182,7 @@ against an untouched model at zero:
 | 45% | 0 | Inconclusive in 60 |
 | 70% | 41 | Inconclusive in 19 |
 | 85% | 57 | Inconclusive in 3 |
+| 70%, and the prompt alone reaches 40% | 24 | Inconclusive in 35, no effect in 1 |
 | 70%, and 85% of explanations finish | 0 | Harm in 50, inconclusive in 10 |
 
 So the study can confirm a strong effect only. This tests the rule and not the model.

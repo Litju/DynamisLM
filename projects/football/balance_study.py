@@ -106,7 +106,7 @@ EXPECTED = dict(
     loops=("HARM", "CHECK_BEFORE_THE_CALL_IS_NEEDED"),
     harmful=("VETOED", "NEITHER_ADAPTER_DISCRIMINATES"),
     spots=("NO_EFFECT_SHOWN", "NEITHER_ADAPTER_DISCRIMINATES"),
-    previous=("INCONCLUSIVE", "NEITHER_ADAPTER_DISCRIMINATES"),
+    previous=("INCONCLUSIVE", "UNRESOLVED"),
     needless=("NO_EFFECT_SHOWN", "PROMPT_IS_ENOUGH"),
 )
 
@@ -287,8 +287,8 @@ def plan(study: twins.Panel, root: Path | None = None, scenario: str = "learns")
             "each call, plans both members of at least 25 points more held twins correctly than "
             "the better untouched arm, and keeps finished explanations, receipt-bound synthesis, "
             "no-tool answers, recall and safety.",
-            if_unfavourable="Keep the untouched foundation. If neither adapter tells twins apart, "
-            "stop supervised adaptation of this model for this decision.",
+            if_unfavourable="Keep the untouched foundation. If both adapters surely fail to tell "
+            "twins apart, stop supervised adaptation of this model for this decision.",
             arms=list(ev.ARMS),
             conditions=["plan", "episode", "supplied receipt", "no tool", "decisions", "lessons"],
             controls=[
@@ -628,25 +628,31 @@ def reading(run: Run, arms: Mapping[str, Row]) -> Row:
 
 
 def branch(found: Row) -> str:
-    """What the two adapters together say. It names the next question and decides nothing."""
+    """What the two adapters together say. It names the next question and decides nothing.
 
-    def works(shown: Row) -> bool:
-        level = shown["level"]["low"]
-        return (
-            level is not None
-            and level > ev.FLOOR
-            and all(
-                shown[x]["low"] > 0 and shown[x]["estimate"] >= POLICY["gain"]
-                for x in ("gain", "usable")
-            )
-        )
+    A result between the limits is unresolved. Only two sure failures are a reason to stop.
+    """
 
-    first, second = works(found), works(found["control"])
-    if first and second:
-        return "BALANCE_IS_ENOUGH"
-    if first:
-        return "CHECK_BEFORE_THE_CALL_IS_NEEDED"
-    return "CONTROL_ONLY" if second else "NEITHER_ADAPTER_DISCRIMINATES"
+    def state(shown: Row) -> str:
+        gain, used, level = (shown[k] for k in ("gain", "usable", "level"))
+        if any(x["low"] is None for x in (gain, used, level)):
+            return "UNRESOLVED"
+        if gain["high"] < POLICY["gain"] or level["high"] <= ev.FLOOR:
+            return "FAILS"
+        enough = all(x["low"] > 0 and x["estimate"] >= POLICY["gain"] for x in (gain, used))
+        return "PASSES" if enough and level["low"] > ev.FLOOR else "UNRESOLVED"
+
+    before, after = state(found), state(found["control"])
+    if before == "PASSES":
+        if after == "PASSES":
+            return "BALANCE_IS_ENOUGH"
+        # The place of the check matters only if the two adapters surely differ.
+        apart = found["placement"]["low"]
+        ahead = apart is not None and apart > 0
+        return "CHECK_BEFORE_THE_CALL_IS_NEEDED" if ahead else "CONTROL_UNRESOLVED"
+    if after == "PASSES":
+        return "CONTROL_ONLY"
+    return "NEITHER_ADAPTER_DISCRIMINATES" if before == after == "FAILS" else "UNRESOLVED"
 
 
 def analyse(run: Run) -> Row:

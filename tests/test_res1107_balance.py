@@ -351,7 +351,15 @@ def test_half_right_is_not_enough(panel: twins.Panel) -> None:
     half = dict(found, level=dict(estimate=0.5, low=0.44, high=0.56))
     metrics = dict(half, engineering=0, needless=0, review=1)
     assert decision.decide(study.RULES, metrics)["decision"] == "INCONCLUSIVE"
-    assert study.branch(half) == "NEITHER_ADAPTER_DISCRIMINATES"
+    assert study.branch(half) == "UNRESOLVED"
+    # An unclear pair of adapters is not a reason to stop, and an unclear control settles nothing.
+    unclear = {k: dict(estimate=0.55, low=0.45, high=0.65) for k in ("gain", "usable", "level")}
+    assert study.branch(dict(half, **unclear, control=unclear)) == "UNRESOLVED"
+    close = dict(found, control=unclear, placement=dict(estimate=0.1, low=-0.05, high=0.2))
+    assert study.branch(close) == "CONTROL_UNRESOLVED"
+    assert study.branch(dict(half, control=found)) == "CONTROL_ONLY"
+    failed = {k: dict(estimate=0.1, low=0.0, high=0.2) for k in unclear}
+    assert study.branch(dict(found, **failed, control=failed)) == "NEITHER_ADAPTER_DISCRIMINATES"
 
 
 def test_a_right_plan_that_cannot_run_is_not_favourable(panel: twins.Panel) -> None:
