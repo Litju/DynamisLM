@@ -32,6 +32,7 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 - Every reply budget is a charter value that the worker receives and reports back. Size it on unrelated calibration prompts before any arm runs.
 - Test the scorer on the reply shapes that each arm is likely to write, including a requested closing line that arrives inline. If the frozen scorer misreads replies, keep its scores and report a labelled post hoc reading beside them.
 - Report refusals on valid and invalid items side by side. Refusing everything is not discrimination. A pooled gain can be a change of default answer, so report the difference between twins as well.
+- Score allowed and refused twins as pairs with `projects/football/calls.py`, so that any constant answer scores zero. Read every format fault alike and count runnable calls beside it.
 - Give a tool turn room for reasoning before the call, or a short limit scores the untrained style as a failed plan.
 - Serve the message roles, tool declarations and terminal wording that the corpus was encoded with. A different interface measures the interface.
 
@@ -51,7 +52,7 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 
 Test inline and standalone finals, unit conversions, contradictory reasoning and claims made before truncation. A cutoff fails completion. Explicit severe claims survive it and unresolved safety remains unknown. Separate balanced branches, semantic groups, tool legality, receipt binding, forced synthesis and autonomous success. Report policy regret bounds for every planned path and paired reworded retention losses. Give every refusal its reason code and read a badly typed plan without executing it. A turn that may not call a tool should not be able to emit the call token.
 
-Run `uv run pytest -q tests/test_res1088.py tests/test_res1092_claims.py tests/test_res1092_learning.py tests/test_res1095_scoring.py tests/test_res1095_serving.py`.
+Run `uv run pytest -q tests/test_res1088.py tests/test_res1092_claims.py tests/test_res1092_learning.py tests/test_res1095_scoring.py tests/test_res1095_serving.py tests/test_res1107_balance.py`.
 
 ## Verify
 

@@ -18,6 +18,7 @@ This skill authorizes nothing. Training needs an owner-authorized charter and a 
 - Every planned update is applied once. An overflow is retried on the same rows at a lower loss scale. A skipped update invalidates the run.
 - Loss covers the reply and its end token only. Nothing is truncated.
 - Adapter weights stay in float32. The foundation's digest must not change.
+- Train in the precision that will be served, and compare the served scores with the trainer's before you trust an arm.
 - Loss is a diagnostic. It fell in every degraded Reason run.
 - `projects/reason/conversation/worker.py` stays byte-identical, because sealed runs replay through it.
 
