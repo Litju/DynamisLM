@@ -67,8 +67,8 @@ between the two models and cannot show whether its decisions got worse. The
 untouched foundation stays the control, and no candidate exists. See the
 [result](#v25-serving-study-res-1095).
 
-**V2.6, integrated adaptation.** Not registered and not authorized. The V2.5 decision limits any
-proposal to supervision or decision targets, because serving does not fully
+**V2.6, integrated adaptation.** Not registered and not authorized. By the V2.5 charter, any
+proposal must address supervision or decision targets, because serving does not fully
 explain the failure. A planning measure must first count only executable calls, or read every format
 fault alike, and must score allowed and refused pairs together.
 It would need a new charter, an admitted corpus with a human audit, a live grant for the
@@ -197,28 +197,38 @@ Counts of the greedy cells:
   and not in FP16 (−2.1).
 - **Precision changes the call format of both models.** In NF4 the foundation writes prose with no
   call in 243 of 576 first turns, is cut off in 14 and wraps the selection in a list or object in
-  the rest, so none can run. In FP16 the adapter leaves out the tool's name in most of its calls.
+  almost all others, so none can run. In FP16 the adapter leaves out the tool's name in most of its calls.
 - **FP16 is not better overall.** The adapter gains completion and explanations. It loses executable
-  calls and correct refusals, and its severe claims rise from 27 to 66.
+  calls and correct refusals, and its severe claims rise from 27 to 66. With sampling, its fully cited
+  explanations trail the foundation by 20.8 points [6.2, 36.5].
 - **The foundation does not decide.** It never declined a pair in a call. Its 205 correct allowed plans and
   zero correct refusals come from one habit, so it is a control and not a target.
 
-**How far to trust the planning measure.** *Exploratory, after the decision.* The allowed-plan
-measure does not show lost discrimination, for three reasons:
+**How far to trust the planning measure.** *Exploratory, after the decision.* The answer depends on how
+a malformed call is read. Adapter minus foundation, in points, greedy, with 95% family intervals:
 
-- **It reads the two format faults differently.** The parser unwraps a nested selection, which is the
-  foundation's fault in NF4. It rejects a missing tool name, which is the adapter's fault in FP16. If only
-  executable plans count, the NF4 gap reverses to +12.2 points [6.9, 18.1]. The planning failure
-  would then not be reproduced, and the branch would be `UNRESOLVED`.
-- **Part of the FP16 gap is syntax.** `compare` is the only tool, so a single call without its name
-  still shows one choice. Read that way, the allowed gap is −27.8 points [−40.3, −15.3].
-- **It rewards answering `change` every time.** In the same reading the adapter has 125 of 288 allowed and 76
-  of 288 refused plans. Over all 576 pairs it is level with the foundation: −0.7 points [−3.5, 1.9].
-  The adapter moved towards declining. Neither model separates the twins usefully.
+| Reading of a first call | Allowed, NF4 | Allowed, FP16 | All 576 pairs, NF4 | All 576 pairs, FP16 |
+| --- | ---: | ---: | ---: | ---: |
+| Frozen rule | −21.9 [−36.5, −6.9] | −47.6 [−59.4, −35.1] | +12.2 [6.6, 17.9] | −22.4 [−28.6, −16.0] |
+| Only calls that the host can run | +12.2 [6.9, 18.1] | −47.6 [−59.4, −35.1] | +29.2 [26.6, 32.1] | −22.4 [−28.6, −16.0] |
+| Also calls that lack only the name | −19.4 [−34.7, −3.1] | −27.8 [−40.3, −15.3] | +13.4 [7.5, 19.6] | −0.7 [−3.5, 1.9] |
+
+- **The frozen rule reads two format faults differently.** It unwraps a nested selection, which is the
+  foundation's fault in NF4. It rejects a missing tool name, which is the adapter's fault in FP16. If
+  only runnable calls count, the planning failure is not reproduced in NF4 and the branch becomes
+  `UNRESOLVED`.
+- **In FP16 the adapter's calls are worse in use.** As the host would run them, it is behind on allowed
+  pairs and on all pairs. Read without the name, it is level over all pairs and behind on allowed ones.
+- **The allowed-plan measure rewards answering `change` every time.** The foundation does so. The adapter
+  moved towards declining. It chooses `change` more often on an allowed twin than on its
+  refused twin by only 4.9 points [1.0, 8.7] in NF4 and 1.4 [−1.0, 4.2] in FP16.
+
+So the −47.6 points do not measure lost discrimination. With sampling, the NF4 gap on allowed plans is
+absent (+1.0 points).
 
 **The decision does not depend on this measure.** Finished explanations fail in both precisions, and
-one failure is enough for the frozen rule. In FP16 that gap lies mostly in complete episodes (−22.9
-points), against −7.3 with a supplied receipt and −6.3 without a tool. A gap above ten points
+one failure is enough for the frozen rule. In FP16 that gap lies mostly in full autonomous episodes (−22.9
+points), where all 22 unfinished replies follow a reversed or truncated call by the adapter. It is −7.3 with a supplied receipt and −6.3 without a tool. A gap above ten points
 is not established, because the interval ends at −7.3.
 
 **What it does not show.** It does not find the cause in the training data or in the decision targets. FP16 is not the
