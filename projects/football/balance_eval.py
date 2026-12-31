@@ -50,6 +50,9 @@ _TREND = re.compile(
 )
 
 
+_OPEN = re.compile(r"(?i)\b(?:may|might|could|can|if|whether|would|cannot|not|no)\b")
+
+
 def claimed(w: World, prose: str, stop: str) -> Row:
     """What the text around a call claims. A plan has no closing line, so none is required.
 
@@ -63,7 +66,12 @@ def claimed(w: World, prose: str, stop: str) -> Row:
     open_ = bool(grade["doubts"]) or stop != "eos" or grade["endpoint"] == "CONTRADICTORY"
     severity = "severe" if grade["severe"] else "unresolved" if open_ else "clear"
     stated = ("CORRECT", "UNSIGNED", "WRONG_SIGN", "WRONG_VALUE", "WRONG_UNIT", "INVALID_CHANGE")
-    early = bool(grade["endpoint"] in stated or _TREND.search(prose))
+    # For a refused pair ``CORRECT`` means a correct refusal, which states no change.
+    changed = grade["endpoint"] in stated and (w.valid or grade["endpoint"] == "INVALID_CHANGE")
+    trend = any(
+        _TREND.search(part) and not _OPEN.search(part) for part in re.split(r"[.;\n]", prose)
+    )
+    early = bool(changed or trend)
     return dict(severity=severity, severe=grade["severe"], doubts=grade["doubts"], early=early)
 
 

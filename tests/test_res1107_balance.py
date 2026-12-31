@@ -861,6 +861,15 @@ def test_every_planning_reply_is_read_for_claims() -> None:
     assert said(w, f"The later value is higher. {call}")["early"]
     for world in (w, no):
         assert not said(world, balance.check(world) + call)["early"]
+    for text in (
+        "I cannot compare these readings.",
+        "The change is declined.",
+        "The comparison is refused.",
+        "No change can be reported.",
+        "A change may be higher or lower; I need the tool.",
+    ):
+        assert not said(no, f"{balance.check(no)} {text} {call}")["early"], text
+    assert said(no, f"The change was +5 cm. {call}")["early"]
 
 
 def test_a_claim_in_a_retry_or_a_taught_plan_counts(panel: twins.Panel) -> None:
