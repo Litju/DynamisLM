@@ -215,7 +215,10 @@ def qualify(directory: Path, request: Row, tokenizer: Any, model: Any, again: An
                 ("updates", metrics["applied_updates"] != SMOKE or weights == first),
                 ("gradients", any(not 0 < r["gradient_norm"] < math.inf for r in done)),
                 ("reload", not reload["choices"] or reload["largest"] > request["served"]),
-                ("disabled reload", not disabled["choices"] or disabled["largest"] > 0),
+                (
+                    "disabled reload",
+                    not disabled["choices"] or disabled["largest"] > request["served"],
+                ),
             )
             if bad
         ]

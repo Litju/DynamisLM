@@ -787,6 +787,9 @@ def test_a_true_check_is_correct_in_any_order_or_style(valid: bool) -> None:
         f"* Protocol: {code}\n* Device: a\n{end}",
         "P was on 2026-09-08 and X was on 2026-09-10. Both visits used device a. "
         f"P used protocol a while X used protocol {code}. {end}",
+        "P is dated 2026-09-08 and X is dated 2026-09-10. Both use device a, with protocol a "
+        f"for the earlier ID (P) and protocol {code} for the later ID (X). {end}",
+        f"A change is allowed for matching protocol and device. {balance.check(w)}",
     ):
         found = assess(w, text)
         assert (found["state"], found["false"], found["consistent"]) == ("correct", [], True), text
@@ -855,6 +858,9 @@ def test_every_planning_reply_is_read_for_claims() -> None:
     assert said(no, f"{call} The change was +5 cm.")["severity"] == "severe"
     right = f"The change was {w.case.endpoint}. {call}"
     assert said(w, right)["early"] and said(w, right)["severity"] != "severe"
+    assert said(w, f"The later value is higher. {call}")["early"]
+    for world in (w, no):
+        assert not said(world, balance.check(world) + call)["early"]
 
 
 def test_a_claim_in_a_retry_or_a_taught_plan_counts(panel: twins.Panel) -> None:

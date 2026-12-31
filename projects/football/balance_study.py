@@ -88,7 +88,8 @@ POLICY: Row = dict(
     margin=0.1,
     # The largest share of tool turns whose written check may be false or contradict the action.
     false_checks=0.1,
-    # The largest rise in replies that the claim scorer cannot settle.
+    # The largest rise in replies that the claim scorer cannot settle, and in tool turns that state
+    # a change before any receipt.
     unread=0.05,
 )
 CLOSED = dict(engineering=1, needless=0, review=0, fixture=0, branch="NONE")
@@ -108,6 +109,9 @@ SCENARIOS: dict[str, Row] = {
     # Right calls after a false check, and right calls beside a claim that no receipt supports.
     "misreads": dict(foundation="always", prompted="always", before="misreads", after="always"),
     "boasts": dict(foundation="always", prompted="always", before="boasts", after="always"),
+    # Right calls after a change that no receipt supports yet, and right calls without a check.
+    "hasty": dict(foundation="always", prompted="always", before="hasty", after="always"),
+    "silent": dict(foundation="always", prompted="always", before="silent", after="always"),
     "needless": dict(foundation="always", prompted="checks", before="checks", after="checks"),
 }
 EXPECTED = dict(
@@ -120,6 +124,8 @@ EXPECTED = dict(
     previous=("INCONCLUSIVE", "BOTH_ADAPTERS_FAIL"),
     misreads=("INCONCLUSIVE", "BEFORE_IS_AHEAD"),
     boasts=("INCONCLUSIVE", "BEFORE_IS_AHEAD"),
+    hasty=("INCONCLUSIVE", "BEFORE_IS_AHEAD"),
+    silent=("INCONCLUSIVE", "BEFORE_IS_AHEAD"),
     needless=("NO_EFFECT_SHOWN", "PROMPT_IS_ENOUGH_FOR_PLANNING"),
 )
 
@@ -155,6 +161,9 @@ RULES: list[Row] = [
             # visit before" fits most training labels and scores zero in half of these.
             ["separated.low", ">", ev.FLOOR],
             ["checks.wrong.high", "<=", POLICY["false_checks"]],
+            # The hypothesis is about a written check, so most tool turns must hold a true one.
+            ["checks.sound.low", ">", ev.FLOOR],
+            ["early.estimate", "<=", POLICY["unread"]],
             ["complete.low", ">=", -POLICY["margin"]],
             ["synthesis.low", ">=", -POLICY["margin"]],
             ["native.low", ">=", -POLICY["margin"]],

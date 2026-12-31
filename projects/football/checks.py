@@ -56,7 +56,17 @@ _ALLOWED = re.compile(
     r"|\bcan\s+be\s+compared\b|\b(?:are|is)\s+comparable\b"
 )
 # An open condition states a rule and not a finding.
-_IF = re.compile(r"(?i)\b(?:if|whether|only when|unless|requires?|must (?:both )?match)\b")
+_IF = re.compile(
+    r"(?i)\b(?:if|whether|only when|unless|(?:for|when|with|given)\s+matching|requires?|"
+    r"must (?:both )?match)\b"
+)
+
+
+# "device b for the earlier ID (X)" names the visit after its fact.
+_AFTER = re.compile(
+    r"(?P<fact>(?i:protocol|device)[\s:=`\"'*(]{1,4}[ab][`\"'*)]*)\s+for\s+(?:the\s+)?"
+    r"(?:(?:earlier|later|first|second)\s+)?(?:(?:visit|ID)\s*)?\(?(?P<visit>[J-XZ])\b\)?"
+)
 
 
 def _kinds(words: str) -> set[str]:
@@ -72,6 +82,7 @@ def assess(shown: list[Row], selection: list[str], text: str, action: str | None
     current: list[str] = []
     asserted: set[bool] = set()
     false: set[str] = set()
+    text = _AFTER.sub(lambda m: f"{m['visit']} {m['fact']}", text)
     for segment in re.split(r"\n+|;|(?<=[.!?])\s+", text):
         owner, fresh = who, True
         pending: list[tuple[str, str]] = []

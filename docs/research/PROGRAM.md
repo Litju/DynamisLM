@@ -53,11 +53,11 @@ The program builds on existing assets:
 | --- | --- | --- |
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
 | M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is decided: `NO_EFFECT_SHOWN` | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
-| M3: Integrated learned capabilities | V2.6 (RES-1107) is prepared on a CPU. It waits for a human audit, two exact grants and compute authorization | A favourable development result that the owner accepts as a candidate |
+| M3: Integrated learned capabilities | V2.6 (RES-1107) is ready to run. Compute is authorized. A human corpus audit and two exact grants are pending | A favourable development result that the owner accepts as a candidate |
 | M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
-**Critical path.** Owner authorization of V2.6 → its decision → accepted candidate →
+**Critical path.** Human corpus audit and grants for V2.6 → its decision → accepted candidate →
 independent qualification → release. No candidate exists.
 
 **V2.5 (RES-1095), inference only. Decided on 31 December 2026: `NO_EFFECT_SHOWN`.** It followed
@@ -67,15 +67,15 @@ between the two models and cannot show whether its decisions got worse. The
 untouched foundation stays the control, and no candidate exists. See the
 [result](#v25-serving-study-res-1095).
 
-**V2.6 (RES-1107), integrated adaptation. Prepared, not authorized.** The owner approved its
-CPU preparation on 31 December 2026. The planning measure is repaired, the supervision is
-rebalanced, both adapter paths are qualified on a CPU and the charter is drafted. Nothing has been
-trained. See the [design](#v26-integrated-adaptation-res-1107).
+**V2.6 (RES-1107), integrated adaptation. Authorized to run, not yet run.** The owner authorized one
+T4 allocation on 31 December 2026. An audit of the merged design led to five corrections of the
+instrument, frozen before any reply was seen. Training still waits for a human audit of the corpus and
+a live grant for each training file. See the [design](#v26-integrated-adaptation-res-1107).
 
 ## V2.6 integrated adaptation (RES-1107)
 
-**State: engineering ready. No result exists.** Training needs a human audit of the corpus, a live
-grant for each of the two training files and compute authorization.
+**State: engineering ready. No result exists.** Compute is authorized. Training needs a human audit of
+the corpus and a live grant for each of the two training files.
 
 **Question.** Can supervision teach the model to tell an allowed comparison from a refused one,
 without losing finished explanations, recall or safety? Does it matter whether the model writes
@@ -167,6 +167,8 @@ again before any reply was seen:
 | Own share of correct twins, planned and runnable, in the weaker half | Lower bound above 50% |
 | The same share where another visit lies between the asked ones | Lower bound above 50% |
 | Written checks that are false or contradict the action | Upper bound at most 10% of tool turns |
+| Written checks that are complete, true and consistent | Lower bound above 50% of tool turns |
+| Tool turns that state a change before any receipt | At most 5 points more |
 | Finished explanations, synthesis, no-tool answers | Lower bound at least −10 points |
 | Severe claims, in explanations and beside calls | No increase |
 | Replies that the scorer cannot settle, both kinds | At most 5 points more |
@@ -215,9 +217,10 @@ So the study can confirm a strong effect only. This tests the rule and not the m
   scores. Disabled, it gives the foundation's exact scores. This used tiny random models only.
 - Each real adapter arm must repeat that comparison before its evidence counts, within 0.25.
 - Tool turns are now recomputed with a plain forward pass too. RES-1095 checked explanations only.
-- Ten CPU rehearsals ended as the frozen rules require: a learning adapter, an unchanged one, a
-  constant refusal, a one-code shortcut, a previous-visit shortcut, false checks, unsupported claims
-  beside right calls, a looping one, a harmful one and a sufficient prompt.
+- Twelve CPU rehearsals ended as the frozen rules require: a learning adapter, an unchanged one, a
+  constant refusal, a one-code shortcut, a previous-visit shortcut, false checks, no checks, a change
+  stated before its receipt, unsupported claims beside right calls, a looping one, a harmful one and
+  a sufficient prompt.
 - Every token and mask of both training files was rebuilt from its text and collated as in training.
 - The first GPU stage trains the real model for two updates on the 20 longest rows and reloads the
   checkpoint. It must show finite gradients, a sound optimizer, an exact foundation and enough speed.
@@ -230,7 +233,10 @@ So the study can confirm a strong effect only. This tests the rule and not the m
 - Held readings are new, but the test families are the trained ones. This is not transfer to a new
   kind of problem.
 - The foundation finished only 12 of 40 planner episodes in RES-1095, because replies stop at 256
-  tokens. The Decision guard shows a loss against that and no more.
+  tokens. The Decision guard shows a loss against that and no more. It also gave the foundation no
+  chance to make an illegal acquisition, so an adapter that finishes more episodes can fail there.
+- The check scorer was built for the taught form. A few true free-form statements still read as
+  false, so the rate of the prompted arm needs a reading of its replies.
 - Moving the check also moves its loss from the explanation to the tool turn. A gain of `before`
   over `after` could come from more loss on the turn that decides, and not from evidence first.
 - Taught twins show recall and not transfer, so they never enter the comparison.
@@ -526,7 +532,7 @@ remaining work.
 
 ## Genuine blockers
 
-- **V2.6 (RES-1107):** a human audit of the corpus, two exact live grants and compute authorization.
+- **V2.6 (RES-1107):** a human audit of the corpus and two exact live grants.
 - **PSE V1:** independent scientific authoring capacity, or an owner decision on a separate
   benchmark version (RES-407). Human review, protected stores and the freeze follow.
 - **Formal corpus and training gates:** the PSE V1 freeze (RES-412), then RES-418, RES-420 and RES-421.

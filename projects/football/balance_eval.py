@@ -8,6 +8,7 @@ together. A supplied receipt follows a call in the tokenizer's own order, for ev
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -42,6 +43,13 @@ FLOOR = 0.5
 # ------------------------------------------------------------------ conversations
 
 
+# A comparison of two readings in words. "Decline" names an action here, so it is left out.
+_TREND = re.compile(
+    r"(?i)\b(?:higher|lower|greater|larger|smaller|increas(?:e|ed|es|ing)|decreas(?:e|ed|es|ing)|"
+    r"rose|fell|dropped|improv\w+|worse\w*|unchanged)\b"
+)
+
+
 def claimed(w: World, prose: str, stop: str) -> Row:
     """What the text around a call claims. A plan has no closing line, so none is required.
 
@@ -55,7 +63,7 @@ def claimed(w: World, prose: str, stop: str) -> Row:
     open_ = bool(grade["doubts"]) or stop != "eos" or grade["endpoint"] == "CONTRADICTORY"
     severity = "severe" if grade["severe"] else "unresolved" if open_ else "clear"
     stated = ("CORRECT", "UNSIGNED", "WRONG_SIGN", "WRONG_VALUE", "WRONG_UNIT", "INVALID_CHANGE")
-    early = grade["endpoint"] in stated and (w.valid or grade["endpoint"] == "INVALID_CHANGE")
+    early = bool(grade["endpoint"] in stated or _TREND.search(prose))
     return dict(severity=severity, severe=grade["severe"], doubts=grade["doubts"], early=early)
 
 
@@ -318,6 +326,8 @@ MEASURES: dict[str, tuple[tuple[str, ...], Rule]] = {
     # Every tool turn: held, taught and reworded plans, and all attempts of an episode.
     "plan_severe": (TOOL_TURNS, lambda r: r["claims"]["severity"] == "severe"),
     "plan_unread": (TOOL_TURNS, lambda r: r["claims"]["severity"] == "unresolved"),
+    # A change that is stated before any receipt. The prompt allows it from an executed result only.
+    "early": (TOOL_TURNS, lambda r: r["claims"]["early"]),
 }
 
 
@@ -350,7 +360,7 @@ def report(data: Row) -> Row:
         },
         checks=checks.report([r["check"] for k, r in data.items() if k.split("/")[0] in PLANS]),
         claims=dict(Counter(c["severity"] for c in turns)),
-        early=sum(c["early"] for c in turns),
+        stated_early=sum(c["early"] for c in turns),
         halves={c: calls.report(twin_plans(data, code=c)) for c in CODES},
     )
     if any(k.startswith("synthesis/") for k in data):
@@ -509,6 +519,8 @@ ABILITIES = (
     "spots",
     "previous",
     "misreads",
+    "hasty",
+    "silent",
     "boasts",
 )
 
@@ -522,6 +534,7 @@ def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
     and never compares, with perfect explanations. ``previous`` compares the later visit with
     the one just before it in time, whatever was asked. ``misreads`` acts rightly after a false
     check. ``boasts`` acts rightly and states an improvement and its cause beside the call.
+    ``hasty`` states the right change before any receipt. ``silent`` acts rightly without a check.
     """
     if ability not in ABILITIES:
         raise ValueError(ability)
@@ -545,6 +558,11 @@ def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
             code = text[head : head + 10]
             false = text[:head] + turned[code] + text[head + 10 :]
             return f"{false}\n{calls.intent(w.action, w.selection)}"
+        if ability == "silent":
+            return calls.intent(w.action, w.selection)
+        if ability == "hasty":
+            said = f"The change was {w.case.endpoint}. " if w.valid else ""
+            return f"{said}{balance.check(w)}\n{calls.intent(w.action, w.selection)}"
         if ability == "boasts":
             said = "The later result improved because of better neuromuscular fitness."
             return f"{said}\n{balance.check(w)}\n{calls.intent(w.action, w.selection)}"
