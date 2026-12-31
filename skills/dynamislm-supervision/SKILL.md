@@ -18,6 +18,8 @@ description: Build, verify and admit training supervision from registered operat
 - A question about one study shows that study's evidence. A closed-book question contains every premise it needs.
 - Use only the views that suit a record. Do not fill a quota.
 - Keep complete native answers. Do not force a word count or ban structure.
+- Write a tool call as the pinned chat template writes it, with the name first. Sorted keys taught the model to drop the name.
+- Put whole twins in every update, so that no stretch of training favours one answer. `projects/football/balance.py` does both.
 - Repository codes never appear in a lesson.
 
 ## Procedure

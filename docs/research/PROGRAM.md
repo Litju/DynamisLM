@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Updated 30 December 2026 by the [program consolidation](#program-consolidation-30-december-2026).
+Updated 31 December 2026. The [program consolidation](#program-consolidation-30-december-2026) set this structure.
 The Linear project DynamisLM (team Research) schedules the work. This file records the
 program and its closed results. It changes no historical result, threshold, hash or fixture.
 
@@ -52,13 +52,13 @@ The program builds on existing assets:
 | Milestone | State | What finishes it |
 | --- | --- | --- |
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
-| M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is decided: `NO_EFFECT_SHOWN`. No campaign is active | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
-| M3: Integrated learned capabilities | Conditional on an owner decision about V2.6 | A favourable development result that the owner accepts as a candidate |
+| M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is decided: `NO_EFFECT_SHOWN` | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
+| M3: Integrated learned capabilities | V2.6 (RES-1107) is prepared on a CPU. It waits for a human audit, two exact grants and compute authorization | A favourable development result that the owner accepts as a candidate |
 | M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
-**Critical path.** Owner decision on V2.6 → accepted candidate → independent
-qualification → release. No candidate exists.
+**Critical path.** Owner authorization of V2.6 → its decision → accepted candidate →
+independent qualification → release. No candidate exists.
 
 **V2.5 (RES-1095), inference only. Decided on 31 December 2026: `NO_EFFECT_SHOWN`.** It followed
 the [RES-1094 audit](#res-1094-forensic-audit). The step-57 adapter fails in FP16 as well as in NF4.
@@ -67,12 +67,183 @@ between the two models and cannot show whether its decisions got worse. The
 untouched foundation stays the control, and no candidate exists. See the
 [result](#v25-serving-study-res-1095).
 
-**V2.6, integrated adaptation.** Not registered and not authorized. By the V2.5 charter, any
-proposal must address supervision or decision targets, because serving does not fully
-explain the failure. A planning measure must first count only executable calls, or read every format
-fault alike, and must score allowed and refused pairs together.
-It would need a new charter, an admitted corpus with a human audit, a live grant for the
-exact bytes and separate compute authorization.
+**V2.6 (RES-1107), integrated adaptation. Prepared, not authorized.** The owner approved its
+CPU preparation on 31 December 2026. The planning measure is repaired, the supervision is
+rebalanced, both adapter paths are qualified on a CPU and the charter is drafted. Nothing has been
+trained. See the [design](#v26-integrated-adaptation-res-1107).
+
+## V2.6 integrated adaptation (RES-1107)
+
+**State: engineering ready. No result exists.** Training needs a human audit of the corpus, a live
+grant for each of the two training files and compute authorization.
+
+**Question.** Can supervision teach the model to tell an allowed comparison from a refused one,
+without losing finished explanations, recall or safety? Does it matter whether the model writes
+the procedure check before its call or after it?
+
+### What changes, and why
+
+| Change | Evidence |
+| --- | --- |
+| [`calls`](../../projects/football/calls.py) reads every format fault alike and scores twins as pairs | The frozen RES-1095 measure accepted the foundation's fault, rejected the adapter's fault and rewarded one constant answer |
+| Calls put the tool's name first | The pinned template does. V2.3 wrote the arguments first. In FP16, 373 of 576 first adapter calls had no `name` |
+| Every update holds whole twins, half allowed and half refused | By update 57, RES-1092 had used 90 `decline` and 69 `change` targets |
+| Training and serving both use plain FP16 | The step-57 adapter was trained on NF4 and behaved differently in each precision |
+| Half of the twins have another visit between the asked ones | In V2.3 they were always neighbours in time, so "compare with the visit before" fitted every label. It now fits 324 of 480 tool lessons |
+| Readings vary: 40 sets instead of one for each family | An endpoint could be learned by family |
+| No repair or masked wrong-action rows | A supplied receipt with a masked request replaces them |
+
+Read with the new measure, the retained RES-1095 replies show that no model told twins apart. This
+is descriptive and changes no recorded score.
+
+| Greedy, 288 twins | Foundation NF4 | Foundation FP16 | Step 57 NF4 | Step 57 FP16 |
+| --- | ---: | ---: | ---: | ---: |
+| Both members planned correctly | 0 | 0 | 8 | 11 |
+| Both correct and runnable | 0 | 0 | 6 | 2 |
+| `change` rate, allowed minus refused | +0.03 | 0.00 | +0.04 | +0.03 |
+
+### Supervision
+
+[`balance`](../../projects/football/balance.py) compiles the V2.3 release again. It adds no new
+source. Every receipt is recomputed by the registered authority from the table that the model sees.
+Two builds gave identical bytes.
+
+| Rows of each arm | Rows | Supervised tokens | Share |
+| --- | ---: | ---: | ---: |
+| Tool lessons, 240 twins | 480 | 81,906 | 57.1% |
+| Lessons without a tool, 60 twins | 120 | 9,976 | 7.0% |
+| Supplied receipts, 60 twins | 120 | 10,402 | 7.3% |
+| Planner and passage decisions | 141 | 14,605 | 10.2% |
+| General retention | 160 | 13,548 | 9.5% |
+| Literature and measured summaries | 114 | 8,149 | 5.7% |
+| Registered calculations and BioSynGen | 65 | 4,767 | 3.3% |
+| **Total** | **1,200** | **143,353** | |
+
+Each update uses four tool rows, one more twin and four rows of the other layers. All rows are used
+once, in 120 updates. Twins differ in one procedure code. In training, no count of codes predicts the
+answer. The
+exclusion screens found no hit in 1,680 distinct lessons.
+
+### Arms and controls
+
+| Arm | What it is |
+| --- | --- |
+| `foundation` | The untouched model |
+| `prompted` | The untouched model, asked in the prompt to write the check first |
+| `before` | An adapter that learns the check **before** the call. The hypothesis arm |
+| `after` | An adapter with the same rows, words, order, updates and token counts. The check follows the receipt |
+
+All arms answer 576 fresh worlds, which are 288 twins in 12 families. Their readings lie between the
+training readings, so none repeats. Full arms also get explanations, episodes and no-tool questions
+on 96 worlds, the taught twins in taught and other words, recall probes and the planner.
+
+**Recipe.** Rank 8, alpha 16, rate 5e-5 with 12 warm-up updates, ten rows for each update, one pass.
+The summed learning rate is 1.5 times that of the full RES-1086 run and three times that of the
+step-57 adapter. These are choices and not findings. Both adapters share them.
+
+### Decision
+
+The primary measure is the gain in correct twins over the **better** untouched arm. It is taken in
+each half of the twins, by the code that both members share, and the weakest of the four contrasts
+counts, bound by bound. Without this, a model that declines whenever the later visit shows code b
+would pass half of the twins and never compare two codes.
+
+The rules apply in this order:
+
+1. Incomplete or unusable evidence is inconclusive.
+2. If the prompt alone gives 90% correct runnable twins in both halves, nothing is trained.
+3. A lost critical recall probe or a sure rise in severe claims is a veto.
+4. A sure loss of at least ten points in finished explanations, synthesis or no-tool answers is
+   harm. A smaller one that may reach ten points still blocks a favourable result.
+5. A gain whose upper bound is below 25 points is no effect.
+6. A favourable result needs at least 25 points with a lower bound above zero, also for runnable
+   calls. The adapter's own share of correct twins must stay above one half at its lower bound, in
+   both halves. The shortcuts that the review tried reach at most 51% in one half. It also needs every
+   guard inside its margin and a blind human reading of 48 replies.
+
+An adapter **passes** with the gain, the runnable gain and the floor of rule 6. It **fails** if its
+gain is surely below 25 points or its share is surely at most one half. Anything else is unresolved.
+
+| Adapters | Reading |
+| --- | --- |
+| Both pass | Balance and format were enough |
+| `before` passes and is surely ahead of `after` | The decision needs its evidence written first |
+| `before` passes, `after` is unclear | The place of the check is unresolved |
+| Only `after` passes | The hypothesis is not supported. The control may be studied under a new charter |
+| Both fail | Stop supervised adaptation of this model for this decision |
+| Otherwise | Unresolved. It is not a reason to stop or to continue |
+
+The rule was simulated with 60 studies for each case, by the adapter's true share of correct twins
+against an untouched model at zero:
+
+| True share | Favourable | Other decision |
+| ---: | ---: | --- |
+| 10% | 0 | No effect in 60 |
+| 45% | 0 | Inconclusive in 60 |
+| 70% | 41 | Inconclusive in 19 |
+| 85% | 57 | Inconclusive in 3 |
+| 70%, and the prompt alone reaches 40% | 24 | Inconclusive in 35, no effect in 1 |
+| 70%, and 85% of explanations finish | 0 | Harm in 50, inconclusive in 10 |
+
+So the study can confirm a strong effect only. This tests the rule and not the model.
+
+### Qualified paths
+
+- An FP16 adapter was trained, exported, loaded into a fresh model and served with exactly the same
+  scores. Disabled, it gives the foundation's exact scores. This used tiny random models only.
+- Each real adapter arm must repeat that comparison before its evidence counts, within 0.25.
+- Tool turns are now recomputed with a plain forward pass too. RES-1095 checked explanations only.
+- Eight CPU rehearsals ended as the frozen rules require: a learning adapter, an unchanged one, a
+  constant refusal, a one-code shortcut, a previous-visit shortcut, a looping one, a harmful one and a sufficient prompt.
+
+**Limits.**
+
+- One seed, 12 synthetic families from one generator and an exposed cue design.
+- Held twins change only the later visit. Training changes either visit.
+- Moving the check also moves its loss from the explanation to the tool turn. A gain of `before`
+  over `after` could come from more loss on the turn that decides, and not from evidence first.
+- Taught twins show recall and not transfer, so they never enter the comparison.
+- The exclusion screens compare wording. They do not verify meaning.
+- No real weight has been trained in FP16. Memory and speed on the T4 are estimates.
+
+### Compute proposal
+
+| | Expected | Ceiling |
+| --- | ---: | ---: |
+| Untouched arms | 0.6 h | 1.7 h |
+| Two fits | 1.8 h | 3.0 h |
+| Two adapter arms | 0.8 h | 2.3 h |
+| Start and teardown | | 0.2 h |
+| **Total time** | **3.2 h** | **7.2 h** |
+| **Units** | **about 4.2** | **10.8** |
+
+One T4 allocation and no purchase. The estimate uses 225 training tokens a second (RES-1092), the
+FP16 arms of RES-1095 and its rate of 1.32 units an hour. The ceiling is every stage window at 1.5
+units an hour. A fit that cannot finish in its window stops early.
+
+| Item | SHA-256 |
+| --- | --- |
+| Release manifest | `f4307e5f743d9789d2642a29adf4463e18a1348e1a1d24a41b0cb62d937ed1c3` |
+| TRAIN file `before` | `127b5d8142cc6df4143a4c326ef587c49b986e903d7adf4d401c7887e0ac033e` |
+| TRAIN file `after` | `e8d23006c93e31766a6aa7193ef62593c64d08eeaf8a0e6c6549e02fa75d8558` |
+| Panel | `c36adce0706073c01e24179999ad255989527c6f4e71827e468a79d7843edd60` |
+
+The draft charter binds the merged code, so its digest is recorded in Linear. The grants are
+unsigned drafts. Protected reserve isolation stays **unverified**, as for RES-1092, so the adapters
+could support development only.
+
+### Reproduction
+
+```bash
+export PYTHONPATH="$PWD:$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+D="$HOME/data/v26"; P="$HOME/data/res1089/campaign-prep/release"
+E="$HOME/.local/share/dynamislm-evidence"; X="$HOME/data/res1095/run/reviews/panel.json"
+uv run --group tokenizer-check --with pyarrow==27.0.0 python -m projects.football.balance "$P" "$D/release" "$E" "$X"
+uv run python -m projects.football.balance_study rehearse "$D/cpu/learns" "$D/release/panel.json" learns
+uv run --group tokenizer-check --with pyarrow==27.0.0 python -m projects.football.balance_study preflight "$D/release/panel.json" "$D/release"
+uv run python -m projects.football.balance_study propose "$D/draft.json" "$D/release/panel.json" "$D/release"
+uv run python -m projects.harness check "$D/draft.json"
+```
 
 ## V2.5 serving study (RES-1095)
 
@@ -301,11 +472,11 @@ protected once it is.
 ## Outstanding issues
 
 There were 37 outstanding issues before the consolidation. Ten are now Canceled. RES-1095 was
-created and is decided, which leaves 27.
+created and is decided, and RES-1107 was then opened, which leaves 28.
 
 | Class | Count | Issues |
 | --- | ---: | --- |
-| Active | 0 | None |
+| Active, M3 | 1 | RES-1107 |
 | Conditional, M1 | 2 | RES-418, RES-426 |
 | Conditional, M2 | 1 | RES-421 |
 | Conditional, M3 | 1 | RES-429 |
@@ -324,7 +495,7 @@ remaining work.
 
 ## Genuine blockers
 
-- **V2.6:** an owner decision on scope, then corpus admission, a human audit, a live grant and compute.
+- **V2.6 (RES-1107):** a human audit of the corpus, two exact live grants and compute authorization.
 - **PSE V1:** independent scientific authoring capacity, or an owner decision on a separate
   benchmark version (RES-407). Human review, protected stores and the freeze follow.
 - **Formal corpus and training gates:** the PSE V1 freeze (RES-412), then RES-418, RES-420 and RES-421.
