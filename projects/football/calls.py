@@ -100,7 +100,8 @@ def _operands(chosen: Any) -> tuple[tuple[str, ...] | None, bool]:
 
 def read(raw: str, stop: str) -> Call:
     """The stated decision with every fault named. Nothing here executes anything."""
-    prose = re.sub(r"(?s)<tool_call>.*?(?:</tool_call>|$)", " ", raw).strip()
+    # Only a closed call is removed. After an opened one, everything may be a claim.
+    prose = re.sub(r"(?s)<tool_call>.*?</tool_call>", " ", raw).replace(OPEN, " ").strip()
     return replace(_read(raw, stop), prose=prose)
 
 

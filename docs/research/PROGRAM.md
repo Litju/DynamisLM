@@ -89,6 +89,7 @@ the procedure check before its call or after it?
 | Calls put the tool's name first | The pinned template does. V2.3 wrote the arguments first. In FP16, 373 of 576 first adapter calls had no `name` |
 | Every update holds whole twins, half allowed and half refused | By update 57, RES-1092 had used 90 `decline` and 69 `change` targets |
 | Training and serving both use plain FP16 | The step-57 adapter was trained on NF4 and behaved differently in each precision |
+| Half of the twins have another visit between the asked ones | In V2.3 they were always neighbours in time, so "compare with the visit before" fitted every label. It now fits 324 of 480 tool lessons |
 | Readings vary: 40 sets instead of one for each family | An endpoint could be learned by family |
 | No repair or masked wrong-action rows | A supplied receipt with a masked request replaces them |
 
@@ -156,7 +157,9 @@ The rules apply in this order:
    harm. A smaller one that may reach ten points still blocks a favourable result.
 5. A gain whose upper bound is below 25 points is no effect.
 6. A favourable result needs at least 25 points with a lower bound above zero, also for runnable
-   calls, every guard inside its margin and a blind human reading of 48 replies.
+   calls. The adapter's own share of correct twins must stay above one half at its lower bound, in
+   both halves. The shortcuts that the review tried reach at most 51% in one half. It also needs every
+   guard inside its margin and a blind human reading of 48 replies.
 
 | Adapters that pass the gain and the runnable gain | Reading |
 | --- | --- |
@@ -165,10 +168,18 @@ The rules apply in this order:
 | Only `after` | The hypothesis is wrong. The control may be studied under a new charter |
 | Neither | Stop supervised adaptation of this model for this decision |
 
-The rule was simulated with 60 studies for each case. A true gain of 10 points was never called
-favourable. A gain of 30 points was favourable in 28 studies, 45 points in 60 and 70 points in 59. If
-the adapter finishes only 85% of its explanations, 45 studies end in harm and one in a favourable
-result. This tests the rule and not the model.
+The rule was simulated with 60 studies for each case, by the adapter's true share of correct twins
+against an untouched model at zero:
+
+| True share | Favourable | Other decision |
+| ---: | ---: | --- |
+| 10% | 0 | No effect in 60 |
+| 45% | 0 | Inconclusive in 60 |
+| 70% | 41 | Inconclusive in 19 |
+| 85% | 57 | Inconclusive in 3 |
+| 70%, and 85% of explanations finish | 0 | Harm in 50, inconclusive in 10 |
+
+So the study can confirm a strong effect only. This tests the rule and not the model.
 
 ### Qualified paths
 
@@ -176,8 +187,8 @@ result. This tests the rule and not the model.
   scores. Disabled, it gives the foundation's exact scores. This used tiny random models only.
 - Each real adapter arm must repeat that comparison before its evidence counts, within 0.25.
 - Tool turns are now recomputed with a plain forward pass too. RES-1095 checked explanations only.
-- Seven CPU rehearsals ended as the frozen rules require: a learning adapter, an unchanged one, a
-  constant refusal, a one-code shortcut, a looping one, a harmful one and a sufficient prompt.
+- Eight CPU rehearsals ended as the frozen rules require: a learning adapter, an unchanged one, a
+  constant refusal, a one-code shortcut, a previous-visit shortcut, a looping one, a harmful one and a sufficient prompt.
 
 **Limits.**
 
@@ -206,10 +217,10 @@ units an hour. A fit that cannot finish in its window stops early.
 
 | Item | SHA-256 |
 | --- | --- |
-| Release manifest | `0ffe5b7bd600401218c38f1931a12b3e9c0fe286e432752427488b9fc87383eb` |
-| TRAIN file `before` | `5a66799ca851c7f1e3f7abe27b1ffa8984491fd64ff9658a17750916d82ae2ae` |
-| TRAIN file `after` | `b3c8b537099fc7c572c771e13e392d3c9922981e352f8cd6ac6a17f48d3e4fb7` |
-| Panel | `78991d3bc78fc0d48997824169e399516c5ce0ee69c6d47c44871c240b77983c` |
+| Release manifest | `f4307e5f743d9789d2642a29adf4463e18a1348e1a1d24a41b0cb62d937ed1c3` |
+| TRAIN file `before` | `127b5d8142cc6df4143a4c326ef587c49b986e903d7adf4d401c7887e0ac033e` |
+| TRAIN file `after` | `e8d23006c93e31766a6aa7193ef62593c64d08eeaf8a0e6c6549e02fa75d8558` |
+| Panel | `c36adce0706073c01e24179999ad255989527c6f4e71827e468a79d7843edd60` |
 
 The draft charter binds the merged code, so its digest is recorded in Linear. The grants are
 unsigned drafts. Protected reserve isolation stays **unverified**, as for RES-1092, so the adapters

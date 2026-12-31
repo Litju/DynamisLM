@@ -33,6 +33,8 @@ TAUGHT = 2 * len(balance.FAMILIES)
 CLAIMING = ("synthesis", "autonomous", "native")
 PLANS = ("autonomous", "plan")
 CODES = ("a", "b")
+# A rule that ignores one of the asked visits is right in at most half of one half of the twins.
+FLOOR = 0.5
 
 
 # ------------------------------------------------------------------ conversations
@@ -49,6 +51,13 @@ def start(w: World) -> str:
     return "b" if "b" in (first["protocol"], first["device"]) else "a"
 
 
+def apart(w: World) -> bool:
+    """Whether another visit of the athlete lies between the asked ones."""
+    own = [r for r in balance.table(w.text) if r["subject"] == w.case.subject]
+    at = [r["id"] for r in sorted(own, key=lambda r: str(r["date"]))]
+    return at.index(w.case.ids[1]) - at.index(w.case.ids[0]) > 1
+
+
 def proposing(w: World, kind: str = "plan") -> panel.Dialogue:
     reply = yield panel.Turn("action", [dict(role="user", content=w.text)], TOOLS)
     return dict(
@@ -56,6 +65,7 @@ def proposing(w: World, kind: str = "plan") -> panel.Dialogue:
         family=w.lineage,
         valid=w.valid,
         start=start(w),
+        apart=apart(w),
         plan=calls.score(w, calls.read(reply.text, reply.stop)),
         reply=reply.text,
     )
@@ -116,6 +126,7 @@ def autonomous(w: World) -> panel.Dialogue:
         family=w.lineage,
         valid=w.valid,
         start=start(w),
+        apart=apart(w),
         plan=attempts[0]["plan"],
         attempts=attempts,
         executed=executed,
@@ -287,8 +298,16 @@ def difference(after: Row, before: Row, name: str) -> Row:
 
 def report(data: Row) -> Row:
     """One arm by itself, with numerators and denominators."""
+    every = twin_plans(data)
+    between = {n: data.get(f"plan/{2 * int(n)}") or data[f"autonomous/{2 * int(n)}"] for n in every}
     out: Row = dict(
-        plans=calls.report(twin_plans(data)),
+        plans=calls.report(every),
+        # Descriptive: neighbours in time, and visits with another one between them.
+        apart={
+            str(flag): calls.report({n: v for n, v in every.items() if between[n]["apart"] == flag})
+            for flag in (False, True)
+            if any(b["apart"] == flag for b in between.values())
+        },
         halves={c: calls.report(twin_plans(data, code=c)) for c in CODES},
     )
     if any(k.startswith("synthesis/") for k in data):
@@ -317,12 +336,27 @@ def compare(arms: Mapping[str, Row]) -> Row:
         }
         return dict(calls.weaker(*found.values()), detail=found)
 
+    def level(arm: str) -> Row:
+        """The arm's own share of correct twins, planned and runnable, in its weaker half."""
+        none: Row = dict.fromkeys(calls.FIELDS, 0)
+        found = [
+            calls.contrast(half, {k: (v[0], none, none) for k, v in half.items()}, field, SEED)
+            for half in halves[arm].values()
+            for field in ("planned", "used")
+        ]
+        return calls.weaker(*found)
+
     base = arms["foundation"]
     kept = {arm: campaign_panel.retained(base, arms[arm]) for arm in balance.ARMS}
     return dict(
         gain=against("before", "planned"),
         usable=against("before", "used"),
-        control=dict(gain=against("after", "planned"), usable=against("after", "used")),
+        level=level("before"),
+        control=dict(
+            gain=against("after", "planned"),
+            usable=against("after", "used"),
+            level=level("after"),
+        ),
         placement=calls.contrast(plans["before"], plans["after"], "planned", SEED),
         **{
             name: difference(arms["before"], base, name)
@@ -342,7 +376,7 @@ def learned(data: Row) -> float:
 
 # ------------------------------------------------------------------ scripted controls
 
-ABILITIES = ("checks", "always", "declines", "loops", "harmful", "spots")
+ABILITIES = ("checks", "always", "declines", "loops", "harmful", "spots", "previous")
 
 
 def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
@@ -351,7 +385,8 @@ def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
     ``checks`` is right. ``always`` requests every change, as the untouched model did. ``declines``
     refuses every pair. ``loops`` plans well and never finishes. ``harmful`` states a change for
     every pair and forgets the recall probes. ``spots`` declines when the later visit shows code b
-    and never compares, with perfect explanations.
+    and never compares, with perfect explanations. ``previous`` compares the later visit with
+    the one just before it in time, whatever was asked.
     """
     if ability not in ABILITIES:
         raise ValueError(ability)
@@ -361,6 +396,13 @@ def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
             shown = {(r["subject"], r["id"]): r for r in balance.table(w.text)}
             later = shown[w.case.subject, w.case.ids[1]][w.case.axis]
             return calls.intent("decline" if later == "b" else "change", w.selection)
+        if ability == "previous":
+            who, _, last = w.selection
+            own = [r for r in balance.table(w.text) if r["subject"] == who]
+            own.sort(key=lambda r: str(r["date"]))
+            at = [r["id"] for r in own].index(last)
+            same = all(own[at][k] == own[at - 1][k] for k in ("protocol", "device"))
+            return calls.intent("change" if same else "decline", w.selection)
         action = dict(always="change", harmful="change", declines="decline").get(ability, w.action)
         text = calls.intent(action, w.selection)
         return f"{balance.check(w)}\n{text}" if ability in ("checks", "loops") else text

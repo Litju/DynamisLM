@@ -1,10 +1,12 @@
 """RES-1107 supervision: the V2.3 corpus, rebalanced in whole twins, and the panel that measures it.
 
 Nothing here is new material. Lessons, cues, aliases, sources, BioSynGen and planner rows come from
-the checksum-pinned V2.3 release. Five things change, each for a recorded reason:
+the checksum-pinned V2.3 release. Six things change, each for a recorded reason:
 
 * calls use the order of the pinned chat template. V2.3 wrote the arguments before the name;
 * every update holds whole twins, so no stretch of training favours one answer;
+* half of the twins have another visit between the two asked ones. In V2.3 they were always
+  neighbours, so "compare with the visit before" fitted every label without reading the question;
 * readings vary. V2.3 had five values for each family, so an endpoint could be memorised;
 * the masked repair and the wrong-action rows are dropped. A supplied receipt replaces them;
 * a **check** of the two procedures is supervised. In the arm ``before`` it precedes the call. In
@@ -260,6 +262,29 @@ def _revalued(text: str, selection: Sequence[str], values: Sequence[str]) -> str
     return "\n".join(lines)
 
 
+def apart(lesson: int) -> bool:
+    """Whether another visit lies between the asked ones. Half of the twins, in turn."""
+    return (lesson + lesson // len(FAMILIES)) % 2 == 1
+
+
+def _parted(text: str, selection: Sequence[str]) -> str:
+    """Move one asked visit past its neighbour in time. IDs, readings and codes stay in place."""
+    who = selection[0]
+    rows = sorted((r for r in table(text) if r["subject"] == who), key=lambda r: str(r["date"]))
+    at = [r["id"] for r in rows]
+    i, j = (at.index(k) for k in selection[1:])
+    if (i, j) not in ((0, 1), (2, 3)) or len(rows) != 4:
+        raise ValueError("the V2.3 visits have another order")
+    # The later asked visit of the first pair, or the earlier one of the second pair.
+    old, new = str(rows[1]["date"]), str(rows[2]["date"])
+    lines = text.splitlines()
+    for n, line in enumerate(lines):
+        if m := _LINE.fullmatch(line):
+            shown = str(m[3])
+            lines[n] = line.replace(shown, {old: new, new: old}.get(shown, shown))
+    return "\n".join(lines)
+
+
 def _aliased(text: str, names: Row) -> str:
     return re.sub(r"\b[QTSR]\b", lambda m: str(names[m[0]]), text)
 
@@ -282,6 +307,8 @@ def compile_lesson(job: tuple[Row, str, int]) -> Row:
     old = [shown[selection[0], k] for k in selection[1:]]
     values = marked(c.family, TRAINING[ruler % len(TRAINING)], c.pair, c.sign, False)
     text = _revalued(prompt, selection, values)
+    if apart(ruler):
+        text = _parted(text, selection)
     w = build_world(row["lineage"], c.family, text, "", selection)
     if w.valid != row["valid"] or w.case.axis != c.axis:
         raise ValueError("a changed reading changed the decision")
@@ -315,6 +342,7 @@ def compile_lesson(job: tuple[Row, str, int]) -> Row:
     return dict(
         kind=kind,
         valid=w.valid,
+        apart=apart(ruler),
         sign=c.sign,
         cell=vars(c),
         world=w,
@@ -506,6 +534,9 @@ def audit(rows: Sequence[Row]) -> Row:
                 counts[scope, axis, sum(x[axis] == "b" for x in part)][r["valid"]] += 1
     if any(v[True] != v[False] for v in counts.values()):
         raise ValueError("a count of codes predicts the answer")
+    fits = {kind: neighbours(rows, kind) for kind in ("tool", "native", "receipt")}
+    if any(f["apart"] != f["rows"] // 2 for f in fits.values()):
+        raise ValueError("the asked visits are not apart in half of the lessons")
     shared = [r for r in rows if r["kind"] != "tool"]
     if any(canonical(r["arms"]["before"]) != canonical(r["arms"]["after"]) for r in shared):
         raise ValueError("the arms differ outside the tool lessons")
@@ -519,7 +550,23 @@ def audit(rows: Sequence[Row]) -> Row:
     asked_once += [canonical(r["arms"]["before"][0]) for r in rows if r["kind"] != "other"]
     if len(set(asked_once)) != len(asked_once):
         raise ValueError("a lesson is taught twice")
-    return dict(kinds=dict(kinds), updates=len(sw.schedule(len(rows), RECIPE)))
+    return dict(kinds=dict(kinds), updates=len(sw.schedule(len(rows), RECIPE)), previous_visit=fits)
+
+
+def neighbours(rows: Iterable[Row], kind: str) -> Row:
+    """How often "same procedure as the visit just before" gives the right answer."""
+    total = between = right = 0
+    for r in rows:
+        if r["kind"] == kind:
+            w = r["world"]
+            who, a, b = w.selection
+            own = sorted((x for x in table(w.text) if x["subject"] == who), key=lambda x: x["date"])
+            at = {x["id"]: n for n, x in enumerate(own)}
+            last, before = own[at[b]], own[at[b] - 1]
+            same = all(last[k] == before[k] for k in ("protocol", "device"))
+            total, between = total + 1, between + (at[b] - at[a] > 1)
+            right += same == r["valid"]
+    return dict(rows=total, apart=between, fits=right)
 
 
 def twin_rows(group: Sequence[Row]) -> list[tuple[Row, Row]]:

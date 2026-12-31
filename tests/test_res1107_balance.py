@@ -314,7 +314,9 @@ def test_a_split_twin_or_a_second_changed_code_is_caught(lessons: list[dict[str,
 # ------------------------------------------------------------------ the instrument and the rules
 
 
-@pytest.mark.parametrize("scenario", [s for s in study.SCENARIOS if s != "needless"])
+@pytest.mark.parametrize(
+    "scenario", [s for s in study.SCENARIOS if s not in ("needless", "previous")]
+)
 def test_each_scripted_study_ends_as_the_frozen_rules_say(
     panel: twins.Panel, scenario: str
 ) -> None:
@@ -339,6 +341,17 @@ def test_the_best_untouched_arm_sets_the_bar(panel: twins.Panel) -> None:
     assert found["gain"]["estimate"] == found["gain"]["high"] == 0
     metrics = dict(found, engineering=0, needless=0, review=1)
     assert decision.decide(study.RULES, metrics)["decision"] == "NO_EFFECT_SHOWN"
+
+
+def test_half_right_is_not_enough(panel: twins.Panel) -> None:
+    """Any rule that ignores one of the asked visits stays at or below this floor."""
+    arms = {a: play(panel, a, study.SCENARIOS["learns"][a]) for a in ev.ARMS}
+    found = ev.compare(arms)
+    assert found["level"]["low"] == 1 and study.branch(found).startswith("CHECK")
+    half = dict(found, level=dict(estimate=0.5, low=0.44, high=0.56))
+    metrics = dict(half, engineering=0, needless=0, review=1)
+    assert decision.decide(study.RULES, metrics)["decision"] == "INCONCLUSIVE"
+    assert study.branch(half) == "NEITHER_ADAPTER_DISCRIMINATES"
 
 
 def test_a_right_plan_that_cannot_run_is_not_favourable(panel: twins.Panel) -> None:
@@ -632,6 +645,26 @@ def test_spotting_one_code_is_not_comparing_two(panel: twins.Panel, either: bool
     metrics = dict(found, engineering=0, needless=0, review=1)
     assert decision.decide(study.RULES, metrics)["decision"] == "NO_EFFECT_SHOWN"
     assert study.branch(found) == "NEITHER_ADAPTER_DISCRIMINATES"
+
+
+def test_the_visit_before_is_no_longer_the_asked_one(lessons: list[dict[str, Any]]) -> None:
+    """In V2.3 the asked visits were always neighbours, so the question could be ignored."""
+    flags = {balance.apart(n) for n in range(2)}
+    assert flags == {True, False}
+    for f in range(len(TASKS)):
+        assert balance.apart(f) != balance.apart(f + len(TASKS))
+    for r in lessons:
+        w = r["world"]
+        assert ev.apart(w) == r["apart"]
+        assert balance.authorize(w.case.family, w.text, w.selection) == w.receipt()
+    twin = [r for r in lessons if r["kind"] == "tool"]
+    assert {r["apart"] for r in twin} == {False} or balance.neighbours(twin, "tool")["fits"] < 4
+    text = next(r["world"].text for r in lessons if not r["apart"])
+    asked = next(r["world"].selection for r in lessons if not r["apart"])
+    moved = balance._parted(text, asked)
+    assert sorted(moved.split()) == sorted(text.split()) and moved != text
+    with pytest.raises(ValueError, match="another order"):
+        balance._parted(moved, asked)
 
 
 def test_a_claim_after_the_call_counts_like_one_before_it() -> None:

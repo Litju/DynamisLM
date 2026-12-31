@@ -68,7 +68,7 @@ from projects.science import student_worker as sw
 MODULE = "projects.football.balance_study"
 MISSION = "RES-1107"
 # The private V2.6 release, by the digest of its SHA256SUMS.
-RELEASE = "0ffe5b7bd600401218c38f1931a12b3e9c0fe286e432752427488b9fc87383eb"
+RELEASE = "f4307e5f743d9789d2642a29adf4463e18a1348e1a1d24a41b0cb62d937ed1c3"
 GROUP = "adaptation"
 STAGES = ("foundation", "prompted", "fit-before", "before", "fit-after", "after")
 SECONDS: Row = {"foundation": 3600, "prompted": 2400, "fit": 5400, "adapter": 4200}
@@ -95,6 +95,8 @@ SCENARIOS: dict[str, Row] = {
     "harmful": dict(foundation="always", prompted="always", before="harmful", after="always"),
     # A shortcut that sees one code and never compares two. It passes half of the twins.
     "spots": dict(foundation="always", prompted="always", before="spots", after="spots"),
+    # A shortcut that fits every V2.3 lesson. It ignores which earlier visit was asked.
+    "previous": dict(foundation="always", prompted="always", before="previous", after="previous"),
     "needless": dict(foundation="always", prompted="checks", before="checks", after="checks"),
 }
 EXPECTED = dict(
@@ -104,6 +106,7 @@ EXPECTED = dict(
     loops=("HARM", "CHECK_BEFORE_THE_CALL_IS_NEEDED"),
     harmful=("VETOED", "NEITHER_ADAPTER_DISCRIMINATES"),
     spots=("NO_EFFECT_SHOWN", "NEITHER_ADAPTER_DISCRIMINATES"),
+    previous=("INCONCLUSIVE", "NEITHER_ADAPTER_DISCRIMINATES"),
     needless=("NO_EFFECT_SHOWN", "PROMPT_IS_ENOUGH"),
 )
 
@@ -132,6 +135,8 @@ RULES: list[Row] = [
             ["gain.low", ">", 0],
             ["usable.estimate", ">=", POLICY["gain"]],
             ["usable.low", ">", 0],
+            # A rule that never reads one of the asked visits cannot reach this floor.
+            ["level.low", ">", ev.FLOOR],
             ["complete.low", ">=", -POLICY["margin"]],
             ["synthesis.low", ">=", -POLICY["margin"]],
             ["native.low", ">=", -POLICY["margin"]],
@@ -306,6 +311,7 @@ def plan(study: twins.Panel, root: Path | None = None, scenario: str = "learns")
                 metrics=[
                     "gain",
                     "usable",
+                    "level",
                     "control",
                     "placement",
                     "complete",
@@ -624,14 +630,18 @@ def reading(run: Run, arms: Mapping[str, Row]) -> Row:
 def branch(found: Row) -> str:
     """What the two adapters together say. It names the next question and decides nothing."""
 
-    def works(gain: Row, used: Row) -> bool:
-        return all(
-            x["low"] is not None and x["low"] > 0 and x["estimate"] >= POLICY["gain"]
-            for x in (gain, used)
+    def works(shown: Row) -> bool:
+        level = shown["level"]["low"]
+        return (
+            level is not None
+            and level > ev.FLOOR
+            and all(
+                shown[x]["low"] > 0 and shown[x]["estimate"] >= POLICY["gain"]
+                for x in ("gain", "usable")
+            )
         )
 
-    first = works(found["gain"], found["usable"])
-    second = works(found["control"]["gain"], found["control"]["usable"])
+    first, second = works(found), works(found["control"])
     if first and second:
         return "BALANCE_IS_ENOUGH"
     if first:
