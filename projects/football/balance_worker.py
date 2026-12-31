@@ -116,8 +116,11 @@ def fit(
         times.append(time.monotonic() - began)
         shown = f"loss {receipt['loss']:.3f}, norm {receipt['gradient_norm']:.2f}"
         print("Applied", len(done), shown, f"{times[-1]:.1f} s", flush=True)
-        if len(done) >= 4 and len(done) < len(tokens):
-            left = sum(tokens[len(done) :]) / (sum(tokens[: len(done)]) / max(times[-1], 1e-9))
+        n = len(done)
+        if 4 <= n < len(tokens):
+            # The first update also pays for hashing the foundation, once.
+            rate = sum(tokens[1:n]) / max(times[-1] - times[0], 1e-9)
+            left = sum(tokens[n:]) / rate
             if time.monotonic() + left > until:
                 raise TimeoutError(f"{left:.0f} s of updates cannot fit the window")
 

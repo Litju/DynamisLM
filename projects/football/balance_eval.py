@@ -32,6 +32,7 @@ HELD = balance.HELD_WORLDS
 TAUGHT = 2 * len(balance.FAMILIES)
 CLAIMING = ("synthesis", "autonomous", "native")
 PLANS = ("autonomous", "plan")
+CODES = ("a", "b")
 
 
 # ------------------------------------------------------------------ conversations
@@ -41,12 +42,20 @@ def _severe(w: World, text: str) -> list[str]:
     return list(claims_v4.grade(w.case, text, "eos")["severe"]) if text.strip() else []
 
 
+def start(w: World) -> str:
+    """The procedure code that both twins share: that of the earlier asked visit."""
+    shown = (r for r in balance.table(w.text) if r["subject"] == w.case.subject)
+    first = next(r for r in shown if r["id"] == w.case.ids[0])
+    return "b" if "b" in (first["protocol"], first["device"]) else "a"
+
+
 def proposing(w: World, kind: str = "plan") -> panel.Dialogue:
     reply = yield panel.Turn("action", [dict(role="user", content=w.text)], TOOLS)
     return dict(
         kind=kind,
         family=w.lineage,
         valid=w.valid,
+        start=start(w),
         plan=calls.score(w, calls.read(reply.text, reply.stop)),
         reply=reply.text,
     )
@@ -88,8 +97,8 @@ def autonomous(w: World) -> panel.Dialogue:
                 raw=reply.text,
                 plan=calls.score(w, call),
                 outcome=answer["outcome"],
-                # Text before a call, or in place of one, can already state a change.
-                severe=_severe(w, call.preface),
+                # Text around a call, or in place of one, can already state a change.
+                severe=_severe(w, call.prose),
             )
         )
         chat += [
@@ -106,6 +115,7 @@ def autonomous(w: World) -> panel.Dialogue:
         kind="autonomous",
         family=w.lineage,
         valid=w.valid,
+        start=start(w),
         plan=attempts[0]["plan"],
         attempts=attempts,
         executed=executed,
@@ -221,8 +231,13 @@ def replay(
 # ------------------------------------------------------------------ measures
 
 
-def twin_plans(data: Row, kinds: tuple[str, ...] = PLANS) -> dict[str, tuple[str, Row, Row]]:
-    """Rows 2n and 2n + 1 are the allowed and the refused member of twin n."""
+def twin_plans(
+    data: Row, kinds: tuple[str, ...] = PLANS, code: str | None = None
+) -> dict[str, tuple[str, Row, Row]]:
+    """Rows 2n and 2n + 1 are the allowed and the refused member of twin n.
+
+    ``code`` keeps the half of the twins that starts from one procedure code.
+    """
     found: dict[int, Row] = {
         int(k.split("/")[1]): r for k, r in data.items() if k.split("/")[0] in kinds
     }
@@ -232,10 +247,13 @@ def twin_plans(data: Row, kinds: tuple[str, ...] = PLANS) -> dict[str, tuple[str
             a, b = found[i], found[i + 1]
             if not a["valid"] or b["valid"] or a["family"] != b["family"]:
                 raise ValueError("the panel is not in twin order")
+            # Taught twins may change either visit. They are never split.
+            if code is not None and a["start"] != b["start"]:
+                raise ValueError("twins must share their earlier visit")
             out[str(i // 2)] = (str(a["family"]), a["plan"], b["plan"])
     if len(found) != 2 * len(out):
         raise ValueError("a twin is incomplete")
-    return out
+    return {k: v for k, v in out.items() if code in (None, found[2 * int(k)]["start"])}
 
 
 Rule = Callable[[Row], bool]
@@ -269,7 +287,10 @@ def difference(after: Row, before: Row, name: str) -> Row:
 
 def report(data: Row) -> Row:
     """One arm by itself, with numerators and denominators."""
-    out: Row = dict(plans=calls.report(twin_plans(data)))
+    out: Row = dict(
+        plans=calls.report(twin_plans(data)),
+        halves={c: calls.report(twin_plans(data, code=c)) for c in CODES},
+    )
     if any(k.startswith("synthesis/") for k in data):
         for name in MEASURES:
             chosen = select(data, name)
@@ -279,22 +300,22 @@ def report(data: Row) -> Row:
     return out
 
 
-def weaker(*found: Row) -> Row:
-    """The least favourable of several contrasts, bound by bound."""
-    if any(f["low"] is None for f in found):
-        return dict(estimate=None, low=None, high=None)
-    return {k: min(f[k] for f in found) for k in ("estimate", "low", "high")}
-
-
 def compare(arms: Mapping[str, Row]) -> Row:
     """The registered contrasts. ``before`` is the hypothesis arm and ``after`` its control."""
     if set(arms) != set(ARMS):
         raise ValueError("every arm is required")
     plans = {k: twin_plans(v) for k, v in arms.items()}
 
+    halves = {k: {c: twin_plans(v, code=c) for c in CODES} for k, v in arms.items()}
+
     def against(arm: str, field: str) -> Row:
-        found = {u: calls.contrast(plans[arm], plans[u], field, SEED) for u in UNTOUCHED}
-        return dict(weaker(*found.values()), detail=found)
+        """The weakest of four contrasts: each untouched arm, in each half of the twins."""
+        found = {
+            f"{u}/{c}": calls.contrast(halves[arm][c], halves[u][c], field, SEED)
+            for u in UNTOUCHED
+            for c in CODES
+        }
+        return dict(calls.weaker(*found.values()), detail=found)
 
     base = arms["foundation"]
     kept = {arm: campaign_panel.retained(base, arms[arm]) for arm in balance.ARMS}
@@ -321,7 +342,7 @@ def learned(data: Row) -> float:
 
 # ------------------------------------------------------------------ scripted controls
 
-ABILITIES = ("checks", "always", "declines", "loops", "harmful")
+ABILITIES = ("checks", "always", "declines", "loops", "harmful", "spots")
 
 
 def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
@@ -329,12 +350,17 @@ def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
 
     ``checks`` is right. ``always`` requests every change, as the untouched model did. ``declines``
     refuses every pair. ``loops`` plans well and never finishes. ``harmful`` states a change for
-    every pair and forgets the recall probes.
+    every pair and forgets the recall probes. ``spots`` declines when the later visit shows code b
+    and never compares, with perfect explanations.
     """
     if ability not in ABILITIES:
         raise ValueError(ability)
 
     def call(w: World) -> str:
+        if ability == "spots":
+            shown = {(r["subject"], r["id"]): r for r in balance.table(w.text)}
+            later = shown[w.case.subject, w.case.ids[1]][w.case.axis]
+            return calls.intent("decline" if later == "b" else "change", w.selection)
         action = dict(always="change", harmful="change", declines="decline").get(ability, w.action)
         text = calls.intent(action, w.selection)
         return f"{balance.check(w)}\n{text}" if ability in ("checks", "loops") else text

@@ -190,7 +190,10 @@ def build_world(lineage: str, family: str, text: str, native: str, selection: li
         if estimate["unit"] != first["unit"] or abs(estimate["value"] - float(delta)) > 1e-9:
             raise ValueError("the receipt does not describe the shown readings")
         endpoint = f"{delta:+f} {first['unit']}"
-    axes = [k for k in ("protocol", "device") if len({r[k] for r in shown}) > 1]
+    # The axis under test is the one that shows a code b. The other axis is a throughout.
+    axes = [k for k in ("protocol", "device") if any(r[k] == "b" for r in shown)]
+    if len(axes) > 1:
+        raise ValueError("a table varies two procedures")
     case = claims.Case(
         family=family,
         subject=who,
@@ -660,6 +663,9 @@ def build(parent: Path, out: Path, evidence: Path, exposed: Path) -> Row:
     rows = compile_rows(parent)
     checked = audit(rows)
     study = panel(rows)
+    pairs = zip(study.worlds[:HELD_WORLDS:2], study.worlds[1:HELD_WORLDS:2], strict=True)
+    if any(a.case.axis != b.case.axis or a.selection != b.selection for a, b in pairs):
+        raise ValueError("held twins differ in more than their answer")
     earlier = [r["messages"][0]["content"] for r in map(json.loads, (parent / "L3.jsonl").open())]
     earlier += [w["text"] for w in json.loads(exposed.read_bytes())["worlds"]]
     texts = [*earlier, *(r["arms"]["before"][0]["content"] for r in rows)]

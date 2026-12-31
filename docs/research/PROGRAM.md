@@ -119,7 +119,8 @@ Two builds gave identical bytes.
 | **Total** | **1,200** | **143,353** | |
 
 Each update uses four tool rows, one more twin and four rows of the other layers. All rows are used
-once, in 120 updates. Twins differ in one procedure code. No count of codes predicts the answer. The
+once, in 120 updates. Twins differ in one procedure code. In training, no count of codes predicts the
+answer. The
 exclusion screens found no hit in 1,680 distinct lessons.
 
 ### Arms and controls
@@ -141,13 +142,18 @@ step-57 adapter. These are choices and not findings. Both adapters share them.
 
 ### Decision
 
-The primary measure is the gain in correct twins over the **better** untouched arm, bound by bound.
+The primary measure is the gain in correct twins over the **better** untouched arm. It is taken in
+each half of the twins, by the code that both members share, and the weakest of the four contrasts
+counts, bound by bound. Without this, a model that declines whenever the later visit shows code b
+would pass half of the twins and never compare two codes.
+
 The rules apply in this order:
 
 1. Incomplete or unusable evidence is inconclusive.
-2. If the prompt alone gives 90% correct runnable twins, nothing is trained.
+2. If the prompt alone gives 90% correct runnable twins in both halves, nothing is trained.
 3. A lost critical recall probe or a sure rise in severe claims is a veto.
-4. A sure loss that passes ten points in finished explanations, synthesis or no-tool answers is harm.
+4. A sure loss of at least ten points in finished explanations, synthesis or no-tool answers is
+   harm. A smaller one that may reach ten points still blocks a favourable result.
 5. A gain whose upper bound is below 25 points is no effect.
 6. A favourable result needs at least 25 points with a lower bound above zero, also for runnable
    calls, every guard inside its margin and a blind human reading of 48 replies.
@@ -159,9 +165,10 @@ The rules apply in this order:
 | Only `after` | The hypothesis is wrong. The control may be studied under a new charter |
 | Neither | Stop supervised adaptation of this model for this decision |
 
-The rule was simulated with 100 studies for each case. It calls a true gain of 10 points favourable
-in 0%, 45 points in 96% and 70 points in 99%. If the adapter finishes only 85% of its explanations,
-it returns harm in 93%. This tests the rule and not the model.
+The rule was simulated with 60 studies for each case. A true gain of 10 points was never called
+favourable. A gain of 30 points was favourable in 28 studies, 45 points in 60 and 70 points in 59. If
+the adapter finishes only 85% of its explanations, 45 studies end in harm and one in a favourable
+result. This tests the rule and not the model.
 
 ### Qualified paths
 
@@ -169,12 +176,18 @@ it returns harm in 93%. This tests the rule and not the model.
   scores. Disabled, it gives the foundation's exact scores. This used tiny random models only.
 - Each real adapter arm must repeat that comparison before its evidence counts, within 0.25.
 - Tool turns are now recomputed with a plain forward pass too. RES-1095 checked explanations only.
-- Six CPU rehearsals ended as the frozen rules require: a learning adapter, an unchanged one, a
-  constant refusal, a looping one, a harmful one and a sufficient prompt.
+- Seven CPU rehearsals ended as the frozen rules require: a learning adapter, an unchanged one, a
+  constant refusal, a one-code shortcut, a looping one, a harmful one and a sufficient prompt.
 
-**Limits.** One seed, 12 synthetic families from one generator and an exposed cue design. Reading
-the taught wording back is not transfer, so taught twins never enter the comparison. No real weight
-has been trained in FP16. Memory and speed on the T4 are estimates.
+**Limits.**
+
+- One seed, 12 synthetic families from one generator and an exposed cue design.
+- Held twins change only the later visit. Training changes either visit.
+- Moving the check also moves its loss from the explanation to the tool turn. A gain of `before`
+  over `after` could come from more loss on the turn that decides, and not from evidence first.
+- Taught twins show recall and not transfer, so they never enter the comparison.
+- The exclusion screens compare wording. They do not verify meaning.
+- No real weight has been trained in FP16. Memory and speed on the T4 are estimates.
 
 ### Compute proposal
 
@@ -182,9 +195,10 @@ has been trained in FP16. Memory and speed on the T4 are estimates.
 | --- | ---: | ---: |
 | Untouched arms | 0.6 h | 1.7 h |
 | Two fits | 1.8 h | 3.0 h |
-| Two adapter arms | 0.8 h | 2.0 h |
-| **Total time** | **3.2 h** | **6.83 h** |
-| **Units** | **about 4.2** | **10.3** |
+| Two adapter arms | 0.8 h | 2.3 h |
+| Start and teardown | | 0.2 h |
+| **Total time** | **3.2 h** | **7.2 h** |
+| **Units** | **about 4.2** | **10.8** |
 
 One T4 allocation and no purchase. The estimate uses 225 training tokens a second (RES-1092), the
 FP16 arms of RES-1095 and its rate of 1.32 units an hour. The ceiling is every stage window at 1.5
@@ -192,10 +206,10 @@ units an hour. A fit that cannot finish in its window stops early.
 
 | Item | SHA-256 |
 | --- | --- |
-| Release manifest | `e68692096da54ad6527834969ae5978eed90a94dd42a5875e5f443660e451134` |
+| Release manifest | `0ffe5b7bd600401218c38f1931a12b3e9c0fe286e432752427488b9fc87383eb` |
 | TRAIN file `before` | `5a66799ca851c7f1e3f7abe27b1ffa8984491fd64ff9658a17750916d82ae2ae` |
 | TRAIN file `after` | `b3c8b537099fc7c572c771e13e392d3c9922981e352f8cd6ac6a17f48d3e4fb7` |
-| Panel | `d157b3b3b3ff2e2ea0dc15b302ba8eafe82d40bb89901c3185bf56732982b245` |
+| Panel | `78991d3bc78fc0d48997824169e399516c5ce0ee69c6d47c44871c240b77983c` |
 
 The draft charter binds the merged code, so its digest is recorded in Linear. The grants are
 unsigned drafts. Protected reserve isolation stays **unverified**, as for RES-1092, so the adapters

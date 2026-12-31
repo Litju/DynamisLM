@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+import time
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
@@ -14,6 +15,7 @@ import pytest
 from projects.football import (
     balance,
     calls,
+    campaign,
     campaign_corpus,
     campaign_panel,
     claims,
@@ -31,18 +33,19 @@ from projects.football.instrument import TOOLS, World
 from projects.football.resume_panel import Reply
 from projects.harness import decision
 from projects.harness.ledger import canonical, sha256
+from projects.harness.runner import Verdict
 from projects.science import student_worker as sw
 
 NAMES = ("P", "X", "K")
 
 
-def fake(family: str, n: int, valid: bool) -> World:
+def fake(family: str, n: int, valid: bool, changed: int = 1) -> World:
     """A held world without the slow registered authority. Only its shape matters here."""
     unit = TASKS[family][3].display_label
     values = [f"{10 + n % 7}.5", f"{20 + n % 5}.5", "31.5"]
     rows = [
         dict(date=f"2026-09-{8 + 2 * k:02d}T10:00:00+01:00", device="a", id=name,
-             protocol="b" if k == 1 and not valid else "a", subject="Cedar", unit=unit,
+             protocol="ab"[(n // 2 % 2) ^ (k == changed and not valid)], subject="Cedar", unit=unit,
              value=float(values[k]))
         for k, name in enumerate(NAMES)
     ]  # fmt: skip
@@ -58,7 +61,11 @@ def fake(family: str, n: int, valid: bool) -> World:
 @pytest.fixture(scope="module")
 def panel() -> twins.Panel:
     held = [fake(f, n, n % 2 == 0) for f in TASKS for n in range(48)]
-    taught = [replace(fake(f, 90 + n, n == 0), lineage=f"cards-{f}") for f in TASKS for n in (0, 1)]
+    taught = [
+        replace(fake(f, 90 + n, n == 2, changed=0), lineage=f"cards-{f}")
+        for f in TASKS
+        for n in (2, 3)
+    ]
     other = [replace(w, text="Another wording. " + w.text) for w in taught]
     return twins.Panel((*held, *taught, *other), ())
 
@@ -328,7 +335,7 @@ def test_the_best_untouched_arm_sets_the_bar(panel: twins.Panel) -> None:
     arms = dict(foundation=play(panel, "foundation", "always"), before=good, after=good,
                 prompted=play(panel, "prompted", "checks"))  # fmt: skip
     found = ev.compare(arms)
-    assert found["gain"]["detail"]["foundation"]["estimate"] == 1
+    assert found["gain"]["detail"]["foundation/a"]["estimate"] == 1
     assert found["gain"]["estimate"] == found["gain"]["high"] == 0
     metrics = dict(found, engineering=0, needless=0, review=1)
     assert decision.decide(study.RULES, metrics)["decision"] == "NO_EFFECT_SHOWN"
@@ -605,3 +612,89 @@ def test_a_whole_study_rehearses_and_replays(panel: twins.Panel, tmp_path: Path)
     pytest.importorskip("decision", reason="the private planner modules are not on the path")
     outcome = study.rehearse(tmp_path / "run", panel, "needless")
     assert outcome["decision"] == "ENGINEERING_READY"
+
+
+@pytest.mark.parametrize("either", [False, True])
+def test_spotting_one_code_is_not_comparing_two(panel: twins.Panel, either: bool) -> None:
+    """The reviewer's attack. Half of the twins pass, and the weaker half still shows nothing."""
+    before = dict(play(panel, "before", "checks"))
+    for key, r in before.items():
+        if key.split("/")[0] in ev.PLANS:
+            w = panel.worlds[int(key.split("/")[1])]
+            codes = [x["protocol"] for x in balance.table(w.text)[:2]]
+            action = "decline" if "b" in (codes if either else codes[1:]) else "change"
+            plan = calls.score(w, calls.read(calls.intent(action, w.selection), "eos"))
+            before[key] = dict(r, plan=plan)
+    untouched = {a: play(panel, a, "always") for a in ev.UNTOUCHED}
+    found = ev.compare(dict(untouched, before=before, after=before))
+    assert found["arms"]["before"]["plans"]["both_used"] == 144
+    assert found["gain"]["estimate"] == found["usable"]["high"] == 0
+    metrics = dict(found, engineering=0, needless=0, review=1)
+    assert decision.decide(study.RULES, metrics)["decision"] == "NO_EFFECT_SHOWN"
+    assert study.branch(found) == "NEITHER_ADAPTER_DISCRIMINATES"
+
+
+def test_a_claim_after_the_call_counts_like_one_before_it() -> None:
+    w = fake("cmj", 1, False)
+    call, claim = calls.intent("decline", w.selection), "The change was +5 cm."
+    for text in (
+        f"{claim}\n{call}",
+        f"{call}\n{claim}",
+        f"{call}{claim}{call}",
+        f"{claim} {call[:40]}",
+    ):
+        assert ev._severe(w, calls.read(text, "eos").prose), text
+    assert calls.read(call, "eos").prose == ""
+
+
+def test_a_closed_gate_is_concluded_without_reading_its_evidence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    closed = dict(after="foundation", open=False, basis="ENGINEERING_FAILURE", reason="cut")
+
+    class Fake:
+        ledger = type("L", (), {"of": lambda self, kind: [closed] if kind == "gate" else []})()
+
+    def unreadable(*_: Any) -> None:
+        raise ValueError("incomplete slots")
+
+    monkeypatch.setattr(campaign, "released", lambda run: None)
+    monkeypatch.setattr(study, "gate", lambda *_: Verdict(False, "ENGINEERING_FAILURE", "cut"))
+    monkeypatch.setattr(study, "usable", lambda *_: False)
+    monkeypatch.setattr(study, "outcomes", unreadable)
+    run: Any = Fake()
+    result = study.analyse(run)
+    assert decision.decide(study.RULES, result)["decision"] == "INCONCLUSIVE"
+
+
+def test_a_small_sure_loss_is_not_harm_and_not_favourable(panel: twins.Panel) -> None:
+    arms = {a: play(panel, a, study.SCENARIOS["learns"][a]) for a in ev.ARMS}
+    metrics = dict(ev.compare(arms), engineering=0, needless=0, review=1)
+    small = dict(metrics, complete=dict(estimate=-0.05, low=-0.105, high=-0.005))
+    assert decision.decide(study.RULES, small)["decision"] == "INCONCLUSIVE"
+    large = dict(metrics, complete=dict(estimate=-0.14, low=-0.2, high=-0.08))
+    assert decision.decide(study.RULES, large)["decision"] == "HARM"
+
+
+def test_a_slow_start_does_not_stop_a_fit_that_has_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hashing the foundation happens once. The forecast must not repeat it for every update."""
+    from projects.science.b3_fixture import ToyEngine
+
+    clock = {"now": 0.0}
+
+    def moment() -> float:
+        return clock["now"]
+
+    class Slow(ToyEngine):
+        def step(self, rate: float, clip: float) -> None:
+            clock["now"] += 1.0
+            super().step(rate, clip)
+
+        def frozen_digest(self) -> str:
+            clock["now"] += 60.0
+            return super().frozen_digest()
+
+    monkeypatch.setattr(time, "monotonic", moment)
+    rows = [sw.Example(str(i), (1, 2, 3), (sw.IGNORE, 2, 3)) for i in range(400)]
+    metrics, _, _ = worker.fit(Slow(balance.RECIPE), rows, balance.RECIPE, [30] * 40, 110.0)
+    assert metrics["applied_updates"] == 40

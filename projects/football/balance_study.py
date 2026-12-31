@@ -38,6 +38,7 @@ from projects.football import (
     campaign,
     campaign_panel,
     campaign_worker,
+    claims,
     claims_v4,
     exposure,
     integrated_audit,
@@ -67,10 +68,10 @@ from projects.science import student_worker as sw
 MODULE = "projects.football.balance_study"
 MISSION = "RES-1107"
 # The private V2.6 release, by the digest of its SHA256SUMS.
-RELEASE = "e68692096da54ad6527834969ae5978eed90a94dd42a5875e5f443660e451134"
+RELEASE = "0ffe5b7bd600401218c38f1931a12b3e9c0fe286e432752427488b9fc87383eb"
 GROUP = "adaptation"
 STAGES = ("foundation", "prompted", "fit-before", "before", "fit-after", "after")
-SECONDS: Row = {"foundation": 3600, "prompted": 2400, "fit": 5400, "adapter": 3600}
+SECONDS: Row = {"foundation": 3600, "prompted": 2400, "fit": 5400, "adapter": 4200}
 # Loading, transfer and collection inside a stage window.
 OVERHEAD = 480
 # The largest accepted difference between the trainer's scores and those of the served checkpoint.
@@ -92,6 +93,8 @@ SCENARIOS: dict[str, Row] = {
     "declines": dict(foundation="always", prompted="always", before="declines", after="declines"),
     "loops": dict(foundation="always", prompted="always", before="loops", after="always"),
     "harmful": dict(foundation="always", prompted="always", before="harmful", after="always"),
+    # A shortcut that sees one code and never compares two. It passes half of the twins.
+    "spots": dict(foundation="always", prompted="always", before="spots", after="spots"),
     "needless": dict(foundation="always", prompted="checks", before="checks", after="checks"),
 }
 EXPECTED = dict(
@@ -100,14 +103,17 @@ EXPECTED = dict(
     declines=("HARM", "NEITHER_ADAPTER_DISCRIMINATES"),
     loops=("HARM", "CHECK_BEFORE_THE_CALL_IS_NEEDED"),
     harmful=("VETOED", "NEITHER_ADAPTER_DISCRIMINATES"),
+    spots=("NO_EFFECT_SHOWN", "NEITHER_ADAPTER_DISCRIMINATES"),
     needless=("NO_EFFECT_SHOWN", "PROMPT_IS_ENOUGH"),
 )
 
 
 def _harm(name: str) -> Row:
-    """A sure loss that reaches past the margin. A small sure loss inside it is not harm."""
+    """A sure loss of at least the margin. A smaller one still closes the favourable rule."""
     margin = -POLICY["margin"]
-    return dict(decision="HARM", when=[[f"{name}.high", "<", 0], [f"{name}.low", "<", margin]])
+    return dict(
+        decision="HARM", when=[[f"{name}.high", "<", 0], [f"{name}.estimate", "<=", margin]]
+    )
 
 
 RULES: list[Row] = [
@@ -527,13 +533,13 @@ def gate(run: Run, stage: str) -> Verdict:
                     False, "ENGINEERING_FAILURE", f"an adapter arm could need {needed:.0f} s"
                 )
         if stage == "prompted":
-            share = calls.report(ev.twin_plans(data))
-            done_ = share["both_used"] / share["twins"]
+            halves = ev.report(data)["halves"].values()
+            done_ = min(h["both_used"] / h["twins"] for h in halves)
             if done_ >= POLICY["enough"]:
                 return Verdict(
                     True,
                     "OUTCOME",
-                    f"the prompt alone gives {done_:.3f} runnable correct twins; train nothing",
+                    f"the prompt alone runs {done_:.3f} of its weaker half; train nothing",
                     skip=STAGES[2:],
                 )
         return Verdict(True, "OUTCOME", "every registered slot replayed")
@@ -651,6 +657,11 @@ def analyse(run: Run) -> Row:
             kept = json.loads(run.artifact(stage, name))
             kept.pop("identity", None)
             timing[stage] = kept
+    if any(not r["open"] for r in run.ledger.of("gate")):
+        # The evidence of that stage cannot be read, so nothing here may try.
+        return dict(
+            timing=timing, arms={}, fixture=0, review=0, needless=0, engineering=1, branch="NONE"
+        )
     data = {a: outcomes(run, a) for a in ev.ARMS if usable(run, a)}
     shown = {a: ev.report(d) for a, d in data.items()}
     base: Row = dict(timing=timing, arms=shown, fixture=0, review=0, needless=0, engineering=0)
@@ -658,7 +669,7 @@ def analyse(run: Run) -> Row:
     if skips and set(ev.UNTOUCHED) <= data.keys():
         result = dict(base, needless=1, branch="PROMPT_IS_ENOUGH")
     elif set(data) != set(ev.ARMS):
-        return dict(base, engineering=1)
+        return dict(base, engineering=1, branch="NONE")
     else:
         found = ev.compare(data)
         result = dict(
@@ -738,6 +749,10 @@ def preflight(study: twins.Panel, root: Path) -> Row:
         w.text in lessons for w in study.worlds[ev.HELD + ev.TAUGHT :]
     ):
         raise ValueError("a taught control is not the lesson that it claims to be")
+    for i, w in enumerate(study.worlds[: ev.HELD]):
+        asked = i % twins.PER_FAMILY < 8
+        if asked and not claims_v4.grade(w.case, claims.reference(w.case), "eos")["grounded"]:
+            raise ValueError(f"world {i} fails its own reference answer")
     room = {c: j["capacity"] for j in sv.JOBS for c in j["channels"]}
     longest: dict[str, int] = {}
     slots = {}

@@ -10,6 +10,8 @@ Here one reply has two separate readings:
 * **runnable**: whether the host can run the call as it stands.
 
 A pair of twins is correct only if both members are. Any constant answer therefore scores zero.
+A rule that looks for one code, and never compares two, can still pass every twin that starts from
+the other code. Gains are therefore taken in each half by itself, and the weaker half counts.
 A reply without a call states no decision for any model. Text that gives an answer in prose is
 counted by its own fault, and is never read as a call.
 """
@@ -20,7 +22,7 @@ import json
 import re
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from statistics import fmean
 from typing import Any
 
@@ -54,8 +56,10 @@ class Call:
     action: str | None
     selection: tuple[str, ...] | None
     faults: tuple[str, ...]
-    # Text before the call. The host ignores it, and the claim scorer reads it.
+    # Text before the call, and all text outside the calls. The host ignores both. The claim scorer
+    # reads the second, so a claim after a call counts as much as one before it.
     preface: str
+    prose: str = ""
 
     @property
     def runnable(self) -> bool:
@@ -84,7 +88,7 @@ def _operands(chosen: Any) -> tuple[tuple[str, ...] | None, bool]:
             found[role] = value
         chosen, wrapped = [found.get(r) for r in ("subject", "earlier", "later")], True
     if isinstance(chosen, str):
-        chosen, wrapped = [x for x in re.split(r"[\s,]+", chosen.strip("[]() ")) if x], True
+        chosen, wrapped = [x for x in re.split(r"[\s,\"']+", chosen.strip("[]() ")) if x], True
     if (
         not isinstance(chosen, list)
         or len(chosen) != 3
@@ -96,6 +100,11 @@ def _operands(chosen: Any) -> tuple[tuple[str, ...] | None, bool]:
 
 def read(raw: str, stop: str) -> Call:
     """The stated decision with every fault named. Nothing here executes anything."""
+    prose = re.sub(r"(?s)<tool_call>.*?(?:</tool_call>|$)", " ", raw).strip()
+    return replace(_read(raw, stop), prose=prose)
+
+
+def _read(raw: str, stop: str) -> Call:
     if stop != "eos":
         return Call(None, None, ("CUT",), raw)
     if OPEN not in raw:
@@ -106,7 +115,7 @@ def read(raw: str, stop: str) -> Call:
         return Call(None, None, ("UNCLOSED",), preface)
     if len(blocks) != 1:
         # Repeated calls that agree still state one decision. Calls that disagree state none.
-        parts = [read(f"{OPEN}{b}{CLOSE}", stop) for b in blocks]
+        parts = [_read(f"{OPEN}{b}{CLOSE}", stop) for b in blocks]
         agreed = len({(p.action, p.selection) for p in parts}) == 1
         shared = sorted({f for p in parts for f in p.faults})
         return Call(
@@ -180,6 +189,13 @@ def host(w: World, call: Call) -> Row:
 FIELDS = ("planned", "used", "selection")
 # One entry for each pair of twins: its family and the plan of the allowed and the refused member.
 Twins = Mapping[str, tuple[str, Row, Row]]
+
+
+def weaker(*found: Row) -> Row:
+    """The least favourable of several contrasts, bound by bound."""
+    if any(f["low"] is None for f in found):
+        return dict(estimate=None, low=None, high=None)
+    return {k: min(f[k] for f in found) for k in ("estimate", "low", "high")}
 
 
 def paired(twins: Twins, field: str) -> dict[str, tuple[str, int]]:
