@@ -169,7 +169,7 @@ gain is surely below 25 points or its share is surely at most one half. Anything
 | Both pass | Balance and format were enough |
 | `before` passes and is surely ahead of `after` | The decision needs its evidence written first |
 | `before` passes, `after` is unclear | The place of the check is unresolved |
-| Only `after` passes | The hypothesis is wrong. The control may be studied under a new charter |
+| Only `after` passes | The hypothesis is not supported. The control may be studied under a new charter |
 | Both fail | Stop supervised adaptation of this model for this decision |
 | Otherwise | Unresolved. It is not a reason to stop or to continue |
 
