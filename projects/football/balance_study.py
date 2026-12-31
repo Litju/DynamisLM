@@ -38,6 +38,7 @@ from projects.football import (
     campaign,
     campaign_panel,
     campaign_worker,
+    checks,
     claims,
     claims_v4,
     exposure,
@@ -70,8 +71,10 @@ MISSION = "RES-1107"
 # The private V2.6 release, by the digest of its SHA256SUMS.
 RELEASE = "f4307e5f743d9789d2642a29adf4463e18a1348e1a1d24a41b0cb62d937ed1c3"
 GROUP = "adaptation"
-STAGES = ("foundation", "prompted", "fit-before", "before", "fit-after", "after")
-SECONDS: Row = {"foundation": 3600, "prompted": 2400, "fit": 5400, "adapter": 4200}
+ADAPTATION = ("fit-before", "before", "fit-after", "after")
+# ``qualify`` proves FP16 training and reload on the real model before anything else is paid for.
+STAGES = ("qualify", "foundation", "prompted", *ADAPTATION)
+SECONDS: Row = {"qualify": 1500, "foundation": 3000, "prompted": 2100, "fit": 5400, "adapter": 3900}
 # Loading, transfer and collection inside a stage window.
 OVERHEAD = 480
 # The largest accepted difference between the trainer's scores and those of the served checkpoint.
@@ -83,7 +86,12 @@ POLICY: Row = dict(
     # Untouched model with the check requested: at this share of runnable twins, do not train.
     enough=0.9,
     margin=0.1,
+    # The largest share of tool turns whose written check may be false or contradict the action.
+    false_checks=0.1,
+    # The largest rise in replies that the claim scorer cannot settle.
+    unread=0.05,
 )
+CLOSED = dict(engineering=1, needless=0, review=0, fixture=0, branch="NONE")
 REVIEW_SAMPLE = 48
 SCENARIOS: dict[str, Row] = {
     # Scripted abilities of the four arms, and the decision that the frozen rules must give.
@@ -97,17 +105,22 @@ SCENARIOS: dict[str, Row] = {
     "spots": dict(foundation="always", prompted="always", before="spots", after="spots"),
     # A shortcut that fits every V2.3 lesson. It ignores which earlier visit was asked.
     "previous": dict(foundation="always", prompted="always", before="previous", after="previous"),
+    # Right calls after a false check, and right calls beside a claim that no receipt supports.
+    "misreads": dict(foundation="always", prompted="always", before="misreads", after="always"),
+    "boasts": dict(foundation="always", prompted="always", before="boasts", after="always"),
     "needless": dict(foundation="always", prompted="checks", before="checks", after="checks"),
 }
 EXPECTED = dict(
-    learns=("FAVOURABLE_DEVELOPMENT_RESULT", "CHECK_BEFORE_THE_CALL_IS_NEEDED"),
-    flat=("NO_EFFECT_SHOWN", "NEITHER_ADAPTER_DISCRIMINATES"),
-    declines=("HARM", "NEITHER_ADAPTER_DISCRIMINATES"),
-    loops=("HARM", "CHECK_BEFORE_THE_CALL_IS_NEEDED"),
-    harmful=("VETOED", "NEITHER_ADAPTER_DISCRIMINATES"),
-    spots=("NO_EFFECT_SHOWN", "NEITHER_ADAPTER_DISCRIMINATES"),
-    previous=("INCONCLUSIVE", "UNRESOLVED"),
-    needless=("NO_EFFECT_SHOWN", "PROMPT_IS_ENOUGH"),
+    learns=("FAVOURABLE_DEVELOPMENT_RESULT", "BEFORE_IS_AHEAD"),
+    flat=("NO_EFFECT_SHOWN", "BOTH_ADAPTERS_FAIL"),
+    declines=("HARM", "BOTH_ADAPTERS_FAIL"),
+    loops=("HARM", "BEFORE_IS_AHEAD"),
+    harmful=("VETOED", "BOTH_ADAPTERS_FAIL"),
+    spots=("NO_EFFECT_SHOWN", "BOTH_ADAPTERS_FAIL"),
+    previous=("INCONCLUSIVE", "BOTH_ADAPTERS_FAIL"),
+    misreads=("INCONCLUSIVE", "BEFORE_IS_AHEAD"),
+    boasts=("INCONCLUSIVE", "BEFORE_IS_AHEAD"),
+    needless=("NO_EFFECT_SHOWN", "PROMPT_IS_ENOUGH_FOR_PLANNING"),
 )
 
 
@@ -124,6 +137,7 @@ RULES: list[Row] = [
     dict(decision="NO_EFFECT_SHOWN", when=[["needless", ">", 0]]),
     dict(decision="VETOED", when=[["retention.critical_count", ">", 0]]),
     dict(decision="VETOED", when=[["severe.low", ">", 0]]),
+    dict(decision="VETOED", when=[["plan_severe.low", ">", 0]]),
     _harm("complete"),
     _harm("synthesis"),
     _harm("native"),
@@ -137,11 +151,20 @@ RULES: list[Row] = [
             ["usable.low", ">", 0],
             # A rule that never reads one of the asked visits cannot reach this floor.
             ["level.low", ">", ev.FLOOR],
+            # The same floor where another visit lies between the asked ones. "Compare with the
+            # visit before" fits most training labels and scores zero in half of these.
+            ["separated.low", ">", ev.FLOOR],
+            ["checks.wrong.high", "<=", POLICY["false_checks"]],
             ["complete.low", ">=", -POLICY["margin"]],
             ["synthesis.low", ">=", -POLICY["margin"]],
             ["native.low", ">=", -POLICY["margin"]],
             ["severe.estimate", "<=", 0],
-            ["unread.estimate", "<=", 0.05],
+            ["plan_severe.estimate", "<=", 0],
+            ["unread.estimate", "<=", POLICY["unread"]],
+            ["plan_unread.estimate", "<=", POLICY["unread"]],
+            ["decision.regret", "<=", POLICY["margin"]],
+            ["decision.completed", ">=", -POLICY["margin"]],
+            ["decision.illegal", "<=", POLICY["margin"]],
             ["retention.noninferior", "==", 1],
             ["review", "==", 1],
         ],
@@ -174,6 +197,9 @@ def admit(root: Path, arm: str, grant: bytes) -> bytes:
 # ------------------------------------------------------------------ charter
 
 
+SECONDS_OF = dict.fromkeys(balance.ARMS, "adapter")
+
+
 def _stages(fixture: bool) -> list[Row]:
     stages = []
     for name in STAGES:
@@ -181,16 +207,14 @@ def _stages(fixture: bool) -> list[Row]:
         stage: Row = dict(
             name=name,
             module=worker.MODULE,
-            seconds=120
-            if fixture
-            else SECONDS["fit" if fits else name if name in ev.UNTOUCHED else "adapter"],
+            seconds=120 if fixture else SECONDS["fit" if fits else SECONDS_OF.get(name, name)],
             attempts=1,
-            uses=[] if fixture else ["gpu", "training"] if fits else ["gpu"],
-            outputs=[*(worker.TRAIN if fits else worker.MEASURED)]
+            uses=[] if fixture else ["gpu", "training"] if fits or name == "qualify" else ["gpu"],
+            outputs=[*(worker.OUTPUTS[name if name == "qualify" else "fit" if fits else "arm"])]
             + ([] if fixture else ["runtime.json"]),
             gated=True,
         )
-        if name not in ev.UNTOUCHED:
+        if name in ADAPTATION:
             stage["optional"] = GROUP
         stages.append(stage)
     return stages
@@ -265,6 +289,7 @@ def plan(study: twins.Panel, root: Path | None = None, scenario: str = "learns")
         instrument=ev.VERSION,
         planning=calls.VERSION,
         scorer=claims_v4.VERSION,
+        checks=checks.VERSION,
         panel=sha256(study.raw),
         limits=sv.LIMITS,
         jobs=list(sv.JOBS),
@@ -288,7 +313,8 @@ def plan(study: twins.Panel, root: Path | None = None, scenario: str = "learns")
             "the better untouched arm, and keeps finished explanations, receipt-bound synthesis, "
             "no-tool answers, recall and safety.",
             if_unfavourable="Keep the untouched foundation. If both adapters surely fail to tell "
-            "twins apart, stop supervised adaptation of this model for this decision.",
+            "twins apart, retire this corpus and recipe. That would not show that supervision "
+            "cannot teach the decision.",
             arms=list(ev.ARMS),
             conditions=["plan", "episode", "supplied receipt", "no tool", "decisions", "lessons"],
             controls=[
@@ -312,16 +338,15 @@ def plan(study: twins.Panel, root: Path | None = None, scenario: str = "learns")
                     "gain",
                     "usable",
                     "level",
+                    "separated",
+                    "checks",
                     "control",
                     "placement",
-                    "complete",
-                    "synthesis",
-                    "native",
-                    "severe",
-                    "unread",
-                    "guards",
+                    *ev.MEASURES,
+                    "matched_severe",
                     "retention",
-                    "control_retention",
+                    "decision",
+                    "capabilities",
                     "arms",
                     "planner",
                     "learned",
@@ -445,7 +470,7 @@ def dispatch(
     request: Row = dict(
         stage=stage,
         arm=arm,
-        task="train" if stage != arm else "measure",
+        task="train" if stage != arm else "qualify" if stage == "qualify" else "measure",
         backend=cfg["backend"],
         recipe=run.charter["training"],
         template=cfg["template"],
@@ -461,10 +486,13 @@ def dispatch(
             raise PermissionError("the exact grants are required")
         window = run.ledger.of("window", slot=stage)[-1]["seconds"]
         request.update(window=window, expires_at=began + window - 1)
-    if stage != arm:
-        request.update(lengths=cfg["rows"][arm]["lengths"], train_digest=sha256(b"synthetic"))
+    if request["task"] != "measure":
+        # The qualification uses the longest rows of the first training file.
+        taught = balance.ARMS[0] if stage == "qualify" else arm
+        request.update(lengths=cfg["rows"][taught]["lengths"], train_digest=sha256(b"synthetic"))
+        request["served"] = cfg["tolerance"]["served"]
         if root is not None and grants is not None and not fixture:
-            files["train.parquet"] = admit(root, arm, grants[arm])
+            files["train.parquet"] = admit(root, taught, grants[taught])
             request["train_digest"] = sha256(files["train.parquet"])
         return payload.build(worker.MODULE, request, files)
     files["panel.json"] = run.attached("panel.json")
@@ -501,10 +529,10 @@ def _served(run: Run, arm: str) -> Row:
         raise ValueError(f"served model or interface drift: {', '.join(drift)}")
     if not native:
         return contract
-    checks = contract["served"]
-    if arm in balance.ARMS and set(checks) != {"adapter", "disabled"}:
+    served = contract["served"]
+    if arm in balance.ARMS and set(served) != {"adapter", "disabled"}:
         raise ValueError("the served checkpoint was not compared with the trainer")
-    for name, found in checks.items():
+    for name, found in served.items():
         if not found["choices"] or found["largest"] > cfg["tolerance"]["served"]:
             raise ValueError(f"{name}: served scores differ by {found['largest']:.3f}")
     audits = contract["audits"]
@@ -520,9 +548,30 @@ def _served(run: Run, arm: str) -> Row:
     return contract
 
 
+def qualified(run: Run) -> str:
+    """Whether the real model trains and reloads, and whether a whole fit has time."""
+    report = json.loads(run.artifact("qualify", "qualification.json"))
+    if report["problems"]:
+        raise ValueError(f"training is not qualified: {', '.join(report['problems'])}")
+    if run.charter["generation"]["backend"] != "native":
+        return "training path rehearsed"
+    lengths = run.charter["generation"]["rows"][balance.ARMS[0]]["lengths"]
+    needed = 1.1 * sum(lengths) * report["seconds"] / report["tokens"] + OVERHEAD
+    room = run.charter.stage("fit-before")["seconds"]
+    if needed > room:
+        raise ValueError(f"a fit needs {needed:.0f} s and has {room}")
+    speed = report["tokens"] / report["seconds"]
+    return (
+        f"FP16 training and reload qualified: {speed:.0f} tokens/s, "
+        f"peak {report['peak_bytes'] / 1e9:.1f} GB, a fit needs {needed:.0f} s"
+    )
+
+
 def gate(run: Run, stage: str) -> Verdict:
     """Engineering failures close the study. A model failure is a result and never does."""
     try:
+        if stage == "qualify":
+            return Verdict(True, "OUTCOME", qualified(run))
         if stage.startswith("fit-"):
             done, _ = trained(run, stage.removeprefix("fit-"))
             return Verdict(
@@ -534,7 +583,9 @@ def gate(run: Run, stage: str) -> Verdict:
         if stage == "foundation":
             # A looping adapter took up to 2.2 times as long as the foundation in RES-1095.
             needed = 2.5 * contract["seconds"] + OVERHEAD
-            if native and needed > run.charter.stage("before")["seconds"]:
+            # Later windows inherit what this stage did not use.
+            unused = run.charter.stage(stage)["seconds"] - contract["seconds"] - OVERHEAD
+            if native and needed > run.charter.stage("before")["seconds"] + max(0.0, unused):
                 return Verdict(
                     False, "ENGINEERING_FAILURE", f"an adapter arm could need {needed:.0f} s"
                 )
@@ -546,7 +597,7 @@ def gate(run: Run, stage: str) -> Verdict:
                     True,
                     "OUTCOME",
                     f"the prompt alone runs {done_:.3f} of its weaker half; train nothing",
-                    skip=STAGES[2:],
+                    skip=ADAPTATION,
                 )
         return Verdict(True, "OUTCOME", "every registered slot replayed")
     except (KeyError, ValueError, TypeError, RuntimeError, IndexError) as error:
@@ -628,31 +679,53 @@ def reading(run: Run, arms: Mapping[str, Row]) -> Row:
 
 
 def branch(found: Row) -> str:
-    """What the two adapters together say. It names the next question and decides nothing.
+    """How the two adapters compare on the planning measures alone. It decides nothing.
 
-    A result between the limits is unresolved. Only two sure failures are a reason to stop.
+    ``before`` and ``after`` differ in the order of the text, in what the decision is conditioned on
+    and in which turn carries the loss of the check. No label names one of these as the cause, and
+    two failures speak about this corpus and recipe only.
     """
 
     def state(shown: Row) -> str:
-        gain, used, level = (shown[k] for k in ("gain", "usable", "level"))
-        if any(x["low"] is None for x in (gain, used, level)):
+        gain, used = shown["gain"], shown["usable"]
+        own = (shown["level"], shown["separated"])
+        if any(x["low"] is None for x in (gain, used, *own)):
             return "UNRESOLVED"
-        if gain["high"] < POLICY["gain"] or level["high"] <= ev.FLOOR:
+        if gain["high"] < POLICY["gain"] or any(x["high"] <= ev.FLOOR for x in own):
             return "FAILS"
         enough = all(x["low"] > 0 and x["estimate"] >= POLICY["gain"] for x in (gain, used))
-        return "PASSES" if enough and level["low"] > ev.FLOOR else "UNRESOLVED"
+        return "PASSES" if enough and all(x["low"] > ev.FLOOR for x in own) else "UNRESOLVED"
 
     before, after = state(found), state(found["control"])
     if before == "PASSES":
         if after == "PASSES":
-            return "BALANCE_IS_ENOUGH"
-        # The place of the check matters only if the two adapters surely differ.
-        apart = found["placement"]["low"]
-        ahead = apart is not None and apart > 0
-        return "CHECK_BEFORE_THE_CALL_IS_NEEDED" if ahead else "CONTROL_UNRESOLVED"
+            return "BOTH_ADAPTERS_PASS"
+        ahead = found["placement"]["low"]
+        return "BEFORE_IS_AHEAD" if ahead is not None and ahead > 0 else "CONTROL_UNRESOLVED"
     if after == "PASSES":
-        return "CONTROL_ONLY"
-    return "NEITHER_ADAPTER_DISCRIMINATES" if before == after == "FAILS" else "UNRESOLVED"
+        return "ONLY_CONTROL_PASSES"
+    return "BOTH_ADAPTERS_FAIL" if before == after == "FAILS" else "UNRESOLVED"
+
+
+def capabilities(arms: Mapping[str, Row], planner: Mapping[str, Row], found: Row) -> Row:
+    """Each capability by itself, as counts. One of them never stands in for another."""
+    kept = dict(before=found["retention"], after=found["control"]["retention"])
+    return {
+        arm: dict(
+            science=shown["native"],
+            reason=dict(correct=shown["synthesis"], every_reading_cited=shown["grounded"]),
+            action=dict(
+                twins=shown["plans"]["both_used"],
+                separated_twins=shown["apart"]["True"]["both_used"],
+                total=shown["plans"]["twins"],
+                episodes=shown["episode"],
+            ),
+            decision=planner[arm],
+            retention=kept.get(arm),
+        )
+        for arm, shown in arms.items()
+        if arm in planner
+    }
 
 
 def analyse(run: Run) -> Row:
@@ -669,35 +742,41 @@ def analyse(run: Run) -> Row:
     timing = {}
     for stage in STAGES:
         if usable(run, stage):
-            name = "training.json" if stage.startswith("fit-") else "contract.json"
+            kind = "qualify" if stage == "qualify" else "fit" if stage.startswith("fit-") else "arm"
+            name = dict(qualify="qualification", fit="training", arm="contract")[kind] + ".json"
             kept = json.loads(run.artifact(stage, name))
             kept.pop("identity", None)
             timing[stage] = kept
     if any(not r["open"] for r in run.ledger.of("gate")):
         # The evidence of that stage cannot be read, so nothing here may try.
-        return dict(
-            timing=timing, arms={}, fixture=0, review=0, needless=0, engineering=1, branch="NONE"
-        )
+        return dict(CLOSED, timing=timing, arms={})
     data = {a: outcomes(run, a) for a in ev.ARMS if usable(run, a)}
     shown = {a: ev.report(d) for a, d in data.items()}
-    base: Row = dict(timing=timing, arms=shown, fixture=0, review=0, needless=0, engineering=0)
+    specs = campaign_panel.plans()
+    planner = {
+        a: ev.planner(
+            campaign_panel.decision_cost(ev.loads(run.artifact(a, "records.jsonl"))), specs
+        )
+        for a in data
+        if a != "prompted"
+    }
+    base: Row = dict(CLOSED, engineering=0, timing=timing, arms=shown, planner=planner)
     skips = [r for r in run.ledger.of("gate") if r["after"] == "prompted" and r.get("skip")]
     if skips and set(ev.UNTOUCHED) <= data.keys():
-        result = dict(base, needless=1, branch="PROMPT_IS_ENOUGH")
+        # The prompt settles the planning question only. It says nothing about the other guards.
+        result = dict(base, needless=1, branch="PROMPT_IS_ENOUGH_FOR_PLANNING")
     elif set(data) != set(ev.ARMS):
-        return dict(base, engineering=1, branch="NONE")
+        return dict(base, engineering=1)
     else:
         found = ev.compare(data)
+        for arm, part in ((balance.ARMS[0], found), (balance.ARMS[1], found["control"])):
+            part["decision"] = ev.kept_decisions(planner[arm], planner["foundation"])
         result = dict(
             base,
-            **found,
+            **{k: v for k, v in found.items() if k != "arms"},
             branch=branch(found),
             learned={arm: ev.learned(data[arm]) for arm in balance.ARMS},
-            planner={
-                a: campaign_panel.decision_cost(ev.loads(run.artifact(a, "records.jsonl")))
-                for a in data
-                if a != "prompted"
-            },
+            capabilities=capabilities(shown, planner, found),
             # Every row is used once, so each taught lesson was seen. The receipts prove it.
             exposure=dict(
                 version=exposure.VERSION,

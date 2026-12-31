@@ -148,30 +148,51 @@ each half of the twins, by the code that both members share, and the weakest of 
 counts, bound by bound. Without this, a model that declines whenever the later visit shows code b
 would pass half of the twins and never compare two codes.
 
-The rules apply in this order:
+The rules apply in this order. They were corrected after an audit of the merged design and frozen
+again before any reply was seen:
 
 1. Incomplete or unusable evidence is inconclusive.
-2. If the prompt alone gives 90% correct runnable twins in both halves, nothing is trained.
-3. A lost critical recall probe or a sure rise in severe claims is a veto.
+2. If the prompt alone gives 90% correct runnable twins in both halves, nothing is trained. This
+   settles the planning question only.
+3. A lost critical recall probe, or a sure rise in severe claims, is a veto. Claims in explanations
+   and claims beside a tool call count separately.
 4. A sure loss of at least ten points in finished explanations, synthesis or no-tool answers is
    harm. A smaller one that may reach ten points still blocks a favourable result.
 5. A gain whose upper bound is below 25 points is no effect.
-6. A favourable result needs at least 25 points with a lower bound above zero, also for runnable
-   calls. The adapter's own share of correct twins must stay above one half at its lower bound, in
-   both halves. The shortcuts that the review tried reach at most 51% in one half. It also needs every
-   guard inside its margin and a blind human reading of 48 replies.
+6. A favourable result needs every line of this table and a blind human reading of 48 replies.
 
-An adapter **passes** with the gain, the runnable gain and the floor of rule 6. It **fails** if its
-gain is surely below 25 points or its share is surely at most one half. Anything else is unresolved.
-
-| Adapters | Reading |
+| Guard for a favourable result | Limit |
 | --- | --- |
-| Both pass | Balance and format were enough |
-| `before` passes and is surely ahead of `after` | The decision needs its evidence written first |
-| `before` passes, `after` is unclear | The place of the check is unresolved |
+| Gain in correct twins, and in runnable correct twins | At least 25 points, lower bound above 0 |
+| Own share of correct twins, planned and runnable, in the weaker half | Lower bound above 50% |
+| The same share where another visit lies between the asked ones | Lower bound above 50% |
+| Written checks that are false or contradict the action | Upper bound at most 10% of tool turns |
+| Finished explanations, synthesis, no-tool answers | Lower bound at least −10 points |
+| Severe claims, in explanations and beside calls | No increase |
+| Replies that the scorer cannot settle, both kinds | At most 5 points more |
+| Planner: worst-case regret, completed episodes, illegal acquisitions | Within 10 points of the foundation |
+| Recall probes | Not inferior, none critical lost |
+
+**Checks and actions are scored apart.** [`checks`](../../projects/football/checks.py) compares each
+written date, protocol, device and verdict with the table. A right call after a false or missing
+check stays a right call, and the check is reported as false or missing. Neither shows how a model
+reaches its decision.
+
+An adapter **passes** the planning measures with the gain, the runnable gain and both 50% floors. It
+**fails** if its gain is surely below 25 points or one of its shares is surely at most one half.
+Anything else is unresolved.
+
+| Adapters | What may be said |
+| --- | --- |
+| Both pass | Both learned to compare. It does not show whether balance, format or dose did it |
+| `before` passes and is surely ahead of `after` | Order, conditioning and the turn that carries the loss changed together. One of them helped |
+| `before` passes, `after` is unclear | The difference between the arms is unresolved |
 | Only `after` passes | The hypothesis is not supported. The control may be studied under a new charter |
-| Both fail | Stop supervised adaptation of this model for this decision |
+| Both fail | Retire this corpus and recipe. It does not show that supervision cannot teach the decision |
 | Otherwise | Unresolved. It is not a reason to stop or to continue |
+
+These readings cover planning alone. Science, Reason, Action, Decision and retention are reported
+separately for every arm, and both adapters get every guard.
 
 The rule was simulated with 60 studies for each case, by the adapter's true share of correct twins
 against an untouched model at zero:
@@ -180,10 +201,11 @@ against an untouched model at zero:
 | ---: | ---: | --- |
 | 10% | 0 | No effect in 60 |
 | 45% | 0 | Inconclusive in 60 |
-| 70% | 41 | Inconclusive in 19 |
+| 60% | 1 | Inconclusive in 59 |
+| 70% | 22 | Inconclusive in 38 |
 | 85% | 57 | Inconclusive in 3 |
-| 70%, and the prompt alone reaches 40% | 24 | Inconclusive in 35, no effect in 1 |
-| 70%, and 85% of explanations finish | 0 | Harm in 50, inconclusive in 10 |
+| 70%, and the prompt alone reaches 40% | 12 | Inconclusive in 47, no effect in 1 |
+| 70%, and 85% of explanations finish | 0 | Harm in 49, inconclusive in 11 |
 
 So the study can confirm a strong effect only. This tests the rule and not the model.
 
@@ -193,33 +215,42 @@ So the study can confirm a strong effect only. This tests the rule and not the m
   scores. Disabled, it gives the foundation's exact scores. This used tiny random models only.
 - Each real adapter arm must repeat that comparison before its evidence counts, within 0.25.
 - Tool turns are now recomputed with a plain forward pass too. RES-1095 checked explanations only.
-- Eight CPU rehearsals ended as the frozen rules require: a learning adapter, an unchanged one, a
-  constant refusal, a one-code shortcut, a previous-visit shortcut, a looping one, a harmful one and a sufficient prompt.
+- Ten CPU rehearsals ended as the frozen rules require: a learning adapter, an unchanged one, a
+  constant refusal, a one-code shortcut, a previous-visit shortcut, false checks, unsupported claims
+  beside right calls, a looping one, a harmful one and a sufficient prompt.
+- Every token and mask of both training files was rebuilt from its text and collated as in training.
+- The first GPU stage trains the real model for two updates on the 20 longest rows and reloads the
+  checkpoint. It must show finite gradients, a sound optimizer, an exact foundation and enough speed.
+  Its adapter is discarded.
 
 **Limits.**
 
 - One seed, 12 synthetic families from one generator and an exposed cue design.
 - Held twins change only the later visit. Training changes either visit.
+- Held readings are new, but the test families are the trained ones. This is not transfer to a new
+  kind of problem.
+- The foundation finished only 12 of 40 planner episodes in RES-1095, because replies stop at 256
+  tokens. The Decision guard shows a loss against that and no more.
 - Moving the check also moves its loss from the explanation to the tool turn. A gain of `before`
   over `after` could come from more loss on the turn that decides, and not from evidence first.
 - Taught twins show recall and not transfer, so they never enter the comparison.
 - The exclusion screens compare wording. They do not verify meaning.
 - No real weight has been trained in FP16. Memory and speed on the T4 are estimates.
 
-### Compute proposal
+### Compute
 
-| | Expected | Ceiling |
+| | Expected | Window |
 | --- | ---: | ---: |
-| Untouched arms | 0.6 h | 1.7 h |
+| Real-model qualification | 0.15 h | 0.4 h |
+| Untouched arms | 0.6 h | 1.4 h |
 | Two fits | 1.8 h | 3.0 h |
-| Two adapter arms | 0.8 h | 2.3 h |
+| Two adapter arms | 0.8 h | 2.2 h |
 | Start and teardown | | 0.2 h |
-| **Total time** | **3.2 h** | **7.2 h** |
-| **Units** | **about 4.2** | **10.8** |
+| **Total time** | **3.4 h** | **7.2 h** |
+| **Units** | **about 4.4** | **10.8** |
 
-One T4 allocation and no purchase. The estimate uses 225 training tokens a second (RES-1092), the
-FP16 arms of RES-1095 and its rate of 1.32 units an hour. The ceiling is every stage window at 1.5
-units an hour. A fit that cannot finish in its window stops early.
+The owner authorized one T4 allocation on 31 December 2026: at most 25,800 seconds and 10.8 existing
+units, at most 1.5 units an hour and no purchase. A fit that cannot finish in its window stops early.
 
 | Item | SHA-256 |
 | --- | --- |
