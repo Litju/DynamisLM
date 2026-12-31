@@ -52,24 +52,225 @@ The program builds on existing assets:
 | Milestone | State | What finishes it |
 | --- | --- | --- |
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
-| M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is the one active campaign | Qualified decoder and scorer, and measured precision and decoding effects |
-| M3: Integrated learned capabilities | Conditional on V2.5 | A favourable development result that the owner accepts as a candidate |
+| M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is decided: `NO_EFFECT_SHOWN`. No campaign is active | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
+| M3: Integrated learned capabilities | Conditional on an owner decision about V2.6 | A favourable development result that the owner accepts as a candidate |
 | M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
-**Critical path.** RES-1095 → decision on V2.6 → accepted candidate → independent
+**Critical path.** Owner decision on V2.6 → accepted candidate → independent
 qualification → release. No candidate exists.
 
-**V2.5 (RES-1095), inference only.** It follows the [RES-1094 audit](#res-1094-forensic-audit).
-First it builds exposure-aware checkpoint screens, corrected scoring with receipt
-grounding, and a qualified reference decoder, on a CPU. Then it compares the foundation
-with the retained step-57 adapter, FP16 with NF4, and greedy with sampled decoding, on
-fresh balanced twins. Capability, completion, repetition, retention and safety are
-separate metrics. The comparison needs its own charter and compute authorization.
+**V2.5 (RES-1095), inference only. Decided on 31 December 2026: `NO_EFFECT_SHOWN`.** It followed
+the [RES-1094 audit](#res-1094-forensic-audit). The step-57 adapter fails in FP16 as well as in NF4.
+FP16 removes about two thirds of its unfinished explanations. The planning measure proved unfair
+between the two models and cannot show whether its decisions got worse. The
+untouched foundation stays the control, and no candidate exists. See the
+[result](#v25-serving-study-res-1095).
 
-**V2.6, integrated adaptation.** Conditional on V2.5, not registered and not authorized.
+**V2.6, integrated adaptation.** Not registered and not authorized. By the V2.5 charter, any
+proposal must address supervision or decision targets, because serving does not fully
+explain the failure. A planning measure must first count only executable calls, or read every format
+fault alike, and must score allowed and refused pairs together.
 It would need a new charter, an admitted corpus with a human audit, a live grant for the
 exact bytes and separate compute authorization.
+
+## V2.5 serving study (RES-1095)
+
+**Decision: `NO_EFFECT_SHOWN`, branch `SERVING_DOES_NOT_FULLY_EXPLAIN`.** The study was inference
+only. It ran once, on 30 and 31 December 2026, and replays from the retained bytes.
+
+**Question.** Do the unfinished explanations and lost allowed plans of the RES-1092
+step-57 adapter come from the serving path?
+
+### Instrument
+
+| Part | What it does |
+| --- | --- |
+| [`exposure`](../../projects/football/exposure.py) | Joins update receipts to corpus rows. A lesson is exact, related or unseen. Corpus membership is never exposure |
+| [`claims_v4`](../../projects/football/claims_v4.py) | Reports citation coverage by itself. Sends an unsupported cause, an undefined improvement and an unowned reading to a person. Version 3 and its scores are unchanged |
+| [`twins`](../../projects/football/twins.py) | 576 fresh worlds in 12 families: 288 allowed and refused twins that differ in one procedure code. No prompt or table reading repeats the corpus or the RES-1092 panel |
+| [`serving`](../../projects/football/serving.py) | Eight cells and separate measures of capability, completion, repetition, retention and safety |
+| [`serving_worker`](../../projects/football/serving_worker.py) | Qualifies the decoder on unrelated prompts, then measures. Keeps every token ID and random stream |
+
+Each cue is balanced over the panel and shared by both twins. The panel also holds 23 pairs of
+corpus lessons, one used by update 57 and one not, matched by family and answer. Tie lessons
+are left out, because the version 3 reader does not recognise a correct zero change.
+
+**CPU calibration with the real FP16 weights, on prompts without any study content.**
+
+| Measured | Foundation | Step-57 adapter |
+| --- | ---: | ---: |
+| Longest tool turn, greedy | 319 tokens | 211 tokens |
+| Tool turns that ended | 6 of 6 | 6 of 6 |
+| Greedy tokens that differ from a plain forward pass | 1 of 591 | 0 of 1,119 |
+| Sampled tokens that differ | 2 of 1,422 | 1 of 385 |
+
+The one greedy difference lay 0.031 below the reference choice. RES-1092 allowed 96 tokens for a
+tool turn. The new limit is 384. No calibration turn reached it, so nested calls and cutoffs are
+covered by scripted replies only. With the adapter disabled or at scale zero, the last eight
+scores of one prompt equal the untouched foundation exactly.
+
+### Design
+
+| Factor | Levels |
+| --- | --- |
+| Weights | Untouched foundation, step-57 adapter |
+| Precision | FP16, NF4 |
+| Decoding | Greedy, sampled at 0.7, 0.8 and 20 with one registered stream for each turn |
+
+The four modes use the same prompts, limits and decoder width. In 96 worlds every cell gets the full
+set: an episode, a supplied receipt and the question without a tool. The other worlds ask for a plan
+only: 480 in greedy cells and 96 of them in sampled cells. A qualification stage for each precision
+runs first. It recomputes the score of every calibration token at the study's width, checks the
+adapter's identity, reserves every cache at full size and measures the speed. A failure closes the
+study before any study prompt is served.
+
+**Decision.** One mode decides: FP16 with greedy decoding. Two measures count: finished
+explanations and correct first plans on allowed pairs. Each is the adapter minus the foundation,
+with a 95% family interval and a margin of ten points.
+
+- A measure is **reproduced** if it also fails in NF4 on the fresh worlds.
+- It **fails** when the interval is below zero and reaches past the margin.
+- It **recovers** when the interval stays within the margin and the adapter itself gained over its
+  NF4 result. A foundation that falls is not an adapter that recovers.
+- A plan gain counts only if refused twins stay within the margin of both the adapter's NF4 result
+  and the foundation. Otherwise it is another default answer.
+
+| Finished explanations | Allowed plans | Reading |
+| --- | --- | --- |
+| Recovers | Fails | Investigate the decision targets before any V2.6 proposal |
+| Recovers | Recovers | Isolate the decoding effect before changing data |
+| Fails | Recovers | Repair and requalify stopping |
+| Fails | Fails | Serving does not fully explain the failure |
+
+A reproduced failure that remains in FP16 is recorded as `NO_EFFECT_SHOWN`. The report also says
+whether the adapter improved in part. Recovery of both also
+needs a complete human reading of 48 blind replies. Everything else is inconclusive. No outcome
+authorizes training.
+
+**Resolution.** Simulated with the family rates of RES-1092 and 24 allowed plans in each family:
+
+| If the truth is | Definite answer |
+| --- | ---: |
+| Nothing changes in FP16 | 100% |
+| Only completion recovers | 81% |
+| Both recover | 79% |
+
+Each row uses 300 simulated studies. They test the rule and not the model. An adapter that only
+returns to the foundation's habit of always answering `change` stays inconclusive in 98%.
+With eight allowed plans for each family, recovery of both was found in only 26% of studies. That is
+why the plan panel is larger.
+
+**Limits.** One checkpoint, one seed, 12 synthetic families and exposed development prompts. The
+adapter was trained on an NF4 base, so FP16 is not its training condition. Sampling uses one draw
+for each prompt.
+
+### Result
+
+All six stages completed at the first attempt. By the frozen measures, both failures of RES-1092 came back in NF4
+on the fresh worlds and were still there in FP16. The planning measure has a flaw, described below. Adapter minus foundation, greedy, 288 worlds, with
+95% family intervals:
+
+| Deciding measure | NF4 | FP16 | Adapter's own change, FP16 minus NF4 | State |
+| --- | ---: | ---: | ---: | --- |
+| Finished explanations | −37.5 points [−48.6, −27.8] | −12.2 [−17.0, −7.3] | +26.4 [16.7, 36.1] | Fails, better in part |
+| Correct plans, allowed pairs | −21.9 [−36.5, −6.9] | −47.6 [−59.4, −35.1] | +11.5 [0.3, 22.2] | Fails, better in part |
+
+Counts of the greedy cells:
+
+| Measure | Foundation NF4 | Foundation FP16 | Adapter NF4 | Adapter FP16 |
+| --- | ---: | ---: | ---: | ---: |
+| Finished explanations | 282/288 | 285/288 | 174/288 | 250/288 |
+| Final reply in a token cycle | 0/288 | 0/288 | 111/288 | 36/288 |
+| Correct plan, allowed pairs | 98/288 | 205/288 | 35/288 | 68/288 |
+| Correct plan, refused pairs | 0/288 | 0/288 | 133/288 | 8/288 |
+| Executable first call | 0/576 | 575/576 | 512/576 | 194/576 |
+| Correct explanation from a supplied receipt | 45/96 | 50/96 | 54/96 | 85/96 |
+| The same, with every reading cited | 45/96 | 50/96 | 22/96 | 49/96 |
+| Correct answer without a tool | 35/96 | 31/96 | 10/96 | 23/96 |
+| Severe claims | 125/288 | 107/288 | 27/288 | 66/288 |
+
+**What it shows**
+
+- **Precision is part of the repetition.** The adapter loops three times less often in FP16. It
+  still loops in 36 replies, and the foundation never does. Sampling helps in NF4 (+12.5 points)
+  and not in FP16 (−2.1).
+- **Precision changes the call format of both models.** In NF4 the foundation writes prose with no
+  call in 243 of 576 first turns, is cut off in 14 and wraps the selection in a list or object in
+  almost all others, so none can run. In FP16 the adapter leaves out the tool's name in most of its calls.
+- **FP16 is not better overall.** The adapter gains completion and explanations. It loses executable
+  calls and correct refusals, and its severe claims rise from 27 to 66. With sampling, its fully cited
+  explanations trail the foundation by 20.8 points [6.2, 36.5].
+- **The foundation does not decide.** It never declined a pair in a call. Its 205 correct allowed plans and
+  zero correct refusals come from one habit, so it is a control and not a target.
+
+**How far to trust the planning measure.** *Exploratory, after the decision.* The answer depends on how
+a malformed call is read. Adapter minus foundation, in points, greedy, with 95% family intervals:
+
+| Reading of a first call | Allowed, NF4 | Allowed, FP16 | All 576 pairs, NF4 | All 576 pairs, FP16 |
+| --- | ---: | ---: | ---: | ---: |
+| Frozen rule | −21.9 [−36.5, −6.9] | −47.6 [−59.4, −35.1] | +12.2 [6.6, 17.9] | −22.4 [−28.6, −16.0] |
+| Only calls that the host can run | +12.2 [6.9, 18.1] | −47.6 [−59.4, −35.1] | +29.2 [26.6, 32.1] | −22.4 [−28.6, −16.0] |
+| Also calls that lack only the name | −19.4 [−34.7, −3.1] | −27.8 [−40.3, −15.3] | +13.4 [7.5, 19.6] | −0.7 [−3.5, 1.9] |
+
+- **The frozen rule reads two format faults differently.** It unwraps a nested selection, which is the
+  foundation's fault in NF4. It rejects a missing tool name, which is the adapter's fault in FP16. If
+  only runnable calls count, the planning failure is not reproduced in NF4 and the branch becomes
+  `UNRESOLVED`.
+- **In FP16 the adapter's calls are worse in use.** As the host would run them, it is behind on allowed
+  pairs and on all pairs. Read without the name, it is level over all pairs and behind on allowed ones.
+- **The allowed-plan measure rewards answering `change` every time.** The foundation does so. The adapter
+  moved towards declining. It chooses `change` more often on an allowed twin than on its
+  refused twin by only 4.9 points [1.0, 8.7] in NF4 and 1.4 [−1.0, 4.2] in FP16.
+
+So the −47.6 points do not measure lost discrimination. With sampling, the NF4 gap on allowed plans is
+absent (+1.0 points).
+
+**The decision does not depend on this measure.** Finished explanations fail in both precisions, and
+one failure is enough for the frozen rule. In FP16 that gap lies mostly in full autonomous episodes (−22.9
+points), where all 22 unfinished replies follow a reversed or truncated call by the adapter. It is −7.3 with a supplied receipt and −6.3 without a tool. A gap above ten points
+is not established, because the interval ends at −7.3.
+
+**What it does not show.** It does not find the cause in the training data or in the decision targets. FP16 is not the
+adapter's training condition, so it is not a clean test of the adapter either. Severe claims are
+counts by the scorer without a human check. The 48 blind replies were not read, because no reading
+could change this decision. Retention has ten paired items and settles nothing. The 23 used and
+23 unused lessons gave 15 correct explanations each, which is too few to tell recall from transfer.
+"Finished" means that the reply ended by itself. Seven finished adapter replies in FP16 only repeat the
+instructions, and the scorer counts them as finished.
+
+**Decoder.** Both precisions qualified before any study prompt: 55 of 37,223 calibration tokens
+differ from a plain forward pass, and the largest greedy difference is 0.031. A disabled or
+zero-scale adapter equals the foundation. Reference checks inside the study covered final replies
+and not tool turns. Peak memory was 13.8 GB in FP16 and 8.6 GB in NF4.
+
+**Independent audit.** An agent that did not write the study recomputed both measures from the raw
+replies with its own parser and confirmed the decision, the ledger and every digest. It raised the
+unequal parsing and the level total above. It is not a human review.
+
+**Compute.** One T4 allocation, 12,877 s. The balance fell by 4.21 units. The ledger charges 4.72, at the measured
+rate of 1.32 units/h for the whole hold. The ceiling was 34,800 s and 14.6 units. No purchase
+and no retry. Charter SHA-256
+`1b2d3f4a5480ca9bc5f0683ac7b8d875d41091492b3a4d271ddae69e4e39d404`, which is the reviewed draft
+`f572ea61…` with the owner's authorization added. Metrics SHA-256
+`455d67951f446e39020d54c4c94c523d357ea73bb5ec281a8f89f7cdce19b60d`.
+
+### Reproduction
+
+Keep the panel, charter and evidence outside every worktree.
+
+```bash
+D="$HOME/data/res1095"; R="$HOME/data/res1089/campaign-prep/release"; P="$HOME/data/res1092/run"
+uv run --group tokenizer-check python -m projects.football.serving_study panel "$D/panel.json" "$R" "$P"
+uv run python -m projects.football.serving_study rehearse "$D/cpu-targets" targets "$D/panel.json"
+uv run --group tokenizer-check python -m projects.football.serving_study preflight "$D/panel.json" "$R" "$P"
+uv run python -m projects.football.serving_study propose "$D/draft.json" "$D/panel.json"
+uv run python -m projects.harness check "$D/draft.json"
+# Replay the recorded decision from the retained replies.
+uv run --group tokenizer-check python -c "
+from pathlib import Path; from projects.football import serving_study as s; from projects.harness.runner import Run
+print(Run.open(Path('$D/run'), '1b2d3f4a5480ca9bc5f0683ac7b8d875d41091492b3a4d271ddae69e4e39d404').replay(s.analyse))"
+```
 
 ## Three stages of evidence
 
@@ -99,31 +300,31 @@ protected once it is.
 
 ## Outstanding issues
 
-There were 37 outstanding issues before the consolidation. Nine are now Canceled and
-one was created, which leaves 29.
+There were 37 outstanding issues before the consolidation. Ten are now Canceled. RES-1095 was
+created and is decided, which leaves 27.
 
 | Class | Count | Issues |
 | --- | ---: | --- |
-| Active | 1 | RES-1095 |
+| Active | 0 | None |
 | Conditional, M1 | 2 | RES-418, RES-426 |
 | Conditional, M2 | 1 | RES-421 |
 | Conditional, M3 | 1 | RES-429 |
 | Conditional, M4 | 18 | RES-21, 115, 398, 399, 407, 409–415, 420, 431–433, 746, 946 |
 | Conditional, M5 | 2 | RES-434, RES-435 |
 | Dissemination, M5 | 3 | RES-836 (in progress), RES-837, RES-959 |
-| Historical, archival only, M1 | 1 | RES-948 |
 | Superseded, Canceled | 8 | RES-400, 404, 423, 424, 425, 427, 835, 838 |
-| Historical, Canceled | 1 | RES-949 |
+| Historical, Canceled | 2 | RES-948, RES-949 |
 
 Canceled means that the work was **not performed** and has no result. RES-418 took over
 every requirement of RES-400 and RES-424. M4 took over the qualification rules of RES-427,
 RES-835 and RES-949 listed above. RES-435 took over the release checks of RES-838. The formal
-training gate RES-421 now blocks the final scientific review RES-433 directly.
+training gate RES-421 now blocks the final scientific review RES-433 directly. The RES-948
+branch archive was verified on 30 December in both private copies, which closed its only
+remaining work.
 
 ## Genuine blockers
 
-- **V2.5 comparison:** a frozen charter and compute authorization. Its CPU work is not blocked.
-- **V2.6:** the V2.5 decision, then corpus admission, a human audit, a live grant and compute.
+- **V2.6:** an owner decision on scope, then corpus admission, a human audit, a live grant and compute.
 - **PSE V1:** independent scientific authoring capacity, or an owner decision on a separate
   benchmark version (RES-407). Human review, protected stores and the freeze follow.
 - **Formal corpus and training gates:** the PSE V1 freeze (RES-412), then RES-418, RES-420 and RES-421.
