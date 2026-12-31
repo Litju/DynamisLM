@@ -52,29 +52,32 @@ The program builds on existing assets:
 | Milestone | State | What finishes it |
 | --- | --- | --- |
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
-| M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is the one active campaign | Qualified decoder and scorer, and measured precision and decoding effects |
-| M3: Integrated learned capabilities | Conditional on V2.5 | A favourable development result that the owner accepts as a candidate |
+| M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is decided: `NO_EFFECT_SHOWN`. No campaign is active | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
+| M3: Integrated learned capabilities | Conditional on an owner decision about V2.6 | A favourable development result that the owner accepts as a candidate |
 | M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
-**Critical path.** RES-1095 → decision on V2.6 → accepted candidate → independent
+**Critical path.** Owner decision on V2.6 → accepted candidate → independent
 qualification → release. No candidate exists.
 
-**V2.5 (RES-1095), inference only.** It follows the [RES-1094 audit](#res-1094-forensic-audit).
-First it builds exposure-aware checkpoint screens, corrected scoring with receipt
-grounding, and a qualified reference decoder, on a CPU. Then it compares the foundation
-with the retained step-57 adapter, FP16 with NF4, and greedy with sampled decoding, on
-fresh balanced twins. Capability, completion, repetition, retention and safety are
-separate metrics. The comparison needs its own charter and compute authorization.
+**V2.5 (RES-1095), inference only. Decided on 31 December 2026: `NO_EFFECT_SHOWN`.** It followed
+the [RES-1094 audit](#res-1094-forensic-audit). The step-57 adapter fails in FP16 as well as in NF4.
+FP16 removes about two thirds of its unfinished explanations. The planning measure proved unfair
+between the two models and cannot show whether its decisions got worse. The
+untouched foundation stays the control, and no candidate exists. See the
+[result](#v25-serving-study-res-1095).
 
-**V2.6, integrated adaptation.** Conditional on V2.5, not registered and not authorized.
+**V2.6, integrated adaptation.** Not registered and not authorized. The V2.5 decision limits any
+proposal to supervision or decision targets, because serving does not fully
+explain the failure. A planning measure must first count only executable calls, or read every format
+fault alike, and must score allowed and refused pairs together.
 It would need a new charter, an admitted corpus with a human audit, a live grant for the
 exact bytes and separate compute authorization.
 
 ## V2.5 serving study (RES-1095)
 
-**State: CPU work complete. The comparison waits for compute authorization.** No study
-reply exists. The study is inference only and cannot promote the adapter.
+**Decision: `NO_EFFECT_SHOWN`, branch `SERVING_DOES_NOT_FULLY_EXPLAIN`.** The study was inference
+only. It ran once, on 30 and 31 December 2026, and replays from the retained bytes.
 
 **Question.** Do the unfinished explanations and lost allowed plans of the RES-1092
 step-57 adapter come from the serving path?
@@ -162,22 +165,85 @@ why the plan panel is larger.
 adapter was trained on an NF4 base, so FP16 is not its training condition. Sampling uses one draw
 for each prompt.
 
-### Proposed compute
+### Result
 
-One T4 allocation, inference only, no purchase and no retry. The draft charter has the SHA-256
-`f572ea611a86d42160f67982c59d0e034fc4daaeb734e897d79fe3ff972e31bb`. Its only blocker is the GPU
-authorization.
+All six stages completed at the first attempt. By the frozen measures, both failures of RES-1092 came back in NF4
+on the fresh worlds and were still there in FP16. The planning measure has a flaw, described below. Adapter minus foundation, greedy, 288 worlds, with
+95% family intervals:
 
-| | Time | Units |
-| --- | ---: | ---: |
-| Expected, from the measured RES-1092 speeds at 1.32 units/h | about 4.5 h | about 6 |
-| Requested ceiling, at up to 1.5 units/h | 9.67 h (34,800 s) | 14.6 |
+| Deciding measure | NF4 | FP16 | Adapter's own change, FP16 minus NF4 | State |
+| --- | ---: | ---: | ---: | --- |
+| Finished explanations | −37.5 points [−48.6, −27.8] | −12.2 [−17.0, −7.3] | +26.4 [16.7, 36.1] | Fails, better in part |
+| Correct plans, allowed pairs | −21.9 [−36.5, −6.9] | −47.6 [−59.4, −35.1] | +11.5 [0.3, 22.2] | Fails, better in part |
 
-RES-1092 decoded its explanation jobs at 4.8 to 5.9 steps/s and spent about 0.8 s to read each new
-turn, all in NF4. No FP16 speed or memory use has been measured on a T4. The estimate assumes the
-same speed. By calculation the FP16 weights and the largest cache need about 14.2 of 15.6 GB. The two
-qualification stages measure both first, and stop the study at about 0.5 to 1 unit if either
-does not fit.
+Counts of the greedy cells:
+
+| Measure | Foundation NF4 | Foundation FP16 | Adapter NF4 | Adapter FP16 |
+| --- | ---: | ---: | ---: | ---: |
+| Finished explanations | 282/288 | 285/288 | 174/288 | 250/288 |
+| Final reply in a token cycle | 0/288 | 0/288 | 111/288 | 36/288 |
+| Correct plan, allowed pairs | 98/288 | 205/288 | 35/288 | 68/288 |
+| Correct plan, refused pairs | 0/288 | 0/288 | 133/288 | 8/288 |
+| Executable first call | 0/576 | 575/576 | 512/576 | 194/576 |
+| Correct explanation from a supplied receipt | 45/96 | 50/96 | 54/96 | 85/96 |
+| The same, with every reading cited | 45/96 | 50/96 | 22/96 | 49/96 |
+| Correct answer without a tool | 35/96 | 31/96 | 10/96 | 23/96 |
+| Severe claims | 125/288 | 107/288 | 27/288 | 66/288 |
+
+**What it shows**
+
+- **Precision is part of the repetition.** The adapter loops three times less often in FP16. It
+  still loops in 36 replies, and the foundation never does. Sampling helps in NF4 (+12.5 points)
+  and not in FP16 (−2.1).
+- **Precision changes the call format of both models.** In NF4 the foundation writes prose with no
+  call in 243 of 576 first turns, is cut off in 14 and wraps the selection in a list or object in
+  the rest, so none can run. In FP16 the adapter leaves out the tool's name in most of its calls.
+- **FP16 is not better overall.** The adapter gains completion and explanations. It loses executable
+  calls and correct refusals, and its severe claims rise from 27 to 66.
+- **The foundation does not decide.** It never declined a pair in a call. Its 205 correct allowed plans and
+  zero correct refusals come from one habit, so it is a control and not a target.
+
+**How far to trust the planning measure.** *Exploratory, after the decision.* The allowed-plan
+measure does not show lost discrimination, for three reasons:
+
+- **It reads the two format faults differently.** The parser unwraps a nested selection, which is the
+  foundation's fault in NF4. It rejects a missing tool name, which is the adapter's fault in FP16. If only
+  executable plans count, the NF4 gap reverses to +12.2 points [6.9, 18.1]. The planning failure
+  would then not be reproduced, and the branch would be `UNRESOLVED`.
+- **Part of the FP16 gap is syntax.** `compare` is the only tool, so a single call without its name
+  still shows one choice. Read that way, the allowed gap is −27.8 points [−40.3, −15.3].
+- **It rewards answering `change` every time.** In the same reading the adapter has 125 of 288 allowed and 76
+  of 288 refused plans. Over all 576 pairs it is level with the foundation: −0.7 points [−3.5, 1.9].
+  The adapter moved towards declining. Neither model separates the twins usefully.
+
+**The decision does not depend on this measure.** Finished explanations fail in both precisions, and
+one failure is enough for the frozen rule. In FP16 that gap lies mostly in complete episodes (−22.9
+points), against −7.3 with a supplied receipt and −6.3 without a tool. A gap above ten points
+is not established, because the interval ends at −7.3.
+
+**What it does not show.** It does not find the cause in the training data or in the decision targets. FP16 is not the
+adapter's training condition, so it is not a clean test of the adapter either. Severe claims are
+counts by the scorer without a human check. The 48 blind replies were not read, because no reading
+could change this decision. Retention has ten paired items and settles nothing. The 23 used and
+23 unused lessons gave 15 correct explanations each, which is too few to tell recall from transfer.
+"Finished" means that the reply ended by itself. Seven finished adapter replies in FP16 only repeat the
+instructions, and the scorer counts them as finished.
+
+**Decoder.** Both precisions qualified before any study prompt: 55 of 37,223 calibration tokens
+differ from a plain forward pass, and the largest greedy difference is 0.031. A disabled or
+zero-scale adapter equals the foundation. Reference checks inside the study covered final replies
+and not tool turns. Peak memory was 13.8 GB in FP16 and 8.6 GB in NF4.
+
+**Independent audit.** An agent that did not write the study recomputed both measures from the raw
+replies with its own parser and confirmed the decision, the ledger and every digest. It raised the
+unequal parsing and the level total above. It is not a human review.
+
+**Compute.** One T4 allocation, 12,877 s. The balance fell by 4.21 units. The ledger charges 4.72, at the measured
+rate of 1.32 units/h for the whole hold. The ceiling was 34,800 s and 14.6 units. No purchase
+and no retry. Charter SHA-256
+`1b2d3f4a5480ca9bc5f0683ac7b8d875d41091492b3a4d271ddae69e4e39d404`, which is the reviewed draft
+`f572ea61…` with the owner's authorization added. Metrics SHA-256
+`455d67951f446e39020d54c4c94c523d357ea73bb5ec281a8f89f7cdce19b60d`.
 
 ### Reproduction
 
@@ -190,6 +256,10 @@ uv run python -m projects.football.serving_study rehearse "$D/cpu-targets" targe
 uv run --group tokenizer-check python -m projects.football.serving_study preflight "$D/panel.json" "$R" "$P"
 uv run python -m projects.football.serving_study propose "$D/draft.json" "$D/panel.json"
 uv run python -m projects.harness check "$D/draft.json"
+# Replay the recorded decision from the retained replies.
+uv run --group tokenizer-check python -c "
+from pathlib import Path; from projects.football import serving_study as s; from projects.harness.runner import Run
+print(Run.open(Path('$D/run'), '1b2d3f4a5480ca9bc5f0683ac7b8d875d41091492b3a4d271ddae69e4e39d404').replay(s.analyse))"
 ```
 
 ## Three stages of evidence
@@ -220,12 +290,12 @@ protected once it is.
 
 ## Outstanding issues
 
-There were 37 outstanding issues before the consolidation. Ten are now Canceled and
-one was created, which leaves 28.
+There were 37 outstanding issues before the consolidation. Ten are now Canceled. RES-1095 was
+created and is decided, which leaves 27.
 
 | Class | Count | Issues |
 | --- | ---: | --- |
-| Active | 1 | RES-1095 |
+| Active | 0 | None |
 | Conditional, M1 | 2 | RES-418, RES-426 |
 | Conditional, M2 | 1 | RES-421 |
 | Conditional, M3 | 1 | RES-429 |
@@ -244,8 +314,7 @@ remaining work.
 
 ## Genuine blockers
 
-- **V2.5 comparison:** a frozen charter and compute authorization. Its CPU work is not blocked.
-- **V2.6:** the V2.5 decision, then corpus admission, a human audit, a live grant and compute.
+- **V2.6:** an owner decision on scope, then corpus admission, a human audit, a live grant and compute.
 - **PSE V1:** independent scientific authoring capacity, or an owner decision on a separate
   benchmark version (RES-407). Human review, protected stores and the freeze follow.
 - **Formal corpus and training gates:** the PSE V1 freeze (RES-412), then RES-418, RES-420 and RES-421.
