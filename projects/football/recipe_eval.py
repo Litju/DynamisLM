@@ -216,10 +216,17 @@ def checked(w: World, r: Row, actions: list[Row]) -> Row:
             not grade["format"]["header"] and (not named or re.match(r"(?i)^\s*selection:", text))
         ) or re.search(rf"(?i)\b{rival}\b", excluded):
             reasons.append("binding")
-        if re.search(
-            rf"\b{b} (?:came |was )?(?:before|earlier than) (?:visit )?{a}\b|"
-            rf"\b{a} (?:came |was )?(?:after|later than) (?:visit )?{b}\b",
-            text,
+        if any(
+            re.search(
+                rf"(?i)\b{wrong} (?:came |was |is )?(?:{relation}) (?:visit )?{right}\b|"
+                rf"\b{wrong} (?:is|was) (?:the )?{label}\b|"
+                rf"\b{label}(?: visit)?(?: is| was|:)? (?:visit )?{wrong}\b",
+                text,
+            )
+            for wrong, right, label, relation in (
+                (b, a, "earlier", "before|earlier than|precedes|preceded"),
+                (a, b, "later", "after|later than|follows|followed"),
+            )
         ):
             reasons.append("chronology")
         if w.text and checks.assess(balance.table(w.text), w.selection, text, None)["false"]:

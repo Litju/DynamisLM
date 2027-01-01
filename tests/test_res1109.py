@@ -159,8 +159,13 @@ def test_scientific_controls_and_shortcuts() -> None:
     assert evaluate(good)["grounded"]
     assert evaluate(good.replace("Both visits use", "Both visits used"))["grounded"]
     assert evaluate(good + " Exclude Cedar.")["grounded"]
+    assert evaluate(good + " The earlier visit is K. W follows K.")["grounded"]
     for bad in (
         good + " W came before K.",
+        good + " The earlier visit is W.",
+        good + " Earlier: W. Later: K.",
+        good + " K follows W.",
+        good + " K was the later visit.",
         good + " Devices differ.",
         good + " These readings belong to Cedar.",
         good.replace("2.2027 s - 2.1837 s", "2.1837 s - 2.2027 s"),
