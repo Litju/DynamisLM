@@ -117,9 +117,8 @@ them sound. The retained evidence is a self-report without per-lesson grades.
 The independent AI reviews of the sample and admission evidence are separate.
 The owner approved the exact `before` and `after` grants for one private V2.6
 development campaign. This includes two isolated FP16 qualification updates
-and at most one 120-update fit per arm. Both grants expire at 00:00 UTC on
-7 January 2027 and must be revoked when that allocation ends. The RES-1091
-restrictions still apply. Protected reserve isolation remains **unverified**.
+and at most one 120-update fit per arm. The campaign completed on 1 January 2027.
+Both grants were consumed and revoked. The RES-1091 restrictions still apply. Protected reserve isolation remains **unverified**.
 
 ### Grant pin and revocation
 
