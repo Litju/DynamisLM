@@ -16,6 +16,8 @@ The question, what is already known (including negative results), the available 
 
 ## Procedure
 
+For LR discovery use the bounded integrated search in `projects/football/recipes.py`. Compare full-dose survivors on selection worlds. Keep confirmation out of ranking and stop after one comparison. See [the workflow](../../docs/research/PROGRAM.md#recipe-discovery-res-1109-current-m2-and-m3).
+
 0. Name the evidence stage: exploratory, candidate selection or qualification. Name which of Science, Reason, Action and Decision the study measures, and report each by itself. Development is for one integrated model, so do not design a separate track or checkpoint for one capability.
 1. Write one hypothesis that the primary metric can contradict. Write what an unfavourable result would mean and what it would stop. If both outcomes lead to the same next step, do not run it.
 2. Choose arms that isolate one change. For adaptation, use the matched two-by-two: base or adapted, closed book or with evidence.

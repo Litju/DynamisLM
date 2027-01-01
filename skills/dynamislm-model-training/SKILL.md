@@ -24,6 +24,8 @@ This skill authorizes nothing. Training needs an owner-authorized charter and a 
 
 ## Procedure
 
+For RES-1109 use `recipe_worker` with the V2.6 FP16 path and verified `campaign_worker.segment` quarters. Compare its gradients and restart with the pinned TRL reference in `tests/test_res1109.py`. See [the workflow](../../docs/research/PROGRAM.md#recipe-discovery-res-1109-current-m2-and-m3).
+
 1. Encode every row with `student_worker.encode` and the pinned tokenizer. Compare reply lengths with the foundation's own replies. Much shorter targets teach shorter answers.
 2. Check that every assistant turn, rendered as the server will render it, is the exact token prefix the corpus supervised.
 3. Qualify the mechanics on a CPU with a tiny random model: loss against the library, resume against an uninterrupted run, replies against batch size.
