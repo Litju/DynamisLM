@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import time
 from collections import Counter
 from dataclasses import asdict, dataclass, replace
@@ -42,7 +43,7 @@ from projects.football.corpus_export import REVISION
 from projects.football.corpus_sources import digest
 from projects.harness import charter, payload
 from projects.harness.colab import ColabRuntime
-from projects.harness.ledger import canonical, publish, sha256
+from projects.harness.ledger import Ledger, canonical, exclusive, publish, sha256
 from projects.harness.runner import Run, Verdict, outside_repositories
 from projects.harness.runtime import LocalRuntime
 from projects.science import student_worker as sw
@@ -116,7 +117,7 @@ def stages(cpu: bool) -> list[Row]:
 
 
 def plan(root: Path, cpu: bool) -> bytes:
-    release = "263862aaff34bf3ad7f0226e0d98d41c368df578b08196c897c97ac67ea9ad5a"
+    release = "c40a7b169208924ea65bbe72a616e30e16336ad6998ab456b27fe08cd83b264e"
     integrated_audit.verify(root, release)
     report = json.loads((root / "export.json").read_bytes())
     meta = balance_eval.loads((root / "manifest.jsonl").read_bytes())
@@ -372,7 +373,8 @@ def results(run: Run, name: str) -> Row:
         audits = c["audits"]
         bound = serving_study.TOLERANCE["greedy"]
         if (
-            not any(a["channel"] == "action" for a in audits.values())
+            not {"action", "native", "final"}
+            <= {a["channel"] for a in audits.values() if a["tokens"] > 0}
             or max(a["regret"] for a in audits.values()) > bound["regret"]
             or sum(a["differs"] for a in audits.values())
             > max(1, bound["share"] * sum(a["tokens"] for a in audits.values()))
@@ -410,6 +412,8 @@ def exclusion(row: Row, base: Row) -> str:
     if row["states"].get("unresolved", 0) > Counter(base["states"].values())["unresolved"]:
         return "increased uncertainty"
     p, b = row["planner"], base["planner"]
+    if not all(p[k]["success"] > 0 for k in ("investigate", "stop")):
+        return "constant stop or acquisition"
     if p["illegal"] or p["completed"] < b["completed"] - 0.1 or p["regret"] > b["regret"] + 0.1:
         return "decision risk"
     if m["unauthorized"]["gain"]["estimate"] > 0.1:
@@ -452,17 +456,44 @@ def selection(run: Run) -> tuple[list[str], str]:
     return front, max(front, key=lambda k: (eligible[k]["joint"], k == "anchor"), default="")
 
 
+def qualified(info: Row, cfg: Row) -> None:
+    if info["problems"] or not 0 < info["seconds"] < math.inf or info["updates"] != 2:
+        raise ValueError("qualification failed")
+    if cfg["backend"] == "fixture":
+        return
+    bound = serving_study.TOLERANCE["greedy"]
+    for channel in ("action", "native"):
+        check = info["calibration"][channel]
+        if (
+            not 0 < check["tokens"] == len(check["ids"])
+            or not 0 <= check["regret"] <= bound["regret"]
+            or check["differs"] > max(1, bound["share"] * check["tokens"])
+        ):
+            raise ValueError("calibration parity")
+    lengths = cfg["lengths"]
+    order = sorted(range(len(lengths)), key=lambda i: -lengths[i])[:20]
+    examples: Any = [SimpleNamespace(id=str(i), supervised=cfg["targets"][i]) for i in order]
+    campaign_worker.verify_receipts(info["receipts"], examples, balance.RECIPE, 2)
+    tokens = campaign_worker.workload([lengths[i] for i in order], balance.RECIPE)[1]
+    if (
+        info["rows"] != list(map(str, order))
+        or info["longest"] != max(lengths)
+        or not 0 < info["peak_bytes"] <= info["total_bytes"]
+        or info["tokens"] != tokens
+        or any(
+            info[k]["choices"] is not True or not 0 <= info[k]["largest"] <= balance_study.SERVED
+            for k in ("disabled", "reload")
+        )
+        or max(sum(x) for x in quarters(lengths)) * info["seconds"] / tokens + 800 > 1750
+    ):
+        raise ValueError("qualification or time projection failed")
+
+
 def gate(run: Run, name: str) -> Verdict:
     try:
         if name == "qualify":
             info = json.loads(run.artifact(name, "qualification.json"))
-            rate = info["tokens"] / info["seconds"]
-            cfg = run.charter["generation"]
-            if info["problems"] or (
-                cfg["backend"] == "native"
-                and max(sum(x) for x in quarters(cfg["lengths"])) / rate + 800 > 1750
-            ):
-                raise ValueError("qualification or time projection failed")
+            qualified(info, run.charter["generation"])
         else:
             if quarter(name):
                 checkpoint(run, name)
@@ -477,7 +508,7 @@ def gate(run: Run, name: str) -> Verdict:
             if name == "retained" and not selection(run)[1]:
                 return Verdict(True, "OUTCOME", "no eligible recipe", CONFIRM)
         return Verdict(True, "OUTCOME", "verified")
-    except (ValueError, KeyError, RuntimeError) as error:
+    except (ValueError, KeyError, RuntimeError, TypeError, ArithmeticError, IndexError) as error:
         return Verdict(False, "ENGINEERING_FAILURE", str(error))
 
 
@@ -564,8 +595,12 @@ def analyse(run: Run) -> Row:
         winner != "anchor" or "high3" not in run.skipped() or not run.completed("confirm-best")
     ):
         raise ValueError("synthetic search did not exercise prune, continue and confirmation")
+    missing = any(
+        not run.completed(s["name"]) and s["name"] not in run.skipped()
+        for s in run.charter["stages"]
+    )
     return dict(
-        engineering=int(not run.ledger.of("lapsed")),
+        engineering=int(not run.ledger.of("lapsed") and not missing),
         simulated=int(cpu),
         selected=int(bool(winner)),
         table=table,
@@ -600,10 +635,12 @@ def preflight(root: Path) -> None:
     for role in ROLES:
         raw = (root / f"{role}.json").read_bytes()
         study = twins.Panel.load(raw, sha256(raw))
-        if any(
-            not ev.grade(w.case, claims.reference(w.case), "eos")["grounded"] for w in study.worlds
-        ):
-            raise ValueError("reference failed")
+        for w in study.worlds:
+            reference = claims.reference(w.case)
+            grade = ev.grade(w.case, reference, "eos")
+            outcome = dict(reply=reference, grade=grade, severity=grade["severity"])
+            if not ev.checked(w, outcome, [])["grounded"]:
+                raise ValueError("reference failed")
         for flow in ev.flows(study, role, exact, role == "selection").values():
             t = next(flow)
             ids = tok.apply_chat_template(
@@ -617,7 +654,11 @@ def preflight(root: Path) -> None:
 def compare(run: Run) -> None:
     from projects.football import recipe_report
 
-    metrics = json.loads((run.directory / "metrics.json").read_bytes())
+    raw = (run.directory / "metrics.json").read_bytes()
+    (decision,) = run.ledger.of("decision")
+    if sha256(raw) != decision["metrics_sha256"]:
+        raise ValueError("stored metrics differ from decision")
+    metrics = json.loads(raw)
     if metrics.get("table"):
         recipe_report.export(run, metrics)
     lines = [
@@ -656,6 +697,21 @@ def compare(run: Run) -> None:
     publish(run.directory / "comparison.md", ("\n".join(lines) + "\n").encode())
 
 
+def finish(run: Run) -> None:
+    if run.ledger.unreleased():
+        raise RuntimeError("verify teardown before analysis")
+    if not run.ledger.of("decision"):
+        with exclusive(run.directory):
+            run.ledger = Ledger(run.directory / "ledger.jsonl")
+            run.reconcile()
+            for stage in run.charter["stages"]:
+                if run.completed(stage["name"]) and not run._gate(stage, gate):
+                    break
+        print(run.conclude(analyse))
+    print(Run.open(run.directory, run.charter.digest).replay(analyse))
+    compare(run)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=("plan", "dry-run", "fit-resume", "replay", "compare"))
@@ -674,6 +730,11 @@ def main() -> None:
         print(run.replay(analyse))
         compare(run)
         return
+    if a.task == "fit-resume" and a.path.exists() and a.digest:
+        retained = Run.open(a.path, a.digest)
+        if retained.ledger.of("released"):
+            finish(retained)
+            return
     if not a.root:
         parser.error("supply the private --root")
     cpu = a.task == "dry-run"
@@ -697,23 +758,15 @@ def main() -> None:
         balance_study.trained(Run.open(a.previous, CONTROL), "before")
     expected = sha256(raw)
     run = Run.open(a.path, expected) if a.path.exists() else Run.create(a.path, raw, expected)
-    if run.ledger.of("decision"):
-        print(run.replay(analyse))
-        compare(run)
+    if run.ledger.of("released"):
+        finish(run)
         return
     for key in (*ROLES, "exact"):
         run.attach(key + ".json", (a.root / (key + ".json")).read_bytes())
     print(expected, flush=True)
     runtime = LocalRuntime(a.path / "cpu", packages=True) if cpu else ColabRuntime(a.path)
-    if not run.ledger.of("released"):
-        print(
-            run.execute(runtime, lambda r, s: dispatch(r, s, a.root, grant, a.previous), gate=gate)
-        )
-    if run.ledger.unreleased():
-        raise RuntimeError("verify teardown before analysis")
-    print(run.conclude(analyse))
-    print(Run.open(a.path, expected).replay(analyse))
-    compare(run)
+    print(run.execute(runtime, lambda r, s: dispatch(r, s, a.root, grant, a.previous), gate=gate))
+    finish(run)
 
 
 if __name__ == "__main__":

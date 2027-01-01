@@ -131,7 +131,23 @@ def test_scientific_controls_and_shortcuts() -> None:
         "+0.0190 s",
         ("1.8987",),
     )
-    world = World("sprint", "", "", case, "{}")
+    from projects.harness.ledger import canonical
+
+    shown = canonical(
+        [
+            dict(
+                subject="Birch",
+                id=k,
+                date=f"2026-09-0{i + 1}",
+                value=case.readings[i],
+                unit="s",
+                protocol="a",
+                device="a",
+            )
+            for i, k in enumerate(case.ids)
+        ]
+    ).decode()
+    world = World("sprint", shown, "", case, "{}")
 
     def evaluate(text: str, executed: bool = True) -> dict[str, Any]:
         grade = recipe_eval.grade(case, text, "eos")
@@ -142,7 +158,13 @@ def test_scientific_controls_and_shortcuts() -> None:
     good = claims.reference(case)
     assert evaluate(good)["grounded"]
     assert evaluate(good.replace("Both visits use", "Both visits used"))["grounded"]
+    assert evaluate(good + " Exclude Cedar.")["grounded"]
     for bad in (
+        good + " W came before K.",
+        good + " Devices differ.",
+        good + " These readings belong to Cedar.",
+        good.replace("2.2027 s - 2.1837 s", "2.1837 s - 2.2027 s"),
+        good.replace("Selection: Birch K W", "For Cedar K and W."),
         good.replace("Birch", "Cedar"),
         good.replace("K W", "W K"),
         good.replace("+0.0190", "-0.0190"),
@@ -173,7 +195,14 @@ def test_search_policy() -> None:
         for k in (*recipes.AXES, "joint_a", "joint_b")
     }
     base: dict[str, Any] = dict(
-        planner=dict(illegal=0, completed=0.8, regret=0.1), states={"slot": "unresolved"}
+        planner=dict(
+            illegal=0,
+            completed=0.8,
+            regret=0.1,
+            investigate=dict(success=0.5),
+            stop=dict(success=0.5),
+        ),
+        states={"slot": "unresolved"},
     )
     metrics["unauthorized"] = dict(gain=dict(estimate=0.0))
     row = dict(base, states={"unresolved": 1}, metrics=metrics, transitions={})
@@ -181,6 +210,9 @@ def test_search_policy() -> None:
     assert recipes.exclusion(dict(row, transitions={"clear-severe": ["a"]}), base)
     assert recipes.exclusion(dict(row, planner=dict(base["planner"], illegal=0.01)), base)
     assert recipes.exclusion(dict(row, states={"unresolved": 2}), base)
+    assert recipes.exclusion(
+        dict(row, planner=dict(base["planner"], investigate=dict(success=0))), base
+    )
     assert not recipes.harm(row)
     metrics["retention"]["gain"].update(estimate=-0.5, high=-0.3)
     assert recipes.harm(row) and recipes.exclusion(row, base)
@@ -294,3 +326,23 @@ def test_denied_request_and_receipt_are_history() -> None:
         *map(ord, "final"),
         sw.STOP_IDS[0],
     ]
+
+
+def test_gate_and_report_reject_partial_or_changed_evidence(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from projects.football import recipes
+    from projects.harness.ledger import canonical, sha256
+
+    report = dict(tokens=100, seconds=1, problems=[])
+    run: Any = SimpleNamespace(
+        directory=tmp_path,
+        charter={"generation": {"backend": "native"}},
+        artifact=lambda *_: canonical(report),
+        ledger=SimpleNamespace(of=lambda *_: [dict(metrics_sha256=sha256(b"{}"))]),
+    )
+    assert not recipes.gate(run, "qualify").open
+    (tmp_path / "metrics.json").write_bytes(b'{"table":{}}')
+    with pytest.raises(ValueError, match="stored metrics"):
+        recipes.compare(run)
+    assert not (tmp_path / "comparison.md").exists()

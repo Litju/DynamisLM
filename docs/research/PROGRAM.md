@@ -119,7 +119,7 @@ run_host() {
 run_host --with torch==2.7.1 --with peft==0.17.1 --with trl==0.24.0 \
   --with datasets==4.3.0 --with accelerate==1.11.0 --with pytest python -m pytest -q tests/test_res1109.py
 # Use fresh private destinations when rebuilding.
-A="$D/anchor2"
+A="$D/anchor3"
 run_host python -m projects.football.recipe_corpus ~/data/v26/release-a ~/.local/share/dynamislm-evidence "$A"
 run_host python -m projects.football.recipe_audit ~/data/v26/release-a "$A" ~/data/res1095/run ~/data/v26/run "$D/audit"
 uv run python -m projects.football.recipes dry-run "$D/rehearsal" --root "$A"
@@ -127,7 +127,7 @@ run_host python -m projects.football.recipes plan "$D/draft.json" --root "$A"
 uv run python -m projects.harness check "$D/draft.json"
 ```
 
-Both private builds gave release `263862aaff34bf3ad7f0226e0d98d41c368df578b08196c897c97ac67ea9ad5a`.
+Two builds agreed on TRAIN. With the revised development panels the release is `c40a7b169208924ea65bbe72a616e30e16336ad6998ab456b27fe08cd83b264e`.
 Keep V2.6 before, V2.3 and their L0–L4 attribution, author, source, protocol and rights records
 with the derivative. The manifest joins by parent task and lineage. All 1,200 parent tasks and 87
 lineages remain, including 145 literature, 63 registered, five empirical summary and two BioSynGen
@@ -152,7 +152,7 @@ call, numeric tokens, prose and EOS. Numeric spans include supporting readings.
   1107, ten rows per update. Warm up for 12 then cosine over the original 120 updates.
   Compare 5e-5, 2e-5 and 1e-4. Each quarter restores the previous weights, moments, scale and
   verified cursor. Dropout is reseeded by absolute update. Evaluation reloads in inference mode.
-- At each quarter, use 48 probe pairs and 24 full worlds, 12 recall items and 40 decision paths.
+- At each quarter, use 48 probe pairs and 24 full worlds, 11 recall items and 40 decision paths.
   Compare 12 consumed lesson pairs in exact and changed words. Forced action-token probabilities,
   NLL and EOS diagnostics condition on the correct selection and never earn generation credit.
   Stop a trial at half only if the same native, receipt, completion or recall loss has an upper
@@ -160,15 +160,16 @@ call, numeric tokens, prose and EOS. Numeric spans include supporting readings.
 - Compare survivors once at full dose on 96 different pairs with 96 full worlds, 20 paired recall
   prompts and 40 decision paths. Include untouched, prompted and V2.6 before diagnostic arms.
   Greedy budgets are 384 action and decision, 512 native and final, 48 recall. Supplied authorized
-  receipts isolate synthesis. Raw autonomous requests face the actual host. The two development
-  slices vary readings and cue blocks within 12 familiar families. The seven planner laws share one
+  receipts isolate synthesis. Raw autonomous requests face the actual host. The development
+  slices vary aliases, readings, endpoints and cue blocks within 12 familiar families. The seven planner laws share one
   topology. Fee perturbations and new readings do not establish independent domain transfer.
 - A new severe flag, more unresolved slots, any illegal acquisition, or a regression beyond ten
   points on the registered axes, unauthorized requests, decision completion or normalized regret
-  excludes a recipe. Require joint gain of ten points and some success on both code halves.
+  excludes a recipe. Require completed paths starting optimally in both acquisition and stop
+  scenarios. Require joint gain of ten points and some success on both code halves.
   Compare the Pareto front on capabilities, completion, retention, planner performance and fit
   seconds. Take greatest joint accuracy, prefer anchor then alphabetical order for ties.
-  No survivor leaves confirmation unused. Otherwise compare only that choice and foundation once
+  If none survives, leave confirmation unused. Otherwise compare only that choice and foundation once
   on a third set of 96 pairs, 96 full worlds, 12 recall items and 40 paths.
 - A ten-point difference is the exploratory resolution of interest for each capability.
   Report paired 95% intervals from 1,000 family or recall-group draws, seed 1109. No interval
@@ -197,7 +198,7 @@ Allow 12 windows of 1,750 seconds for fit, checkpoint transfer, reload and probe
 1,000 seconds for startup, interruption margin and teardown. No automatic retries. Recheck
 speed and memory live. A full state holds around 199 MB from a 66 MB adapter and two moments.
 Budget about 2.4 GB of retained states plus transcripts and remote scratch. Reuse the cached
-foundation. The CPU rehearsal uses synthetic gradients and scripted responses and cannot
+foundation. The CPU rehearsal uses toy gradients and scripted responses and cannot
 establish that the real workload fits.
 
 ```bash

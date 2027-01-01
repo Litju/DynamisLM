@@ -161,25 +161,64 @@ def encode(tok: Any, chat: Row, meta: Row) -> Row:
     return e
 
 
-def fresh(job: tuple[World, int]) -> World:
-    w, i = job
+def fresh(job: tuple[World, int, int]) -> World:
+    """Keep the paired procedure intervention. Resample readings and rename visit IDs together."""
+    w, i, pair = job
+    family = w.case.family
+    rng = random.Random(1109 + pair)
+    rows = balance.table(w.text)
+    own = sorted((r for r in rows if r["subject"] == w.case.subject), key=lambda r: r["date"])
+    order = [r["id"] for r in own]
+    a, b = (order.index(k) for k in w.case.ids)
+    delta = Decimal(w.case.readings[1]) - Decimal(w.case.readings[0])
+    while True:
+        values = balance.marked(
+            family, balance._ruler(rng, 6), (a, b), 1 if delta > 0 else -1, True
+        )
+        if Decimal(values[b]) - Decimal(values[a]) != delta:
+            break
+    rival = next(r for r in rows if r["subject"] != w.case.subject)
+    readings = {
+        (r["subject"], r["id"]): float(Decimal(value) + Decimal(i + 1) / 10000)
+        for r, value in zip([*own, rival], values, strict=True)
+    }
+    aliases = dict(zip("JKPWX", ("KXPJW", "PJWXK", "WXJKP")[i], strict=True))
 
-    def shift(text: str) -> str:
-        lines = text.splitlines()
-        for j, line in enumerate(lines):
-            if line.startswith("[{"):
-                rows = json.loads(line)
-                for r in rows:
-                    r["value"] = float(Decimal(str(r["value"])) + Decimal(i + 1) / 10000)
-                lines[j] = canonical(rows).decode()
-            elif match := balance._LINE.fullmatch(line):
-                value = str(float(Decimal(match[4]) + Decimal(i + 1) / 10000))
-                lines[j] = line[: match.start(4)] + value + line[match.end(4) :]
-        return "\n".join(lines)
+    def render(text: str) -> str:
+        shown = twins._retold(text, readings, "")[0]
+        return re.sub(r"\b[JKPWX]\b", lambda m: aliases[m[0]], shown)
 
     return balance.build_world(
-        ROLES[i] + "-" + w.case.family, w.case.family, shift(w.text), shift(w.native), w.selection
+        ROLES[i] + "-" + family,
+        family,
+        render(w.text),
+        render(w.native),
+        [w.case.subject, *(aliases[k] for k in w.case.ids)],
     )
+
+
+def panels(parent: Path, out: Path, chats: list[Row]) -> None:
+    raw = (parent / "panel.json").read_bytes()
+    old = twins.Panel.load(raw, sha256(raw))
+    seen = [w.text for w in old.worlds] + [c["messages"][0]["content"] for c in chats]
+
+    def masked(text: str) -> str:
+        return re.sub(r"\d+\.\d+", "NUM", text)
+
+    with ProcessPoolExecutor(4) as pool:
+        for i, role in enumerate(ROLES):
+            jobs = [
+                (w, i, j // 2)
+                for j, w in enumerate(old.worlds[:576])
+                if j % 48 // 16 == i and (i or j % 48 < 8)
+            ]
+            part = twins.Panel(tuple(pool.map(fresh, jobs, chunksize=8)), ())
+            if problems := balance.crossover(part, seen):
+                raise ValueError(problems[:3])
+            if set(map(masked, seen)) & {masked(w.text) for w in part.worlds}:
+                raise ValueError("repeated template")
+            seen.extend(w.text for w in part.worlds)
+            publish(out / (role + ".json"), part.raw)
 
 
 def prepared(job: tuple[Row, Row]) -> tuple[Row, Row, World | None]:
@@ -233,21 +272,7 @@ def build(parent: Path, evidence: Path, out: Path) -> None:
             and worlds[j].valid != worlds[a].valid
         )
         exact.extend(sorted([a, b], key=lambda j: not worlds[j].valid))
-    raw = (parent / "panel.json").read_bytes()
-    old = twins.Panel.load(raw, sha256(raw))
-    seen = [w.text for w in old.worlds] + [c["messages"][0]["content"] for c in chats]
-    with ProcessPoolExecutor(4) as pool:
-        for i, role in enumerate(ROLES):
-            jobs = [
-                (w, i)
-                for j, w in enumerate(old.worlds[:576])
-                if j % 48 // 16 == i and (i or j % 48 < 8)
-            ]
-            part = twins.Panel(tuple(pool.map(fresh, jobs, chunksize=8)), ())
-            if problems := balance.crossover(part, seen):
-                raise ValueError(problems[:3])
-            seen.extend(w.text for w in part.worlds)
-            publish(out / (role + ".json"), part.raw)
+    panels(parent, out, chats)
     print("panels ready")
     publish(out / "exact.json", twins.Panel(tuple(worlds[j] for j in exact), ()).raw)
     screen = balance.screened(

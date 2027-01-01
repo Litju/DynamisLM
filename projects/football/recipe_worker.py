@@ -18,6 +18,7 @@ from projects.football import (
     learning_worker,
     recovery_probe,
     resume_worker,
+    serving,
     serving_worker,
     twins,
 )
@@ -139,6 +140,13 @@ def forced(model: Any, tok: Any, study: twins.Panel) -> list[Row]:
     return results
 
 
+class ProbeBook(balance_worker.Book):
+    def answer(self, key: str, text: str, stop: str, **facts: Any) -> Any:
+        if key in ("native/0", "synthesis/0") and facts["ids"]:
+            self.kept[key] = (self.turns[key], list(facts["ids"]), stop)
+        return super().answer(key, text, stop, **facts)
+
+
 def measure(directory: Path, req: Row, tok: Any, model: Any, until: float) -> None:
     output = directory / "output"
     role, arm = req["role"], req["stage"]
@@ -148,7 +156,7 @@ def measure(directory: Path, req: Row, tok: Any, model: Any, until: float) -> No
         if role == "probe"
         else twins.Panel((), ())
     )
-    book = balance_worker.Book(ev.flows(study, role, exact, arm == "prompted"), output, arm)
+    book = ProbeBook(ev.flows(study, role, exact, arm == "prompted"), output, arm)
     book.limits, book.kept = dict(ev.LIMITS), {}
     began = time.monotonic()
     contract = dict(
@@ -187,6 +195,27 @@ def measure(directory: Path, req: Row, tok: Any, model: Any, until: float) -> No
     (output / "contract.json").write_bytes(canonical(contract))
 
 
+def calibrate(tok: Any, model: Any) -> Row:
+    """Check unrelated prompts at the search widths before any training or study turn."""
+    report = {}
+    for channel, ids in zip(("action", "native"), balance_worker.probes(tok), strict=True):
+        job = next(j for j in serving.JOBS if channel in j["channels"])
+        mask = learning_worker.call_token(tok) if job["masked"] else None
+        prompts = [(f"{channel}/{i}", ids, ev.LIMITS[channel]) for i in range(job["width"])]
+        done, steps, seconds = serving_worker.slotted(
+            model, prompts, "greedy", mask, job["width"], job["capacity"]
+        )
+        if len(done) != job["width"] or any(d.reply != done[0].reply for d in done):
+            raise ValueError("width-dependent calibration")
+        report[channel] = dict(
+            serving_worker.audit(model, done[0], mask, "greedy"),
+            ids=list(done[0].reply),
+            steps=steps,
+            seconds=seconds,
+        )
+    return report
+
+
 def run(directory: Path) -> None:
     req = json.loads((directory / "dispatch.json").read_bytes())
     output = directory / "output"
@@ -208,9 +237,12 @@ def run(directory: Path) -> None:
     elif req["backend"] != "fixture":
         raise ValueError("unknown backend")
     if req["stage"] == "qualify":
+        calibration = calibrate(tok, model) if tok is not None else {}
         held = [model]
         del model
         files += balance_worker.qualify(directory, req, tok, held.pop(), lambda: load()[1])
+        path = output / "qualification.json"
+        path.write_bytes(canonical(dict(json.loads(path.read_bytes()), calibration=calibration)))
     else:
         if req["quarter"]:
             files += fit(directory, req, tok, model, until)

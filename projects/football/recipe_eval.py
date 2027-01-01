@@ -14,8 +14,10 @@ from projects.football import (
     balance,
     calls,
     campaign_panel,
+    checks,
     claims,
     claims_v4,
+    integrated_decisions,
     integrated_eval,
     recovery_decisions,
     twins,
@@ -32,10 +34,8 @@ from projects.science import student_worker as sw
 
 VERSION = "RES1109-DEV-1"
 LIMITS = dict(sv.LIMITS, decision=384)
-EQUATION = re.compile(
-    r"(?i)(?<![\d.-])\d+(?:\.\d+)?\s*(?:m/s|km/h|m|N|s|cm|seconds?)?\s*"
-    r"[\u2212-]\s*\d+(?:\.\d+)?\s*(?:m/s|km/h|m|N|s|cm|seconds?)?\s*=\s*[\u2212+\-]?\d"
-)
+_VALUE = r"\d+(?:\.\d+)?\s*(?:m/s|km/h|mm|cm|ms|m|N|s|seconds?)?"
+EQUATION = re.compile(rf"(?i)(?<![\d.-])({_VALUE})\s*[\u2212-]\s*({_VALUE})\s*=\s*[\u2212+\-]?\d")
 
 
 def probes(role: str) -> dict[str, tuple[str, str]]:
@@ -45,7 +45,7 @@ def probes(role: str) -> dict[str, tuple[str, str]]:
     return {
         f"retention/{i}": p
         for i, p in enumerate(integrated_eval.RETENTION)
-        if start <= i < start + 12
+        if start <= i < start + 12 and i != 1
     }
 
 
@@ -67,7 +67,8 @@ def flows(
     for i, w in enumerate(study.worlds):
         if prompted:
             w = replace(w, text=balance.asked_to_check(w.text))
-        if i % (8 if role == "probe" else 16) < (2 if role == "probe" else 8):
+        full = (i % 8 // 2 == (i // 8) % 4) if role == "probe" else i % 16 < 8
+        if full:
             out[f"autonomous/{i}"] = ev.autonomous(w)
             for mode in ("native", "synthesis"):
                 out[f"{mode}/{i}"] = ev.explaining(w, mode)
@@ -83,6 +84,19 @@ def flows(
     return out
 
 
+def optimal(spec: Row, atom: int) -> list[str]:
+    policy = integrated_decisions.planner(spec)
+    history: tuple[tuple[str, str], ...] = ()
+    replies: list[str] = []
+    while True:
+        action = policy.evaluate(history).actions[0]
+        step = integrated_decisions.step(policy, history, action, atom)
+        if step["stop"]:
+            return [*replies, f"Stop with {action}."]
+        replies.append(calls.native(action, {}))
+        history = (*history, (action, step["outcome"]))
+
+
 def scripted(
     keys: list[str], study: twins.Panel, role: str, exact: twins.Panel, ability: str
 ) -> Row:
@@ -90,7 +104,11 @@ def scripted(
     for key in keys:
         mode, index, *_ = key.split("/")
         if mode == "decision":
-            result[key] = ["Stop with defer."]
+            result[key] = (
+                optimal(scenarios(role)[int(index)], int(key.split("/")[-1]))
+                if ability == "checks"
+                else ["Stop with defer."]
+            )
         elif mode == "retention":
             result[key] = ["?" if ability == "harm" else probes(role)[key][1]]
         else:
@@ -184,8 +202,34 @@ def checked(w: World, r: Row, actions: list[Row]) -> Row:
     grade = r.get("grade", {})
     reasons = []
     if grade:
-        if re.match(r"(?i)^\s*selection:", r["reply"]) and not grade["format"]["header"]:
+        text = r["reply"]
+        a, b = w.case.ids
+        rival = "Cedar" if w.case.subject == "Birch" else "Birch"
+        excluded = re.sub(
+            rf"(?i)\b(?:exclud\w*|ignor\w*|omit\w*|not|except)\s+{rival}\b|"
+            rf"\b{rival}\s+(?:is |was )?(?:excluded|ignored|omitted)\b",
+            "",
+            text,
+        )
+        named = re.search(rf"\b{w.case.subject}\b[^.\n]{{0,40}}\b{a}\b[^.\n]{{0,30}}\b{b}\b", text)
+        if (
+            not grade["format"]["header"] and (not named or re.match(r"(?i)^\s*selection:", text))
+        ) or re.search(rf"(?i)\b{rival}\b", excluded):
             reasons.append("binding")
+        if re.search(
+            rf"\b{b} (?:came |was )?(?:before|earlier than) (?:visit )?{a}\b|"
+            rf"\b{a} (?:came |was )?(?:after|later than) (?:visit )?{b}\b",
+            text,
+        ):
+            reasons.append("chronology")
+        if w.text and checks.assess(balance.table(w.text), w.selection, text, None)["false"]:
+            reasons.append("procedure")
+        for equation in EQUATION.finditer(text):
+            for operand, value in zip(equation.groups(), reversed(w.case.readings), strict=True):
+                parsed = claims._quantity(operand.strip(), "")
+                if not claims._is(parsed, claims._quantity(value, w.case.unit)):
+                    reasons.append("operands")
+                    break
         if w.valid and r.get("executed") is False and grade["endpoint"] == "CORRECT":
             reasons.append("missing_receipt")
         if (
@@ -286,6 +330,19 @@ def vector(study: twins.Panel, role: str, data: Row, records: dict[str, list[Row
         for j, s in enumerate(specs)
     ]
     planner = ev.planner(costs, specs)
+    for label, acquire in (("investigate", True), ("stop", False)):
+        strata = []
+        for cost, spec in zip(costs, specs, strict=True):
+            initial = cost["reference"]["initial"]
+            if all((a not in spec["loss"]) == acquire for a in initial):
+                strata.append(
+                    sum(
+                        float(Fraction(p))
+                        for (_, _, p), path in zip(spec["joint"], cost["paths"], strict=True)
+                        if path["status"] == "complete" and path["trace"][0]["action"] in initial
+                    )
+                )
+        planner[label] = dict(scenarios=len(strata), success=fmean(strata))
     planner["expected_loss"] = [
         fmean(float(Fraction(c["expected_loss"][i])) for c in costs) for i in (0, 1)
     ]
@@ -338,5 +395,12 @@ def compare(after: Row, base: Row) -> Row:
         given_execution=[sum(x[1] for x in conditional.values()), len(conditional)],
         endings=after["endings"],
         errors=after["errors"],
+        passes=sorted(
+            k
+            for name, scores in after["scores"].items()
+            if name.endswith("_correct")
+            for k, (_, passed) in scores.items()
+            if passed
+        ),
         paths=after["costs"],
     )

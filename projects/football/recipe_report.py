@@ -74,7 +74,7 @@ def blind(run: Run, table: Row) -> None:
             for k in keys:
                 if k.split("/")[0] in balance_eval.CLAIMING:
                     state = change.split("-")[1]
-                    groups[state + str(outputs[k]["grade"]["correct"])].append(k)
+                    groups[state + str(k in table[arm]["passes"])].append(k)
         rng = random.Random(run.charter.digest + arm)
         for keys in groups.values():
             for k in rng.sample(keys, min(8, len(keys))):
