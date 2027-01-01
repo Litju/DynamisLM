@@ -109,7 +109,8 @@ with order, so it cannot identify what caused the gain.
 | --- | ---: | ---: | ---: |
 | Science, correct without a tool / 96 | 28 | 30 | 37 |
 | Reason, correct with supplied receipt / 96 | 46 | 45 | 53 |
-| All required readings cited / 96 | 45 | 44 | 53 |
+| Supplied-receipt replies citing both readings / 96 | 89 | 84 | 79 |
+| Correct synthesis citing both readings / 96 | 45 | 44 | 53 |
 | Action, successful autonomous episodes / 96 | 25 | 48 | 23 |
 | Taught pairs, exact then reworded / 12 each | 0, 0 | 12, 11 | 2, 1 |
 | Decision, completed probability | 28.7% | 67.9% | 58.9% |
