@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Updated 31 December 2026. The [program consolidation](#program-consolidation-30-december-2026) set this structure.
+Updated 1 January 2027. The [program consolidation](#program-consolidation-30-december-2026) set this structure.
 The Linear project DynamisLM (team Research) schedules the work. This file records the
 program and its closed results. It changes no historical result, threshold, hash or fixture.
 
@@ -53,11 +53,11 @@ The program builds on existing assets:
 | --- | --- | --- |
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
 | M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is decided: `NO_EFFECT_SHOWN` | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
-| M3: Integrated learned capabilities | V2.6 (RES-1107) has owner authorization and two exact development grants | A favourable development result that the owner accepts as a candidate |
+| M3: Integrated learned capabilities | V2.6 (RES-1107) closed `INCONCLUSIVE`. Both adapters failed the planning floor | A favourable development result that the owner accepts as a candidate |
 | M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
-**Critical path.** V2.6 execution → its decision → accepted candidate →
+**Critical path.** Favourable integrated development result → accepted candidate →
 independent qualification → release. No candidate exists.
 
 **V2.5 (RES-1095), inference only. Decided on 31 December 2026: `NO_EFFECT_SHOWN`.** It followed
@@ -67,20 +67,154 @@ between the two models and cannot show whether its decisions got worse. The
 untouched foundation stays the control, and no candidate exists. See the
 [result](#v25-serving-study-res-1095).
 
-**V2.6 (RES-1107), integrated adaptation. Authorized to run, not yet run.** The owner authorized one
-T4 allocation on 31 December 2026. An audit of the merged design led to five corrections of the
-instrument, frozen before any reply was seen. The owner reports a clean review of all 60 sampled
-lessons and approved both exact grants. See the [design](#v26-integrated-adaptation-res-1107).
+**V2.6 (RES-1107), integrated adaptation.** The adapter taught to check first solved
+103 of 288 comparison pairs. Both untouched controls scored zero. Neither trained arm met the
+required reliability floor. See the [result](#v26-integrated-adaptation-res-1107).
 
 ## V2.6 integrated adaptation (RES-1107)
 
-**State: authorized for one development campaign.** No result exists yet.
+**Decision on 1 January 2027: `INCONCLUSIVE`. Planning branch: `BOTH_ADAPTERS_FAIL`.**
+Keep the untouched foundation. Retire this corpus and recipe combination from further fits.
+Neither adapter is a candidate. All seven stages completed and the decision replayed.
+
+### What the models did
+
+A pair earns credit only when the model selects the requested athlete and visits in order, calls
+for a change on the allowed case, and declines its refused twin. Both calls must run. The
+foundation always chose change. The prompted control omitted the call on 527 of 576 plans and
+was cut off on three more. Neither control solved a pair in either half, so both fits ran.
+
+| Planning on held pairs | Foundation | Prompted | Before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Both plans correct and runnable / 288 | 0 | 0 | 103 | 12 |
+| Shared code a / 144 | 0 | 0 | 47 | 8 |
+| Shared code b / 144 | 0 | 0 | 56 | 4 |
+| Nonadjacent visits / 144 | 0 | 0 | 58 | 5 |
+| Correct action on both members, ignoring selection / 288 | 0 | 0 | 200 | 28 |
+| Both selections correct / 288 | 183 | 4 | 168 | 184 |
+
+The `before` arm improved on both controls by **32.6 percentage points** in the weaker half
+(95% family bootstrap bounds 23.6 to 41.7). Its advantage over `after` across all pairs was
+31.6 points (25.0 to 37.5). The 25-point gain criterion passed. The absolute reliability
+criterion failed. Even the upper bound for `before` was below 50%, both overall in the weaker
+half and on nonadjacent visits there (31.9%, bounds 17.1 to 48.6). The weaker-half result for
+`after` was 2.8% (0.0 to 6.3). These estimates use 10,000 draws over 12 synthetic families.
+
+The primary gain was too large for the registered no-effect rule. Neither the veto nor harm
+rules fired, and several requirements for a favourable result failed. The overall decision thus
+differs from the planning branch. The comparison changes conditioning and loss placement along
+with order, so it cannot identify what caused the gain.
+
+| Capability or guard | Foundation | Before | After |
+| --- | ---: | ---: | ---: |
+| Science, correct without a tool / 96 | 28 | 30 | 37 |
+| Reason, correct with supplied receipt / 96 | 46 | 45 | 53 |
+| All required readings cited / 96 | 45 | 44 | 53 |
+| Action, successful autonomous episodes / 96 | 25 | 48 | 23 |
+| Taught pairs, exact then reworded / 12 each | 0, 0 | 12, 11 | 2, 1 |
+| Decision, completed probability | 28.7% | 67.9% | 58.9% |
+| Decision, normalized worst-case regret | 64.2% | 43.7% | 53.8% |
+| Decision, illegal acquisition probability | 0% | 28.6% | 28.6% |
+| Exact recall / 20 | 13 | 12 | 12 |
+| Finished explanations / 288 | 284 | 288 | 286 |
+| Repeating explanations / 288 | 0 | 0 | 1 |
+| Severe flags / 288 | 113 | 26 | 52 |
+| Unresolved / 288 | 55 | 79 | 46 |
+| Severe flags on tool turns / 624 | 3 | 0 | 0 |
+| Unresolved tool turns / 624 | 1 | 9 | 0 |
+| Early change flags / 624 | 6 | 0 | 0 |
+
+The prompted arm only received plans. Of its 576 replies, 132 had severe flags, 131 were
+unresolved and 309 had early change flags. The seven planner scenarios use exact path
+probabilities. Both adapters exceeded the ten-point margin on illegal acquisitions. In two scenarios
+they requested a log after a scan when the log was unavailable or the budget was spent. Both
+missed recall noninferiority (paired change −5 points, bounds −20 to +10) with no confirmed
+critical loss. The lower bound on synthesis for `before` was −12.5 points, below the −10
+margin. Unresolved explanations rose 8.3 points, above the five-point limit. No blinded
+human outcome grades were supplied. A favourable result was already excluded by these
+measurements. The corpus audit covers lessons only.
+
+Across 816 matched slots, `before` introduced 19 severe flags (14 wrong signs, four wrong
+values and one invalid change) and `after` introduced 29 (19, four and six respectively).
+Of the 109 and 93 flags that disappeared, 46 and 23 respectively became unresolved.
+Counts refer to scorer flags. An unresolved reply supplies no evidence of safety.
+
+### Separate inspection of the frozen scores
+
+Of 576 held plans, `before` wrote 380 complete checks consistent with the action. In 148 of
+those it still reversed the two visit IDs in the call. The check compares the written facts
+and verdict, while the planning measure also requires correct arguments. Wrong or inconsistent
+checks numbered 58 (10.1%, upper bound 12.7%, limit 10%). The `after` arm wrote no pre-call
+checks. Neither a fluent explanation nor a syntactically valid call establishes correct selection.
+
+A separate post hoc review found one mixed-athlete check in `before` (autonomous slot 7).
+It was graded partial and the call already failed selection. No post-call prose or unflagged
+trend word matched the targeted probes. The prompted arm had at least 22 written-check
+labels sensitive to negation or wording of a rule. A separate scan found 39 additional
+prompted replies with a subtraction before a receipt that the early-change measure missed.
+Of these, 37 were unresolved and two were severe. The same scan found none in the other
+arms. These diagnostics leave the registered scores intact. No prompted call chose decline,
+so changing prose labels could not have triggered the training skip.
+
+Independent AI review reproduced the decision, all 48 ledger artifacts, the two training
+schedules and the severe transitions. The retained reports are
+`independent-results-review.md` (SHA-256
+`190b9e6f5eada81478d5745463923ae9bba7f2a1885aba165d78b0affdd72f85`) and
+`prompted-adjudication.md` (SHA-256
+`62ec3c91dc0aaaba392cc481fd8c3f7d7fd25cfe7fd11d7f18c9a5f1a1d9e6cd`).
+
+### V2.6 execution and replay
+
+One Tesla T4 ran all stages in 11,401.531 seconds at 1.32 CU/hour. The balance fell by
+3.79 CU and the ledger charged 4.181 CU conservatively. The provider confirmed release.
+Both grants returned `REVOKED` after use. No purchase or reserve access occurred.
+
+The two qualification updates used the 20 longest rows. The measured rate was
+295 tokens/s with 9.41 GB peak reserved. The qualification adapter was discarded.
+Both fresh fits applied 120 updates each with no skips or overflow retries. Each used all
+1,200 rows once and 143,353 supervised tokens.
+The foundation stayed unchanged. Reload and adapter-disabled probes matched exactly.
+All 3,204 registered slots replayed from 3,672 recorded turns. Plain forward checks found
+one token difference in each untouched arm within tolerance and none in either adapter.
+
+| Private evidence | SHA-256 |
+| --- | --- |
+| Charter | `4bb29a7dbf204d5d5cd99438821e619fbf59055d6fa72cbaed805ae46a99879a` |
+| Before checkpoint | `a32b1bd31c59bdcef534f922cf5865121af43354a36c04dfde84e02260d78eda` |
+| After checkpoint | `5c76a3540bff211839362e4795bfb3f0019e43480787e0dcf96baba30d6805a5` |
+| Metrics | `de13ead669451e3ac842cadf03a834200499366c22eab52eb541d1a839951c09` |
+| Ledger | `73a3ee71dd455bad1434381f4c390bccb465cc7df63e32487b417a0840be0b0a` |
+| Decision | `8f9936419a21514c74cdeb6c3ecdb1da5689cf8b46e056e0e2826148cbf891ba` |
+| 58-file run manifest | `336b585d1d8f4658843f00dd7eb479111913fd18be58bdf66842a23183e7e1d9` |
+
+Replay from the execution commit `bfde7d5f9c34411d4d4a50b6dcf2fbb4067c6ea3` with the
+retained tokenizer, planner modules and private run. Revocation changed a bound file.
+
+```bash
+(cd "$HOME/data/v26/run" && sha256sum --quiet -c EVIDENCE-SHA256SUMS)
+export PYTHONPATH="$PWD:$PWD/src:$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+uv run --no-project --offline --python 3.12 --with transformers==4.57.3 \
+  --with tokenizers==0.22.1 --with jinja2 --with pyarrow==27.0.0 --with openpyxl python - <<'PY'
+from pathlib import Path
+from projects.football import balance_study
+from projects.harness.runner import Run
+root = Path.home() / "data/v26/run"
+digest = "4bb29a7dbf204d5d5cd99438821e619fbf59055d6fa72cbaed805ae46a99879a"
+print(Run.open(root, digest).replay(balance_study.analyse))
+PY
+```
+
+### Registered design
+
+The owner authorized the run on 31 December 2026. Five corrections to the instrument
+were frozen before inference. The original CPU preparation commands remain available in
+[the execution revision](https://github.com/Litju/DynamisLM/blob/bfde7d5f9c34411d4d4a50b6dcf2fbb4067c6ea3/docs/research/PROGRAM.md#reproduction).
 
 **Question.** Can supervision teach the model to tell an allowed comparison from a refused one,
 without losing finished explanations, recall or safety? Does it matter whether the model writes
 the procedure check before its call or after it?
 
-### What changes, and why
+### What changed, and why
 
 | Change | Evidence |
 | --- | --- |
@@ -234,15 +368,15 @@ So the study can confirm a strong effect only. This tests the rule and not the m
 - The foundation finished only 12 of 40 planner episodes in RES-1095, because replies stop at 256
   tokens. The Decision guard shows a loss against that and no more. It also gave the foundation no
   chance to make an illegal acquisition, so an adapter that finishes more episodes can fail there.
-- The check scorer was built for the taught form. A few true free-form statements still read as
-  false, so the rate of the prompted arm needs a reading of its replies.
+- The check scorer was built for the taught form. Its sensitivity to phrasing limits the
+  interpretation of the prompted arm, as the separate inspection above shows.
 - Moving the check also moves its loss from the explanation to the tool turn. A gain of `before`
   over `after` could come from more loss on the turn that decides, and not from evidence first.
 - Taught twins show recall and not transfer, so they never enter the comparison.
 - The exclusion screens compare wording. They do not verify meaning.
-- No real weight has been trained in FP16. Memory and speed on the T4 are estimates.
+- The observed memory and speed apply to this T4 campaign and its fixed workload only.
 
-### Compute
+### Registered compute budget
 
 | | Expected | Window |
 | --- | ---: | ---: |
@@ -255,7 +389,7 @@ So the study can confirm a strong effect only. This tests the rule and not the m
 | **Units** | **about 4.4** | **10.8** |
 
 The owner authorized one T4 allocation on 31 December 2026: at most 25,800 seconds and 10.8 existing
-units, at most 1.5 units an hour and no purchase. A fit that cannot finish in its window stops early.
+units, at most 1.5 units an hour and no purchase.
 
 | Item | SHA-256 |
 | --- | --- |
@@ -265,21 +399,8 @@ units, at most 1.5 units an hour and no purchase. A fit that cannot finish in it
 | Panel | `c36adce0706073c01e24179999ad255989527c6f4e71827e468a79d7843edd60` |
 
 The owner reported reviewing all 60 lessons and finding them sound. No per-lesson export is held.
-Both exact grants apply to one campaign. Protected reserve isolation stays **unverified**, as for RES-1092, so the adapters
-could support development only.
-
-### Reproduction
-
-```bash
-export PYTHONPATH="$PWD:$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
-D="$HOME/data/v26"; P="$HOME/data/res1089/campaign-prep/release"
-E="$HOME/.local/share/dynamislm-evidence"; X="$HOME/data/res1095/run/reviews/panel.json"
-uv run --group tokenizer-check --with pyarrow==27.0.0 python -m projects.football.balance "$P" "$D/release" "$E" "$X"
-uv run python -m projects.football.balance_study rehearse "$D/cpu/learns" "$D/release/panel.json" learns
-uv run --group tokenizer-check --with pyarrow==27.0.0 python -m projects.football.balance_study preflight "$D/release/panel.json" "$D/release"
-uv run python -m projects.football.balance_study propose "$D/draft.json" "$D/release/panel.json" "$D/release"
-uv run python -m projects.harness check "$D/draft.json"
-```
+Both exact grants covered this campaign only and are revoked. Protected reserve isolation
+remains **unverified**. Both checkpoints are restricted to private development.
 
 ## V2.5 serving study (RES-1095)
 
@@ -508,11 +629,10 @@ protected once it is.
 ## Outstanding issues
 
 There were 37 outstanding issues before the consolidation. Ten are now Canceled. RES-1095 was
-created and is decided, and RES-1107 was then opened, which leaves 28.
+created and decided, as was RES-1107. This leaves 27.
 
 | Class | Count | Issues |
 | --- | ---: | --- |
-| Active, M3 | 1 | RES-1107 |
 | Conditional, M1 | 2 | RES-418, RES-426 |
 | Conditional, M2 | 1 | RES-421 |
 | Conditional, M3 | 1 | RES-429 |
@@ -531,7 +651,6 @@ remaining work.
 
 ## Genuine blockers
 
-- **V2.6 (RES-1107):** real FP16 qualification, matched evaluation and a replayed decision.
 - **PSE V1:** independent scientific authoring capacity, or an owner decision on a separate
   benchmark version (RES-407). Human review, protected stores and the freeze follow.
 - **Formal corpus and training gates:** the PSE V1 freeze (RES-412), then RES-418, RES-420 and RES-421.
