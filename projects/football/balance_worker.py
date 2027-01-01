@@ -41,6 +41,10 @@ from projects.science.b3_fixture import ToyEngine
 MODULE = "projects.football.balance_worker"
 TRAIN = ["training.json", "receipts.json", "adapter.json"]
 MEASURED = ["records.jsonl", "outcomes.json", "contract.json"]
+QUALIFIED = ["qualification.json"]
+OUTPUTS = dict(fit=TRAIN, arm=MEASURED, qualify=QUALIFIED)
+# Updates on the longest rows of the training file, with weights that are then thrown away.
+SMOKE = 2
 # Replies whose every token is recomputed. Tool turns and explanations, allowed and refused.
 AUDITED = ("plan/8", "plan/9", "autonomous/0", "autonomous/1", "synthesis/2", "synthesis/3",
            "native/4", "native/5")  # fmt: skip
@@ -127,6 +131,117 @@ def fit(
     return sw.fit(engine, examples, recipe, on_update=applied), done, times
 
 
+def rows_of(directory: Path, request: Row, recipe: sw.Recipe) -> list[sw.Example]:
+    """The admitted training file, byte for byte. Nothing is truncated or padded."""
+    path = directory / "train.parquet"
+    if sha256(path.read_bytes()) != request["train_digest"]:
+        raise ValueError("corpus drift")
+    rows = import_module("pyarrow.parquet").read_table(path).to_pylist()
+    made = [
+        sw.Example(str(i), tuple(r["input_ids"]), tuple(r["labels"])) for i, r in enumerate(rows)
+    ]
+    if [len(e.tokens) for e in made] != request["lengths"] or any(
+        len(e.tokens) > recipe.max_tokens or r["attention_mask"] != [1] * len(e.tokens)
+        for e, r in zip(made, rows, strict=True)
+    ):
+        raise ValueError("another training export")
+    return made
+
+
+def released(torch: Any, engine: Any) -> int:
+    """Empty every tensor of a finished model, so that a stray reference cannot keep it alive."""
+    engine.optimizer.state.clear()
+    for tensor in (*engine.model.parameters(), *engine.model.buffers()):
+        tensor.grad = None
+        tensor.data = torch.empty(0, dtype=tensor.dtype)
+    import_module("gc").collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return int(torch.cuda.memory_allocated())
+
+
+def qualify(directory: Path, request: Row, tokenizer: Any, model: Any, again: Any) -> list[str]:
+    """Train the real model for two updates on the longest rows, then reload the checkpoint.
+
+    It measures memory, speed, gradients and the optimizer where they are hardest. The adapter is
+    discarded. The registered fits start from a fresh model in another process.
+    """
+    recipe = sw.Recipe(**request["recipe"])
+    if request["backend"] == "fixture":
+        report: Row = dict(updates=SMOKE, tokens=1000, seconds=1.0, problems=[], peak_bytes=0)
+    else:
+        torch = import_module("torch")
+        longest = sorted(rows_of(directory, request, recipe), key=lambda e: -len(e.tokens))
+        chosen = longest[: SMOKE * recipe.accumulation]
+        prompts = probes(tokenizer)
+        base = [serving_worker.identity(model, p) for p in prompts]
+        scores = fingerprint(model, prompts)
+        engine = integrated_worker.IntegratedEngine(trainable(model, recipe), recipe)
+        first = engine.digest()
+        tokens = campaign_worker.workload([len(e.tokens) for e in chosen], recipe)
+        metrics, done, times = fit(engine, chosen, recipe, tokens, math.inf)
+        peak = torch.cuda.max_memory_reserved()
+        model = engine.model.eval()
+        model.gradient_checkpointing_disable()
+        with model.disable_adapter():
+            same = all(
+                bool(torch.equal(b, serving_worker.identity(model, p)))
+                for b, p in zip(base, prompts, strict=True)
+            )
+        trained = fingerprint(model, prompts)
+        states = engine.optimizer.state
+        moments = all(
+            int(states[p]["step"]) == SMOKE
+            and all(bool(torch.isfinite(states[p][k]).all()) for k in ("exp_avg", "exp_avg_sq"))
+            for _, p in engine.trainable
+        )
+        weights, raw = engine.digest(), engine.adapter_bytes()
+        left = released(torch, engine)
+        del model, engine, base, states
+        # Load the foundation anew, so that the reload is the one that the study serves.
+        (directory / "checkpoint").write_bytes(raw)
+        fresh = again()
+        held = int(torch.cuda.memory_allocated())
+        served, _, _ = resume_worker._adapter(directory, dict(request, weights=weights), fresh)
+        serving_worker.plain(served)
+        reload = distance(served, prompts, trained)
+        with served.disable_adapter():
+            disabled = distance(served, prompts, scores)
+        problems = [
+            name
+            for name, bad in (
+                ("the adapter changed the foundation", not same),
+                ("optimizer state", not moments),
+                ("updates", metrics["applied_updates"] != SMOKE or weights == first),
+                ("gradients", any(not 0 < r["gradient_norm"] < math.inf for r in done)),
+                ("reload", not reload["choices"] or reload["largest"] > request["served"]),
+                (
+                    "disabled reload",
+                    not disabled["choices"] or disabled["largest"] > request["served"],
+                ),
+            )
+            if bad
+        ]
+        # The first update also pays for hashing the foundation, once.
+        report = dict(
+            updates=SMOKE,
+            rows=[e.id for e in chosen],
+            tokens=tokens[1],
+            seconds=times[1] - times[0],
+            receipts=done,
+            longest=len(chosen[0].tokens),
+            peak_bytes=peak,
+            total_bytes=int(torch.cuda.mem_get_info()[1]) if torch.cuda.is_available() else 0,
+            left_bytes=left,
+            reloaded_bytes=held,
+            reload=reload,
+            disabled=disabled,
+            problems=problems,
+        )
+    (directory / "output" / "qualification.json").write_bytes(canonical(report))
+    return QUALIFIED
+
+
 def train(directory: Path, request: Row, tokenizer: Any, model: Any, until: float) -> list[str]:
     output, recipe = directory / "output", sw.Recipe(**request["recipe"])
     identity: Row = {}
@@ -140,19 +255,7 @@ def train(directory: Path, request: Row, tokenizer: Any, model: Any, until: floa
         raw, peak = canonical(engine.weights), 0
         identity = dict(untouched=True, fingerprint=[])
     else:
-        path = directory / "train.parquet"
-        if sha256(path.read_bytes()) != request["train_digest"]:
-            raise ValueError("corpus drift")
-        rows = import_module("pyarrow.parquet").read_table(path).to_pylist()
-        examples = [
-            sw.Example(str(i), tuple(r["input_ids"]), tuple(r["labels"]))
-            for i, r in enumerate(rows)
-        ]
-        if [len(e.tokens) for e in examples] != request["lengths"] or any(
-            len(e.tokens) > recipe.max_tokens or r["attention_mask"] != [1] * len(e.tokens)
-            for e, r in zip(examples, rows, strict=True)
-        ):
-            raise ValueError("another training export")
+        examples = rows_of(directory, request, recipe)
         torch = import_module("torch")
         prompts = probes(tokenizer)
         base = [serving_worker.identity(model, p) for p in prompts]
@@ -290,7 +393,16 @@ def run(directory: Path) -> None:
             raise ValueError("native template drift")
     elif request["backend"] != "fixture":
         raise ValueError("unknown backend")
-    if request["task"] == "train":
+    if request["task"] == "qualify":
+
+        def again() -> Any:
+            return serving_worker.load(b3_worker._foundation(request), "fp16")[1]
+
+        # The worker keeps no reference, so the first model is really gone before the second loads.
+        held = [model]
+        del model
+        files += qualify(directory, request, tokenizer, held.pop(), again)
+    elif request["task"] == "train":
         files += train(directory, request, tokenizer, model, until)
     elif request["task"] == "measure" and request["arm"] in ev.ARMS:
         measure(directory, request, tokenizer, model, until)

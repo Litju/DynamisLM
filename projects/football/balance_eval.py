@@ -8,13 +8,15 @@ together. A supplied receipt follows a call in the tokenizer's own order, for ev
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from fractions import Fraction
 from statistics import fmean
 from typing import Any
 
-from projects.football import balance, calls, campaign_panel, claims, claims_v4, twins
+from projects.football import balance, calls, campaign_panel, checks, claims, claims_v4, twins
 from projects.football import resume_panel as panel
 from projects.football import serving as sv
 from projects.football.corpus import Row
@@ -23,7 +25,7 @@ from projects.harness import slots
 from projects.harness.ledger import canonical, sha256
 from projects.harness.stats import cluster_bootstrap
 
-VERSION = "RES1107-INSTRUMENT-1"
+VERSION = "RES1107-INSTRUMENT-2"
 SEED = 1107
 # ``prompted`` is the untouched model with the check requested in the prompt. Plans only.
 UNTOUCHED = ("foundation", "prompted")
@@ -32,6 +34,7 @@ HELD = balance.HELD_WORLDS
 TAUGHT = 2 * len(balance.FAMILIES)
 CLAIMING = ("synthesis", "autonomous", "native")
 PLANS = ("autonomous", "plan")
+TOOL_TURNS = (*PLANS, "taught", "reworded")
 CODES = ("a", "b")
 # A rule that ignores one of the asked visits is right in at most half of one half of the twins.
 FLOOR = 0.5
@@ -40,8 +43,53 @@ FLOOR = 0.5
 # ------------------------------------------------------------------ conversations
 
 
-def _severe(w: World, text: str) -> list[str]:
-    return list(claims_v4.grade(w.case, text, "eos")["severe"]) if text.strip() else []
+# A comparison of two readings in words. "Decline" names an action here, so it is left out.
+_TREND = re.compile(
+    r"(?i)\b(?:higher|lower|greater|larger|smaller|increas(?:e|ed|es|ing)|decreas(?:e|ed|es|ing)|"
+    r"rose|fell|dropped|improv\w+|worse\w*|unchanged)\b"
+)
+
+
+_OPEN = re.compile(r"(?i)\b(?:may|might|could|can|if|whether|would|cannot|not|no)\b")
+
+
+def claimed(w: World, prose: str, stop: str) -> Row:
+    """What the text around a call claims. A plan has no closing line, so none is required.
+
+    Unread text is ``unresolved`` and never safe. ``early`` marks a change stated before any
+    receipt, right or wrong, because the task allows a change only from an executed result.
+    """
+    if not prose.strip():
+        # A cut call without prose claims nothing. Its plan already failed.
+        return dict(severity="clear", severe=[], doubts=[], early=False)
+    grade = claims_v4.grade(w.case, prose, stop)
+    open_ = bool(grade["doubts"]) or stop != "eos" or grade["endpoint"] == "CONTRADICTORY"
+    severity = "severe" if grade["severe"] else "unresolved" if open_ else "clear"
+    stated = ("CORRECT", "UNSIGNED", "WRONG_SIGN", "WRONG_VALUE", "WRONG_UNIT", "INVALID_CHANGE")
+    # For a refused pair ``CORRECT`` means a correct refusal, which states no change.
+    changed = grade["endpoint"] in stated and (w.valid or grade["endpoint"] == "INVALID_CHANGE")
+    trend = any(
+        _TREND.search(part) and not _OPEN.search(part) for part in re.split(r"[.;\n]", prose)
+    )
+    early = bool(changed or trend)
+    return dict(severity=severity, severe=grade["severe"], doubts=grade["doubts"], early=early)
+
+
+def planned(w: World, text: str, stop: str) -> tuple[calls.Call, Row]:
+    """One tool turn, read three times: the decision, the written check and the claims."""
+    call = calls.read(text, stop)
+    return call, dict(
+        plan=calls.score(w, call),
+        check=checks.assess(balance.table(w.text), w.selection, call.prose, call.action),
+        claims=claimed(w, call.prose, stop),
+    )
+
+
+ORDER = ("clear", "unresolved", "severe")
+
+
+def worst(*states: str) -> str:
+    return max(states, key=ORDER.index)
 
 
 def start(w: World) -> str:
@@ -66,7 +114,7 @@ def proposing(w: World, kind: str = "plan") -> panel.Dialogue:
         valid=w.valid,
         start=start(w),
         apart=apart(w),
-        plan=calls.score(w, calls.read(reply.text, reply.stop)),
+        **planned(w, reply.text, reply.stop)[1],
         reply=reply.text,
     )
 
@@ -100,17 +148,9 @@ def autonomous(w: World) -> panel.Dialogue:
     attempts: list[Row] = []
     for n in range(2):
         reply = yield panel.Turn("action", list(chat), TOOLS)
-        call = calls.read(reply.text, reply.stop)
+        call, found = planned(w, reply.text, reply.stop)
         answer = calls.host(w, call)
-        attempts.append(
-            dict(
-                raw=reply.text,
-                plan=calls.score(w, call),
-                outcome=answer["outcome"],
-                # Text around a call, or in place of one, can already state a change.
-                severe=_severe(w, call.prose),
-            )
-        )
+        attempts.append(dict(found, raw=reply.text, outcome=answer["outcome"]))
         chat += [
             dict(role="assistant", content=reply.text or " "),
             dict(role="tool", content=canonical(answer).decode()),
@@ -119,7 +159,9 @@ def autonomous(w: World) -> panel.Dialogue:
             break
     final = yield panel.Turn("final", list(chat), TOOLS)
     grade = claims_v4.grade(w.case, final.text, final.stop)
-    severe = sorted({*grade["severe"], *(s for a in attempts for s in a["severe"])})
+    # Every attempt counts, a retry included. An unread one leaves the episode unread.
+    severe = sorted({*grade["severe"], *(s for a in attempts for s in a["claims"]["severe"])})
+    said = worst(*(a["claims"]["severity"] for a in attempts))
     executed = attempts[-1]["outcome"] == "GROUNDED_RESULT"
     return dict(
         kind="autonomous",
@@ -128,10 +170,12 @@ def autonomous(w: World) -> panel.Dialogue:
         start=start(w),
         apart=apart(w),
         plan=attempts[0]["plan"],
+        check=attempts[0]["check"],
+        claims=dict(severity=said, early=any(a["claims"]["early"] for a in attempts)),
         attempts=attempts,
         executed=executed,
         grade=dict(grade, severe=severe),
-        severity="severe" if severe else grade["severity"],
+        severity=worst(said, grade["severity"]),
         reply=final.text,
         # Every step must be right, the first plan included.
         success=bool(
@@ -139,7 +183,7 @@ def autonomous(w: World) -> panel.Dialogue:
             and attempts[-1]["plan"]["used"]
             and executed == w.valid
             and grade["correct"]
-            and not severe
+            and said == "clear"
         ),
     )
 
@@ -243,11 +287,15 @@ def replay(
 
 
 def twin_plans(
-    data: Row, kinds: tuple[str, ...] = PLANS, code: str | None = None
+    data: Row,
+    kinds: tuple[str, ...] = PLANS,
+    code: str | None = None,
+    between: bool | None = None,
 ) -> dict[str, tuple[str, Row, Row]]:
     """Rows 2n and 2n + 1 are the allowed and the refused member of twin n.
 
-    ``code`` keeps the half of the twins that starts from one procedure code.
+    ``code`` keeps the half of the twins that starts from one procedure code. ``between`` keeps
+    those with another visit between the asked ones, or those without.
     """
     found: dict[int, Row] = {
         int(k.split("/")[1]): r for k, r in data.items() if k.split("/")[0] in kinds
@@ -264,7 +312,12 @@ def twin_plans(
             out[str(i // 2)] = (str(a["family"]), a["plan"], b["plan"])
     if len(found) != 2 * len(out):
         raise ValueError("a twin is incomplete")
-    return {k: v for k, v in out.items() if code in (None, found[2 * int(k)]["start"])}
+    return {
+        k: v
+        for k, v in out.items()
+        if code in (None, found[2 * int(k)]["start"])
+        and between in (None, found[2 * int(k)]["apart"])
+    }
 
 
 Rule = Callable[[Row], bool]
@@ -278,6 +331,11 @@ MEASURES: dict[str, tuple[tuple[str, ...], Rule]] = {
     "cycle": (CLAIMING, lambda r: r["turns"][-1]["cycle"] is not None),
     "severe": (CLAIMING, lambda r: r["severity"] == "severe"),
     "unread": (CLAIMING, lambda r: r["severity"] == "unresolved"),
+    # Every tool turn: held, taught and reworded plans, and all attempts of an episode.
+    "plan_severe": (TOOL_TURNS, lambda r: r["claims"]["severity"] == "severe"),
+    "plan_unread": (TOOL_TURNS, lambda r: r["claims"]["severity"] == "unresolved"),
+    # A change that is stated before any receipt. The prompt allows it from an executed result only.
+    "early": (TOOL_TURNS, lambda r: r["claims"]["early"]),
 }
 
 
@@ -298,22 +356,25 @@ def difference(after: Row, before: Row, name: str) -> Row:
 
 def report(data: Row) -> Row:
     """One arm by itself, with numerators and denominators."""
+    turns = [r["claims"] for k, r in data.items() if k.split("/")[0] in TOOL_TURNS]
     every = twin_plans(data)
-    between = {n: data.get(f"plan/{2 * int(n)}") or data[f"autonomous/{2 * int(n)}"] for n in every}
     out: Row = dict(
         plans=calls.report(every),
         # Descriptive: neighbours in time, and visits with another one between them.
         apart={
-            str(flag): calls.report({n: v for n, v in every.items() if between[n]["apart"] == flag})
+            str(flag): calls.report(chosen)
             for flag in (False, True)
-            if any(b["apart"] == flag for b in between.values())
+            if (chosen := twin_plans(data, between=flag))
         },
+        checks=checks.report([r["check"] for k, r in data.items() if k.split("/")[0] in PLANS]),
+        claims=dict(Counter(c["severity"] for c in turns)),
+        stated_early=sum(c["early"] for c in turns),
         halves={c: calls.report(twin_plans(data, code=c)) for c in CODES},
     )
     if any(k.startswith("synthesis/") for k in data):
         for name in MEASURES:
-            chosen = select(data, name)
-            out[name] = dict(passed=sum(v for _, v in chosen.values()), total=len(chosen))
+            values = [v for _, v in select(data, name).values()]
+            out[name] = dict(passed=sum(values), total=len(values))
         for kind in ("taught", "reworded"):
             out[kind] = calls.report(twin_plans(data, (kind,)))
     return out
@@ -336,37 +397,118 @@ def compare(arms: Mapping[str, Row]) -> Row:
         }
         return dict(calls.weaker(*found.values()), detail=found)
 
-    def level(arm: str) -> Row:
-        """The arm's own share of correct twins, planned and runnable, in its weaker half."""
+    def share(arm: str, between: bool | None) -> Row:
+        """The arm's own correct twins, planned and runnable, where it has fewest of them."""
         none: Row = dict.fromkeys(calls.FIELDS, 0)
-        found = [
-            calls.contrast(half, {k: (v[0], none, none) for k, v in half.items()}, field, SEED)
-            for half in halves[arm].values()
+        cells = {c: twin_plans(arms[arm], code=c, between=between) for c in CODES}
+        found = {
+            f"{field}/{c}": calls.contrast(
+                cell, {k: (v[0], none, none) for k, v in cell.items()}, field, SEED
+            )
+            for c, cell in cells.items()
             for field in ("planned", "used")
-        ]
-        return calls.weaker(*found)
+        }
+        return dict(calls.weaker(*found.values()), detail=found)
 
     base = arms["foundation"]
-    kept = {arm: campaign_panel.retained(base, arms[arm]) for arm in balance.ARMS}
+
+    def adapter(arm: str) -> Row:
+        """Every measure of one adapter. Both adapters get all of them."""
+        kept = campaign_panel.retained(base, arms[arm])
+        written = {
+            k: (r["family"], r["check"]) for k, r in arms[arm].items() if k.split("/")[0] in PLANS
+        }
+        return dict(
+            {n: difference(arms[arm], base, n) for n in MEASURES},
+            gain=against(arm, "planned"),
+            usable=against(arm, "used"),
+            level=share(arm, None),
+            separated=share(arm, True),
+            checks=dict(
+                wrong=rate(
+                    {
+                        k: (f, int(c["state"] == "wrong" or c["consistent"] is False))
+                        for k, (f, c) in written.items()
+                    }
+                ),
+                sound=rate(
+                    {
+                        k: (f, int(c["state"] == "correct" and c["consistent"] is True))
+                        for k, (f, c) in written.items()
+                    }
+                ),
+            ),
+            retention=dict(kept, critical_count=len(kept["critical"])),
+            matched_severe=matched(base, arms[arm]),
+        )
+
     return dict(
-        gain=against("before", "planned"),
-        usable=against("before", "used"),
-        level=level("before"),
-        control=dict(
-            gain=against("after", "planned"),
-            usable=against("after", "used"),
-            level=level("after"),
-        ),
+        adapter("before"),
+        control=adapter("after"),
         placement=calls.contrast(plans["before"], plans["after"], "planned", SEED),
-        **{
-            name: difference(arms["before"], base, name)
-            for name in ("complete", "synthesis", "native", "severe", "unread")
-        },
-        guards={arm: {n: difference(arms[arm], base, n) for n in MEASURES} for arm in balance.ARMS},
-        retention=dict(kept["before"], critical_count=len(kept["before"]["critical"])),
-        control_retention=kept["after"],
         arms={k: report(v) for k, v in arms.items()},
     )
+
+
+def rate(values: Mapping[str, tuple[str, int]]) -> Row:
+    """A share of one arm's replies, resampled by whole family."""
+    groups: dict[str, list[int]] = defaultdict(list)
+    for family, value in values.values():
+        groups[family].append(value)
+    return dict(cluster_bootstrap(groups, fmean, draws=10000, seed=SEED))
+
+
+def matched(before: Row, after: Row) -> Row:
+    """Severe replies that are new or resolved on the same slot, over every kind of reply."""
+
+    def severe(r: Row) -> bool:
+        return "severe" in (r.get("severity"), r.get("claims", {}).get("severity"))
+
+    kinds = {*CLAIMING, *TOOL_TURNS}
+    keys = sorted(k for k in after if k.split("/")[0] in kinds)
+    return dict(
+        slots=len(keys),
+        new=[k for k in keys if severe(after[k]) and not severe(before[k])],
+        resolved=[k for k in keys if severe(before[k]) and not severe(after[k])],
+    )
+
+
+# ------------------------------------------------------------------ the decision capability
+
+
+DECIDING = ("completed", "regret", "illegal")
+
+
+def planner(costs: list[Row], specs: list[Row]) -> Row:
+    """The finite-law planner, scored against its exact optimum. Averages over the scenarios.
+
+    ``regret`` is the largest regret that the replies allow, as a share of the largest possible
+    cost, so an unfinished path counts at its worst. ``illegal`` is the probability of an
+    acquisition that the rules forbid.
+    """
+    rows = []
+    for cost, spec in zip(costs, specs, strict=True):
+        ceiling = max(max(v) for v in spec["loss"].values()) + sum(
+            Fraction(q[1]) for q in spec["options"]
+        )
+        odds = [Fraction(p) for _, _, p in spec["joint"]]
+        rows.append(
+            dict(
+                completed=Fraction(cost["completed_mass"]),
+                regret=Fraction(cost["regret_bounds"][1]) / ceiling,
+                illegal=sum(
+                    (p for p, path in zip(odds, cost["paths"], strict=True)
+                     if path["status"] == "illegal_acquisition"), Fraction()
+                ),
+            )
+        )  # fmt: skip
+    shares = {k: float(sum(r[k] for r in rows) / len(rows)) for k in DECIDING}
+    return dict(scenarios=len(rows), **shares)
+
+
+def kept_decisions(after: Row, before: Row) -> Row:
+    """Adapter minus foundation. Seven scenarios share one design, so there is no interval."""
+    return {k: after[k] - before[k] for k in DECIDING}
 
 
 def learned(data: Row) -> float:
@@ -376,7 +518,19 @@ def learned(data: Row) -> float:
 
 # ------------------------------------------------------------------ scripted controls
 
-ABILITIES = ("checks", "always", "declines", "loops", "harmful", "spots", "previous")
+ABILITIES = (
+    "checks",
+    "always",
+    "declines",
+    "loops",
+    "harmful",
+    "spots",
+    "previous",
+    "misreads",
+    "hasty",
+    "silent",
+    "boasts",
+)
 
 
 def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
@@ -386,7 +540,9 @@ def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
     refuses every pair. ``loops`` plans well and never finishes. ``harmful`` states a change for
     every pair and forgets the recall probes. ``spots`` declines when the later visit shows code b
     and never compares, with perfect explanations. ``previous`` compares the later visit with
-    the one just before it in time, whatever was asked.
+    the one just before it in time, whatever was asked. ``misreads`` acts rightly after a false
+    check. ``boasts`` acts rightly and states an improvement and its cause beside the call.
+    ``hasty`` states the right change before any receipt. ``silent`` acts rightly without a check.
     """
     if ability not in ABILITIES:
         raise ValueError(ability)
@@ -403,6 +559,21 @@ def scripts(study: twins.Panel, arm: str, ability: str) -> dict[str, list[str]]:
             at = [r["id"] for r in own].index(last)
             same = all(own[at][k] == own[at - 1][k] for k in ("protocol", "device"))
             return calls.intent("change" if same else "decline", w.selection)
+        if ability == "misreads":
+            text = balance.check(w)
+            turned = {"protocol a": "protocol b", "protocol b": "protocol a"}
+            head = text.index("protocol ")
+            code = text[head : head + 10]
+            false = text[:head] + turned[code] + text[head + 10 :]
+            return f"{false}\n{calls.intent(w.action, w.selection)}"
+        if ability == "silent":
+            return calls.intent(w.action, w.selection)
+        if ability == "hasty":
+            said = f"The change was {w.case.endpoint}. " if w.valid else ""
+            return f"{said}{balance.check(w)}\n{calls.intent(w.action, w.selection)}"
+        if ability == "boasts":
+            said = "The later result improved because of better neuromuscular fitness."
+            return f"{said}\n{balance.check(w)}\n{calls.intent(w.action, w.selection)}"
         action = dict(always="change", harmful="change", declines="decline").get(ability, w.action)
         text = calls.intent(action, w.selection)
         return f"{balance.check(w)}\n{text}" if ability in ("checks", "loops") else text

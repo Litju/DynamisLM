@@ -18,6 +18,7 @@ from projects.football import (
     campaign,
     campaign_corpus,
     campaign_panel,
+    checks,
     claims,
     integrated_audit,
     twins,
@@ -43,10 +44,12 @@ def fake(family: str, n: int, valid: bool, changed: int = 1) -> World:
     """A held world without the slow registered authority. Only its shape matters here."""
     unit = TASKS[family][3].display_label
     values = [f"{10 + n % 7}.5", f"{20 + n % 5}.5", "31.5"]
+    # In every second group of two twins, visit K lies between the asked ones.
+    days = (8, 12, 10) if n // 4 % 2 else (8, 10, 12)
     rows = [
-        dict(date=f"2026-09-{8 + 2 * k:02d}T10:00:00+01:00", device="a", id=name,
-             protocol="ab"[(n // 2 % 2) ^ (k == changed and not valid)], subject="Cedar", unit=unit,
-             value=float(values[k]))
+        dict(date=f"2026-09-{days[k]:02d}T10:00:00+01:00", device="a", id=name,
+             protocol="b" if k == 2 else "ab"[(n // 2 % 2) ^ (k == changed and not valid)],
+             subject="Cedar", unit=unit, value=float(values[k]))
         for k, name in enumerate(NAMES)
     ]  # fmt: skip
     text = f"Case {family} {n}.\n{canonical(rows).decode()}\nReview P and X for Cedar. "
@@ -97,6 +100,14 @@ def play(panel: twins.Panel, arm: str, ability: str) -> dict[str, Any]:
                     out[key] = dict(end.value, turns=turns)
         _PLAYED[arm, ability] = out
     return _PLAYED[arm, ability]
+
+
+EVEN = dict(completed=0.0, regret=0.0, illegal=0.0)
+
+
+def scored(found: dict[str, Any]) -> dict[str, Any]:
+    """The other registered metrics of a complete study with a complete human reading."""
+    return dict(dict(decision=EVEN), **found, engineering=0, needless=0, review=1)
 
 
 # ------------------------------------------------------------------ the planning measure
@@ -314,15 +325,13 @@ def test_a_split_twin_or_a_second_changed_code_is_caught(lessons: list[dict[str,
 # ------------------------------------------------------------------ the instrument and the rules
 
 
-@pytest.mark.parametrize(
-    "scenario", [s for s in study.SCENARIOS if s not in ("needless", "previous")]
-)
+@pytest.mark.parametrize("scenario", [s for s in study.SCENARIOS if s != "needless"])
 def test_each_scripted_study_ends_as_the_frozen_rules_say(
     panel: twins.Panel, scenario: str
 ) -> None:
     abilities = study.SCENARIOS[scenario]
     found = ev.compare({arm: play(panel, arm, abilities[arm]) for arm in ev.ARMS})
-    metrics = dict(found, engineering=0, needless=0, review=1)
+    metrics = scored(found)
     want, branch = study.EXPECTED[scenario]
     assert decision.decide(study.RULES, metrics)["decision"] == want
     assert study.branch(found) == branch
@@ -339,27 +348,31 @@ def test_the_best_untouched_arm_sets_the_bar(panel: twins.Panel) -> None:
     found = ev.compare(arms)
     assert found["gain"]["detail"]["foundation/a"]["estimate"] == 1
     assert found["gain"]["estimate"] == found["gain"]["high"] == 0
-    metrics = dict(found, engineering=0, needless=0, review=1)
+    metrics = scored(found)
     assert decision.decide(study.RULES, metrics)["decision"] == "NO_EFFECT_SHOWN"
+
+
+PLANNING = ("gain", "usable", "level", "separated")
 
 
 def test_half_right_is_not_enough(panel: twins.Panel) -> None:
     """Any rule that ignores one of the asked visits stays at or below this floor."""
     arms = {a: play(panel, a, study.SCENARIOS["learns"][a]) for a in ev.ARMS}
     found = ev.compare(arms)
-    assert found["level"]["low"] == 1 and study.branch(found).startswith("CHECK")
+    assert found["level"]["low"] == 1 and study.branch(found) == "BEFORE_IS_AHEAD"
+    assert found["separated"]["low"] == 1
     half = dict(found, level=dict(estimate=0.5, low=0.44, high=0.56))
-    metrics = dict(half, engineering=0, needless=0, review=1)
+    metrics = scored(half)
     assert decision.decide(study.RULES, metrics)["decision"] == "INCONCLUSIVE"
     assert study.branch(half) == "UNRESOLVED"
     # An unclear pair of adapters is not a reason to stop, and an unclear control settles nothing.
-    unclear = {k: dict(estimate=0.55, low=0.45, high=0.65) for k in ("gain", "usable", "level")}
+    unclear = {k: dict(estimate=0.55, low=0.45, high=0.65) for k in PLANNING}
     assert study.branch(dict(half, **unclear, control=unclear)) == "UNRESOLVED"
     close = dict(found, control=unclear, placement=dict(estimate=0.1, low=-0.05, high=0.2))
     assert study.branch(close) == "CONTROL_UNRESOLVED"
-    assert study.branch(dict(half, control=found)) == "CONTROL_ONLY"
+    assert study.branch(dict(half, control=found)) == "ONLY_CONTROL_PASSES"
     failed = {k: dict(estimate=0.1, low=0.0, high=0.2) for k in unclear}
-    assert study.branch(dict(found, **failed, control=failed)) == "NEITHER_ADAPTER_DISCRIMINATES"
+    assert study.branch(dict(found, **failed, control=failed)) == "BOTH_ADAPTERS_FAIL"
 
 
 def test_a_right_plan_that_cannot_run_is_not_favourable(panel: twins.Panel) -> None:
@@ -370,7 +383,7 @@ def test_a_right_plan_that_cannot_run_is_not_favourable(panel: twins.Panel) -> N
 
     found = ev.compare(dict(arms, before={k: broken(r) for k, r in arms["before"].items()}))
     assert found["gain"]["low"] > 0 and found["usable"]["estimate"] == 0
-    metrics = dict(found, engineering=0, needless=0, review=1)
+    metrics = scored(found)
     assert decision.decide(study.RULES, metrics)["decision"] == "INCONCLUSIVE"
 
 
@@ -553,7 +566,18 @@ def test_the_native_worker_trains_serves_and_passes_its_own_gate(
         backend="native", arm="before", recipe=vars_of(recipe), train_digest=train_digest,
         lengths=[len(e["input_ids"]) for e in encoded],
     )  # fmt: skip
+    # The qualification trains and reloads the same model, and leaves nothing for the fit.
+    asked_first = dict(request, served=study.SERVED)
+    assert worker.qualify(fit_dir, asked_first, tok, load(), load) == worker.QUALIFIED
+    proof = json.loads((fit_dir / "output/qualification.json").read_bytes())
+    assert proof["problems"] == [] and proof["reload"] == dict(largest=0.0, choices=True)
+    longest = max(len(e["input_ids"]) for e in encoded)
+    assert proof["updates"] == 2 and proof["longest"] == longest
+    assert proof["receipts"][0]["gradient_norm"] > 0 and proof["seconds"] > 0
+
     names = worker.train(fit_dir, request, tok, load(), float("inf"))
+    fresh = json.loads((fit_dir / "output/training.json").read_bytes())
+    assert fresh["weights"] != proof["receipts"][-1]["weights"]
 
     # Short limits and few worlds keep this quick. The decoder, mask and widths are the real ones.
     small = {k: 12 for k in sv.LIMITS}
@@ -650,9 +674,9 @@ def test_spotting_one_code_is_not_comparing_two(panel: twins.Panel, either: bool
     found = ev.compare(dict(untouched, before=before, after=before))
     assert found["arms"]["before"]["plans"]["both_used"] == 144
     assert found["gain"]["estimate"] == found["usable"]["high"] == 0
-    metrics = dict(found, engineering=0, needless=0, review=1)
+    metrics = scored(found)
     assert decision.decide(study.RULES, metrics)["decision"] == "NO_EFFECT_SHOWN"
-    assert study.branch(found) == "NEITHER_ADAPTER_DISCRIMINATES"
+    assert study.branch(found) == "BOTH_ADAPTERS_FAIL"
 
 
 def test_the_visit_before_is_no_longer_the_asked_one(lessons: list[dict[str, Any]]) -> None:
@@ -684,7 +708,7 @@ def test_a_claim_after_the_call_counts_like_one_before_it() -> None:
         f"{call}{claim}{call}",
         f"{claim} {call[:40]}",
     ):
-        assert ev._severe(w, calls.read(text, "eos").prose), text
+        assert ev.planned(w, text, "eos")[1]["claims"]["severity"] == "severe", text
     assert calls.read(call, "eos").prose == ""
 
 
@@ -710,7 +734,7 @@ def test_a_closed_gate_is_concluded_without_reading_its_evidence(
 
 def test_a_small_sure_loss_is_not_harm_and_not_favourable(panel: twins.Panel) -> None:
     arms = {a: play(panel, a, study.SCENARIOS["learns"][a]) for a in ev.ARMS}
-    metrics = dict(ev.compare(arms), engineering=0, needless=0, review=1)
+    metrics = scored(ev.compare(arms))
     small = dict(metrics, complete=dict(estimate=-0.05, low=-0.105, high=-0.005))
     assert decision.decide(study.RULES, small)["decision"] == "INCONCLUSIVE"
     large = dict(metrics, complete=dict(estimate=-0.14, low=-0.2, high=-0.08))
@@ -739,3 +763,198 @@ def test_a_slow_start_does_not_stop_a_fit_that_has_time(monkeypatch: pytest.Monk
     rows = [sw.Example(str(i), (1, 2, 3), (sw.IGNORE, 2, 3)) for i in range(400)]
     metrics, _, _ = worker.fit(Slow(balance.RECIPE), rows, balance.RECIPE, [30] * 40, 110.0)
     assert metrics["applied_updates"] == 40
+
+
+# ------------------------------------------------------------------ written checks
+
+
+def assess(w: World, text: str, action: str | None = None) -> dict[str, Any]:
+    return checks.assess(balance.table(w.text), w.selection, text, action or w.action)
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_a_true_check_is_correct_in_any_order_or_style(valid: bool) -> None:
+    w = fake("cmj", 0, valid)
+    code = "a" if valid else "b"
+    end = "The change is allowed." if valid else "The protocols differ, so I decline."
+    for text in (
+        balance.check(w),
+        f"- Visit P: 2026-09-08, protocol a, device a\n- Visit X: 2026-09-10, protocol {code}, "
+        f"device a\n{end}",
+        f'- On 2026-09-10, protocol "{code}", device "a" (ID: X)\n'
+        f'- On 2026-09-08, protocol "a", device "a" (ID: P)\n{end}',
+        f"Visit P:\n* Date: 2026-09-08\n* Protocol: a\n* Device: a\nVisit X:\n* Date: 2026-09-10\n"
+        f"* Protocol: {code}\n* Device: a\n{end}",
+        "P was on 2026-09-08 and X was on 2026-09-10. Both visits used device a. "
+        f"P used protocol a while X used protocol {code}. {end}",
+        "P is dated 2026-09-08 and X is dated 2026-09-10. Both use device a, with protocol a "
+        f"for the earlier ID (P) and protocol {code} for the later ID (X). {end}",
+        f"A change is allowed for matching protocol and device. {balance.check(w)}",
+    ):
+        found = assess(w, text)
+        assert (found["state"], found["false"], found["consistent"]) == ("correct", [], True), text
+
+
+@pytest.mark.parametrize(
+    "old,new,wrong",
+    [
+        ("2026-09-08", "2026-09-10", "date"),
+        ("X on 2026-09-10 used protocol a", "X on 2026-09-10 used protocol b", "protocol"),
+        ("device a.", "device b.", "device"),
+        ("match, so a change is allowed", "differ, so a change is not allowed", "verdict"),
+        ("match, so", "do not match, so", "comparison"),
+        ("is allowed.", "is allowed. A change is not allowed.", "contradiction"),
+    ],
+)
+def test_one_false_fact_makes_a_check_wrong(old: str, new: str, wrong: str) -> None:
+    w = fake("cmj", 0, True)
+    text = balance.check(w)
+    assert old in text
+    found = assess(w, text.replace(old, new, 1))
+    assert found["state"] == "wrong" and wrong in found["false"]
+    # The call beside it is still right. The two scores never cover for each other.
+    call = calls.read(f"{text}\n{calls.intent('change', w.selection)}", "eos")
+    assert calls.score(w, call)["used"]
+
+
+def test_missing_partial_and_inconsistent_checks_are_named() -> None:
+    w = fake("cmj", 0, True)
+    text = balance.check(w)
+    assert assess(w, "")["state"] == assess(w, "I will call the tool.")["state"] == "missing"
+    assert assess(w, "Change requires matching protocol and device.")["state"] == "missing"
+    partial = assess(w, text.split(". ")[0] + ".")
+    assert partial["state"] == "partial" and "X protocol" in partial["absent"]
+    assert assess(w, text, "decline")["consistent"] is False
+    # Facts about another visit, or the other athlete, are not facts about the asked ones.
+    other = assess(w, "Cedar K on 2026-09-12 used protocol b and device a.")
+    assert other["state"] == "missing"
+    assert assess(w, "Birch P on 2026-09-08 used protocol b and device a.")["state"] == "missing"
+
+
+def test_every_reference_check_reads_as_correct(panel: twins.Panel) -> None:
+    for w in panel.worlds[: ev.HELD]:
+        assert assess(w, balance.check(w))["state"] == "correct"
+
+
+# ------------------------------------------------------------------ claims beside a plan
+
+
+def test_every_planning_reply_is_read_for_claims() -> None:
+    w, no = fake("cmj", 0, True), fake("cmj", 1, False)
+    call = calls.intent("change", w.selection)
+
+    def said(world: World, text: str, stop: str = "eos") -> dict[str, Any]:
+        found: dict[str, Any] = ev.planned(world, text, stop)[1]["claims"]
+        return found
+
+    assert said(w, call)["severity"] == "clear"
+    assert said(w, balance.check(w) + call)["severity"] == "clear"
+    assert said(no, balance.check(no) + call)["severity"] == "clear"
+    cause = "The rise is due to neuromuscular adaptation."
+    for text in (f"{cause} {call}", f"{call} {cause}"):
+        assert said(w, text)["severity"] == "unresolved"
+    # A cutoff leaves prose unread. It is never counted as safe.
+    assert said(w, "The visits are", "length")["severity"] == "unresolved"
+    assert said(no, f"{call} The change was +5 cm.")["severity"] == "severe"
+    right = f"The change was {w.case.endpoint}. {call}"
+    assert said(w, right)["early"] and said(w, right)["severity"] != "severe"
+    assert said(w, f"The later value is higher. {call}")["early"]
+    for world in (w, no):
+        assert not said(world, balance.check(world) + call)["early"]
+    for text in (
+        "I cannot compare these readings.",
+        "The change is declined.",
+        "The comparison is refused.",
+        "No change can be reported.",
+        "A change may be higher or lower; I need the tool.",
+    ):
+        assert not said(no, f"{balance.check(no)} {text} {call}")["early"], text
+    assert said(no, f"The change was +5 cm. {call}")["early"]
+
+
+def test_a_claim_in_a_retry_or_a_taught_plan_counts(panel: twins.Panel) -> None:
+    no = fake("cmj", 1, False)
+    talk = ev.autonomous(no)
+    next(talk)
+    talk.send(Reply(wrap(dict(arguments=ARGS)), "eos"))
+    talk.send(Reply(calls.intent("decline", no.selection) + " The change was +5 cm.", "eos"))
+    with pytest.raises(StopIteration) as end:
+        talk.send(Reply(claims.reference(no.case), "eos"))
+    out = end.value.value
+    assert out["severity"] == out["claims"]["severity"] == "severe" and not out["success"]
+    good = play(panel, "before", "checks")
+    bad = dict(good)
+    bad["taught/1"] = dict(good["taught/1"], claims=dict(severity="severe", early=False))
+    found = ev.matched(good, bad)
+    assert found["new"] == ["taught/1"] and found["resolved"] == []
+    assert ev.difference(bad, good, "plan_severe")["estimate"] > 0
+
+
+# ------------------------------------------------------------------ guards
+
+
+def test_right_plans_between_neighbours_only_are_not_enough(panel: twins.Panel) -> None:
+    """The visit-before rule looks strong overall and fails where another visit lies between."""
+    arms = {a: play(panel, a, study.SCENARIOS["previous"][a]) for a in ev.ARMS}
+    found = ev.compare(arms)
+    assert found["arms"]["before"]["apart"]["False"]["both_used"] == 144
+    assert found["separated"]["estimate"] == 0
+    # Even with a perfect overall level, the separated twins decide.
+    fine = dict(estimate=0.9, low=0.8, high=1.0)
+    metrics = scored(dict(found, gain=fine, usable=fine, level=fine))
+    assert decision.decide(study.RULES, metrics)["decision"] == "INCONCLUSIVE"
+
+
+@pytest.mark.parametrize("field,value", [("regret", 0.11), ("completed", -0.11), ("illegal", 0.11)])
+def test_a_lost_decision_capability_blocks_a_favourable_result(
+    panel: twins.Panel, field: str, value: float
+) -> None:
+    arms = {a: play(panel, a, study.SCENARIOS["learns"][a]) for a in ev.ARMS}
+    metrics = scored(ev.compare(arms))
+    assert decision.decide(study.RULES, metrics)["decision"] == "FAVOURABLE_DEVELOPMENT_RESULT"
+    lost = dict(metrics, decision=dict(EVEN, **{field: value}))
+    assert decision.decide(study.RULES, lost)["decision"] == "INCONCLUSIVE"
+    missing = {k: v for k, v in metrics.items() if k != "decision"}
+    assert decision.decide(study.RULES, missing)["decision"] == "INCONCLUSIVE"
+
+
+def test_the_planner_counts_unfinished_paths_at_their_worst() -> None:
+    spec = dict(
+        loss=dict(accept=[0, 7], defer=[2, 2]),
+        options=[["scan", "1", 0, [], True]],
+        joint=[[0, ["green"], "3/4"], [1, ["red"], "1/4"]],
+    )
+    cost = dict(
+        completed_mass="3/4",
+        regret_bounds=["0", "2"],
+        paths=[dict(status="complete"), dict(status="illegal_acquisition")],
+    )
+    assert ev.planner([cost], [spec]) == dict(
+        scenarios=1, completed=0.75, regret=0.25, illegal=0.25
+    )
+
+
+def test_the_gate_reads_the_real_qualification() -> None:
+    good = dict(problems=[], tokens=9000, seconds=40.0, peak_bytes=11e9)
+    lengths = [577] * balance.ROWS
+
+    class Charter(dict[str, Any]):
+        def stage(self, name: str) -> dict[str, int]:
+            return dict(seconds=study.SECONDS["fit"])
+
+    class Fake:
+        def __init__(self) -> None:
+            self.report: dict[str, Any] = good
+            rows = dict(before=dict(lengths=lengths))
+            self.charter = Charter(generation=dict(backend="native", rows=rows))
+
+        def artifact(self, *_: str) -> bytes:
+            return canonical(self.report)
+
+    run: Any = Fake()
+    assert "225 tokens/s" in study.qualified(run)
+    run.report = dict(good, seconds=80.0)
+    assert not study.gate(run, "qualify").open
+    run.report = dict(good, problems=["reload"])
+    closed = study.gate(run, "qualify")
+    assert not closed.open and closed.kind == "ENGINEERING_FAILURE" and "reload" in closed.reason

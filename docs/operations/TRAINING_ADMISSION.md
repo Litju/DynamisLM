@@ -110,6 +110,16 @@ The RES-1091 limits stay in force. Protected reserve isolation is **unverified**
 The adapters are for development only and support no protected or confirmatory
 claim. No redistribution is permitted.
 
+### RES-1107 development scope
+
+On 1 January 2027 the owner reported reviewing all 60 blinded lessons and finding
+them sound. The retained evidence is a self-report without per-lesson grades.
+The independent AI reviews of the sample and admission evidence are separate.
+The owner approved the exact `before` and `after` grants for one private V2.6
+development campaign. This includes two isolated FP16 qualification updates
+and at most one 120-update fit per arm. The campaign completed on 1 January 2027.
+Both grants were consumed and revoked. The RES-1091 restrictions still apply. Protected reserve isolation remains **unverified**.
+
 ### Grant pin and revocation
 
 A pin contains `grant_sha256`, `authority`, `rights_evidence`,
