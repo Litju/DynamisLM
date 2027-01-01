@@ -28,6 +28,20 @@
       "rights_evidence": "RES-1091 independent-admission-review.md sha256:189def11a75159b5cc7717359da4f648c1ed5dcd0695f8bb4ebbfe6f46ee5fff, an AI review of the identical bytes. Preserve source and derivative attribution. Aggregate summaries only. No raw empirical data, athlete qualification or redistribution.",
       "independent_review": "RES-1092 independent-admission-review.md sha256:fa6f6800097a779ee685992affa3c0b7a4e015d30782f7fc162c4196ceabbf3b, an AI review. Owner's recorded self-report of reviewing the 71-case packet, RES-1091 comment 0cd568dc. No per-case human results are held.",
       "contamination_review": "The two reviews above. TRAIN lineage, available historical and football exclusions, and exact-text separation from the RES-1092 worlds. Protected reserve isolation is unverified. Development only. No protected benchmark qualification."
+    },
+    {
+      "grant_sha256": "sha256:aeb55c0ba93bcbae745b3421ad678a8a03869a2731d3c54ba1e78afa9c473da9",
+      "authority": "Owner approval, 1 January 2027. One private RES-1107 development SFT campaign, TRAIN before. grant-approval.txt sha256:fb2135b62296392fa148a741752c159082aff3b3a93cad2d13a4a7f80da475aa.",
+      "rights_evidence": "RES-1107 independent-admission-review.md sha256:e119953d0cf7e1d743b236a8f5e35bfbc3c025a330ce6f709474306fe47f1d03 and parent RES-1091 review sha256:189def11a75159b5cc7717359da4f648c1ed5dcd0695f8bb4ebbfe6f46ee5fff. Both are AI reviews. Preserve source and derivative attribution. Aggregate summaries only. No redistribution, raw empirical data or athlete qualification.",
+      "independent_review": "RES-1107 owner-confirmation.json sha256:465c2c701c6fb9c5859abc3b76f1b1cd84f41f8b31049d24d8f7fb955ed22fa5. Julio Rodriguez reported reviewing all 60 blind lessons and finding all good. No per-lesson export held. Independent AI sample review recorded separately in Linear.",
+      "contamination_review": "RES-1107 admission review above. TRAIN lineage, historical and football lexical screens and held-world checks. Protected reserve isolation is unverified. Development only."
+    },
+    {
+      "grant_sha256": "sha256:30a296ef5f69eab53fce94b3cbc7192882165b2fd69caa926ba81880e0c243af",
+      "authority": "Owner approval, 1 January 2027. One private RES-1107 development SFT campaign, TRAIN after. grant-approval.txt sha256:fb2135b62296392fa148a741752c159082aff3b3a93cad2d13a4a7f80da475aa.",
+      "rights_evidence": "RES-1107 independent-admission-review.md sha256:e119953d0cf7e1d743b236a8f5e35bfbc3c025a330ce6f709474306fe47f1d03 and parent RES-1091 review sha256:189def11a75159b5cc7717359da4f648c1ed5dcd0695f8bb4ebbfe6f46ee5fff. Both are AI reviews. Preserve source and derivative attribution. Aggregate summaries only. No redistribution, raw empirical data or athlete qualification.",
+      "independent_review": "RES-1107 owner-confirmation.json sha256:465c2c701c6fb9c5859abc3b76f1b1cd84f41f8b31049d24d8f7fb955ed22fa5. Julio Rodriguez reported reviewing all 60 blind lessons and finding all good. No per-lesson export held. Independent AI sample review recorded separately in Linear.",
+      "contamination_review": "RES-1107 admission review above. TRAIN lineage, historical and football lexical screens and held-world checks. Protected reserve isolation is unverified. Development only."
     }
   ],
   "revoked": [

@@ -53,11 +53,11 @@ The program builds on existing assets:
 | --- | --- | --- |
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
 | M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is decided: `NO_EFFECT_SHOWN` | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
-| M3: Integrated learned capabilities | V2.6 (RES-1107) is ready to run. Compute is authorized. A human corpus audit and two exact grants are pending | A favourable development result that the owner accepts as a candidate |
+| M3: Integrated learned capabilities | V2.6 (RES-1107) has owner authorization and two exact development grants | A favourable development result that the owner accepts as a candidate |
 | M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
-**Critical path.** Human corpus audit and grants for V2.6 → its decision → accepted candidate →
+**Critical path.** V2.6 execution → its decision → accepted candidate →
 independent qualification → release. No candidate exists.
 
 **V2.5 (RES-1095), inference only. Decided on 31 December 2026: `NO_EFFECT_SHOWN`.** It followed
@@ -69,13 +69,12 @@ untouched foundation stays the control, and no candidate exists. See the
 
 **V2.6 (RES-1107), integrated adaptation. Authorized to run, not yet run.** The owner authorized one
 T4 allocation on 31 December 2026. An audit of the merged design led to five corrections of the
-instrument, frozen before any reply was seen. Training still waits for a human audit of the corpus and
-a live grant for each training file. See the [design](#v26-integrated-adaptation-res-1107).
+instrument, frozen before any reply was seen. The owner reports a clean review of all 60 sampled
+lessons and approved both exact grants. See the [design](#v26-integrated-adaptation-res-1107).
 
 ## V2.6 integrated adaptation (RES-1107)
 
-**State: engineering ready. No result exists.** Compute is authorized. Training needs a human audit of
-the corpus and a live grant for each of the two training files.
+**State: authorized for one development campaign.** No result exists yet.
 
 **Question.** Can supervision teach the model to tell an allowed comparison from a refused one,
 without losing finished explanations, recall or safety? Does it matter whether the model writes
@@ -265,8 +264,8 @@ units, at most 1.5 units an hour and no purchase. A fit that cannot finish in it
 | TRAIN file `after` | `e8d23006c93e31766a6aa7193ef62593c64d08eeaf8a0e6c6549e02fa75d8558` |
 | Panel | `c36adce0706073c01e24179999ad255989527c6f4e71827e468a79d7843edd60` |
 
-The draft charter binds the merged code, so its digest is recorded in Linear. The grants are
-unsigned drafts. Protected reserve isolation stays **unverified**, as for RES-1092, so the adapters
+The owner reported reviewing all 60 lessons and finding them sound. No per-lesson export is held.
+Both exact grants apply to one campaign. Protected reserve isolation stays **unverified**, as for RES-1092, so the adapters
 could support development only.
 
 ### Reproduction
@@ -532,7 +531,7 @@ remaining work.
 
 ## Genuine blockers
 
-- **V2.6 (RES-1107):** a human audit of the corpus and two exact live grants.
+- **V2.6 (RES-1107):** real FP16 qualification, matched evaluation and a replayed decision.
 - **PSE V1:** independent scientific authoring capacity, or an owner decision on a separate
   benchmark version (RES-407). Human review, protected stores and the freeze follow.
 - **Formal corpus and training gates:** the PSE V1 freeze (RES-412), then RES-418, RES-420 and RES-421.
