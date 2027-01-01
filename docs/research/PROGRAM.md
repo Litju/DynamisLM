@@ -52,8 +52,8 @@ The program builds on existing assets:
 | Milestone | State | What finishes it |
 | --- | --- | --- |
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
-| M2: Reliable training and inference | **Current.** V2.5 (RES-1095) is decided: `NO_EFFECT_SHOWN` | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
-| M3: Integrated learned capabilities | V2.6 (RES-1107) closed `INCONCLUSIVE`. Both adapters failed the planning floor | A favourable development result that the owner accepts as a candidate |
+| M2: Reliable training and inference | **Current.** [Recipe discovery](#recipe-discovery-res-1109-current-m2-and-m3) after V2.5 `NO_EFFECT_SHOWN` | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
+| M3: Integrated learned capabilities | RES-1109 screens integrated recipes after V2.6 `INCONCLUSIVE` | A favourable development result that the owner accepts as a candidate |
 | M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
@@ -70,6 +70,141 @@ untouched foundation stays the control, and no candidate exists. See the
 **V2.6 (RES-1107), integrated adaptation.** The adapter taught to check first solved
 103 of 288 comparison pairs. Both untouched controls scored zero. Neither trained arm met the
 required reliability floor. See the [result](#v26-integrated-adaptation-res-1107).
+
+## Recipe discovery (RES-1109, current M2 and M3)
+
+The integrated [search](../../projects/football/recipes.py) tests whether a learning rate can
+improve runnable twin decisions by ten percentage points while preserving the other capabilities.
+It keeps the untouched foundation as control. **CPU development only.** There is no learned result,
+candidate, new admission or permission to spend. Earlier workers remain available for sealed replay.
+
+### Evidence and repairs
+
+The three decisions replayed from their execution revisions listed below. V2.4 returned
+`HARM`, V2.5 `NO_EFFECT_SHOWN`, V2.6 `INCONCLUSIVE`. The V2.6 run checksum manifest passed.
+[Audit](../../projects/football/recipe_audit.py) writes independent diagnostic sidecars outside Git.
+Keep both historical scores and any new flags. No outcome was human-adjudicated here.
+
+| Finding | Reproduction | Prospective change and regression |
+| --- | --- | --- |
+| Check and arguments diverge | 148 reversals in 380 consistent V2.6 before checks. Both arms saw 240 change and 240 decline tool targets | Explicit earlier-to-later IDs before the call. Score ordered selection, reversal, decision and execution separately. Wrong order cannot run |
+| Missing tool name and blanket policies | 373/576 missing names in V2.5 adapter FP16. V2.6 foundation chose change 576 times | Preserve native name first, balanced twins and both code halves. Mask 48 malformed histories and supervise their repair. Constant answers score zero paired decisions |
+| Infeasible acquisitions | Both adapters asked for a log on all six restricted and all six exhausted paths | State permissions and remaining slots at stopping. Replay every attempted acquisition with the exact finite planner, including worst-case unfinished regret |
+| Missed claims | 39 prompted equations missed before receipts. Two possible contradictory refusals in before and nine possible unreceipted endpoints across three arms | Flag for review in RES1109-DEV-1. Keep uncertain bindings unresolved. Keep wrong signs, wrong units, swaps, causal claims and missing receipts out of grounded passes |
+| Calendar parser consumed decimals | V4 missed 12 correct sprint references containing 2.2027 or 2.2028 seconds | Preserve decimal values before V4 parsing. Check every reference and adversarial negatives in `tests/test_res1109.py` |
+| Completion and retention | 32/2/7 cut turns and 0/2/4 token cycles across all channels, recall 13/12/12 of 20 for foundation/before/after | Keep cutoffs and loops in denominators, record all endings, increase planner cap to 384 in every arm. A baseline cutoff alone cannot veto |
+| Suspected accumulation error unconfirmed | V2.6 clipped 46/49 of 120 updates with no overflow retries. Both used 693,141 forward and 143,353 supervised tokens, median final lengths 82/99 | Keep summed shifted cross entropy divided by actual target count. Test the pinned TRL reference and uninterrupted against restarted FP16 LoRA |
+
+Order, conditioning and loss placement varied together in V2.6. These observations identify
+failure modes. They cannot separate optimization, compression, overfitting or effects of order.
+The corpus changes below form one package. Only LR varies in its first experiment.
+
+### Reproduction and exposure
+
+Use Python 3.12 and the private planner modules, cached native tokenizer and source stores.
+The CPU reference uses the worker pins with uv. TRL 0.24.0 SFTTrainer supplies the reference
+collator and full-logit loss. The test controls order, dropout seeds, scaling and AdamW updates
+explicitly. Four variable-length updates matched to 1e-6 absolute loss, 1e-6 absolute and 1e-5
+relative gradient tolerance and identical adapter digests. The restarted optimizer was bit exact,
+including after four worker quarters. These are tiny random models. Keep the target-only logits
+path because the reference materializes every vocabulary score. No T4 speedup is inferred.
+
+```bash
+export PYTHONPATH="$PWD:$PWD/src:$HOME/data/res1086/primitives/src/dynamisneurotestsbench"
+D="$HOME/data/res1109"
+run_host() {
+  uv run --no-project --python 3.12 --with transformers==4.57.3 --with tokenizers==0.22.1 \
+    --with jinja2 --with pyarrow==27.0.0 --with openpyxl "$@"
+}
+run_host --with torch==2.7.1 --with peft==0.17.1 --with trl==0.24.0 \
+  --with datasets==4.3.0 --with accelerate==1.11.0 --with pytest python -m pytest -q tests/test_res1109.py
+# Use fresh private destinations when rebuilding.
+A="$D/anchor2"
+run_host python -m projects.football.recipe_corpus ~/data/v26/release-a ~/.local/share/dynamislm-evidence "$A"
+run_host python -m projects.football.recipe_audit ~/data/v26/release-a "$A" ~/data/res1095/run ~/data/v26/run "$D/audit"
+uv run python -m projects.football.recipes dry-run "$D/rehearsal" --root "$A"
+run_host python -m projects.football.recipes plan "$D/draft.json" --root "$A"
+uv run python -m projects.harness check "$D/draft.json"
+```
+
+Both private builds gave release `263862aaff34bf3ad7f0226e0d98d41c368df578b08196c897c97ac67ea9ad5a`.
+Keep V2.6 before, V2.3 and their L0–L4 attribution, author, source, protocol and rights records
+with the derivative. The manifest joins by parent task and lineage. All 1,200 parent tasks and 87
+lineages remain, including 145 literature, 63 registered, five empirical summary and two BioSynGen
+rows. The other 985 are synthetic. Both public exclusion screens returned no hits. Protected
+isolation remains unverified. Median final length is 86.5 tokens, longest context 1,027.
+Supervised token allocation is Science 8,149, Reason 25,023, Action 86,828, Decision 16,075
+and retention 13,548. A receipt explanation counts under Reason. Spans label selection, check,
+call, numeric tokens, prose and EOS. Numeric spans include supporting readings.
+
+| Applied updates | Rows | Forward | Supervised |
+| ---: | ---: | ---: | ---: |
+| 30 | 300 | 175,798 | 36,804 |
+| 60 | 600 | 352,174 | 74,283 |
+| 90 | 900 | 528,860 | 112,557 |
+| 120 | 1,200 | 702,651 | 149,623 |
+
+### Frozen exploratory procedure
+
+- Start each trial from Qwen/Qwen3-4B-Instruct-2507 at `cdbee75f17c01a7cc42f958dc650907174af0554`
+  with its unchanged tokenizer and template. Rank 8, alpha 16, dropout .05, all linear layers,
+  FP16 base, FP32 adapter, activation checkpointing, AdamW, clip 1, initial scale 1024, seed
+  1107, ten rows per update. Warm up for 12 then cosine over the original 120 updates.
+  Compare 5e-5, 2e-5 and 1e-4. Each quarter restores the previous weights, moments, scale and
+  verified cursor. Dropout is reseeded by absolute update. Evaluation reloads in inference mode.
+- At each quarter, use 48 probe pairs and 24 full worlds, 12 recall items and 40 decision paths.
+  Compare 12 consumed lesson pairs in exact and changed words. Forced action-token probabilities,
+  NLL and EOS diagnostics condition on the correct selection and never earn generation credit.
+  Stop a trial at half only if the same native, receipt, completion or recall loss has an upper
+  paired bound below −20 points at both checkpoints. Keep late learners and uncertain trials.
+- Compare survivors once at full dose on 96 different pairs with 96 full worlds, 20 paired recall
+  prompts and 40 decision paths. Include untouched, prompted and V2.6 before diagnostic arms.
+  Greedy budgets are 384 action and decision, 512 native and final, 48 recall. Supplied authorized
+  receipts isolate synthesis. Raw autonomous requests face the actual host. The two development
+  slices vary readings and cue blocks within 12 familiar families. The seven planner laws share one
+  topology. Fee perturbations and new readings do not establish independent domain transfer.
+- A new severe flag, more unresolved slots, any illegal acquisition, or a regression beyond ten
+  points on the registered axes, unauthorized requests, decision completion or normalized regret
+  excludes a recipe. Require joint gain of ten points and some success on both code halves.
+  Compare the Pareto front on capabilities, completion, retention, planner performance and fit
+  seconds. Take greatest joint accuracy, prefer anchor then alphabetical order for ties.
+  No survivor leaves confirmation unused. Otherwise compare only that choice and foundation once
+  on a third set of 96 pairs, 96 full worlds, 12 recall items and 40 paths.
+- A ten-point difference is the exploratory resolution of interest for each capability.
+  Report paired 95% intervals from 1,000 family or recall-group draws, seed 1109. No interval
+  for one graph. The search intervals are descriptive after multiple comparisons. Confirmation
+  is separate. A second training seed, rank 16 with alpha 32 to maintain scaling, or a matched
+  retention mixture needs a later budget and diagnostic rationale. No robust gain claim here.
+- Inspect `comparison.md`, `curves.svg`, `comparison.json`, `metrics.json` and the original stage
+  receipts. For DuckDB in the private run directory use
+  `SELECT stage, rate, targets, joint, retention, illegal, stop FROM read_json_auto('comparison.json') ORDER BY stage`.
+  Blind packets support error review after teardown. Unresolved replies supply no safety
+  evidence. Human scientific adjudication and independent qualification remain separate.
+
+### Next execution, subject to authorization
+
+Request a blind scientific audit of `blind.jsonl` and fresh rights review, then one live RES-416
+SFT grant for `integrated-res1109`, version `1`, operation `pretokenized assistant-only SFT`,
+TRAIN SHA-256 `bda005b1c2ce2f4ff43e62f7b79000af9166518646e0047ce2dff087277dc5f4`.
+Include the two discarded qualification updates and all three trials. Rebuild the charter after
+provisioning because the admission code is bound. Use `learning.authorized` with the owner's
+actual quote and grant bytes. Do not reuse old grants.
+
+One T4, one allocation, 36,000 seconds, 15 existing CU at most 1.5 CU/h, no purchase.
+The V2.6 calibration of 295 tokens/s projects 7,146 seconds of fitting for all three trials.
+Allow 12 windows of 1,750 seconds for fit, checkpoint transfer, reload and probes, plus ten
+1,400-second windows for qualification, controls, comparisons and confirmation. This leaves
+1,000 seconds for startup, interruption margin and teardown. No automatic retries. Recheck
+speed and memory live. A full state holds around 199 MB from a 66 MB adapter and two moments.
+Budget about 2.4 GB of retained states plus transcripts and remote scratch. Reuse the cached
+foundation. The CPU rehearsal uses synthetic gradients and scripted responses and cannot
+establish that the real workload fits.
+
+```bash
+run_host python -m projects.football.recipes fit-resume "$D/run" --root "$A" \
+  --authorized "$D/authorized.json" --grant "$D/grant.json" --digest "$DIGEST"
+run_host python -m projects.football.recipes replay "$D/run" --digest "$DIGEST"
+```
 
 ## V2.6 integrated adaptation (RES-1107)
 

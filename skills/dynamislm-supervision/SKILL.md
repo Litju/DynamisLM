@@ -24,6 +24,8 @@ description: Build, verify and admit training supervision from registered operat
 
 ## Procedure
 
+For recipe discovery build the private derivative with `projects/football/recipe_corpus.py`. Check parent identities, masked repairs, actual token shares and a new blind sample before requesting one exact grant. See [the workflow](../../docs/research/PROGRAM.md#recipe-discovery-res-1109-current-m2-and-m3).
+
 1. Extract sources with `b2_raw.passages_v2`, using their licence and split role.
 2. Build records with `fact_record_from_jats_passage`, `engine_catalog` or a new registered builder.
 3. Run `validate_fact_record` with the split manifest, the exclusion screen and the stored XML in `sources`. Engine records are executed again and source records are extracted again. Both must match.

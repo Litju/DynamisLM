@@ -38,6 +38,8 @@ description: Measure model behaviour with matched arms, calibrated judges and ho
 
 ## Procedure
 
+Use `projects/football/recipe_eval.py` for the RES-1109 development search. Keep V4 replay intact. Verify chronology, receipt availability, decimal readings and contradictory refusals before reporting grounding. See [the workflow](../../docs/research/PROGRAM.md#recipe-discovery-res-1109-current-m2-and-m3).
+
 0. Before any weight runs, drive the real worker, parser, authority and scorer with reference replies and with one planted failure of each kind. References must all pass and failures must all fail.
 1. Grade mechanically first: `endpoints.check` for values, units and the stated final answer, `quantities.equations_strict` for equations.
 2. Draw controls with `scoring_v2.controls(bank, charter_digest, per_kind=n)`. Read them once: a mechanical reversal can be mild.
