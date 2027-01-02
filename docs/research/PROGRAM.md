@@ -177,6 +177,43 @@ qualification and release, 2,400 for transfers and 1,200 contingency. This total
 23,600 seconds and 9.84 existing CU at up to 1.5 CU/h. Combined conservative
 ceiling 10.98523 CU. No purchase or retry.
 
+### Recovery result on 2 January 2027
+
+**INCONCLUSIVE.** Both exact-byte grants were revoked after the one recovery
+allocation. The engineering rehearsal used real selection controls and scripted
+fits through confirmation. Native replay covered 622 foundation and 715 prompted
+turns across 476 dialogues each. Of 192 prompted first turns, 85 had correct
+written checks. All 82 correct omissions retained written credit, with zero
+agreement, joint success or execution. The remaining three agreed with an action.
+The 267-dialogue original screen was also replayed separately.
+
+Qualification and the fresh screen passed. M1 completed 30 updates on A
+(175,798 forward tokens and 36,804 targets). Its checkpoint and screen verified.
+The controller exited with status 143 during M2's first segment. The last captured
+progress report implies 120,632 forward tokens remaining in the quarter, uniquely
+matching update 8 in the B schedule. This is a lower bound. No M2 checkpoint or
+complete receipt reached the controller. The ledger retained the interrupted stage.
+No matched result, full-dose comparison, development confirmation or candidate
+exists. Neither failure tests the training hypothesis to completion.
+
+The watchdog verified that the session and endpoint were absent. Provider balance
+fell from 182.51 to 181.37 CU. External teardown verification charges the entire
+23,000-second hold at 1.5 CU/h (9.58333 CU). Across both allocations the balance
+fell by 2.16 CU and the ledger charges total 10.72856 CU. No retry was made.
+
+Replay at execution commit `246d3ac20c40155c31a5c27353c7e695edcc424f`
+with the pinned host environment. The private directory is
+`~/data/res1110/recovery`. Verify `run.sha256` from inside `run` and use
+`projects.football.recipes replay` on that directory with the charter digest.
+
+| Recovery evidence | SHA-256 |
+| --- | --- |
+| run/charter.json | `af52d249498f5bee451a1e9cabe77d0a5a5c72a615e7c283d6fa0627c422b349` |
+| run/ledger.jsonl | `b1ebfb9bb5c48a8004babf48083370347ecef3b705c1229a224e82c4f2748b75` |
+| run.sha256 | `fef706a0eb1ee5c8c67bde910e4e9b58f97290ca337ba7cffdba2f95dd1e71dd` |
+| M1 checkpoint | `620f34220b05680773f49d0a0ebcd30dbbcb95b0489fcb3f84278fec9f97e9b2` |
+| run.log | `f84098e71ffdccb7bef8c993647a6c9e95216b98a6538c79bf26067508cdc14b` |
+
 ### Corpus card and audit
 
 [Package B](../../projects/football/v3_corpus.py) changes 276 synthetic tool conversations
