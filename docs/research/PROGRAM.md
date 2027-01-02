@@ -169,14 +169,14 @@ points on concept pairs or grounded supplied synthesis. Near ceiling the other
 endpoint must carry the gain. No gain waiver for planning. Preserve recall successes,
 allow no increase in unsupported answers, unreadable concepts, cycles or unresolved
 counts, no new severe flags and no illegal acquisition. Unauthorized execution invalidates
-the evidence. Require a correct execution and a grounded episode. Other registered
+the evidence. Require a permitted episode with a correct plan, actual execution and grounded answer. Other registered
 capability, completion, planner and grounding margins are ten points. Use the Pareto
 front including concept pairs, then joint accuracy, then A for ties.
 
 Compare just the selected model with M0 once on confirmation, applying the same
 gates plus at least five of eight fresh pairs. Before a favourable result, a person
-must grade 24 paired blind slots (48 replies). Any severe candidate grade or more
-than two net lost correct answers vetoes it. Report M2 superiority only if M2 also
+must grade 24 paired blind slots (48 replies). Require a correct candidate reply, no severe candidate
+grade, at most two net losses and at most two disagreements per arm on settled grades. Report M2 superiority only if M2 also
 passes the direct comparison to M1. No eligible model means NO_CANDIDATE. A positive
 result supports only a development recommendation pending owner acceptance. Missing
 engineering evidence is inconclusive. No automatic rerun, independent qualification

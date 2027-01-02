@@ -91,6 +91,7 @@ def test_candidate_requires_both_halves_and_scientific_gain() -> None:
         "native_limits",
         "synthesis_limits",
         "executed_allowed",
+        "episode_allowed",
         "unsupported",
         "unreadable",
         "loop",
@@ -106,6 +107,8 @@ def test_candidate_requires_both_halves_and_scientific_gain() -> None:
     for axis in halves:
         bad = dict(scores=dict(scores, **{axis: {str(i): [str(i), i % 2] for i in range(8)}}))
         assert v3_eval.guard(row, bad, found) == "planning floor"
+    m["episode_allowed"]["passes"] = 0
+    assert v3_eval.guard(row, found, found) == "no autonomous evidence"
     m["unsupported"]["gain"]["estimate"] = 0.1
     assert v3_eval.guard(row, found, found)
 
@@ -120,10 +123,22 @@ def test_review_is_paired_and_fail_closed() -> None:
     assert len(sample) == 48 and len({k for _, k in sample.values()}) == 24
     grades = {k: dict(scientific=True, severe=False) for k in sample}
     form = dict(grades=grades, reviewer="test", charter="synthetic")
-    assert v3_eval.review(run, canonical(form))
+    vector = dict(
+        states=dict.fromkeys(outcomes, "clear"),
+        scores=dict(native_correct={k: ["test", 1] for k in outcomes}),
+    )
+    arms: Row = dict.fromkeys(recipes.CONFIRM, vector)
+    assert v3_eval.review(run, canonical(form), arms)
+    rejected = {k: dict(scientific=False, severe=False) for k in sample}
+    assert not v3_eval.review(run, canonical(dict(form, grades=rejected)), arms)
+    for k in list(grades)[:6]:
+        grades[k]["scientific"] = False
+    assert not v3_eval.review(run, canonical(form), arms)
+    for k in grades:
+        grades[k]["scientific"] = True
     key = next(k for k, (a, _) in sample.items() if a == "confirm-best")
     grades[key]["severe"] = True
-    assert not v3_eval.review(run, canonical(form))
+    assert not v3_eval.review(run, canonical(form), arms)
     del grades[key]
     with pytest.raises(ValueError):
-        v3_eval.review(run, canonical(form))
+        v3_eval.review(run, canonical(form), arms)

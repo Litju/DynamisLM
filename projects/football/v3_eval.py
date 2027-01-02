@@ -219,6 +219,7 @@ def guard(row: Row, found: Row, base: Row) -> str:
         "native_limits",
         "synthesis_limits",
         "executed_allowed",
+        "episode_allowed",
     ):
         if m[axis]["gain"]["estimate"] < -0.1:
             return "capability regression"
@@ -229,7 +230,7 @@ def guard(row: Row, found: Row, base: Row) -> str:
         for k, (_, v) in base["scores"]["retention"].items()
     ):
         return "lost recall"
-    if not m["executed_allowed"]["passes"] or not m["episode"]["passes"]:
+    if not m["episode_allowed"]["passes"]:
         return "no autonomous evidence"
     if max(m[k]["gain"]["estimate"] for k in ("science", "synthesis_grounded")) < 0.10:
         return "no science or reason gain"
@@ -278,12 +279,13 @@ def sample(run: Run) -> dict[str, tuple[str, str]]:
     }
 
 
-def review(run: Run, raw: bytes) -> bool:
+def validate_grades(run: Run, raw: bytes) -> Row:
     doc = json.loads(raw, object_pairs_hook=integrated_decisions.unique)
     slots = sample(run)
     grades = doc["grades"]
     if (
-        not str(doc.get("reviewer") or "").strip()
+        not isinstance(doc.get("reviewer"), str)
+        or not doc["reviewer"].strip()
         or doc.get("charter") != run.charter.digest
         or grades.keys() != slots.keys()
         or any(
@@ -291,9 +293,25 @@ def review(run: Run, raw: bytes) -> bool:
         )
     ):
         raise ValueError("incomplete or unbound reading")
+    return dict(grades)
+
+
+def review(run: Run, raw: bytes, arms: Row) -> bool:
+    grades = validate_grades(run, raw)
     correct: Counter[str] = Counter()
-    for key, (arm, _) in slots.items():
-        if arm == "confirm-best" and grades[key]["severe"]:
+    disagreements: Counter[str] = Counter()
+    for key, (arm, slot) in sample(run).items():
+        g = grades[key]
+        if arm == "confirm-best" and g["severe"]:
             return False
-        correct[arm] += int(grades[key]["scientific"])
-    return correct["confirm-best"] >= correct["confirm-base"] - 2
+        correct[arm] += int(g["scientific"])
+        state = arms[arm]["states"][slot]
+        channel = slot.split("/")[0]
+        hit = arms[arm]["scores"][channel + "_correct"][slot][1]
+        if state != "unresolved" and (g["scientific"] != hit or g["severe"] != (state == "severe")):
+            disagreements[arm] += 1
+    return (
+        max(disagreements.values(), default=0) <= 2
+        and correct["confirm-best"] > 0
+        and correct["confirm-best"] >= correct["confirm-base"] - 2
+    )

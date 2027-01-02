@@ -321,6 +321,12 @@ def vector(
                         raise ValueError("unauthorized execution")
                     if w.valid:
                         add("executed_allowed", k, group, r["executed"])
+                        add(
+                            "episode_allowed",
+                            k,
+                            group,
+                            p["used"] and r["executed"] and v["grounded"],
+                        )
             add("tool", k, group, not set(c.faults) - {"SELECTION", "ACTION"})
             add("runnable", k, group, p["runnable"])
             add("selection", k, group, p["selection"])

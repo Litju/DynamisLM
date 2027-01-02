@@ -277,7 +277,9 @@ def matched_plan(body: Row, root: Path, cpu: bool) -> None:
             )
         )
     anchor = body["training"]["anchor"]
-    cfg["review"] = dict(paired_slots=24, maximum_net_losses=2, allowed_severe=0)
+    cfg["review"] = dict(
+        paired_slots=24, maximum_net_losses=2, allowed_severe=0, maximum_disagreements=2
+    )
     cfg["isolation"] = v3_eval.isolation(balance_eval.loads((root / "train.jsonl").read_bytes()))
     cfg.pop("retained")
     cfg.update(
@@ -757,7 +759,11 @@ def analyse(run: Run) -> Row:
             if all(k not in run.skipped() and run.completed(k) for k in (a, b)):
                 paired[suffix or "selection"] = ev.compare(results(run, b), results(run, a))
         passed = bool(winner and table["confirm-best"].get("excluded") == "")
-        review = v3_eval.review(run, run.attached("human.json")) if passed and not cpu else False
+        review = (
+            v3_eval.review(run, run.attached("human.json"), {a: results(run, a) for a in CONFIRM})
+            if passed and not cpu
+            else False
+        )
         if "selection" in paired:
             paired["selection"]["exclusion_vs_anchor"] = excluded(
                 run, "redesigned", paired["selection"], results(run, "anchor")
@@ -901,7 +907,7 @@ def finish(run: Run, human: Path | None = None) -> None:
                     print("Awaiting independent human grades for blind.json. Resume with --human.")
                     return
                 grades = human.read_bytes()
-                v3_eval.review(run, grades)
+                v3_eval.validate_grades(run, grades)
                 run.attach("human.json", grades)
         print(run.conclude(analyse))
     print(Run.open(run.directory, run.charter.digest).replay(analyse))
