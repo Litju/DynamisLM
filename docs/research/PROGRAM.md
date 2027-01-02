@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Updated 1 January 2027. The [program consolidation](#program-consolidation-30-december-2026) set this structure.
+Updated 2 January 2027. The [program consolidation](#program-consolidation-30-december-2026) set this structure.
 The Linear project DynamisLM (team Research) schedules the work. This file records the
 program and its closed results. It changes no historical result, threshold, hash or fixture.
 
@@ -49,16 +49,109 @@ The program builds on existing assets:
 
 ## Roadmap
 
-| Milestone | State | What finishes it |
-| --- | --- | --- |
-| M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
-| M2: Reliable training and inference | **Current.** [Recipe discovery](#recipe-discovery-res-1109-current-m2-and-m3) after V2.5 `NO_EFFECT_SHOWN` | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
-| M3: Integrated learned capabilities | RES-1109 screens integrated recipes after V2.6 `INCONCLUSIVE` | A favourable development result that the owner accepts as a candidate |
-| M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
-| M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
+**Training paused for [RES-1138](https://linear.app/alignerr-cmj/issue/RES-1138).**
+There is no candidate. The three-rate RES-1109 proposal below has been superseded.
+The [RES-1110 draft](https://github.com/Litju/DynamisLM/pull/140) records two
+inconclusive attempts. Keep their decisions closed. This schedule confers no
+rights, compute, protected access or release authority.
 
-**Critical path.** Favourable integrated development result → accepted candidate →
-independent qualification → release. No candidate exists.
+| Milestone | Implementation | Evidence required to advance |
+| --- | --- | --- |
+| M1 • Scientific data and evaluation preparation | RES-1141 builds competency-linked development supervision. Separately, RES-407 through RES-413 prepare PSE V1 | Reviewed development data and disjoint probes. Formal RES-418 and RES-426 still require RES-412 |
+| M2 • Reliable training, inference and formal gates | RES-1140 proves recovery. RES-414, RES-415 and RES-420 prepare formal evaluation | Fault rehearsal and restart parity before allocation. RES-421 still requires RES-418 and RES-420 |
+| M3 • Integrated development and candidate selection | RES-1142 tests one contrast. RES-429 examines an accepted candidate | Favourable replay, human grades, owner acceptance and robustness evidence |
+| M4 • Independent scientific qualification | RES-1143 tests one frozen candidate. RES-433 adjudicates claims | Independent seal before confirmatory development, one-shot evaluation and human review |
+| M5 • Model release and ecosystem integration | RES-434 checks provenance. RES-435 packages the accepted model | Exact artifact, clean installation, verified tool and refusal examples, owner publication decision |
+
+### What the V3 evidence changes
+
+At [the audited draft revision](https://github.com/Litju/DynamisLM/tree/75f2ca7f36506dadf704412c8d2dbf52c79684e5),
+both decisions replayed at their execution revisions. The first scorer attempted
+to convert unknown agreement to an integer before either experimental fit.
+The prospective DEV-2 scorer replayed 952 selection dialogues and 1,337 turns.
+All 82 correct written checks without actions retained written credit and earned
+zero agreement credit. The controls each solved zero of 96 runnable pairs.
+
+Recovery completed 30 updates on A. Receipts cover 300 rows from 53 lineage
+labels and 36,804 target tokens. The last B progress report matches update 8.
+This is a lower bound. There is no verified B checkpoint. The transport logged a
+lost connection. Exit 143 does not identify who or what ended the controller.
+The two balance changes total 2.16 CU. The conservative charges total 10.72856 CU.
+These measure the same allocations. Both grants were revoked.
+
+B replaced 276 tool conversations with 204 interpretation and 72 receipt exercises.
+Both packages retain the same 1,200 parents and 87 lineage labels. B changes
+the objectives and token allocation together. The comparison could identify a
+package effect on these tasks. It cannot isolate the value of a token mixture,
+establish broad learning or establish empirical football applicability.
+
+**Recommendation for the owner.** Retain RES-1110 In Progress as a bounded
+diagnostic. Give the next authorized comparison to RES-1142. Only return to the
+old contrast if a matched answer would change the next data choice. Require a
+new charter binding the original bytes, verified A continuation and B restart
+from the foundation, comparable controls, new grants and a fresh resource ceiling.
+Retain every failed attempt. Never resume a decided charter.
+
+### Proposed knowledge clarification for owner review
+
+Replace the first sentence of V2's Project thesis in a new version only if accepted.
+
+> DynamisLM is a compact specialist in human performance science. Its first
+> integrated empirical development and qualification profile is senior men's
+> professional first-team association football in a top domestic division.
+
+Append the following to Knowledge Scope in that version.
+
+> Knowledge includes transferable biomechanics, physiology, neuromuscular
+> assessment, strength and conditioning, monitoring, metrology, statistical
+> inference, signal processing, scientific computation, modelling, simulation,
+> optimization and decisions under uncertainty. This teaching scope grants no
+> population transfer, numerical operation, clinical or coaching authority.
+> Indirect evidence may inform a justified method. It cannot establish football
+> norms, priors or thresholds. Retrieval supplies evidence under its original
+> identity. Simulation supplies conditional model output.
+
+Until accepted, keep the current thesis and the prospective note separate.
+Keep all six eligibility clauses, the three empirical domains, twelve test
+families, non-goals, claim ladder and registered Python authority intact.
+An unsupported comparison keeps the observations and withholds the difference.
+
+### Shortest credible development path
+
+1. **RES-1140, CPU.** Exercise the harness with lost sessions, partial transfers,
+   a lost acknowledgment and duplicate receipts. Keep a supervised controller
+   independent of the initiating terminal and an independent watchdog. Accept
+   only an atomic complete checkpoint with the same next update and no repeated
+   rows. Prove that malformed replies stay in denominators and missing slots
+   stop the run. Confirm teardown or charge the full hold.
+2. **RES-1141, CPU, in parallel.** Keep registered computations and permitted
+   sources. For each family, exposure and longitudinal context, cross the
+   requested construct with one changed premise. Include units, order, device
+   and protocol confounds, decisions with costs, no-tool replies, refusals and
+   unrelated retention. Hold out whole source and generator families and unseen
+   compositions. Recompute gold, render with the deployed template, reject
+   shortcuts and require blind scientific review. A source with no rights stays out.
+3. **RES-1142, conditional.** Keep the untouched foundation and FP16 LoRA
+   starting recipe. Compare the new integrated package with matched action-heavy
+   supervision. Cross adaptation with evidence access and retain prompted and
+   retrieval baselines. Match seeds, dose, decoding and tool access. Require
+   separate authorization and live grants. Freeze cluster precision and harm
+   limits before the run. Test taught and reworded lessons after receipt joins.
+   Rank full-dose survivors only. Use a fresh development comparison once and
+   retain human grades. A negative decision stops selection.
+4. **Formal preparation can start without a candidate.** PSE V1 remains
+   SCIENTIFIC_NO_GO. RES-407 reports 369 failed single removals in 497.
+   Human adjudication, exact allocation, protected isolation and contamination
+   clearance remain required. This chain governs formal qualification. It
+   does not block a separately authorized exploratory contrast.
+5. **Selection to release.** Preserve the [three evidence stages](#three-stages-of-evidence).
+   A pre-seal development result cannot substitute for a prospectively sealed
+   candidate study. Qualify once under independent custody. Ship only the
+   accepted adapter, pinned base reference, tokenizer, renderer, signed claim
+   limits and reproducibility record. Test a downstream typed request, refusal,
+   receipt and rollback. Keep orchestration, application UX, scientific services
+   and simulation in their respective downstream projects.
+
 
 **V2.5 (RES-1095), inference only. Decided on 31 December 2026: `NO_EFFECT_SHOWN`.** It followed
 the [RES-1094 audit](#res-1094-forensic-audit). The step-57 adapter fails in FP16 as well as in NF4.
@@ -71,7 +164,9 @@ untouched foundation stays the control, and no candidate exists. See the
 103 of 288 comparison pairs. Both untouched controls scored zero. Neither trained arm met the
 required reliability floor. See the [result](#v26-integrated-adaptation-res-1107).
 
-## Recipe discovery (RES-1109, current M2 and M3)
+<a id="recipe-discovery-res-1109-current-m2-and-m3"></a>
+
+## Recipe discovery (RES-1109, historical engineering)
 
 The integrated [search](../../projects/football/recipes.py) tests whether a learning rate can
 improve runnable twin decisions by ten percentage points while preserving the other capabilities.
@@ -182,7 +277,7 @@ call, numeric tokens, prose and EOS. Numeric spans include supporting readings.
   Blind packets support error review after teardown. Unresolved replies supply no safety
   evidence. Human scientific adjudication and independent qualification remain separate.
 
-### Next execution, subject to authorization
+### Superseded execution proposal for RES-1109
 
 Request a blind scientific audit of `blind.jsonl` and fresh rights review, then one live RES-416
 SFT grant for `integrated-res1109`, version `1`, operation `pretokenized assistant-only SFT`,
@@ -765,6 +860,15 @@ protected once it is.
 
 ## Outstanding issues
 
+The RES-1138 readback on 2 January includes 180 issues, with 116 Done,
+31 Canceled, 30 Backlog and three In Progress. RES-1138 coordinates the
+reconciliation, RES-1110 is paused and RES-836 is separate dissemination.
+The four new packages are RES-1140 through RES-1143. No historical issue
+was reopened or retired. M1 and M2 now include formal preparation. M4
+covers independent candidate assessment and the optional authorized pilot.
+
+### Earlier consolidation snapshot
+
 There were 37 outstanding issues before the consolidation. Ten are now Canceled. RES-1095 was
 created and decided, as was RES-1107. This leaves 27.
 
@@ -779,7 +883,7 @@ created and decided, as was RES-1107. This leaves 27.
 | Superseded, Canceled | 8 | RES-400, 404, 423, 424, 425, 427, 835, 838 |
 | Historical, Canceled | 2 | RES-948, RES-949 |
 
-Canceled means that the work was **not performed** and has no result. RES-418 took over
+Cancellation does not establish a scientific result. Earlier evidence stands. RES-418 took over
 every requirement of RES-400 and RES-424. M4 took over the qualification rules of RES-427,
 RES-835 and RES-949 listed above. RES-435 took over the release checks of RES-838. The formal
 training gate RES-421 now blocks the final scientific review RES-433 directly. The RES-948
