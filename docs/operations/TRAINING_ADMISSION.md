@@ -126,9 +126,10 @@ On 2 January 2027 the owner reported reviewing and accepting both 60-conversatio
 samples. No per-item grades were supplied. The private independent AI reviews of the
 sources, exclusions and rendered lessons are separate. The two grants cover one
 authorized comparison on the exact A and B TRAIN files, two discarded qualification
-updates on A and one fresh fit of at most 120 updates per package. Both expire at
-00:00 UTC on 3 January 2027 and must be revoked at the end of the allocation. The
-RES-1091 restrictions continue to apply. Protected isolation remains **unverified**.
+updates on A and one fresh fit of at most 120 updates per package. The allocation ended after qualification and
+the controls. Neither fit started. Both grants are revoked, including the unused B
+grant, because the one authorized allocation was released. The RES-1091 restrictions
+continue to apply. Protected isolation remains **unverified**.
 
 ### Grant pin and revocation
 
