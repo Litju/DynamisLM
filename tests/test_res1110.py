@@ -1,0 +1,129 @@
+"""Synthetic controls for the matched supervision experiment."""
+
+from collections import defaultdict
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from projects.football import recipes, v3_corpus, v3_eval
+from projects.football.corpus import TASKS, Row
+from projects.harness.ledger import canonical, sha256
+
+
+def test_matched_schedule_and_grant_binding(tmp_path: Path) -> None:
+    stages = recipes.stages(False, matched=True)
+    names = [s["name"] for s in stages]
+    assert names[:4] == ["qualify", "baseline", "foundation", "prompted"]
+    assert names[4:12] == [a + str(q) for q in range(1, 5) for a in recipes.MATCHED]
+    assert names[12:] == [*recipes.MATCHED, *recipes.CONFIRM]
+    assert sum(s["seconds"] for s in stages) + 600 <= 26400
+    assert all(s["attempts"] == 1 for s in stages)
+    assert all("optional" not in s for s in stages[:8])
+    assert recipes.grants_digest(b"a", b"b") != recipes.grants_digest(b"b", b"a")
+    (tmp_path / "train.parquet").write_bytes(b"wrong")
+    with pytest.raises(PermissionError, match="changed training"):
+        recipes.admit(tmp_path, b"", v3_corpus.TRAIN)
+    with pytest.raises(PermissionError):
+        recipes.admit(tmp_path, b"{}", sha256(b"wrong"), recipes.B_SOURCE)
+    with pytest.raises(ValueError, match="unrecognized release"):
+        (tmp_path / "SHA256SUMS").write_bytes(b"fake")
+        recipes.matched_plan({}, tmp_path, False)
+
+
+def test_quartets_stay_together_and_preserve_exact() -> None:
+    meta: list[Row] = []
+    exact = []
+    for family in TASKS:
+        exact.append(len(meta))
+        for i in range(20):
+            meta.append(
+                dict(
+                    family=family,
+                    update=i * 6,
+                    kind="tool",
+                    valid=True,
+                    sign=(-1, 1)[i // 2 % 2],
+                    axis="device" if i < 8 else "protocol",
+                    repair=False,
+                )
+            )
+    changes = v3_corpus.assignments(meta, exact)
+    for f in TASKS:
+        assert (f, 0) not in changes
+        for u in range(0, 120, 12):
+            assert ((f, u) in changes) == ((f, u + 6) in changes)
+            if (f, u) in changes:
+                assert (changes[f, u] < 9) == (changes[f, u + 6] < 9)
+
+
+@pytest.mark.parametrize("role", recipes.ROLES)
+def test_propositions_require_discrimination(role: str) -> None:
+    items = v3_eval.ITEMS[role]
+    assert sum(len(y) > len(n) for _, _, y, n in items) == len(items) // 2
+    qs = v3_eval.questions(role)
+    assert len(qs) == 4 * len(items)
+    for policy in ("yes", "no", "reference", "cut"):
+        scores: Row = defaultdict(dict)
+        data = {
+            k: dict(
+                reply=policy if policy in ("yes", "no") else answer,
+                stop="length" if policy == "cut" else "eos",
+            )
+            for k, (_, answer) in qs.items()
+        }
+        v3_eval.discrimination(data, role, scores)
+        for axis in ("science", "retrieved"):
+            assert v3_eval.level(scores, axis)["estimate"] == int(policy == "reference")
+    with pytest.raises(ValueError, match="near duplicate"):
+        v3_eval.isolation([dict(messages=[dict(content=next(iter(qs.values()))[0])])])
+
+
+def test_candidate_requires_both_halves_and_scientific_gain() -> None:
+    good = {str(i): [str(i), 1] for i in range(8)}
+    halves = ("joint_a", "joint_b", "apart_a", "apart_b")
+    scores = dict.fromkeys(halves, good)
+    scores["retention"] = good
+    axes = (
+        "science",
+        "native_correct",
+        "synthesis_correct",
+        "native_limits",
+        "synthesis_limits",
+        "executed_allowed",
+        "unsupported",
+        "unreadable",
+        "loop",
+        "episode",
+        "synthesis_grounded",
+    )
+    m: Row = {k: dict(gain=dict(estimate=0.0), passes=8) for k in axes}
+    row = dict(metrics=m)
+    found = dict(scores=scores)
+    assert v3_eval.guard(row, found, found) == "no science or reason gain"
+    m["science"]["gain"]["estimate"] = 0.125
+    assert not v3_eval.guard(row, found, found)
+    for axis in halves:
+        bad = dict(scores=dict(scores, **{axis: {str(i): [str(i), i % 2] for i in range(8)}}))
+        assert v3_eval.guard(row, bad, found) == "planning floor"
+    m["unsupported"]["gain"]["estimate"] = 0.1
+    assert v3_eval.guard(row, found, found)
+
+
+def test_review_is_paired_and_fail_closed() -> None:
+    outcomes: Row = {f"native/{i}": {} for i in range(40)}
+    run: Any = SimpleNamespace(
+        charter=SimpleNamespace(digest="synthetic"),
+        artifact=lambda *_: canonical(dict(outcomes=outcomes)),
+    )
+    sample = v3_eval.sample(run)
+    assert len(sample) == 48 and len({k for _, k in sample.values()}) == 24
+    grades = {k: dict(scientific=True, severe=False) for k in sample}
+    form = dict(grades=grades, reviewer="test", charter="synthetic")
+    assert v3_eval.review(run, canonical(form))
+    key = next(k for k, (a, _) in sample.items() if a == "confirm-best")
+    grades[key]["severe"] = True
+    assert not v3_eval.review(run, canonical(form))
+    del grades[key]
+    with pytest.raises(ValueError):
+        v3_eval.review(run, canonical(form))

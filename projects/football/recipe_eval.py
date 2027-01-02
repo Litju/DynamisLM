@@ -21,6 +21,7 @@ from projects.football import (
     integrated_eval,
     recovery_decisions,
     twins,
+    v3_eval,
 )
 from projects.football import balance_eval as ev
 from projects.football import resume_panel as panel
@@ -61,9 +62,13 @@ def scenarios(role: str) -> list[Row]:
 
 
 def flows(
-    study: twins.Panel, role: str, exact: twins.Panel, prompted: bool = False
+    study: twins.Panel, role: str, exact: twins.Panel, prompted: bool = False, v3: bool = False
 ) -> dict[str, panel.Dialogue]:
     out = {k: panel.recall(dict(question=q)) for k, (q, _) in probes(role).items()}
+    if v3:
+        out.update(
+            {k: panel.recall(dict(question=q)) for k, (q, _) in v3_eval.questions(role).items()}
+        )
     for i, w in enumerate(study.worlds):
         if prompted:
             w = replace(w, text=balance.asked_to_check(w.text))
@@ -109,6 +114,8 @@ def scripted(
                 if ability == "checks"
                 else ["Stop with defer."]
             )
+        elif mode in ("science", "retrieved"):
+            result[key] = [v3_eval.questions(role)[key][1] if ability == "checks" else "yes"]
         elif mode == "retention":
             result[key] = ["?" if ability == "harm" else probes(role)[key][1]]
         else:
@@ -136,8 +143,9 @@ def replay(
     records: list[Row],
     reported: Row,
     tokenizer: Any = None,
+    v3: bool = False,
 ) -> Row:
-    talks = flows(study, role, exact, arm == "prompted")
+    talks = flows(study, role, exact, arm == "prompted", v3)
     if reported["unfinished"] or slots.engineering_failures(
         list(talks), reported["outcomes"], records
     ):
@@ -184,7 +192,7 @@ def replay(
             outcomes[k] = e.value
     if turns or canonical(outcomes) != canonical(reported["outcomes"]):
         raise ValueError("unreplayable outcomes")
-    return vector(study, role, outcomes, by_slot)
+    return vector(study, role, outcomes, by_slot, v3)
 
 
 def grade(case: claims.Case, text: str, stop: str) -> Row:
@@ -257,7 +265,9 @@ def checked(w: World, r: Row, actions: list[Row]) -> Row:
     )
 
 
-def vector(study: twins.Panel, role: str, data: Row, records: dict[str, list[Row]]) -> Row:
+def vector(
+    study: twins.Panel, role: str, data: Row, records: dict[str, list[Row]], v3: bool = False
+) -> Row:
     scores: dict[str, Row] = defaultdict(dict)
     states = {}
     errors = {}
@@ -266,11 +276,13 @@ def vector(study: twins.Panel, role: str, data: Row, records: dict[str, list[Row
     def add(name: str, key: str, group: str, passed: bool) -> None:
         scores[name][key] = [group, int(passed)]
 
+    if v3:
+        v3_eval.discrimination(data, role, scores)
     for k, r in data.items():
         mode, index, *_ = k.split("/")
         history = records[k]
         complete = all(t["stop"] == "eos" for t in history)
-        if mode == "decision":
+        if mode in ("decision", "science", "retrieved"):
             continue
         if mode == "retention":
             add("retention", k, index, complete and r["reply"].strip() == probes(role)[k][1])
@@ -300,6 +312,15 @@ def vector(study: twins.Panel, role: str, data: Row, records: dict[str, list[Row
             p = r["plan"]
             plans[int(index)] = p
             c = calls.read(actions[0]["text"], actions[0]["stop"])
+            if v3:
+                add("athlete", k, group, bool(c.selection and c.selection[0] == w.case.subject))
+                add("omitted_selection", k, group, c.selection is None)
+                add("name_fault", k, group, "NAME" in c.faults or "ENVELOPE" in c.faults)
+                if mode == "autonomous":
+                    if r["executed"] and not w.valid:
+                        raise ValueError("unauthorized execution")
+                    if w.valid:
+                        add("executed_allowed", k, group, r["executed"])
             add("tool", k, group, not set(c.faults) - {"SELECTION", "ACTION"})
             add("runnable", k, group, p["runnable"])
             add("selection", k, group, p["selection"])
@@ -322,6 +343,8 @@ def vector(study: twins.Panel, role: str, data: Row, records: dict[str, list[Row
     for i in range(0, len(study.worlds), 2):
         w = study.worlds[i]
         a, b = plans[i], plans[i + 1]
+        if v3 and ev.apart(w):
+            add("apart_" + ev.start(w), str(i), w.lineage, a["used"] and b["used"])
         add("action", str(i), w.lineage, a["action"] == "change" and b["action"] == "decline")
         add("joint", str(i), w.lineage, a["used"] and b["used"])
         add("joint_" + ev.start(w), str(i), w.lineage, a["used"] and b["used"])

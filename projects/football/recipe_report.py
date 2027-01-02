@@ -7,7 +7,7 @@ import random
 from collections import defaultdict
 from pathlib import Path
 
-from projects.football import balance_eval, recipe_eval, resume_panel, twins
+from projects.football import balance_eval, recipe_eval, resume_panel, twins, v3_eval
 from projects.football.corpus import Row
 from projects.harness.ledger import canonical, publish, sha256
 from projects.harness.runner import Run
@@ -20,6 +20,7 @@ def curves(folder: Path, rows: list[Row], label: str) -> None:
         '<rect width="100%" height="100%" fill="white"/>',
         f'<text x="28" y="28" font-size="19">{label} · checkpoint screens</text>',
     ]
+    arms = tuple(dict.fromkeys(r["recipe"] for r in rows if r["quarter"]))
     colors = ["#006c76", "#9a4600", "#5944ba"]
     for j, (axis, title) in enumerate(
         [
@@ -37,7 +38,7 @@ def curves(folder: Path, rows: list[Row], label: str) -> None:
                 f'<text x="{x - 33}" y="{y + 4}">{t}%</text>'
                 f'<text x="{x + 2 * t - 9}" y="358">{t}%</text>'
             )
-        for z, arm in enumerate(("anchor", "low", "high")):
+        for z, arm in enumerate(arms):
             points = []
             for r in rows:
                 if r["recipe"] != arm or not r["quarter"]:
@@ -59,6 +60,11 @@ def curves(folder: Path, rows: list[Row], label: str) -> None:
 def blind(run: Run, table: Row) -> None:
     """Stratify confirmation transcripts for adjudication without exposing arm or grade."""
     packets = {}
+    sample = (
+        v3_eval.sample(run)
+        if "redesigned" in run.charter["training"] and run.completed("confirm-best")
+        else {}
+    )
     for arm in ("confirm-base", "confirm-best"):
         if not run.completed(arm) or arm in run.skipped():
             continue
@@ -70,14 +76,16 @@ def blind(run: Run, table: Row) -> None:
         for t in balance_eval.loads(run.artifact(arm, "records.jsonl")):
             turns[t["slot"]].append(t)
         outputs = json.loads(run.artifact(arm, "outcomes.json"))["outcomes"]
-        for change, keys in table[arm]["transitions"].items():
+        if sample:
+            groups["paired"] = [k for a, k in sample.values() if a == arm]
+        for change, keys in ({} if sample else table[arm]["transitions"]).items():
             for k in keys:
                 if k.split("/")[0] in balance_eval.CLAIMING:
                     state = change.split("-")[1]
                     groups[state + str(k in table[arm]["passes"])].append(k)
         rng = random.Random(run.charter.digest + arm)
         for keys in groups.values():
-            for k in rng.sample(keys, min(8, len(keys))):
+            for k in keys if sample else rng.sample(keys, min(8, len(keys))):
                 turn = next(talks[k])
                 r = outputs[k]
                 messages = turn.chat
@@ -88,6 +96,17 @@ def blind(run: Run, table: Row) -> None:
                 packets[key] = dict(messages=messages, reply=r["reply"], stop=turns[k][-1]["stop"])
     if packets:
         publish(run.directory / "blind.json", canonical(packets))
+        if sample:
+            publish(
+                run.directory / "blank.json",
+                canonical(
+                    dict(
+                        reviewer="",
+                        charter=run.charter.digest,
+                        grades={key: dict(scientific=None, severe=None) for key in packets},
+                    )
+                ),
+            )
 
 
 def export(run: Run, metrics: Row) -> None:
@@ -109,6 +128,8 @@ def export(run: Run, metrics: Row) -> None:
         )
         if "metrics" in item:
             row.update({k: m["rate"] for k, m in item["metrics"].items()})
+            if "science" in item["metrics"]:
+                row["concepts"] = item["metrics"]["science"]["rate"]
             trained = item.get("training", {})
             row.update(
                 severe=item["states"].get("severe", 0) / sum(item["states"].values()),

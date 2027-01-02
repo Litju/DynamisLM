@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Updated 1 January 2027. The [program consolidation](#program-consolidation-30-december-2026) set this structure.
+Updated 2 January 2027. The [program consolidation](#program-consolidation-30-december-2026) set this structure.
 The Linear project DynamisLM (team Research) schedules the work. This file records the
 program and its closed results. It changes no historical result, threshold, hash or fixture.
 
@@ -52,8 +52,8 @@ The program builds on existing assets:
 | Milestone | State | What finishes it |
 | --- | --- | --- |
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
-| M2: Reliable training and inference | **Current.** [Recipe discovery](#recipe-discovery-res-1109-current-m2-and-m3) after V2.5 `NO_EFFECT_SHOWN` | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
-| M3: Integrated learned capabilities | RES-1109 screens integrated recipes after V2.6 `INCONCLUSIVE` | A favourable development result that the owner accepts as a candidate |
+| M2: Reliable training and inference | FP16 recipe qualified on CPU for development | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
+| M3: Integrated learned capabilities | **Current.** [RES-1110 integrated supervision](#integrated-scientific-capability-acquisition-res-1110-m3) | A favourable development result that the owner accepts as a candidate |
 | M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
@@ -70,6 +70,181 @@ untouched foundation stays the control, and no candidate exists. See the
 **V2.6 (RES-1107), integrated adaptation.** The adapter taught to check first solved
 103 of 288 comparison pairs. Both untouched controls scored zero. Neither trained arm met the
 required reliability floor. See the [result](#v26-integrated-adaptation-res-1107).
+
+## Integrated scientific capability acquisition (RES-1110, M3)
+
+**Prospective development study, 2 January 2027.** Does redesigned supervision outperform
+the corrected action-heavy control on reliable planning and scientific generalization?
+[RES-1110](https://linear.app/alignerr-cmj/issue/RES-1110) supersedes the proposed LR
+search below. All closed results stand. No training, candidate or compute approval is recorded.
+
+### Corpus card and audit
+
+[Package B](../../projects/football/v3_corpus.py) changes 276 synthetic tool conversations
+across 12 test families. Both packages retain 1,200 distinct TRAIN parents, 87 lineages,
+28 family labels, the same row positions and the first-quarter taught probes. B combines
+204 interpretation and 72 receipt exercises with the unchanged isolated skills. Examples
+ask which construct a column describes, whether a proposed join is sound and which
+inference the evidence permits. The registered host owns the ordered difference or denial.
+The 204 remaining tool rows include 32 masked repair histories. All 105 shipment trajectories
+use the private finite planner. The two BioSynGen exercises remain mechanics illustrations.
+
+| Primary targets | A | B | B share |
+| --- | ---: | ---: | ---: |
+| Science | 8,149 | 45,275 | 30.15% |
+| Reason | 25,023 | 38,434 | 25.59% |
+| Action | 86,828 | 36,844 | 24.53% |
+| Decision | 16,075 | 16,075 | 10.70% |
+| Retention | 13,548 | 13,548 | 9.02% |
+| Total | 149,623 | 150,176 | 100% |
+
+Each supervised token including EOS inherits one task primary. Secondary tags overlap
+(516 Science and 408 Reason rows in B). The 30/25/25/10/10 hypothesis allows the
+observed variation to preserve complete answers, original retention and decision supply,
+and complementary quartets. It is a package comparison. No component effect is identified.
+
+| Planned updates | A forward / target | B forward / target |
+| ---: | ---: | ---: |
+| 30 | 175,798 / 36,804 | 167,902 / 36,869 |
+| 60 | 352,174 / 74,283 | 328,715 / 74,443 |
+| 90 | 528,860 / 112,557 | 496,738 / 112,935 |
+| 120 | 702,651 / 149,623 | 658,871 / 150,176 |
+
+The preflight rejects cumulative target drift over 5% or forward drift over 10%.
+Measured consumption comes from the receipts. B median final length is 95 tokens,
+longest context 1,047. Rejected drafts exposed a held-out concept, answer labels,
+fixed visit order and a count cue. In the retained derivative chronological and reversed
+requests split 138/138, as do admissible and inadmissible proposed joins. Procedure counts
+balance for the subject and full table. Both public lexical screens have zero hits.
+Protected isolation is unverified. No protected material was accessed.
+
+| Private member | SHA-256 |
+| --- | --- |
+| A TRAIN | `bda005b1c2ce2f4ff43e62f7b79000af9166518646e0047ce2dff087277dc5f4` |
+| B TRAIN | `9d781b52d4c1ff914b2eda0cc391a44e431f70eb6532b3aaf625f02fbb8bc7af` |
+| B SHA256SUMS | `761daa4d65b3d7f30c09d91efaf427da9fd7d7d18941d8a4099d51f147ed28b4` |
+
+Retain A, the V2.6 before and V2.3 parent chain, RES-1085 L0 and its dataset card.
+Use the source-specific CC BY 3.0, CC BY 4.0 and CC0 records for the 27 article sources
+and CC BY 4.0 attribution for the five aggregate exercises. Preserve the manual review
+of PMC10680285 in `projects/science/b2/recovery-sources.json` with the automatic flag.
+The article and deposited data have different terms. Private solver terms remain in force.
+Review both 60-conversation blind samples and the exclusions before any RES-416 pin.
+
+### Frozen comparison
+
+Reuse the [quarter worker](../../projects/football/recipe_worker.py) and
+[recipe controller](../../projects/football/recipes.py). M0 is untouched Qwen3-4B-Instruct-2507
+at `cdbee75f17c01a7cc42f958dc650907174af0554`. M1 (anchor) and M2 (redesigned)
+start independently at seed 1107, all-linear LoRA 8/16, dropout .05, FP16 foundation,
+FP32 adapters, gradient checkpointing, clip 1, initial scale 1024. AdamW at 5e-5 uses
+12 warmup updates then cosine on the original 120-update horizon. Ten examples per
+update, 2,048 context, no truncation. Two discarded qualification updates use the
+longest 20 development TRAIN rows of A. A separate process starts each real arm.
+
+Use the RES-1109 decoder limits, paired prompts and progression rule below. Both arms
+reach 30 and 60 unless execution fails. Only persistent harm on the same screen at both
+checkpoints can prune 90 and 120. Rank full-dose survivors only. M0 and a stronger
+prompted M0 run before fitting. Each screen retains 48 pairs and 24 full worlds.
+Selection and the third diagnostic slice each have 96 pairs and 96 full worlds.
+Native and supplied-receipt correctness, autonomous host execution, recall, all 40
+decision paths, EOS and cycling remain separate. Forced call NLL is diagnostic only.
+
+[New concept pairs](../../projects/football/v3_eval.py) add 6 screen, 8 selection and
+8 fresh confirmation families, both closed and with BM25 retrieval from repository
+method summaries. Score both opposing claims correctly for pair credit. Cutoffs,
+unreadable answers and blanket policies fail. Retrieval and supplied authority never
+earn autonomous credit. Screen number-masked word trigrams across roles at Jaccard
+0.5 and reject shared new families. This is a lexical screen plus designed scenario
+separation. The older cards still share a generator and test families. Interpret
+fresh performance only on the separately authored compositions, including missing
+tracking intervals, event dwell, denominator choice and fixture alignment.
+
+Compare M1 and M2 with M0 and directly at matched doses. Bootstrap whole families
+or recall groups 1,000 times at seed 1109 for descriptive paired 95% intervals.
+No interval under five clusters or for the single decision topology. Require the
+RES-1109 exclusions below, at least ten points joint gain and a lower bound above
+50% on runnable pairs in each code half, including nonadjacent visits. Require ten
+points on concept pairs or grounded supplied synthesis. Near ceiling the other
+endpoint must carry the gain. No gain waiver for planning. Preserve recall successes,
+allow no increase in unsupported answers, unreadable concepts, cycles or unresolved
+counts, no new severe flags and no illegal acquisition. Unauthorized execution invalidates
+the evidence. Require a correct execution and a grounded episode. Other registered
+capability, completion, planner and grounding margins are ten points. Use the Pareto
+front including concept pairs, then joint accuracy, then A for ties.
+
+Compare just the selected model with M0 once on confirmation, applying the same
+gates plus at least five of eight fresh pairs. Before a favourable result, a person
+must grade 24 paired blind slots (48 replies). Any severe candidate grade or more
+than two net lost correct answers vetoes it. Report M2 superiority only if M2 also
+passes the direct comparison to M1. No eligible model means NO_CANDIDATE. A positive
+result supports only a development recommendation pending owner acceptance. Missing
+engineering evidence is inconclusive. No automatic rerun, independent qualification
+or publication follows.
+
+### Reference decisions
+
+These are selected sections of owner-local copies, with PDF page indices starting at one.
+No book text enters the corpus. The existing authorities determine the permitted claims.
+
+| Reference | Section inspected | Decision | Location | Check |
+| --- | --- | --- | --- | --- |
+| Massaron, Fine-Tuning Language Models Large and Small | EPUB ch. 4, 6, 8 | Filter synthetic examples before matched LoRA | v3_corpus, recipes | Exclusion screens and exposure checks |
+| Lambert, RLHF, 28 Dec 2026 | ch. 4 and 16 | Keep native SFT and verifiable evaluation separate from RL | recipe_corpus, recipe_eval | Prefix replay and planted failures |
+| Raschka, Build a Large Language Model | §5.1.2 | Check shifted reply loss | recipe_worker | Pinned TRL gradients in test_res1109 |
+| Raschka, Build a Reasoning Model | §3.1 | Check extracted operands and units independently | recipe_eval.checked | Swaps and wrong-unit probes |
+| Alammar and Grootendorst | ch. 8 | Separate retrieved evidence | v3_eval.questions | Paired closed and BM25 scores |
+| Huyen | ch. 5, Common Causes for Data Leakage | Keep related observations together | v3_corpus.assignments | Quartet test and role overlap |
+| Prince | §5.7 | Count actual target tokens for cross-entropy | recipes.checkpoint | Reconcile summed row NLL |
+| Tunstall et al., revised | ch. 2, Fine-Tuning Transformers | Score confusable outcomes independently | v3_eval.discrimination | Constant-answer controls |
+| Local AI and Small Language Models | Running on CPUs and Using GGUF, p. 51 | Hold serving precision fixed | recipe_worker.run | Disabled and reloaded adapter checks |
+| Haff, 5th ed., McGuigan | Evaluation of Test Quality p. 736, Research Tools p. 25 | Separate repeatability, validity and practical criteria | CASES, ITEMS | Bias and threshold contrasts |
+| Zatsiorsky, Kraemer and Fry, Hamill, Turner | ch. 7 and 10, ch. 8, ch. 27 respectively | Distinguish phase means, peaks and splits | CONSTRUCT | Measurement-specific counterexamples |
+| Cardinale and Newton, Joyce and Lewindon | §2.9 and ch. 6 | Distinguish best sprint from decrement and monitoring from diagnosis | CONSTRUCT, CASES | Blind scope review |
+| Dao and Ho Ba Tho, NSCA Sport Science | §2.1.4 and ch. 11 contents | Preserve uncertainty and processing identity | CASES, ITEMS | Device and filtered-trace contrasts |
+| Gamble, Bompa and Buzzichelli, 3G | ch. 1, ch. 4 and §2.1.4 contents | Exclude unsupported transfer, fatigue labels and youth norms | v3_eval.ITEMS | Population and causal negatives |
+
+Robertson's full second edition was located separately from the review. Only limited
+contents or introductory material was inspected for Robertson, McGinnis, Zatsiorsky's
+Kinematics, Bompa and Haff, Leondes, Yamaguchi, Zinkovsky, Johnson and Malvè.
+No usable section was extracted from the scanned Kinetics copy. No new calculation
+or threshold was taken from these works.
+
+### Rehearsal and private execution
+
+Use the host functions in the RES-1109 reproduction section, then run the following.
+Keep the built B directory for all subsequent steps. Rebuild only into a new destination.
+
+```bash
+V="$HOME/data/res1110"
+B="$V/b4"
+run_host python -m projects.football.v3_corpus "$A" ~/.local/share/dynamislm-evidence "$B"
+uv run python -m projects.football.recipes dry-run "$V/cpu" --root "$A" --package-b "$B"
+run_host python -m projects.football.recipes plan "$V/draft.json" --root "$A" --package-b "$B"
+uv run python -m projects.harness check "$V/draft.json"
+```
+
+The V2.6 calibration measured 295 forward tokens/s, with 2,582 and 2,583 seconds
+for full fits and 843–1,087 seconds per larger evaluation. Project about 5,100 seconds
+for fitting at the observed full-run rate, 600 for startup and teardown, 900 for
+qualification, 3,600 for nine screens, 4,200 for six larger evaluations, 2,400 for
+transfers and reloads and 1,200 contingency. About 18,000 seconds and 6.6 CU at
+1.32 CU/h. Request one T4, at most 26,400 seconds and 11 existing CU at up to
+1.5 CU/h. No purchase or campaign retry. Check speed, memory and rate live.
+
+Only after rights and human review, fresh grants and owner authorization, rebuild the
+code-bound charter after registry provisioning. Use `learning.authorized` with the
+owner's quote and `balance_study.bundle({"before": grant_a, "after": grant_b})` as
+the grant bytes. These are bundle positions only. Record the authorized digest.
+Use the same run directory and digest with `--human` to attach the completed blind
+form after verified teardown if the candidate gates request it.
+
+```bash
+run_host python -m projects.football.recipes fit-resume "$V/run" --root "$A" --package-b "$B" \
+  --authorized "$V/authorized.json" --digest "$DIGEST" --grant "$V/A.json" --grant-b "$V/B.json"
+run_host python -m projects.football.recipes replay "$V/run" --digest "$DIGEST"
+uv run python -m projects.harness status "$V/run"
+```
 
 ## Recipe discovery (RES-1109, current M2 and M3)
 
@@ -182,7 +357,7 @@ call, numeric tokens, prose and EOS. Numeric spans include supporting readings.
   Blind packets support error review after teardown. Unresolved replies supply no safety
   evidence. Human scientific adjudication and independent qualification remain separate.
 
-### Next execution, subject to authorization
+### Superseded execution proposal for RES-1109
 
 Request a blind scientific audit of `blind.jsonl` and fresh rights review, then one live RES-416
 SFT grant for `integrated-res1109`, version `1`, operation `pretokenized assistant-only SFT`,
