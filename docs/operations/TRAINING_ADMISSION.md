@@ -120,6 +120,17 @@ development campaign. This includes two isolated FP16 qualification updates
 and at most one 120-update fit per arm. The campaign completed on 1 January 2027.
 Both grants were consumed and revoked. The RES-1091 restrictions still apply. Protected reserve isolation remains **unverified**.
 
+### RES-1110 development scope
+
+On 2 January 2027 the owner reported reviewing and accepting both 60-conversation
+samples. No per-item grades were supplied. The private independent AI reviews of the
+sources, exclusions and rendered lessons are separate. The two grants cover one
+authorized comparison on the exact A and B TRAIN files, two discarded qualification
+updates on A and one fresh fit of at most 120 updates per package. The allocation ended after qualification and
+the controls. Neither fit started. Both grants are revoked, including the unused B
+grant, because the one authorized allocation was released. The RES-1091 restrictions
+continue to apply. Protected isolation remains **unverified**.
+
 ### Grant pin and revocation
 
 A pin contains `grant_sha256`, `authority`, `rights_evidence`,

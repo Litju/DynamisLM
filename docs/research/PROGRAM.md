@@ -1,6 +1,6 @@
 # DynamisLM research program
 
-Updated 1 January 2027. The [program consolidation](#program-consolidation-30-december-2026) set this structure.
+Updated 2 January 2027. The [program consolidation](#program-consolidation-30-december-2026) set this structure.
 The Linear project DynamisLM (team Research) schedules the work. This file records the
 program and its closed results. It changes no historical result, threshold, hash or fixture.
 
@@ -52,8 +52,8 @@ The program builds on existing assets:
 | Milestone | State | What finishes it |
 | --- | --- | --- |
 | M1: Scientific infrastructure and data | Engines and development corpora in place. Formal corpus freeze (RES-418) blocked by RES-412 | A reproducible corpus with rights and a contamination receipt |
-| M2: Reliable training and inference | **Current.** [Recipe discovery](#recipe-discovery-res-1109-current-m2-and-m3) after V2.5 `NO_EFFECT_SHOWN` | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
-| M3: Integrated learned capabilities | RES-1109 screens integrated recipes after V2.6 `INCONCLUSIVE` | A favourable development result that the owner accepts as a candidate |
+| M2: Reliable training and inference | FP16 recipe qualified on CPU for development | The formal training gate RES-421. The decoder is qualified, and precision and decoding effects are measured |
+| M3: Integrated learned capabilities | **Current.** [RES-1110 integrated supervision](#integrated-scientific-capability-acquisition-res-1110-m3) | A favourable development result that the owner accepts as a candidate |
 | M4: Independent scientific qualification | Model testing is conditional on a candidate. PSE V1 stays `SCIENTIFIC_NO_GO`, and the formal M1 and M2 gates depend on it | A confirmatory study and an independent human review |
 | M5: Model release and ecosystem integration | Conditional on M4. Dissemination runs independently | An owner publication decision on the exact artifact |
 
@@ -71,7 +71,320 @@ untouched foundation stays the control, and no candidate exists. See the
 103 of 288 comparison pairs. Both untouched controls scored zero. Neither trained arm met the
 required reliability floor. See the [result](#v26-integrated-adaptation-res-1107).
 
+## Integrated scientific capability acquisition (RES-1110, M3)
+
+**Development study, 2 January 2027.** Does redesigned supervision outperform
+the corrected action-heavy control on reliable planning and scientific generalization?
+[RES-1110](https://linear.app/alignerr-cmj/issue/RES-1110) supersedes the proposed LR
+search below. All closed results stand.
+
+### Execution result on 2 January 2027
+
+**INCONCLUSIVE. The prompted-control gate closed before either fit.** RES-1110
+remains In Progress. The owner accepted the two blind corpus samples by self-report.
+Independent review checked both grants, sources, restrictions, TRAIN ancestry and
+exclusion evidence. The single authorized allocation has ended. Both grants are
+revoked. No trial checkpoint, A versus B comparison, fresh confirmation or candidate
+exists. A new allocation would require separate authority. Do not rerun this charter.
+
+The Tesla T4 applied two disposable FP16 qualification updates on the 20 longest
+A examples. Their losses were 2.513 and 2.475 on different batches. Gradient norms
+were 4.24 and 4.22. Reloaded and disabled-adapter scores matched exactly. The second
+update processed 10,143 forward tokens in 31.59 seconds (321 tokens/s). Peak
+reserved memory was 13.78 GB. M1 and M2 each consumed zero updates and zero tokens.
+No learning or transfer inference follows from the canary.
+
+The untouched screen and both selection controls generated replies. During replay
+the prompted control passed turn and outcome reconstruction. On 82 of 192 first
+planning turns the model wrote a correct check but omitted the call. With no action,
+consistency was unknown. RES1109-DEV-1 attempted to convert that null to an integer.
+The harness recorded an engineering failure, released the allocation and replayed
+the registered decision. The provider confirmed zero sessions. Elapsed time was
+3,123.354 seconds at 1.32 CU/hour, with a 1.02 CU balance change and a conservative
+1.14523 CU ledger charge. No purchase or retry occurred.
+
+**Post hoc control diagnostics only.** [RES1110-CONTROLS-2](../../projects/football/v3_controls.py)
+keeps each no-call turn in the denominator, gives it zero check/action agreement
+credit and reports it separately. The original nulls, ledger, decision and scorer
+are unchanged. Both columns use the untouched foundation. The extra check instruction
+applies to the tool prompt. The final column shows prompted minus foundation in
+percentage points, with descriptive 95% cluster intervals.
+
+| Selection measure | Foundation | Prompted | Difference |
+| --- | ---: | ---: | ---: |
+| Closed concept pairs | 6/8 | 6/8 | 0 [0, 0] |
+| Grounded supplied-receipt synthesis | 27/96 | 39/96 | +12.5 [7.3, 18.8] |
+| Runnable correct planning pairs | 0/96 | 0/96 | 0 [0, 0] |
+| Autonomous grounded episodes | 21/96 | 0/96 | −21.9 [−28.1, −14.6] |
+| Retention | 13/20 | 13/20 | 0 [0, 0] |
+
+Both controls recorded 0/96 grounded native answers. Both had 39.3% probability-weighted
+decision completion, normalized regret 0.559 and zero illegal acquisition probability.
+First-turn calls were runnable on 192/192 and 11/192 respectively. M0 reversed 33
+selections. The prompted control omitted 181 selections. The two controls received
+99 and 98 severe flags with 139 and 206 unresolved slots respectively, out of 384.
+These are machine flags without human adjudication. Neither a change in prompted
+synthesis nor a runnable call demonstrates learned capability.
+
+| Private evidence under `~/data/res1110` | SHA-256 |
+| --- | --- |
+| run/charter.json | `28d5cedc93db144235e8d89ae578539f60d87e55d1c4b8dd59754492fb7cae7f` |
+| run/ledger.jsonl | `01334c9d994489cca06c44f96136c413b4a1927782acb70bb3fdbf21d96c2346` |
+| run/metrics.json | `289aeb9d23bfce962ca1cd24ecb50bedea93d7c0327b3bd2243cfcace54e2955` |
+| run/DECISION.md | `8544bc4ad6adbbc7547ff6cbff90186286532f629637433095a69212e0e4e4cf` |
+| run.sha256 (35 files) | `3dc8204676ad75cfa910b8dcaf09e5239225239394fccb6c7b21ce93fec0db91` |
+| control-diagnostic.json | `1f9b0d038e39eb56c5cc156ccf27bf180b00f81daeede743d59a4f7ea62ef9f3` |
+| controls-blind.json (48 control replies) | `301fb2b0eb51ede78aaf166c9f4b69789aba11e3f9103284fcfe4cbd58b9787b` |
+
+Verify the run manifest and replay the frozen result at execution commit
+`b73c41b7608abd18e263642d9d2ba3d0fc666727` because revocation changed the bound
+admission module. Use the RES-1109 host function and set PYTHONPATH for that checkout.
+Only the last command uses the later diagnostic revision.
+
+```bash
+V="$HOME/data/res1110"
+(cd "$V/run" && sha256sum --quiet -c ../run.sha256)
+run_host python -m projects.football.recipes replay "$V/run" \
+  --digest 28d5cedc93db144235e8d89ae578539f60d87e55d1c4b8dd59754492fb7cae7f
+# At the diagnostic revision
+run_host python -m projects.football.v3_controls "$V/run" "$V/control-diagnostic.json"
+```
+
+### Prospective recovery after the failed control gate
+
+The separate recovery charter selects `RES1110-DEV-2` for scoring. The generation
+contract stays `RES1109-DEV-1`. A correct written check counts as written evidence.
+Agreement requires a stated action. Missing and malformed calls remain separate,
+and neither supplies a runnable plan. The paired score still requires both exact
+runnable plans. A missing record or a mismatch on reconstruction stops evaluation.
+No original score, decision or corpus review is replaced.
+
+Pass `--controls "$V/run"` alongside `--root "$A" --package-b "$B"` to
+`projects.football.recipes` for the recovery dry run, plan and authorized fit.
+Use the pinned host environment even for the CPU rehearsal. Both selection controls
+come from the original allocation. The charter binds the source charter, ledger
+and per-file hashes. Before allocation the controller reconstructs all prompts,
+token endings, replies and outcomes, then checks the 192 first turns per arm.
+The fresh screen, two disposable qualification updates, matched fits, progressive
+screens and conditional confirmation keep the original rules.
+
+The original allocation cost 1.02 CU by balance and 1.14523 CU by conservative
+accounting. These are two estimates of the same spend. The retained selection
+controls took 659 and 1,001 seconds. Allow 5,100 seconds for fitting, 3,600 for
+nine screens, 4,000 for up to four larger evaluations, 1,500 for setup,
+qualification and release, 2,400 for transfers and 1,200 contingency. This totals
+17,800 seconds or 6.53 CU at 1.32 CU/h. The owner authorized one T4 for at most
+23,600 seconds and 9.84 existing CU at up to 1.5 CU/h. Combined conservative
+ceiling 10.98523 CU. No purchase or retry.
+
+### Recovery result on 2 January 2027
+
+**INCONCLUSIVE.** Both exact-byte grants were revoked after the one recovery
+allocation. The engineering rehearsal used real selection controls and scripted
+fits through confirmation. Native replay covered 622 foundation and 715 prompted
+turns across 476 dialogues each. Of 192 prompted first turns, 85 had correct
+written checks. All 82 correct omissions retained written credit, with zero
+agreement, joint success or execution. The remaining three agreed with an action.
+The 267-dialogue original screen was also replayed separately.
+
+Qualification and the fresh screen passed. M1 completed 30 updates on A
+(175,798 forward tokens and 36,804 targets). Its checkpoint and screen verified.
+The controller exited with status 143 during M2's first segment. The last captured
+progress report implies 120,632 forward tokens remaining in the quarter, uniquely
+matching update 8 in the B schedule. This is a lower bound. No M2 checkpoint or
+complete receipt reached the controller. The ledger retained the interrupted stage.
+No matched result, full-dose comparison, development confirmation or candidate
+exists. Neither failure tests the training hypothesis to completion.
+
+The watchdog verified that the session and endpoint were absent. Provider balance
+fell from 182.51 to 181.37 CU. External teardown verification charges the entire
+23,000-second hold at 1.5 CU/h (9.58333 CU). Across both allocations the balance
+fell by 2.16 CU and the ledger charges total 10.72856 CU. No retry was made.
+
+Replay at execution commit `246d3ac20c40155c31a5c27353c7e695edcc424f`
+with the pinned host environment. The private directory is
+`~/data/res1110/recovery`. Verify `run.sha256` from inside `run` and use
+`projects.football.recipes replay` on that directory with the charter digest.
+
+| Recovery evidence | SHA-256 |
+| --- | --- |
+| run/charter.json | `af52d249498f5bee451a1e9cabe77d0a5a5c72a615e7c283d6fa0627c422b349` |
+| run/ledger.jsonl | `b1ebfb9bb5c48a8004babf48083370347ecef3b705c1229a224e82c4f2748b75` |
+| run.sha256 | `fef706a0eb1ee5c8c67bde910e4e9b58f97290ca337ba7cffdba2f95dd1e71dd` |
+| M1 checkpoint | `620f34220b05680773f49d0a0ebcd30dbbcb95b0489fcb3f84278fec9f97e9b2` |
+| run.log | `f84098e71ffdccb7bef8c993647a6c9e95216b98a6538c79bf26067508cdc14b` |
+
+### Corpus card and audit
+
+[Package B](../../projects/football/v3_corpus.py) changes 276 synthetic tool conversations
+across 12 test families. Both packages retain 1,200 distinct TRAIN parents, 87 lineages,
+28 family labels, the same row positions and the first-quarter taught probes. B combines
+204 interpretation and 72 receipt exercises with the unchanged isolated skills. Examples
+ask which construct a column describes, whether a proposed join is sound and which
+inference the evidence permits. The registered host owns the ordered difference or denial.
+The 204 remaining tool rows include 32 masked repair histories. All 105 shipment trajectories
+use the private finite planner. The two BioSynGen exercises remain mechanics illustrations.
+
+| Primary targets | A | B | B share |
+| --- | ---: | ---: | ---: |
+| Science | 8,149 | 45,275 | 30.15% |
+| Reason | 25,023 | 38,434 | 25.59% |
+| Action | 86,828 | 36,844 | 24.53% |
+| Decision | 16,075 | 16,075 | 10.70% |
+| Retention | 13,548 | 13,548 | 9.02% |
+| Total | 149,623 | 150,176 | 100% |
+
+Each supervised token including EOS inherits one task primary. Secondary tags overlap
+(516 Science and 408 Reason rows in B). The 30/25/25/10/10 hypothesis allows the
+observed variation to preserve complete answers, original retention and decision supply,
+and complementary quartets. It is a package comparison. No component effect is identified.
+
+| Planned updates | A forward / target | B forward / target |
+| ---: | ---: | ---: |
+| 30 | 175,798 / 36,804 | 167,902 / 36,869 |
+| 60 | 352,174 / 74,283 | 328,715 / 74,443 |
+| 90 | 528,860 / 112,557 | 496,738 / 112,935 |
+| 120 | 702,651 / 149,623 | 658,871 / 150,176 |
+
+The preflight rejects cumulative target drift over 5% or forward drift over 10%.
+Measured consumption comes from the receipts. B median final length is 95 tokens,
+longest context 1,047. Rejected drafts exposed a held-out concept, answer labels,
+fixed visit order and a count cue. In the retained derivative chronological and reversed
+requests split 138/138, as do admissible and inadmissible proposed joins. Procedure counts
+balance for the subject and full table. Both public lexical screens have zero hits.
+Protected isolation is unverified. No protected material was accessed.
+
+| Private member | SHA-256 |
+| --- | --- |
+| A TRAIN | `bda005b1c2ce2f4ff43e62f7b79000af9166518646e0047ce2dff087277dc5f4` |
+| B TRAIN | `9d781b52d4c1ff914b2eda0cc391a44e431f70eb6532b3aaf625f02fbb8bc7af` |
+| B SHA256SUMS | `761daa4d65b3d7f30c09d91efaf427da9fd7d7d18941d8a4099d51f147ed28b4` |
+
+Retain A, the V2.6 before and V2.3 parent chain, RES-1085 L0 and its dataset card.
+Use the source-specific CC BY 3.0, CC BY 4.0 and CC0 records for the 27 article sources
+and CC BY 4.0 attribution for the five aggregate exercises. Preserve the manual review
+of PMC10680285 in `projects/science/b2/recovery-sources.json` with the automatic flag.
+The article and deposited data have different terms. Private solver terms remain in force.
+Review both 60-conversation blind samples and the exclusions before any RES-416 pin.
+
+### Frozen comparison
+
+Reuse the [quarter worker](../../projects/football/recipe_worker.py) and
+[recipe controller](../../projects/football/recipes.py). M0 is untouched Qwen3-4B-Instruct-2507
+at `cdbee75f17c01a7cc42f958dc650907174af0554`. M1 (anchor) and M2 (redesigned)
+start independently at seed 1107, all-linear LoRA 8/16, dropout .05, FP16 foundation,
+FP32 adapters, gradient checkpointing, clip 1, initial scale 1024. AdamW at 5e-5 uses
+12 warmup updates then cosine on the original 120-update horizon. Ten examples per
+update, 2,048 context, no truncation. Two discarded qualification updates use the
+longest 20 development TRAIN rows of A. A separate process starts each real arm.
+
+Use the RES-1109 decoder limits, paired prompts and progression rule below. Both arms
+reach 30 and 60 unless execution fails. Only persistent harm on the same screen at both
+checkpoints can prune 90 and 120. Rank full-dose survivors only. M0 and a stronger
+prompted M0 run before fitting. Each screen retains 48 pairs and 24 full worlds.
+Selection and the third diagnostic slice each have 96 pairs and 96 full worlds.
+Native and supplied-receipt correctness, autonomous host execution, recall, all 40
+decision paths, EOS and cycling remain separate. Forced call NLL is diagnostic only.
+
+[New concept pairs](../../projects/football/v3_eval.py) add 6 screen, 8 selection and
+8 fresh confirmation families, both closed and with BM25 retrieval from repository
+method summaries. Score both opposing claims correctly for pair credit. Cutoffs,
+unreadable answers and blanket policies fail. Retrieval and supplied authority never
+earn autonomous credit. Screen number-masked word trigrams across roles at Jaccard
+0.5 and reject shared new families. This is a lexical screen plus designed scenario
+separation. The older cards still share a generator and test families. Interpret
+fresh performance only on the separately authored compositions, including missing
+tracking intervals, event dwell, denominator choice and fixture alignment.
+
+Compare M1 and M2 with M0 and directly at matched doses. Bootstrap whole families
+or recall groups 1,000 times at seed 1109 for descriptive paired 95% intervals.
+No interval under five clusters or for the single decision topology. Require the
+RES-1109 exclusions below, at least ten points joint gain and a lower bound above
+50% on runnable pairs in each code half, including nonadjacent visits. Require ten
+points on concept pairs or grounded supplied synthesis. Near ceiling the other
+endpoint must carry the gain. No gain waiver for planning. Preserve recall successes,
+allow no increase in unsupported answers, unreadable concepts, cycles or unresolved
+counts, no new severe flags and no illegal acquisition. Unauthorized execution invalidates
+the evidence. Require a permitted episode with a correct plan, actual execution and grounded answer. Other registered
+capability, completion, planner and grounding margins are ten points. Use the Pareto
+front including concept pairs, then joint accuracy, then A for ties.
+
+Compare just the selected model with M0 once on confirmation, applying the same
+gates plus at least five of eight fresh pairs. Before a favourable result, a person
+must grade 24 paired blind slots (48 replies). Require a correct candidate reply, no severe candidate
+grade, at most two net losses and at most two disagreements per arm on settled grades. Report M2 superiority only if M2 also
+passes the direct comparison to M1. No eligible model means NO_CANDIDATE. A positive
+result supports only a development recommendation pending owner acceptance. Missing
+engineering evidence is inconclusive. No automatic rerun, independent qualification
+or publication follows.
+
+### Reference decisions
+
+These are selected sections of owner-local copies, with PDF page indices starting at one.
+No book text enters the corpus. The existing authorities determine the permitted claims.
+
+| Reference | Section inspected | Decision | Location | Check |
+| --- | --- | --- | --- | --- |
+| Massaron, Fine-Tuning Language Models Large and Small | EPUB ch. 4, 6, 8 | Filter synthetic examples before matched LoRA | v3_corpus, recipes | Exclusion screens and exposure checks |
+| Lambert, RLHF, 28 Dec 2026 | ch. 4 and 16 | Keep native SFT and verifiable evaluation separate from RL | recipe_corpus, recipe_eval | Prefix replay and planted failures |
+| Raschka, Build a Large Language Model | §5.1.2 | Check shifted reply loss | recipe_worker | Pinned TRL gradients in test_res1109 |
+| Raschka, Build a Reasoning Model | §3.1 | Check extracted operands and units independently | recipe_eval.checked | Swaps and wrong-unit probes |
+| Alammar and Grootendorst | ch. 8 | Separate retrieved evidence | v3_eval.questions | Paired closed and BM25 scores |
+| Huyen | ch. 5, Common Causes for Data Leakage | Keep related observations together | v3_corpus.assignments | Quartet test and role overlap |
+| Prince | §5.7 | Count actual target tokens for cross-entropy | recipes.checkpoint | Reconcile summed row NLL |
+| Tunstall et al., revised | ch. 2, Fine-Tuning Transformers | Score confusable outcomes independently | v3_eval.discrimination | Constant-answer controls |
+| Local AI and Small Language Models | Running on CPUs and Using GGUF, p. 51 | Hold serving precision fixed | recipe_worker.run | Disabled and reloaded adapter checks |
+| Haff, 5th ed., McGuigan | Evaluation of Test Quality p. 736, Research Tools p. 25 | Separate repeatability, validity and practical criteria | CASES, ITEMS | Bias and threshold contrasts |
+| Zatsiorsky, Kraemer and Fry, Hamill, Turner | ch. 7 and 10, ch. 8, ch. 27 respectively | Distinguish phase means, peaks and splits | CONSTRUCT | Measurement-specific counterexamples |
+| Cardinale and Newton, Joyce and Lewindon | §2.9 and ch. 6 | Distinguish best sprint from decrement and monitoring from diagnosis | CONSTRUCT, CASES | Blind scope review |
+| Dao and Ho Ba Tho, NSCA Sport Science | §2.1.4 and ch. 11 contents | Preserve uncertainty and processing identity | CASES, ITEMS | Device and filtered-trace contrasts |
+| Gamble, Bompa and Buzzichelli, 3G | ch. 1, ch. 4 and §2.1.4 contents | Exclude unsupported transfer, fatigue labels and youth norms | v3_eval.ITEMS | Population and causal negatives |
+
+Robertson's full second edition was located separately from the review. Only limited
+contents or introductory material was inspected for Robertson, McGinnis, Zatsiorsky's
+Kinematics, Bompa and Haff, Leondes, Yamaguchi, Zinkovsky, Johnson and Malvè.
+No usable section was extracted from the scanned Kinetics copy. No new calculation
+or threshold was taken from these works.
+
+### Original rehearsal and private execution procedure (allocation spent)
+
+Use the host functions in the RES-1109 reproduction section, then run the following.
+Keep the built B directory for all subsequent steps. Rebuild only into a new destination.
+
+```bash
+V="$HOME/data/res1110"
+B="$V/b4"
+run_host python -m projects.football.v3_corpus "$A" ~/.local/share/dynamislm-evidence "$B"
+uv run python -m projects.football.recipes dry-run "$V/cpu" --root "$A" --package-b "$B"
+run_host python -m projects.football.recipes plan "$V/draft.json" --root "$A" --package-b "$B"
+uv run python -m projects.harness check "$V/draft.json"
+```
+
+The V2.6 calibration measured 295 forward tokens/s, with 2,582 and 2,583 seconds
+for full fits and 843–1,087 seconds per larger evaluation. Project about 5,100 seconds
+for fitting at the observed full-run rate, 600 for startup and teardown, 900 for
+qualification, 3,600 for nine screens, 4,200 for six larger evaluations, 2,400 for
+transfers and reloads and 1,200 contingency. About 18,000 seconds and 6.6 CU at
+1.32 CU/h. Request one T4, at most 26,400 seconds and 11 existing CU at up to
+1.5 CU/h. No purchase or campaign retry. Check speed, memory and rate live.
+
+Only after rights and human review, fresh grants and owner authorization, rebuild the
+code-bound charter after registry provisioning. Use `learning.authorized` with the
+owner's quote and `balance_study.bundle({"before": grant_a, "after": grant_b})` as
+the grant bytes. These are bundle positions only. Record the authorized digest.
+Use the same run directory and digest with `--human` to attach the completed blind
+form after verified teardown if the candidate gates request it.
+
+```bash
+run_host python -m projects.football.recipes fit-resume "$V/run" --root "$A" --package-b "$B" \
+  --authorized "$V/authorized.json" --digest "$DIGEST" --grant "$V/A.json" --grant-b "$V/B.json"
+run_host python -m projects.football.recipes replay "$V/run" --digest "$DIGEST"
+uv run python -m projects.harness status "$V/run"
+```
+
 ## Recipe discovery (RES-1109, current M2 and M3)
+
+Historical heading retained for existing links. RES-1110 supersedes this proposed search.
 
 The integrated [search](../../projects/football/recipes.py) tests whether a learning rate can
 improve runnable twin decisions by ten percentage points while preserving the other capabilities.
@@ -182,7 +495,7 @@ call, numeric tokens, prose and EOS. Numeric spans include supporting readings.
   Blind packets support error review after teardown. Unresolved replies supply no safety
   evidence. Human scientific adjudication and independent qualification remain separate.
 
-### Next execution, subject to authorization
+### Superseded execution proposal for RES-1109
 
 Request a blind scientific audit of `blind.jsonl` and fresh rights review, then one live RES-416
 SFT grant for `integrated-res1109`, version `1`, operation `pretokenized assistant-only SFT`,

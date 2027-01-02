@@ -42,6 +42,34 @@
       "rights_evidence": "RES-1107 independent-admission-review.md sha256:e119953d0cf7e1d743b236a8f5e35bfbc3c025a330ce6f709474306fe47f1d03 and parent RES-1091 review sha256:189def11a75159b5cc7717359da4f648c1ed5dcd0695f8bb4ebbfe6f46ee5fff. Both are AI reviews. Preserve source and derivative attribution. Aggregate summaries only. No redistribution, raw empirical data or athlete qualification.",
       "independent_review": "RES-1107 owner-confirmation.json sha256:465c2c701c6fb9c5859abc3b76f1b1cd84f41f8b31049d24d8f7fb955ed22fa5. Julio Rodriguez reported reviewing all 60 blind lessons and finding all good. No per-lesson export held. Independent AI sample review recorded separately in Linear.",
       "contamination_review": "RES-1107 admission review above. TRAIN lineage, historical and football lexical screens and held-world checks. Protected reserve isolation is unverified. Development only."
+    },
+    {
+      "grant_sha256": "sha256:ec6d4600d7f95773ecd93dfb3a04c0a609043219c75200ad2642778c08afacda",
+      "authority": "Owner approval, 2 January 2027. One private RES-1110 development SFT campaign, TRAIN A. owner-request.txt sha256:7005ea34531102f91af114ebea4c8509227edb98d46ee8b97ae5dd4340f94260.",
+      "rights_evidence": "RES-1110 independent AI admission-review.txt sha256:66932e573988a5e0db659711f97e76b0584bd497338a4ce6bee5a5b0a01b4880. Retain attribution, aggregate-only use, private planner restrictions and no redistribution.",
+      "independent_review": "RES-1110 owner-confirmation.json sha256:345da6ccf1756606e91847cb1ee5b5927b2e69b7843b0f470823a8dca181707e. The owner reported reviewing and accepting both 60-conversation samples. No item grades supplied. Independent AI science-review.txt sha256:cb7ef1485a382d552dfcfb0d2792482cd7ff451c384c70f56b1e8652fd915695.",
+      "contamination_review": "RES-1110 admission review above. TRAIN ancestry and public lexical exclusions checked. Protected isolation unverified. Private development only."
+    },
+    {
+      "grant_sha256": "sha256:4d42dd3c3e8f18c53297eef6368ead736274b5b4baad9a098a36beedc2248b05",
+      "authority": "Owner approval, 2 January 2027. One private RES-1110 development SFT campaign, TRAIN B. owner-request.txt sha256:7005ea34531102f91af114ebea4c8509227edb98d46ee8b97ae5dd4340f94260.",
+      "rights_evidence": "RES-1110 independent AI admission-review.txt sha256:66932e573988a5e0db659711f97e76b0584bd497338a4ce6bee5a5b0a01b4880. Retain attribution, aggregate-only use, private planner restrictions and no redistribution.",
+      "independent_review": "RES-1110 owner-confirmation.json sha256:345da6ccf1756606e91847cb1ee5b5927b2e69b7843b0f470823a8dca181707e. The owner reported reviewing and accepting both 60-conversation samples. No item grades supplied. Independent AI science-review.txt sha256:cb7ef1485a382d552dfcfb0d2792482cd7ff451c384c70f56b1e8652fd915695.",
+      "contamination_review": "RES-1110 admission review above. TRAIN ancestry and public lexical exclusions checked. Protected isolation unverified. Private development only."
+    },
+    {
+      "grant_sha256": "sha256:e25b9167d21777920ca49f42ba9cc84e6e49fda3f9109c3bc09117635de9febf",
+      "authority": "Owner authorized one private RES-1110 recovery SFT allocation on 2 January 2027, TRAIN A. recovery/owner.txt sha256:0b72297cd269707450916b1d5a91558ab2e3d42fb0c37af5a15306117f3cd4c0.",
+      "rights_evidence": "RES-1110 independent AI admission-review.txt sha256:66932e573988a5e0db659711f97e76b0584bd497338a4ce6bee5a5b0a01b4880. Retain attribution, aggregate-only use, private planner restrictions and no redistribution.",
+      "independent_review": "RES-1110 owner-confirmation.json sha256:345da6ccf1756606e91847cb1ee5b5927b2e69b7843b0f470823a8dca181707e. The owner reported reviewing and accepting both 60-conversation samples. No item grades supplied. Independent AI science-review.txt sha256:cb7ef1485a382d552dfcfb0d2792482cd7ff451c384c70f56b1e8652fd915695.",
+      "contamination_review": "RES-1110 admission review above. TRAIN ancestry and public lexical exclusions checked. Protected isolation unverified. Private development only."
+    },
+    {
+      "grant_sha256": "sha256:77a913bb90c1abf30f325792a589b9b0902b19afb7956856ce26c49c999d6444",
+      "authority": "Owner authorized one private RES-1110 recovery SFT allocation on 2 January 2027, TRAIN B. recovery/owner.txt sha256:0b72297cd269707450916b1d5a91558ab2e3d42fb0c37af5a15306117f3cd4c0.",
+      "rights_evidence": "RES-1110 independent AI admission-review.txt sha256:66932e573988a5e0db659711f97e76b0584bd497338a4ce6bee5a5b0a01b4880. Retain attribution, aggregate-only use, private planner restrictions and no redistribution.",
+      "independent_review": "RES-1110 owner-confirmation.json sha256:345da6ccf1756606e91847cb1ee5b5927b2e69b7843b0f470823a8dca181707e. The owner reported reviewing and accepting both 60-conversation samples. No item grades supplied. Independent AI science-review.txt sha256:cb7ef1485a382d552dfcfb0d2792482cd7ff451c384c70f56b1e8652fd915695.",
+      "contamination_review": "RES-1110 admission review above. TRAIN ancestry and public lexical exclusions checked. Protected isolation unverified. Private development only."
     }
   ],
   "revoked": [
@@ -49,7 +77,11 @@
     "sha256:158ab9b7a43a3bae810de7d3975ded063821d33e98b2ee6a77562cb6c349a596",
     "sha256:b1f460cb572bc08853ece661b9bd0c547218ddd42a570220b0e25ebcfd855652",
     "sha256:aeb55c0ba93bcbae745b3421ad678a8a03869a2731d3c54ba1e78afa9c473da9",
-    "sha256:30a296ef5f69eab53fce94b3cbc7192882165b2fd69caa926ba81880e0c243af"
+    "sha256:30a296ef5f69eab53fce94b3cbc7192882165b2fd69caa926ba81880e0c243af",
+    "sha256:ec6d4600d7f95773ecd93dfb3a04c0a609043219c75200ad2642778c08afacda",
+    "sha256:4d42dd3c3e8f18c53297eef6368ead736274b5b4baad9a098a36beedc2248b05",
+    "sha256:e25b9167d21777920ca49f42ba9cc84e6e49fda3f9109c3bc09117635de9febf",
+    "sha256:77a913bb90c1abf30f325792a589b9b0902b19afb7956856ce26c49c999d6444"
   ],
   "protected_digests": []
 }

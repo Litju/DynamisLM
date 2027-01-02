@@ -33,6 +33,7 @@ from projects.science import student_worker as sw
 from projects.science.b3_fixture import ToyEngine
 
 MODULE = "projects.football.recipe_worker"
+FROZEN = "afa1f06be8385a8354c35d3df4d35a387a2652d65a115f1c5cfbba44d024b828"
 
 
 class MeasuredEngine(integrated_worker.IntegratedEngine):
@@ -60,6 +61,8 @@ def fit(directory: Path, req: Row, tok: Any, model: Any, until: float) -> list[s
         prompts = balance_worker.probes(tok)
         original = balance_worker.fingerprint(model, prompts)
         engine = MeasuredEngine(balance_worker.trainable(model, recipe), recipe)
+        if req.get("v3") and engine.frozen_digest() != FROZEN:
+            raise ValueError("wrong frozen foundation")
     files = campaign_worker.segment(directory, req, engine, rows, until)
     path = directory / "output/training.json"
     report = json.loads(path.read_bytes())
@@ -131,6 +134,8 @@ def forced(model: Any, tok: Any, study: twins.Panel) -> list[Row]:
             results.append(
                 dict(
                     valid=w.valid,
+                    nll=float(losses.sum()),
+                    targets=len(labels),
                     p_change=float(scores[0]),
                     decision=float(losses[pos]),
                     arguments=float(losses[:pos].mean()),
@@ -156,7 +161,9 @@ def measure(directory: Path, req: Row, tok: Any, model: Any, until: float) -> No
         if role == "probe"
         else twins.Panel((), ())
     )
-    book = ProbeBook(ev.flows(study, role, exact, arm == "prompted"), output, arm)
+    book = ProbeBook(
+        ev.flows(study, role, exact, arm == "prompted", req.get("v3", False)), output, arm
+    )
     book.limits, book.kept = dict(ev.LIMITS), {}
     began = time.monotonic()
     contract = dict(
@@ -184,6 +191,13 @@ def measure(directory: Path, req: Row, tok: Any, model: Any, until: float) -> No
                 adapter=balance_worker.distance(model, prompts, req["identity"]["fingerprint"]),
             )
         timing, _ = serving_worker.generated(book, tok, model, "greedy", until)
+        if req.get("v3") and role == "probe":
+            # After decoding, teacher-force one held pair per family, never used for ranking.
+            held = twins.Panel(tuple(w for i, w in enumerate(study.worlds) if i % 8 < 2), ())
+            validation = forced(model, tok, held)
+            contract["validation_call_nll"] = sum(x["nll"] for x in validation) / sum(
+                x["targets"] for x in validation
+            )
         contract.update(
             timing=timing,
             audits=balance_worker.recomputed(tok, model, book, until),

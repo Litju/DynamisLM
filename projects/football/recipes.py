@@ -36,6 +36,8 @@ from projects.football import (
     serving,
     serving_study,
     twins,
+    v3_corpus,
+    v3_eval,
 )
 from projects.football import recipe_eval as ev
 from projects.football.corpus import Row
@@ -51,6 +53,9 @@ from projects.science import student_worker as sw
 MODULE = "projects.football.recipes"
 RATES = {"anchor": 5e-5, "low": 2e-5, "high": 1e-4}
 SOURCE = "integrated-res1109"
+MATCHED = ("anchor", "redesigned")
+B_SOURCE = "integrated-res1110"
+B_RELEASE = "761daa4d65b3d7f30c09d91efaf427da9fd7d7d18941d8a4099d51f147ed28b4"
 RETAINED = "a32b1bd31c59bdcef534f922cf5865121af43354a36c04dfde84e02260d78eda"
 CONTROL = "4bb29a7dbf204d5d5cd99438821e619fbf59055d6fa72cbaed805ae46a99879a"
 CONFIRM = ("confirm-base", "confirm-best")
@@ -79,7 +84,7 @@ class RecipeConfig:
 
 
 def quarter(stage: str) -> int:
-    return int(stage[-1]) if stage[:-1] in RATES else 0
+    return int(stage[-1]) if stage[:-1] in (*RATES, "redesigned") else 0
 
 
 def role_of(stage: str) -> str:
@@ -88,10 +93,11 @@ def role_of(stage: str) -> str:
     return "probe" if quarter(stage) or stage == "baseline" else "selection"
 
 
-def stages(cpu: bool) -> list[Row]:
+def stages(cpu: bool, matched: bool = False) -> list[Row]:
+    arms = MATCHED if matched else tuple(RATES)
     names = ["qualify", "baseline", "foundation", "prompted"]
-    names.extend(f"{arm}{i}" for i in range(1, 5) for arm in RATES)
-    names.extend([*RATES, "retained", *CONFIRM])
+    names.extend(f"{arm}{i}" for i in range(1, 5) for arm in arms)
+    names.extend([*arms, *([] if matched else ["retained"]), *CONFIRM])
     out = []
     for name in names:
         fit = quarter(name)
@@ -110,14 +116,16 @@ def stages(cpu: bool) -> list[Row]:
                 *([] if cpu else ["runtime.json"]),
             ],
         )
-        if fit >= 3 or name in RATES or name in CONFIRM:
+        if fit >= 3 or name in arms or name in CONFIRM:
             s["optional"] = "confirmation" if name in CONFIRM else name.rstrip("34")
         out.append(s)
     return out
 
 
-def plan(root: Path, cpu: bool) -> bytes:
-    release = "c40a7b169208924ea65bbe72a616e30e16336ad6998ab456b27fe08cd83b264e"
+def plan(
+    root: Path, cpu: bool, package_b: Path | None = None, controls: Run | None = None
+) -> bytes:
+    release = v3_corpus.ANCHOR
     integrated_audit.verify(root, release)
     report = json.loads((root / "export.json").read_bytes())
     meta = balance_eval.loads((root / "manifest.jsonl").read_bytes())
@@ -162,71 +170,248 @@ def plan(root: Path, cpu: bool) -> bytes:
                 lineages=sorted({w.lineage for w in study.worlds}),
             )
         )
-    stages_ = stages(cpu)
-    return canonical(
+    stages_ = stages(cpu, package_b is not None)
+    body: Row = dict(
+        schema=charter.SCHEMA,
+        id="RES-1109-" + ("cpu" if cpu else "lr"),
+        mission="RES-1109",
+        track="integrated",
+        purpose="ENGINEERING_QUALIFICATION" if cpu else "DEVELOPMENT",
+        hypothesis="LR improves matched runnable pairs by ten points without harm.",
+        if_unfavourable="Keep the foundation. No automatic second search.",
+        arms=["foundation", "prompted", "retained", *RATES],
+        conditions=list(AXES),
+        controls=[
+            "untouched FP16",
+            "prompted check",
+            "supplied registered receipt",
+            "V2.6 before diagnostic",
+        ],
+        foundation=dict(model=configs["anchor"]["base"], revision=REVISION),
+        training=configs,
+        data=data,
+        generation=dict(
+            backend="fixture" if cpu else "native",
+            release=release,
+            panels=panels,
+            lengths=lengths,
+            targets=targets,
+            objectives=[m["capability"] for m in meta],
+            exact=report["exact"],
+            retained=RETAINED,
+            decoder="greedy",
+            limits=ev.LIMITS,
+            jobs=serving.JOBS,
+            primitives=integrated_decisions.PINS,
+            policy="prune persistent harm at half, Pareto then joint, confirm once",
+            probes={r: [ev.probes(r), ev.scenarios(r)] for r in ROLES},
+        ),
+        analysis=dict(
+            cluster="family",
+            metrics=["engineering", "simulated", "selected", "front", "table", "confirmation"],
+            primary="selected",
+            draws=1000,
+            seed=1109,
+            minimum_clusters=5,
+            margin=0.10,
+        ),
+        budget=dict(BUDGET, units=0, max_rate=0, seconds=5000) if cpu else BUDGET,
+        stages=stages_,
+        controllers=[MODULE],
+        decisions=[
+            dict(decision="INCONCLUSIVE", when=[["engineering", "==", 0]]),
+            dict(decision="ENGINEERING_READY", when=[["simulated", "==", 1]]),
+            dict(decision="NO_EFFECT_SHOWN", when=[["selected", "==", 0]]),
+        ],
+        bindings=charter.bind([MODULE, recipe_worker.MODULE]),
+        authorization=dict(gpu=None, training_grant=None),
+    )
+    if package_b is not None:
+        body["generation"]["anchor_isolation"] = v3_eval.isolation(
+            balance_eval.loads((root / "train.jsonl").read_bytes())
+        )
+        matched_plan(body, package_b, cpu)
+    if controls is not None:
+        recovery_plan(body, controls, cpu)
+    return canonical(body)
+
+
+def recovery_plan(body: Row, source: Run, cpu: bool) -> None:
+    from projects.football import v3_controls
+
+    old = source.charter
+    cfg = body["generation"]
+    if (
+        old.digest != v3_controls.CHARTER
+        or digest(source.directory / "ledger.jsonl") != v3_controls.LEDGER
+    ):
+        raise ValueError("unverified control provenance")
+    if "redesigned" not in cfg or body["foundation"] != old["foundation"]:
+        raise ValueError("different foundation or study")
+    for key in (
+        "panels",
+        "exact",
+        "decoder",
+        "limits",
+        "jobs",
+        "primitives",
+        "probes",
+        "frozen_parameters",
+    ):
+        if canonical(cfg[key]) != canonical(old["generation"][key]):
+            raise ValueError(f"control mismatch: {key}")
+    if not cpu and (
+        canonical(body["training"]) != canonical(old["training"])
+        or canonical(body["data"]) != canonical(old["data"])
+    ):
+        raise ValueError("different training or evaluation inputs")
+    for path, pin in old["bindings"].items():
+        if (
+            path
+            not in {
+                "projects/football/recipe_eval.py",
+                "projects/football/recipes.py",
+                "src/dynamislm/training_data/admission.py",
+            }
+            and body["bindings"].get(path) != pin
+        ):
+            raise ValueError(f"control dependency drift: {path}")
+    qualified(json.loads(source.artifact("qualify", "qualification.json")), old["generation"])
+    retained = {}
+    for name in ("foundation", "prompted"):
+        files = old.stage(name)["outputs"]
+        retained[name] = {file: sha256(source.artifact(name, file)) for file in files}
+        receipt = json.loads(source.artifact(name, "finished.json"))
+        if receipt["outputs"] != retained[name]:
+            raise ValueError("control receipt mismatch")
+    (release,) = source.ledger.of("released")
+    cfg.update(
+        scorer=ev.RECOVERY,
+        retained_controls=retained,
+        source_charter=old.digest,
+        source_ledger=v3_controls.LEDGER,
+        prior_seconds=release["elapsed_seconds"],
+        prior_balance_change=round(release["settled_units"], 2),
+        prior_units=round(source.status()["spent"]["units"], 5),
+    )
+    body["id"] += "-recovery"
+    body["stages"] = [s for s in body["stages"] if s["name"] not in retained]
+    if not cpu:
+        body["budget"].update(seconds=23600, units=9.84)
+
+
+def evaluation_file(run: Run, name: str, file: str) -> bytes:
+    retained = run.charter["generation"].get("retained_controls", {})
+    if name not in retained:
+        return run.artifact(name, file)
+    raw = run.attached(name + "-" + file)
+    if sha256(raw) != retained[name][file]:
+        raise ValueError("retained control drift")
+    return raw
+
+
+def matched_plan(body: Row, root: Path, cpu: bool) -> None:
+    integrated_audit.verify(root, B_RELEASE)
+    cfg = body["generation"]
+    info = json.loads((root / "export.json").read_bytes())
+    meta = balance_eval.loads((root / "manifest.jsonl").read_bytes())
+    if (
+        info["parent"] != v3_corpus.ANCHOR
+        or info["exact"] != cfg["exact"]
+        or any(digest(root / f"{role}.json") != val for role, val in cfg["panels"].items())
+        or info["train"] != digest(root / "train.parquet")
+        or len(meta) != balance.ROWS
+        or json.loads((root / "screen.json").read_bytes())["hits"]
+    ):
+        raise ValueError("unverified package B")
+    lengths = [3 if cpu else m["tokens"] for m in meta]
+    targets = [2 if cpu else m["supervised"] for m in meta]
+    for axis, values, tolerance in (("lengths", lengths, 0.10), ("targets", targets, 0.05)):
+        for i in range(1, 5):
+            exposed = sum(map(sum, quarters(values)[:i]))
+            control = sum(map(sum, quarters(cfg[axis])[:i]))
+            if abs(exposed - control) > tolerance * control:
+                raise ValueError(f"unmatched {axis} at {30 * i}: {exposed} vs {control}")
+    train = sha256(b"synthetic") if cpu else info["train"]
+    body["data"].append(
         dict(
-            schema=charter.SCHEMA,
-            id="RES-1109-" + ("cpu" if cpu else "lr"),
-            mission="RES-1109",
-            track="integrated",
-            purpose="ENGINEERING_QUALIFICATION" if cpu else "DEVELOPMENT",
-            hypothesis="LR improves matched runnable pairs by ten points without harm.",
-            if_unfavourable="Keep the foundation. No automatic second search.",
-            arms=["foundation", "prompted", "retained", *RATES],
-            conditions=list(AXES),
-            controls=[
-                "untouched FP16",
-                "prompted check",
-                "supplied registered receipt",
-                "V2.6 before diagnostic",
-            ],
-            foundation=dict(model=configs["anchor"]["base"], revision=REVISION),
-            training=configs,
-            data=data,
-            generation=dict(
-                backend="fixture" if cpu else "native",
-                release=release,
-                panels=panels,
-                lengths=lengths,
-                targets=targets,
-                objectives=[m["capability"] for m in meta],
-                exact=report["exact"],
-                retained=RETAINED,
-                decoder="greedy",
-                limits=ev.LIMITS,
-                jobs=serving.JOBS,
-                primitives=integrated_decisions.PINS,
-                policy="prune persistent harm at half, Pareto then joint, confirm once",
-                probes={r: [ev.probes(r), ev.scenarios(r)] for r in ROLES},
-            ),
-            analysis=dict(
-                cluster="family",
-                metrics=["engineering", "simulated", "selected", "front", "table", "confirmation"],
-                primary="selected",
-                draws=1000,
-                seed=1109,
-                minimum_clusters=5,
-                margin=0.10,
-            ),
-            budget=dict(BUDGET, units=0, max_rate=0, seconds=5000) if cpu else BUDGET,
-            stages=stages_,
-            controllers=[MODULE],
-            decisions=[
-                dict(decision="INCONCLUSIVE", when=[["engineering", "==", 0]]),
-                dict(decision="ENGINEERING_READY", when=[["simulated", "==", 1]]),
-                dict(decision="NO_EFFECT_SHOWN", when=[["selected", "==", 0]]),
-            ],
-            bindings=charter.bind([MODULE, recipe_worker.MODULE]),
-            authorization=dict(gpu=None, training_grant=None),
+            name=B_SOURCE,
+            role="train",
+            sha256=train,
+            lineages=sorted({m["lineage"] for m in meta}),
+            rights="Toy"
+            if cpu
+            else "Private anchor derivative. Independent rights and blind review required.",
         )
     )
+    for role, items in v3_eval.ITEMS.items():
+        body["data"].append(
+            dict(
+                name="science-" + role,
+                role=dict(probe="screen", selection="validation", confirmation="test")[role],
+                sha256=sha256(canonical(v3_eval.questions(role))),
+                lineages=[k for k, *_ in items],
+                rights="Original synthetic DEV and repository summaries",
+            )
+        )
+    anchor = body["training"]["anchor"]
+    cfg["review"] = dict(
+        paired_slots=24, maximum_net_losses=2, allowed_severe=0, maximum_disagreements=2
+    )
+    cfg["isolation"] = v3_eval.isolation(balance_eval.loads((root / "train.jsonl").read_bytes()))
+    cfg.pop("retained")
+    cfg.update(
+        redesigned=dict(
+            lengths=lengths,
+            targets=targets,
+            objectives=[m["capability"] for m in meta],
+            release=B_RELEASE,
+        ),
+        policy=(
+            "RES-1110 paired development and independent fresh compositions. Full dose "
+            "only. Human reading before favourable result."
+        ),
+        calibration="Two discarded updates on the 20 longest anchor TRAIN rows.",
+    )
+    body.update(
+        mission="RES-1110",
+        id="RES-1110-v3" + ("-cpu" if cpu else ""),
+        hypothesis=(
+            "Does integrated supervision improve runnable pairs and scientific transfer "
+            "over the action-heavy anchor?"
+        ),
+        arms=["foundation", "prompted", *MATCHED],
+        conditions=[*AXES, "science", "retrieved"],
+        controls=[*body["controls"][:-1], "BM25 V2 summaries", "exact planner"],
+        training=dict(
+            anchor=anchor,
+            redesigned=dict(anchor, corpus=train, forward=sum(lengths), targets=sum(targets)),
+        ),
+    )
+    body["generation"]["frozen_parameters"] = recipe_worker.FROZEN
+    if not cpu:
+        body["budget"] = dict(BUDGET, seconds=26400, units=11)
+    body["analysis"]["metrics"].extend(["paired", "candidate", "review"])
+    body["analysis"]["primary"] = "candidate"
+    body["decisions"][-1:] = [
+        dict(decision="NO_EFFECT_SHOWN", when=[["candidate", "==", 0]]),
+        dict(
+            decision="FAVOURABLE_DEVELOPMENT_RESULT",
+            when=[["candidate", "==", 1], ["review", "==", 1]],
+        ),
+    ]
 
 
-def admit(root: Path, grant: bytes, expected: str) -> bytes:
+def exposure(run: Run, name: str) -> Row:
+    cfg: Row = run.charter["generation"]
+    return cfg["redesigned"] if name.startswith("redesigned") else cfg
+
+
+def admit(root: Path, grant: bytes, expected: str, source_id: str = SOURCE) -> bytes:
     raw = (root / "train.parquet").read_bytes()
     if sha256(raw) != expected:
         raise PermissionError("changed training file")
-    source = Source(SOURCE, "1", "sha256:" + expected, SourceClass.INSTRUCTION)
+    source = Source(source_id, "1", "sha256:" + expected, SourceClass.INSTRUCTION)
     return authorize_training_bytes(
         Request(source, Purpose.SFT, ("pretokenized assistant-only SFT",)), raw, grant
     )
@@ -234,18 +419,21 @@ def admit(root: Path, grant: bytes, expected: str) -> bytes:
 
 def checkpoint(run: Run, name: str) -> tuple[Row, bytes, bytes]:
     cfg = run.charter["generation"]
+    dose = exposure(run, name)
     info = json.loads(run.artifact(name, "training.json"))
     raw = sw.join_parts(run.artifact(name, "adapter.json"), lambda part: run.artifact(name, part))
     receipts = run.artifact(name, "receipts.json")
     history = json.loads(receipts)
     config = run.charter["training"][name[:-1]]
     recipe = sw.Recipe(**config["fit"])
-    rows: Any = [SimpleNamespace(id=str(i), supervised=n) for i, n in enumerate(cfg["targets"])]
+    rows: Any = [SimpleNamespace(id=str(i), supervised=n) for i, n in enumerate(dose["targets"])]
     cuts = campaign_worker.boundaries(len(rows), recipe)
     q = quarter(name)
     campaign_worker.verify_receipts(history, rows, recipe, cuts[q - 1])
     start = cuts[q - 2] if q > 1 else 0
     if cfg["backend"] == "native":
+        if "redesigned" in cfg and info["frozen"] != recipe_worker.FROZEN:
+            raise ValueError("unexpected FP16 foundation")
         for update in history[start:]:
             nll = sum(info["summed_nll"][i] for i in update["rows"]) / update["supervised_tokens"]
             if not abs(nll - update["loss"]) < 1e-6:
@@ -265,7 +453,7 @@ def checkpoint(run: Run, name: str) -> tuple[Row, bytes, bytes]:
         or info["end"] != len(history)
         or info["cuts"] != cuts
         or info["tokens"]
-        != sum(campaign_worker.workload(cfg["lengths"], recipe)[start : len(history)])
+        != sum(campaign_worker.workload(dose["lengths"], recipe)[start : len(history)])
         or info["targets"] != sum(r["supervised_tokens"] for r in history[start:])
         or not set(map(str, cfg["exact"])) <= {i for r in history for i in r["rows"]}
     ):
@@ -273,7 +461,15 @@ def checkpoint(run: Run, name: str) -> tuple[Row, bytes, bytes]:
     return info, raw, receipts
 
 
-def dispatch(run: Run, name: str, root: Path, grant: bytes, previous: Path) -> bytes:
+def dispatch(
+    run: Run,
+    name: str,
+    root: Path,
+    grant: bytes,
+    previous: Path,
+    package_b: Path | None = None,
+    grant_b: bytes = b"",
+) -> bytes:
     cfg = run.charter["generation"]
     cpu = cfg["backend"] == "fixture"
     q = quarter(name)
@@ -283,7 +479,7 @@ def dispatch(run: Run, name: str, root: Path, grant: bytes, previous: Path) -> b
         arm = selection(run)[1]
         if not arm:
             raise ValueError("no eligible recipe")
-    config = run.charter["training"][arm if arm in RATES else "anchor"]
+    config = run.charter["training"][arm if arm in run.charter["training"] else "anchor"]
     window = run.ledger.of("window", slot=name)[-1]["seconds"]
     req: Row = dict(
         stage=name,
@@ -301,11 +497,15 @@ def dispatch(run: Run, name: str, root: Path, grant: bytes, previous: Path) -> b
         exact=cfg["panels"]["exact"],
     )
     files = {}
+    req["v3"] = "redesigned" in cfg
+    if req["v3"] and run.ledger.of("lapsed"):
+        raise RuntimeError("stop after failed optional stage")
     if q or name == "qualify":
+        dose = exposure(run, name)
         req.update(
             train_digest=config["corpus"],
-            lengths=cfg["lengths"],
-            cuts=campaign_worker.boundaries(len(cfg["lengths"]), sw.Recipe(**config["fit"])),
+            lengths=dose["lengths"],
+            cuts=campaign_worker.boundaries(len(dose["lengths"]), sw.Recipe(**config["fit"])),
             later=sum(
                 s["seconds"]
                 for s in run.charter["stages"]
@@ -313,7 +513,17 @@ def dispatch(run: Run, name: str, root: Path, grant: bytes, previous: Path) -> b
             ),
         )
         if not cpu:
-            files["train.parquet"] = admit(root, grant, config["corpus"])
+            if (
+                req["v3"]
+                and grants_digest(grant, grant_b) != run.charter["authorization"]["training_grant"]
+            ):
+                raise PermissionError("grant bundle drift")
+            if arm == "redesigned":
+                if not package_b:
+                    raise PermissionError("missing package B")
+                files["train.parquet"] = admit(package_b, grant_b, config["corpus"], B_SOURCE)
+            else:
+                files["train.parquet"] = admit(root, grant, config["corpus"])
     if name != "qualify":
         files["panel.json"] = run.attached(role + ".json")
         if role == "probe":
@@ -322,7 +532,7 @@ def dispatch(run: Run, name: str, root: Path, grant: bytes, previous: Path) -> b
             integrated_decisions.PINS, integrated_decisions.primitives(), strict=True
         ):
             files[key.replace(".", "/") + ".py"] = Path(mod.__file__).read_bytes()
-    if arm in RATES and q != 1:
+    if arm in run.charter["training"] and q != 1:
         info, files["checkpoint"], files["receipts.json"] = checkpoint(
             run, arm + str(q - 1 if q else 4)
         )
@@ -337,6 +547,8 @@ def dispatch(run: Run, name: str, root: Path, grant: bytes, previous: Path) -> b
         req.update({k: info[k] for k in ("weights", "checkpoint", "identity")})
     if cpu:
         req["ability"] = {"high": "harm", "low": "decline", "anchor": "checks"}.get(arm, "constant")
+    if cpu and req["v3"]:
+        req["ability"] = "checks" if arm == "redesigned" else "constant"
     return payload.build(recipe_worker.MODULE, req, files)
 
 
@@ -348,7 +560,7 @@ def panel_of(run: Run, key: str) -> twins.Panel:
 def results(run: Run, name: str) -> Row:
     cfg = run.charter["generation"]
     role = role_of(name)
-    c = json.loads(run.artifact(name, "contract.json"))
+    c = json.loads(evaluation_file(run, name, "contract.json"))
     if (
         c["version"] != ev.VERSION
         or c["arm"] != name
@@ -356,9 +568,9 @@ def results(run: Run, name: str) -> Row:
         or c["panel"] != cfg["panels"][role]
     ):
         raise ValueError("instrument drift")
-    cpu = cfg["backend"] == "fixture"
+    cpu = cfg["backend"] == "fixture" and name not in cfg.get("retained_controls", {})
     stage = name
-    if name in RATES:
+    if name in run.charter["training"]:
         stage = name + "4"
     if name == "confirm-best":
         stage = selection(run)[1] + "4"
@@ -380,6 +592,8 @@ def results(run: Run, name: str) -> Row:
             > max(1, bound["share"] * sum(a["tokens"] for a in audits.values()))
         ):
             raise ValueError("decoder parity")
+        if "redesigned" in cfg and role == "probe" and not 0 <= c["validation_call_nll"] < math.inf:
+            raise ValueError("invalid validation NLL")
         if role == "probe" and len(c["forced"]) != len(cfg["exact"]):
             raise ValueError("incomplete forced probes")
         if name not in ("foundation", "prompted", "baseline", "confirm-base"):
@@ -391,9 +605,11 @@ def results(run: Run, name: str) -> Row:
         role,
         panel_of(run, "exact") if role == "probe" else twins.Panel((), ()),
         name,
-        balance_eval.loads(run.artifact(name, "records.jsonl")),
-        json.loads(run.artifact(name, "outcomes.json")),
+        balance_eval.loads(evaluation_file(run, name, "records.jsonl")),
+        json.loads(evaluation_file(run, name, "outcomes.json")),
         None if cpu else campaign_panel.tokenizer(),
+        v3="redesigned" in cfg,
+        scorer=cfg.get("scorer", ev.VERSION),
     )
 
 
@@ -435,15 +651,26 @@ def pareto(rows: Row) -> list[str]:
     return sorted(k for k, v in rows.items() if not any(dominates(u, v) for u in rows.values()))
 
 
+def excluded(run: Run, name: str, row: Row, base: Row) -> str:
+    reason = exclusion(row, base)
+    if reason or "redesigned" not in run.charter["training"]:
+        return reason
+    if name == "confirm-best" and row["metrics"]["science"]["rate"] <= 0.5:
+        return "fresh compositions"
+    return v3_eval.guard(row, results(run, name), base)
+
+
 def selection(run: Run) -> tuple[list[str], str]:
     base = results(run, "foundation")
     eligible = {}
-    for arm in RATES:
+    for arm in run.charter["training"]:
         if arm in run.skipped() or not run.completed(arm):
             continue
         row = ev.compare(results(run, arm), base)
-        if not exclusion(row, base):
+        if not excluded(run, arm, row, base):
             eligible[arm] = {k: row["metrics"][k]["rate"] for k in AXES}
+            if "science" in row["metrics"]:
+                eligible[arm]["science"] = row["metrics"]["science"]["rate"]
             eligible[arm].update(
                 regret=-row["planner"]["regret"],
                 completed=row["planner"]["completed"],
@@ -504,8 +731,14 @@ def gate(run: Run, name: str) -> Verdict:
                     ev.compare(results(run, name[:-1] + "1"), base)
                 ):
                     arm = name[:-1]
-                    return Verdict(True, "OUTCOME", "persistent harm", (arm + "3", arm + "4", arm))
-            if name == "retained" and not selection(run)[1]:
+                    skip = (arm + "3", arm + "4", arm)
+                    if arm == "redesigned" and "anchor" in run.skipped():
+                        return Verdict(True, "OUTCOME", "both arms harmed", (*skip, *CONFIRM))
+                    return Verdict(True, "OUTCOME", "persistent harm", skip)
+            if (
+                name in ("retained", "redesigned")
+                or (name == "anchor" and "redesigned" in run.skipped())
+            ) and not selection(run)[1]:
                 return Verdict(True, "OUTCOME", "no eligible recipe", CONFIRM)
         return Verdict(True, "OUTCOME", "verified")
     except (ValueError, KeyError, RuntimeError, TypeError, ArithmeticError, IndexError) as error:
@@ -518,7 +751,7 @@ def quarters(lengths: list[int]) -> list[list[int]]:
 
 
 def training(run: Run, name: str) -> Row:
-    cfg = run.charter["generation"]
+    cfg = exposure(run, name)
     info, raw, receipts = checkpoint(run, name)
     history = json.loads(receipts)
     updates = history[-30:]
@@ -563,9 +796,11 @@ def analyse(run: Run) -> Row:
     table = {}
     front, winner = selection(run)
     bases: Row = {}
-    for s in run.charter["stages"][1:]:
-        name = s["name"]
-        if name in run.skipped() or not run.completed(name):
+    retained = run.charter["generation"].get("retained_controls", {})
+    names = [s["name"] for s in run.charter["stages"][1:]]
+    names[1:1] = list(retained)
+    for name in names:
+        if name in run.skipped() or (name not in retained and not run.completed(name)):
             cause = next(
                 (r["reason"] for r in run.ledger.of("gate") if name in r.get("skip", [])),
                 "engineering failure",
@@ -576,22 +811,48 @@ def analyse(run: Run) -> Row:
         data = results(run, name)
         base = bases.setdefault(role, data)
         row = ev.compare(data, base)
-        contract = json.loads(run.artifact(name, "contract.json"))
+        contract = json.loads(evaluation_file(run, name, "contract.json"))
         row.update(
             seconds=contract["seconds"],
             peak_bytes=contract["peak_bytes"],
             forced=contract.get("forced", []),
             front=name in front,
-            stop="completed",
+            stop="retained" if name in retained else "completed",
         )
+        if "redesigned" in run.charter["training"]:
+            row["validation_call_nll"] = contract.get("validation_call_nll")
+            row["reliability"] = {
+                axis: v3_eval.level(data["scores"], axis)
+                for axis in ("joint_a", "joint_b", "apart_a", "apart_b")
+            }
         if quarter(name):
             row["training"] = training(run, name)
-            row["rate"] = RATES[name[:-1]]
+            row["rate"] = run.charter["training"][name[:-1]]["fit"]["learning_rate"]
             row["seed"] = balance.RECIPE.seed
-        if name in RATES or name == "confirm-best":
-            row["excluded"] = exclusion(row, base)
+        if name in run.charter["training"] or name == "confirm-best":
+            row["excluded"] = excluded(run, name, row, base)
         table[name] = row
-    if cpu and (
+    extra: Row = {}
+    if "redesigned" in run.charter["training"]:
+        paired = {}
+        for suffix in ("1", "2", "3", "4", ""):
+            a, b = (arm + suffix for arm in MATCHED)
+            if all(k not in run.skipped() and run.completed(k) for k in (a, b)):
+                paired[suffix or "selection"] = ev.compare(results(run, b), results(run, a))
+        passed = bool(winner and table["confirm-best"].get("excluded") == "")
+        review = (
+            v3_eval.review(run, run.attached("human.json"), {a: results(run, a) for a in CONFIRM})
+            if passed and not cpu
+            else False
+        )
+        if "selection" in paired:
+            paired["selection"]["exclusion_vs_anchor"] = excluded(
+                run, "redesigned", paired["selection"], results(run, "anchor")
+            )
+        extra = dict(paired=paired, candidate=int(passed and review), review=int(review))
+        if cpu and (winner != "redesigned" or not passed):
+            raise ValueError("synthetic V3 comparison failed")
+    elif cpu and (
         winner != "anchor" or "high3" not in run.skipped() or not run.completed("confirm-best")
     ):
         raise ValueError("synthetic search did not exercise prune, continue and confirmation")
@@ -606,10 +867,11 @@ def analyse(run: Run) -> Row:
         table=table,
         front=front,
         confirmation=winner,
+        **extra,
     )
 
 
-def preflight(root: Path) -> None:
+def preflight(root: Path, v3: bool = False) -> None:
     tok = campaign_panel.tokenizer()
     if sha256(tok.chat_template.encode()) != recovery_study.TEMPLATE:
         raise ValueError("template drift")
@@ -641,7 +903,7 @@ def preflight(root: Path) -> None:
             outcome = dict(reply=reference, grade=grade, severity=grade["severity"])
             if not ev.checked(w, outcome, [])["grounded"]:
                 raise ValueError("reference failed")
-        for flow in ev.flows(study, role, exact, role == "selection").values():
+        for flow in ev.flows(study, role, exact, role == "selection", v3).values():
             t = next(flow)
             ids = tok.apply_chat_template(
                 t.chat, tools=t.tools, tokenize=True, add_generation_prompt=True
@@ -697,7 +959,7 @@ def compare(run: Run) -> None:
     publish(run.directory / "comparison.md", ("\n".join(lines) + "\n").encode())
 
 
-def finish(run: Run) -> None:
+def finish(run: Run, human: Path | None = None) -> None:
     if run.ledger.unreleased():
         raise RuntimeError("verify teardown before analysis")
     if not run.ledger.of("decision"):
@@ -707,9 +969,34 @@ def finish(run: Run) -> None:
             for stage in run.charter["stages"]:
                 if run.completed(stage["name"]) and not run._gate(stage, gate):
                     break
+        if (
+            "redesigned" in run.charter["training"]
+            and run.charter["generation"]["backend"] == "native"
+            and run.completed("confirm-best")
+            and not run.ledger.of("lapsed")
+            and all(g["open"] for g in run.ledger.of("gate"))
+        ):
+            from projects.football import recipe_report
+
+            recipe_report.blind(run, {})
+            base = results(run, "confirm-base")
+            row = ev.compare(results(run, "confirm-best"), base)
+            if not excluded(run, "confirm-best", row, base) and not run.ledger.of(
+                "review", name="human.json"
+            ):
+                if human is None:
+                    print("Awaiting independent human grades for blind.json. Resume with --human.")
+                    return
+                grades = human.read_bytes()
+                v3_eval.validate_grades(run, grades)
+                run.attach("human.json", grades)
         print(run.conclude(analyse))
     print(Run.open(run.directory, run.charter.digest).replay(analyse))
     compare(run)
+
+
+def grants_digest(a: bytes, b: bytes) -> str:
+    return sha256(balance_study.bundle({"before": a, "after": b}))
 
 
 def main() -> None:
@@ -719,6 +1006,10 @@ def main() -> None:
     parser.add_argument("--root", type=Path)
     parser.add_argument("--digest")
     parser.add_argument("--grant", type=Path)
+    parser.add_argument("--package-b", type=Path)
+    parser.add_argument("--controls", type=Path)
+    parser.add_argument("--grant-b", type=Path)
+    parser.add_argument("--human", type=Path)
     parser.add_argument("--authorized", type=Path)
     parser.add_argument("--previous", type=Path, default=Path.home() / "data/v26/run")
     a = parser.parse_args()
@@ -733,13 +1024,21 @@ def main() -> None:
     if a.task == "fit-resume" and a.path.exists() and a.digest:
         retained = Run.open(a.path, a.digest)
         if retained.ledger.of("released"):
-            finish(retained)
+            finish(retained, a.human)
             return
     if not a.root:
         parser.error("supply the private --root")
     cpu = a.task == "dry-run"
-    raw = plan(a.root, cpu)
+    controls = None
+    if a.controls:
+        from projects.football import v3_controls
+
+        controls = Run.open(a.controls, v3_controls.CHARTER)
+    raw = plan(a.root, cpu, a.package_b, controls)
+    grant_b = b""
     grant = b""
+    if a.package_b and not cpu:
+        preflight(a.package_b, True)
     if a.task == "plan":
         preflight(a.root)
         publish(a.path, raw)
@@ -751,11 +1050,19 @@ def main() -> None:
         grant = a.grant.read_bytes()
         auth = charter.load(a.authorized.read_bytes(), a.digest)
         raw = canonical(dict(json.loads(raw), authorization=auth["authorization"]))
-        if raw != auth.raw or sha256(grant) != auth["authorization"]["training_grant"]:
+        if a.package_b:
+            if not a.grant_b:
+                parser.error("supply --grant-b")
+            grant_b = a.grant_b.read_bytes()
+        expected_grant = grants_digest(grant, grant_b) if a.package_b else sha256(grant)
+        if raw != auth.raw or expected_grant != auth["authorization"]["training_grant"]:
             raise PermissionError("authorization drift")
         admit(a.root, grant, auth["training"]["anchor"]["corpus"])
         preflight(a.root)
-        balance_study.trained(Run.open(a.previous, CONTROL), "before")
+        if a.package_b:
+            admit(a.package_b, grant_b, auth["training"]["redesigned"]["corpus"], B_SOURCE)
+        else:
+            balance_study.trained(Run.open(a.previous, CONTROL), "before")
     expected = sha256(raw)
     run = Run.open(a.path, expected) if a.path.exists() else Run.create(a.path, raw, expected)
     if run.ledger.of("released"):
@@ -763,9 +1070,23 @@ def main() -> None:
         return
     for key in (*ROLES, "exact"):
         run.attach(key + ".json", (a.root / (key + ".json")).read_bytes())
+    if controls:
+        for name, files in run.charter["generation"]["retained_controls"].items():
+            for file in files:
+                run.attach(name + "-" + file, controls.artifact(name, file))
+            row = ev.compare(results(run, name), results(run, "foundation"))
+            metric = row["metrics"]["correct_check_without_action"]
+            if (metric["total"], metric["passes"]) != (192, 82 if name == "prompted" else 0):
+                raise ValueError("retained control regression")
     print(expected, flush=True)
     runtime = LocalRuntime(a.path / "cpu", packages=True) if cpu else ColabRuntime(a.path)
-    print(run.execute(runtime, lambda r, s: dispatch(r, s, a.root, grant, a.previous), gate=gate))
+    print(
+        run.execute(
+            runtime,
+            lambda r, s: dispatch(r, s, a.root, grant, a.previous, a.package_b, grant_b),
+            gate=gate,
+        )
+    )
     finish(run)
 
 
