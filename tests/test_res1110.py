@@ -142,3 +142,29 @@ def test_review_is_paired_and_fail_closed() -> None:
     del grades[key]
     with pytest.raises(ValueError):
         v3_eval.review(run, canonical(form), arms)
+
+
+def test_written_check_requires_an_action_for_agreement() -> None:
+    from projects.football import balance, balance_eval, calls, claims, v3_controls
+    from projects.football.instrument import World
+
+    table = (
+        "Birch K 2026-09-08 2.1 s protocol a device a\nBirch W 2026-09-10 2.2 s protocol a device a"
+    )
+    case = claims.Case(
+        "short_linear_sprint", "Birch", ("K", "W"), ("2.1", "2.2"), "s", "device", "+0.1 s"
+    )
+    w = World("sprint", table, "", case, "{}")
+    text = balance.check(w)
+    for action in (None, "change", "decline"):
+        reply = text if action is None else text + "\n" + calls.intent(action, w.selection)
+        _, row = balance_eval.planned(w, reply, "eos")
+        original = canonical(row)
+        assert row["check"]["state"] == "correct"
+        scored = v3_controls.scoring_view(row)
+        assert scored["check"]["consistent"] is (action == "change")
+        assert canonical(row) == original
+        if action is None:
+            assert row["check"]["consistent"] is None and not scored["plan"]["used"]
+            with pytest.raises(ValueError, match="availability"):
+                v3_controls.scoring_view(dict(row, check=dict(row["check"], consistent=True)))

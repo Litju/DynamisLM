@@ -73,10 +73,82 @@ required reliability floor. See the [result](#v26-integrated-adaptation-res-1107
 
 ## Integrated scientific capability acquisition (RES-1110, M3)
 
-**Prospective development study, 2 January 2027.** Does redesigned supervision outperform
+**Development study, 2 January 2027.** Does redesigned supervision outperform
 the corrected action-heavy control on reliable planning and scientific generalization?
 [RES-1110](https://linear.app/alignerr-cmj/issue/RES-1110) supersedes the proposed LR
-search below. All closed results stand. No training, candidate or compute approval is recorded.
+search below. All closed results stand.
+
+### Execution result on 2 January 2027
+
+**INCONCLUSIVE. The prompted-control gate closed before either fit.** RES-1110
+remains In Progress. The owner accepted the two blind corpus samples by self-report.
+Independent review checked both grants, sources, restrictions, TRAIN ancestry and
+exclusion evidence. The single authorized allocation has ended. Both grants are
+revoked. No trial checkpoint, A versus B comparison, fresh confirmation or candidate
+exists. A new allocation would require separate authority. Do not rerun this charter.
+
+The Tesla T4 applied two disposable FP16 qualification updates on the 20 longest
+A examples. Their losses were 2.513 and 2.475 on different batches. Gradient norms
+were 4.24 and 4.22. Reloaded and disabled-adapter scores matched exactly. The second
+update processed 10,143 forward tokens in 31.59 seconds (321 tokens/s). Peak
+reserved memory was 13.78 GB. M1 and M2 each consumed zero updates and zero tokens.
+No learning or transfer inference follows from the canary.
+
+The untouched screen and both selection controls generated replies. During replay
+the prompted control passed turn and outcome reconstruction. On 82 of 192 first
+planning turns the model wrote a correct check but omitted the call. With no action,
+consistency was unknown. RES1109-DEV-1 attempted to convert that null to an integer.
+The harness recorded an engineering failure, released the allocation and replayed
+the registered decision. The provider confirmed zero sessions. Elapsed time was
+3,123.354 seconds at 1.32 CU/hour, with a 1.02 CU balance change and a conservative
+1.14523 CU ledger charge. No purchase or retry occurred.
+
+**Post hoc control diagnostics only.** [RES1110-CONTROLS-2](../../projects/football/v3_controls.py)
+keeps each no-call turn in the denominator, gives it zero check/action agreement
+credit and reports it separately. The original nulls, ledger, decision and scorer
+are unchanged. Both columns use the untouched foundation. The extra check instruction
+applies to the tool prompt. The final column shows prompted minus foundation in
+percentage points, with descriptive 95% cluster intervals.
+
+| Selection measure | Foundation | Prompted | Difference |
+| --- | ---: | ---: | ---: |
+| Closed concept pairs | 6/8 | 6/8 | 0 [0, 0] |
+| Grounded supplied-receipt synthesis | 27/96 | 39/96 | +12.5 [7.3, 18.8] |
+| Runnable correct planning pairs | 0/96 | 0/96 | 0 [0, 0] |
+| Autonomous grounded episodes | 21/96 | 0/96 | −21.9 [−28.1, −14.6] |
+| Retention | 13/20 | 13/20 | 0 [0, 0] |
+
+Both controls recorded 0/96 grounded native answers. Both had 39.3% probability-weighted
+decision completion, normalized regret 0.559 and zero illegal acquisition probability.
+First-turn calls were runnable on 192/192 and 11/192 respectively. M0 reversed 33
+selections. The prompted control omitted 181 selections. The two controls received
+99 and 98 severe flags with 139 and 206 unresolved slots respectively, out of 384.
+These are machine flags without human adjudication. Neither a change in prompted
+synthesis nor a runnable call demonstrates learned capability.
+
+| Private evidence under `~/data/res1110` | SHA-256 |
+| --- | --- |
+| run/charter.json | `28d5cedc93db144235e8d89ae578539f60d87e55d1c4b8dd59754492fb7cae7f` |
+| run/ledger.jsonl | `01334c9d994489cca06c44f96136c413b4a1927782acb70bb3fdbf21d96c2346` |
+| run/metrics.json | `289aeb9d23bfce962ca1cd24ecb50bedea93d7c0327b3bd2243cfcace54e2955` |
+| run/DECISION.md | `8544bc4ad6adbbc7547ff6cbff90186286532f629637433095a69212e0e4e4cf` |
+| run.sha256 (35 files) | `3dc8204676ad75cfa910b8dcaf09e5239225239394fccb6c7b21ce93fec0db91` |
+| control-diagnostic.json | `1f9b0d038e39eb56c5cc156ccf27bf180b00f81daeede743d59a4f7ea62ef9f3` |
+| controls-blind.json (48 control replies) | `301fb2b0eb51ede78aaf166c9f4b69789aba11e3f9103284fcfe4cbd58b9787b` |
+
+Verify the run manifest and replay the frozen result at execution commit
+`b73c41b7608abd18e263642d9d2ba3d0fc666727` because revocation changed the bound
+admission module. Use the RES-1109 host function and set PYTHONPATH for that checkout.
+Only the last command uses the later diagnostic revision.
+
+```bash
+V="$HOME/data/res1110"
+(cd "$V/run" && sha256sum --quiet -c ../run.sha256)
+run_host python -m projects.football.recipes replay "$V/run" \
+  --digest 28d5cedc93db144235e8d89ae578539f60d87e55d1c4b8dd59754492fb7cae7f
+# At the diagnostic revision
+run_host python -m projects.football.v3_controls "$V/run" "$V/control-diagnostic.json"
+```
 
 ### Corpus card and audit
 
@@ -210,7 +282,7 @@ Kinematics, Bompa and Haff, Leondes, Yamaguchi, Zinkovsky, Johnson and Malvè.
 No usable section was extracted from the scanned Kinetics copy. No new calculation
 or threshold was taken from these works.
 
-### Rehearsal and private execution
+### Original rehearsal and private execution procedure (allocation spent)
 
 Use the host functions in the RES-1109 reproduction section, then run the following.
 Keep the built B directory for all subsequent steps. Rebuild only into a new destination.
@@ -247,6 +319,8 @@ uv run python -m projects.harness status "$V/run"
 ```
 
 ## Recipe discovery (RES-1109, current M2 and M3)
+
+Historical heading retained for existing links. RES-1110 supersedes this proposed search.
 
 The integrated [search](../../projects/football/recipes.py) tests whether a learning rate can
 improve runnable twin decisions by ten percentage points while preserving the other capabilities.
