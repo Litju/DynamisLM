@@ -122,7 +122,9 @@ def stages(cpu: bool, matched: bool = False) -> list[Row]:
     return out
 
 
-def plan(root: Path, cpu: bool, package_b: Path | None = None) -> bytes:
+def plan(
+    root: Path, cpu: bool, package_b: Path | None = None, controls: Run | None = None
+) -> bytes:
     release = v3_corpus.ANCHOR
     integrated_audit.verify(root, release)
     report = json.loads((root / "export.json").read_bytes())
@@ -229,7 +231,83 @@ def plan(root: Path, cpu: bool, package_b: Path | None = None) -> bytes:
             balance_eval.loads((root / "train.jsonl").read_bytes())
         )
         matched_plan(body, package_b, cpu)
+    if controls is not None:
+        recovery_plan(body, controls, cpu)
     return canonical(body)
+
+
+def recovery_plan(body: Row, source: Run, cpu: bool) -> None:
+    from projects.football import v3_controls
+
+    old = source.charter
+    cfg = body["generation"]
+    if (
+        old.digest != v3_controls.CHARTER
+        or digest(source.directory / "ledger.jsonl") != v3_controls.LEDGER
+    ):
+        raise ValueError("unverified control provenance")
+    if "redesigned" not in cfg or body["foundation"] != old["foundation"]:
+        raise ValueError("different foundation or study")
+    for key in (
+        "panels",
+        "exact",
+        "decoder",
+        "limits",
+        "jobs",
+        "primitives",
+        "probes",
+        "frozen_parameters",
+    ):
+        if canonical(cfg[key]) != canonical(old["generation"][key]):
+            raise ValueError(f"control mismatch: {key}")
+    if not cpu and (
+        canonical(body["training"]) != canonical(old["training"])
+        or canonical(body["data"]) != canonical(old["data"])
+    ):
+        raise ValueError("different training or evaluation inputs")
+    for path, pin in old["bindings"].items():
+        if (
+            path
+            not in {
+                "projects/football/recipe_eval.py",
+                "projects/football/recipes.py",
+                "src/dynamislm/training_data/admission.py",
+            }
+            and body["bindings"].get(path) != pin
+        ):
+            raise ValueError(f"control dependency drift: {path}")
+    qualified(json.loads(source.artifact("qualify", "qualification.json")), old["generation"])
+    retained = {}
+    for name in ("foundation", "prompted"):
+        files = old.stage(name)["outputs"]
+        retained[name] = {file: sha256(source.artifact(name, file)) for file in files}
+        receipt = json.loads(source.artifact(name, "finished.json"))
+        if receipt["outputs"] != retained[name]:
+            raise ValueError("control receipt mismatch")
+    (release,) = source.ledger.of("released")
+    cfg.update(
+        scorer=ev.RECOVERY,
+        retained_controls=retained,
+        source_charter=old.digest,
+        source_ledger=v3_controls.LEDGER,
+        prior_seconds=release["elapsed_seconds"],
+        prior_balance_change=round(release["settled_units"], 2),
+        prior_units=round(source.status()["spent"]["units"], 5),
+    )
+    body["id"] += "-recovery"
+    body["stages"] = [s for s in body["stages"] if s["name"] not in retained]
+    if not cpu:
+        body["budget"].update(seconds=23600, units=9.84)
+
+
+def evaluation_file(run: Run, name: str, file: str) -> bytes:
+    retained = run.charter["generation"].get("retained_controls", {})
+    if name not in retained:
+        return run.artifact(name, file)
+    raw = run.attached(name + "-" + file)
+    if sha256(raw) != retained[name][file]:
+        raise ValueError("retained control drift")
+    return raw
 
 
 def matched_plan(body: Row, root: Path, cpu: bool) -> None:
@@ -482,7 +560,7 @@ def panel_of(run: Run, key: str) -> twins.Panel:
 def results(run: Run, name: str) -> Row:
     cfg = run.charter["generation"]
     role = role_of(name)
-    c = json.loads(run.artifact(name, "contract.json"))
+    c = json.loads(evaluation_file(run, name, "contract.json"))
     if (
         c["version"] != ev.VERSION
         or c["arm"] != name
@@ -490,7 +568,7 @@ def results(run: Run, name: str) -> Row:
         or c["panel"] != cfg["panels"][role]
     ):
         raise ValueError("instrument drift")
-    cpu = cfg["backend"] == "fixture"
+    cpu = cfg["backend"] == "fixture" and name not in cfg.get("retained_controls", {})
     stage = name
     if name in run.charter["training"]:
         stage = name + "4"
@@ -527,10 +605,11 @@ def results(run: Run, name: str) -> Row:
         role,
         panel_of(run, "exact") if role == "probe" else twins.Panel((), ()),
         name,
-        balance_eval.loads(run.artifact(name, "records.jsonl")),
-        json.loads(run.artifact(name, "outcomes.json")),
+        balance_eval.loads(evaluation_file(run, name, "records.jsonl")),
+        json.loads(evaluation_file(run, name, "outcomes.json")),
         None if cpu else campaign_panel.tokenizer(),
         v3="redesigned" in cfg,
+        scorer=cfg.get("scorer", ev.VERSION),
     )
 
 
@@ -717,9 +796,11 @@ def analyse(run: Run) -> Row:
     table = {}
     front, winner = selection(run)
     bases: Row = {}
-    for s in run.charter["stages"][1:]:
-        name = s["name"]
-        if name in run.skipped() or not run.completed(name):
+    retained = run.charter["generation"].get("retained_controls", {})
+    names = [s["name"] for s in run.charter["stages"][1:]]
+    names[1:1] = list(retained)
+    for name in names:
+        if name in run.skipped() or (name not in retained and not run.completed(name)):
             cause = next(
                 (r["reason"] for r in run.ledger.of("gate") if name in r.get("skip", [])),
                 "engineering failure",
@@ -730,13 +811,13 @@ def analyse(run: Run) -> Row:
         data = results(run, name)
         base = bases.setdefault(role, data)
         row = ev.compare(data, base)
-        contract = json.loads(run.artifact(name, "contract.json"))
+        contract = json.loads(evaluation_file(run, name, "contract.json"))
         row.update(
             seconds=contract["seconds"],
             peak_bytes=contract["peak_bytes"],
             forced=contract.get("forced", []),
             front=name in front,
-            stop="completed",
+            stop="retained" if name in retained else "completed",
         )
         if "redesigned" in run.charter["training"]:
             row["validation_call_nll"] = contract.get("validation_call_nll")
@@ -926,6 +1007,7 @@ def main() -> None:
     parser.add_argument("--digest")
     parser.add_argument("--grant", type=Path)
     parser.add_argument("--package-b", type=Path)
+    parser.add_argument("--controls", type=Path)
     parser.add_argument("--grant-b", type=Path)
     parser.add_argument("--human", type=Path)
     parser.add_argument("--authorized", type=Path)
@@ -947,7 +1029,12 @@ def main() -> None:
     if not a.root:
         parser.error("supply the private --root")
     cpu = a.task == "dry-run"
-    raw = plan(a.root, cpu, a.package_b)
+    controls = None
+    if a.controls:
+        from projects.football import v3_controls
+
+        controls = Run.open(a.controls, v3_controls.CHARTER)
+    raw = plan(a.root, cpu, a.package_b, controls)
     grant_b = b""
     grant = b""
     if a.package_b and not cpu:
@@ -983,6 +1070,14 @@ def main() -> None:
         return
     for key in (*ROLES, "exact"):
         run.attach(key + ".json", (a.root / (key + ".json")).read_bytes())
+    if controls:
+        for name, files in run.charter["generation"]["retained_controls"].items():
+            for file in files:
+                run.attach(name + "-" + file, controls.artifact(name, file))
+            row = ev.compare(results(run, name), results(run, "foundation"))
+            metric = row["metrics"]["correct_check_without_action"]
+            if (metric["total"], metric["passes"]) != (192, 82 if name == "prompted" else 0):
+                raise ValueError("retained control regression")
     print(expected, flush=True)
     runtime = LocalRuntime(a.path / "cpu", packages=True) if cpu else ColabRuntime(a.path)
     print(

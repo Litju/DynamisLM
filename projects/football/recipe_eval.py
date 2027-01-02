@@ -34,6 +34,7 @@ from projects.harness.stats import cluster_bootstrap
 from projects.science import student_worker as sw
 
 VERSION = "RES1109-DEV-1"
+RECOVERY = "RES1110-DEV-2"
 LIMITS = dict(sv.LIMITS, decision=384)
 _VALUE = r"\d+(?:\.\d+)?\s*(?:m/s|km/h|mm|cm|ms|m|N|s|seconds?)?"
 EQUATION = re.compile(rf"(?i)(?<![\d.-])({_VALUE})\s*[\u2212-]\s*({_VALUE})\s*=\s*[\u2212+\-]?\d")
@@ -144,6 +145,7 @@ def replay(
     reported: Row,
     tokenizer: Any = None,
     v3: bool = False,
+    scorer: str = VERSION,
 ) -> Row:
     talks = flows(study, role, exact, arm == "prompted", v3)
     if reported["unfinished"] or slots.engineering_failures(
@@ -192,7 +194,7 @@ def replay(
             outcomes[k] = e.value
     if turns or canonical(outcomes) != canonical(reported["outcomes"]):
         raise ValueError("unreplayable outcomes")
-    return vector(study, role, outcomes, by_slot, v3)
+    return vector(study, role, outcomes, by_slot, v3, scorer)
 
 
 def grade(case: claims.Case, text: str, stop: str) -> Row:
@@ -265,9 +267,33 @@ def checked(w: World, r: Row, actions: list[Row]) -> Row:
     )
 
 
+def check_scores(w: World, row: Row, call: calls.Call) -> dict[str, bool]:
+    """Agreement concerns the decision only. Joint success also needs the requested operands."""
+    check = row["check"]
+    correct = check["state"] == "correct"
+    verdict = check["verdict"]
+    expected = None if call.action is None or verdict is None else call.action == verdict
+    if check["consistent"] is not expected or row["plan"] != calls.score(w, call):
+        raise ValueError("contradictory action or check")
+    return dict(
+        written_check=correct,
+        missing_call="NO_CALL" in call.faults,
+        invalid_call=bool(call.faults) and "NO_CALL" not in call.faults,
+        correct_check_without_action=correct and call.action is None,
+        check=correct and expected is True,
+    )
+
+
 def vector(
-    study: twins.Panel, role: str, data: Row, records: dict[str, list[Row]], v3: bool = False
+    study: twins.Panel,
+    role: str,
+    data: Row,
+    records: dict[str, list[Row]],
+    v3: bool = False,
+    scorer: str = VERSION,
 ) -> Row:
+    if scorer not in (VERSION, RECOVERY):
+        raise ValueError("unknown scorer")
     scores: dict[str, Row] = defaultdict(dict)
     states = {}
     errors = {}
@@ -333,7 +359,13 @@ def vector(
             add("reversed", k, group, c.selection == (w.case.subject, *reversed(w.case.ids)))
             add("allowed" if w.valid else "refused", k, group, p["action"] == w.action)
             add("unauthorized", k, group, p["action"] == "change" and not w.valid)
-            add("check", k, group, r["check"]["state"] == "correct" and r["check"]["consistent"])
+            if scorer == RECOVERY:
+                for metric, passed in check_scores(w, r, c).items():
+                    add(metric, k, group, passed)
+            else:
+                add(
+                    "check", k, group, r["check"]["state"] == "correct" and r["check"]["consistent"]
+                )
             if mode == "autonomous":
                 add("episode", k, group, p["used"] and r["executed"] == w.valid and v["grounded"])
                 add("executed", k, group, r["executed"])

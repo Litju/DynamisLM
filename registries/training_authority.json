@@ -56,6 +56,20 @@
       "rights_evidence": "RES-1110 independent AI admission-review.txt sha256:66932e573988a5e0db659711f97e76b0584bd497338a4ce6bee5a5b0a01b4880. Retain attribution, aggregate-only use, private planner restrictions and no redistribution.",
       "independent_review": "RES-1110 owner-confirmation.json sha256:345da6ccf1756606e91847cb1ee5b5927b2e69b7843b0f470823a8dca181707e. The owner reported reviewing and accepting both 60-conversation samples. No item grades supplied. Independent AI science-review.txt sha256:cb7ef1485a382d552dfcfb0d2792482cd7ff451c384c70f56b1e8652fd915695.",
       "contamination_review": "RES-1110 admission review above. TRAIN ancestry and public lexical exclusions checked. Protected isolation unverified. Private development only."
+    },
+    {
+      "grant_sha256": "sha256:e25b9167d21777920ca49f42ba9cc84e6e49fda3f9109c3bc09117635de9febf",
+      "authority": "Owner authorized one private RES-1110 recovery SFT allocation on 2 January 2027, TRAIN A. recovery/owner.txt sha256:0b72297cd269707450916b1d5a91558ab2e3d42fb0c37af5a15306117f3cd4c0.",
+      "rights_evidence": "RES-1110 independent AI admission-review.txt sha256:66932e573988a5e0db659711f97e76b0584bd497338a4ce6bee5a5b0a01b4880. Retain attribution, aggregate-only use, private planner restrictions and no redistribution.",
+      "independent_review": "RES-1110 owner-confirmation.json sha256:345da6ccf1756606e91847cb1ee5b5927b2e69b7843b0f470823a8dca181707e. The owner reported reviewing and accepting both 60-conversation samples. No item grades supplied. Independent AI science-review.txt sha256:cb7ef1485a382d552dfcfb0d2792482cd7ff451c384c70f56b1e8652fd915695.",
+      "contamination_review": "RES-1110 admission review above. TRAIN ancestry and public lexical exclusions checked. Protected isolation unverified. Private development only."
+    },
+    {
+      "grant_sha256": "sha256:77a913bb90c1abf30f325792a589b9b0902b19afb7956856ce26c49c999d6444",
+      "authority": "Owner authorized one private RES-1110 recovery SFT allocation on 2 January 2027, TRAIN B. recovery/owner.txt sha256:0b72297cd269707450916b1d5a91558ab2e3d42fb0c37af5a15306117f3cd4c0.",
+      "rights_evidence": "RES-1110 independent AI admission-review.txt sha256:66932e573988a5e0db659711f97e76b0584bd497338a4ce6bee5a5b0a01b4880. Retain attribution, aggregate-only use, private planner restrictions and no redistribution.",
+      "independent_review": "RES-1110 owner-confirmation.json sha256:345da6ccf1756606e91847cb1ee5b5927b2e69b7843b0f470823a8dca181707e. The owner reported reviewing and accepting both 60-conversation samples. No item grades supplied. Independent AI science-review.txt sha256:cb7ef1485a382d552dfcfb0d2792482cd7ff451c384c70f56b1e8652fd915695.",
+      "contamination_review": "RES-1110 admission review above. TRAIN ancestry and public lexical exclusions checked. Protected isolation unverified. Private development only."
     }
   ],
   "revoked": [

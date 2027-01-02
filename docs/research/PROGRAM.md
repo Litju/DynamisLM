@@ -150,6 +150,33 @@ run_host python -m projects.football.recipes replay "$V/run" \
 run_host python -m projects.football.v3_controls "$V/run" "$V/control-diagnostic.json"
 ```
 
+### Prospective recovery after the failed control gate
+
+The separate recovery charter selects `RES1110-DEV-2` for scoring. The generation
+contract stays `RES1109-DEV-1`. A correct written check counts as written evidence.
+Agreement requires a stated action. Missing and malformed calls remain separate,
+and neither supplies a runnable plan. The paired score still requires both exact
+runnable plans. A missing record or a mismatch on reconstruction stops evaluation.
+No original score, decision or corpus review is replaced.
+
+Pass `--controls "$V/run"` alongside `--root "$A" --package-b "$B"` to
+`projects.football.recipes` for the recovery dry run, plan and authorized fit.
+Use the pinned host environment even for the CPU rehearsal. Both selection controls
+come from the original allocation. The charter binds the source charter, ledger
+and per-file hashes. Before allocation the controller reconstructs all prompts,
+token endings, replies and outcomes, then checks the 192 first turns per arm.
+The fresh screen, two disposable qualification updates, matched fits, progressive
+screens and conditional confirmation keep the original rules.
+
+The original allocation cost 1.02 CU by balance and 1.14523 CU by conservative
+accounting. These are two estimates of the same spend. The retained selection
+controls took 659 and 1,001 seconds. Allow 5,100 seconds for fitting, 3,600 for
+nine screens, 4,000 for up to four larger evaluations, 1,500 for setup,
+qualification and release, 2,400 for transfers and 1,200 contingency. This totals
+17,800 seconds or 6.53 CU at 1.32 CU/h. The owner authorized one T4 for at most
+23,600 seconds and 9.84 existing CU at up to 1.5 CU/h. Combined conservative
+ceiling 10.98523 CU. No purchase or retry.
+
 ### Corpus card and audit
 
 [Package B](../../projects/football/v3_corpus.py) changes 276 synthetic tool conversations

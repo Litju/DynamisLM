@@ -168,3 +168,77 @@ def test_written_check_requires_an_action_for_agreement() -> None:
             assert row["check"]["consistent"] is None and not scored["plan"]["used"]
             with pytest.raises(ValueError, match="availability"):
                 v3_controls.scoring_view(dict(row, check=dict(row["check"], consistent=True)))
+
+
+def test_prospective_action_diagnostics() -> None:
+    from projects.football import balance, balance_eval, calls, claims, recipe_eval
+    from projects.football.instrument import World
+
+    case = claims.Case(
+        "short_linear_sprint", "Birch", ("K", "W"), ("2.1", "2.2"), "s", "device", "+0.1 s"
+    )
+    w = World(
+        "sprint",
+        (
+            "Birch K 2026-09-08 2.1 s protocol a device a\n"
+            "Birch W 2026-09-10 2.2 s protocol a device a"
+        ),
+        "",
+        case,
+        '{"outcome":"GROUNDED_RESULT"}',
+    )
+    check = balance.check(w)
+    answer = calls.intent("change", w.selection)
+    for suffix, stop, fault, agreement, used in (
+        (answer, "eos", "", True, True),
+        (calls.intent("decline", w.selection), "eos", "", False, False),
+        ("", "eos", "NO_CALL", False, False),
+        ("<tool_call>bad</tool_call>", "eos", "invalid", False, False),
+        (calls.intent("other", w.selection), "eos", "invalid", False, False),
+        (answer, "length", "invalid", False, False),
+        (calls.intent("change", ["Cedar", "K", "W"]), "eos", "", True, False),
+        (calls.intent("change", ["Birch", "W", "K"]), "eos", "", True, False),
+    ):
+        call, row = balance_eval.planned(w, check + "\n" + suffix, stop)
+        before = canonical(row)
+        scores = recipe_eval.check_scores(w, row, call)
+        assert scores["written_check"] and scores["check"] is agreement
+        assert scores["missing_call"] is (fault == "NO_CALL")
+        assert scores["invalid_call"] is (fault == "invalid")
+        assert row["plan"]["used"] is used
+        assert (calls.host(w, call)["outcome"] == "GROUNDED_RESULT") is used
+        assert canonical(row) == before
+        row["check"]["consistent"] = not row["check"]["consistent"]
+        with pytest.raises(ValueError, match="contradictory"):
+            recipe_eval.check_scores(w, row, call)
+    for text in ("", check.replace("2026-09-08", "2026-09-09")):
+        call, row = balance_eval.planned(w, text, "eos")
+        scores = recipe_eval.check_scores(w, row, call)
+        assert not scores["written_check"] and not scores["check"] and scores["missing_call"]
+
+
+def test_recovery_refuses_missing_and_changed_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    from projects.football import recipe_eval, twins
+
+    empty = twins.Panel((), ())
+    monkeypatch.setattr(recipe_eval, "flows", lambda *_: {"plan/0": iter(())})
+    with pytest.raises(ValueError, match="missing or mismatched"):
+        recipe_eval.replay(
+            empty,
+            "selection",
+            empty,
+            "prompted",
+            [],
+            dict(unfinished=[], outcomes={"plan/0": {}}),
+            scorer=recipe_eval.RECOVERY,
+        )
+    run: Any = SimpleNamespace(
+        charter={
+            "generation": {
+                "retained_controls": {"prompted": {"records.jsonl": sha256(b"original")}}
+            }
+        },
+        attached=lambda _: b"changed",
+    )
+    with pytest.raises(ValueError, match="control drift"):
+        recipes.evaluation_file(run, "prompted", "records.jsonl")
