@@ -232,7 +232,9 @@ Supervised token allocation is Science 8,149, Reason 25,023, Action 86,828, Deci
 and retention 13,548. A receipt explanation counts under Reason. Spans label selection, check,
 call, numeric tokens, prose and EOS. Numeric spans include supporting readings.
 
-| Applied updates | Rows | Forward | Supervised |
+These are planned cumulative counts. Only the first quarter of A has verified RES-1110 receipts.
+
+| Planned updates | Rows | Forward | Supervised |
 | ---: | ---: | ---: | ---: |
 | 30 | 300 | 175,798 | 36,804 |
 | 60 | 600 | 352,174 | 74,283 |
